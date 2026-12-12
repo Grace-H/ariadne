@@ -75,6 +75,20 @@ export const SavedViewSettings = z.object({
 });
 export type SavedViewSettings = z.infer<typeof SavedViewSettings>;
 
+/** The filters of a view that hides nothing, in the order the tasks are kept. */
+export const DEFAULT_VIEW_FILTERS = {
+  priority: 'any',
+  due: 'any',
+  label: 'any',
+  epic: 'any',
+  sprint: 'any',
+  field: 'any',
+  sort: 'manual',
+  group: 'none',
+  listGroup: 'status',
+  emptyGroups: true,
+} as const satisfies SavedViewSettings['filters'];
+
 /**
  * A named set of task view settings, shown as a tab above the tasks of its
  * project, or above all tasks when `projectId` is null.

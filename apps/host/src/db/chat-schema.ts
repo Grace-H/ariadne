@@ -121,6 +121,7 @@ export const replyChanges = sqliteTable(
         'page-restored',
         'task-created',
         'task-updated',
+        'task-planned',
         'artifact-created',
         'artifact-updated',
         'comment-added',

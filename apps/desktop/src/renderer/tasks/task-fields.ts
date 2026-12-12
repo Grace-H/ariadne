@@ -1,4 +1,5 @@
 import {
+  DEFAULT_VIEW_FILTERS,
   DUE_FILTERS,
   epicOf,
   matchesDue,
@@ -162,18 +163,7 @@ export function groupingLabel(
     : GROUPING_LABELS[grouping];
 }
 
-export const NO_FILTERS: TaskFilters = {
-  priority: 'any',
-  due: 'any',
-  label: 'any',
-  epic: 'any',
-  sprint: 'any',
-  field: 'any',
-  sort: 'manual',
-  group: 'none',
-  listGroup: 'status',
-  emptyGroups: true,
-};
+export const NO_FILTERS: TaskFilters = { ...DEFAULT_VIEW_FILTERS };
 
 export const FILTERS_KEY = 'ariadne.tasks.filters';
 
