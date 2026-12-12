@@ -3,6 +3,7 @@ import { OWN_CONNECTIONS, type Identity } from '@ariadne/contracts';
 import { tmpdir } from 'node:os';
 import type { ConnectionFinder } from '../ai/sign-in-folder.ts';
 import type { AiService } from '../ai/ai.ts';
+import type { BrowserSites } from '../browser/history-rpc.ts';
 import type { ArtifactStore } from '../artifacts/store.ts';
 import type { CommentStore } from '../comments.ts';
 import type { FileStore } from '../files/store.ts';
@@ -77,6 +78,7 @@ export interface ConversationOptions {
   repositories?: ChatRepositories | undefined;
   /** Mail, whose changes the chat records and undoes. */
   mail?: MailAgent | undefined;
+  browserSites?: BrowserSites | undefined;
   /** Projects' shared files, whose changes the chat records and undoes. */
   sharedFiles?: SharedFileUndoer | undefined;
   /** The workspace tools agents get, made fresh for each reply. */
@@ -146,6 +148,7 @@ export function conversationDeps(
     instructions = { forChat: () => undefined },
     repositories = { forChat: () => Promise.resolve(undefined) },
     mail,
+    browserSites,
     sharedFiles,
     tools,
     ai,
@@ -176,6 +179,7 @@ export function conversationDeps(
     instructions,
     repositories,
     mail,
+    browserSites,
     sharedFiles,
     tools,
     ai,

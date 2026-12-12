@@ -3,6 +3,7 @@ import { AiService } from '../ai/ai.ts';
 import { claudeAccess } from '../claude-code/claude-complete.ts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { projectIdentity } from '../identities/store.ts';
+import type { BrowserSites } from '../browser/history-rpc.ts';
 import type { Backlinks } from '../backlinks/backlinks.ts';
 import type { CalendarTools } from '../calendars/mcp.ts';
 import type { MailAgent } from '../mail/agent.ts';
@@ -28,6 +29,7 @@ type ConversationMethod = Extract<RpcMethodName, `conversations.${string}`>;
 
 /** The tools of other features the chat gets, when the host has them. */
 interface ConversationTools {
+  browserSites?: BrowserSites;
   needsYou?: NeedsYou['waiting'];
   projectFiles?: ProjectTextSearch;
   mail?: MailAgent;
@@ -46,15 +48,7 @@ interface ConversationTools {
  */
 export function conversationFeature(
   { db, workspace, clients, tracker, claude, aiModel }: HostContext,
-  {
-    needsYou,
-    projectFiles,
-    mail: mailAgent,
-    calendars,
-    backlinks,
-    sharedFiles,
-    ...about
-  }: ConversationTools = {},
+  tools: ConversationTools = {},
 ): HostFeature<ConversationMethod | 'connections.test'> {
   const {
     pages,
@@ -95,8 +89,9 @@ export function conversationFeature(
     projectMemory,
     instructions,
     repositories,
-    mail: mailAgent,
-    sharedFiles: sharedFiles?.files,
+    mail: tools.mail,
+    browserSites: tools.browserSites,
+    sharedFiles: tools.sharedFiles?.files,
     tools: (around) =>
       workspaceServer({
         userOnly: (id) => instructions.userOnly(id),
@@ -115,14 +110,8 @@ export function conversationFeature(
         conversationSearch: search,
         // No move_conversation: users move them from the conversation header.
         mailSubject: (messageId) => mail.subjectOf(messageId),
-        needsYou,
-        projectFiles,
-        mail: mailAgent,
-        calendars,
-        backlinks,
-        ...about,
+        ...tools,
         sharedFolders: workspace.sharedFolders,
-        sharedFiles,
         around,
         actor: { kind: 'assistant' },
       }),
