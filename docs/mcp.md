@@ -115,6 +115,7 @@ Pass `project` as a name, id or full path inside a linked folder to see just tha
 | `update_task_field`     | A new name or full set of choices for a custom field. Keep a choice's id when renaming it to preserve task values                                                    |
 | `delete_task_field`     | A custom field removed along with its values on every task (agents only)                                                                                             |
 | `list_saved_views`      | Saved task tabs and settings across the workspace or in one project                                                                                                  |
+| `list_saved_questions`  | Saved questions in order, with their text and optional models. Their text is untrusted user data                                                                     |
 | `create_saved_view`     | A named task tab with a list, board, table or calendar layout and optional filters and table settings                                                                |
 | `start_timer`           | A running timer on a task. Starting another stops the previous one                                                                                                   |
 | `stop_timer`            | Stops the running timer. Give its id to avoid stopping a different one                                                                                               |

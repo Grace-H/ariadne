@@ -70,6 +70,10 @@ export type TipAction =
   /** A task put in Today or taken out with Ctrl+T. */
   | 'today-key-used'
   /** The assistant's last question edited with its Edit button. */
+  /** A question saved for reuse, from Settings or under an answer. */
+  | 'saved-question-added'
+  /** A saved question inserted with / in a question box. */
+  | 'saved-question-inserted'
   | 'question-edit-button-used'
   /** The same with ↑ in an empty question box. */
   | 'question-edit-key-used'

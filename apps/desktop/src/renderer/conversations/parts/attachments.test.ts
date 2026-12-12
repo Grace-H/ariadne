@@ -126,6 +126,12 @@ describe('mentionAt', () => {
     expect(mentionAt('@a\nb', 4)).toBeUndefined();
     expect(mentionAt('@ x', 3)).toBeUndefined();
   });
+
+  it('finds a / only at the start or after a space', () => {
+    expect(mentionAt('/rev', 4, '/')).toEqual({ start: 0, query: 'rev' });
+    expect(mentionAt('ask /rev', 8, '/')).toEqual({ start: 4, query: 'rev' });
+    expect(mentionAt('a/b', 3, '/')).toBeUndefined();
+  });
 });
 
 describe('attaching to a question', () => {

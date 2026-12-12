@@ -80,9 +80,11 @@ import {
 } from './project-context/mcp.ts';
 import {
   registerConversationTools,
+  registerPromptTool,
   type ConversationFinder,
   type ConversationMover,
 } from './conversations/mcp.ts';
+import type { AssistantPromptStore } from './conversations/assistant-prompts.ts';
 import type { TaskStore } from './tasks/store.ts';
 import { startMcpHttp, type RunningMcp } from './mcp-http.ts';
 import { DaySpanInput } from './search-scope.ts';
@@ -142,6 +144,8 @@ export interface McpOptions {
   needsYou?: NeedsYou['waiting'];
   /** Search over conversations; agents get a tool to find them when given. */
   conversationSearch?: ConversationFinder;
+  /** The user's saved questions; agents get a read-only tool when given. */
+  assistantPrompts?: Pick<AssistantPromptStore, 'list'>;
   /** Moves conversations between projects; agents get a tool for it when given. */
   conversationMoves?: ConversationMover;
   /** The user's agenda and meeting notification setting. */
@@ -223,6 +227,7 @@ export interface WorkspaceTools extends BrowserTools {
   needsYou?: NeedsYou['waiting'] | undefined;
   /** Search over conversations with the assistant, for agents and the chat. */
   conversationSearch?: ConversationFinder | undefined;
+  assistantPrompts?: Pick<AssistantPromptStore, 'list'> | undefined;
   /** Moves conversations between projects, for agents and the chat. */
   conversationMoves?: ConversationMover | undefined;
   /** The user's agenda, also read by Upcoming, and meeting notifications. */
@@ -544,6 +549,7 @@ function registerWorkTools(
     runSearch,
     conversationSearch,
     conversationMoves,
+    assistantPrompts,
     projects,
   }: Pick<
     WorkspaceTools,
@@ -551,11 +557,13 @@ function registerWorkTools(
     | 'runSearch'
     | 'conversationSearch'
     | 'conversationMoves'
+    | 'assistantPrompts'
     | 'projects'
   >,
 ): void {
   if (needsYou) registerNeedsYouTool(server, needsYou, projects);
   if (runSearch) registerRunTools(server, runSearch, projects);
+  if (assistantPrompts) registerPromptTool(server, assistantPrompts);
   if (conversationSearch)
     registerConversationTools(server, {
       search: conversationSearch,

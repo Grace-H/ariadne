@@ -349,6 +349,12 @@ a schedule or a task's run again (`SavedPrompt` in code). It belongs to one
 project, or to all of them.
 _Avoid_: Template, snippet (in the UI)
 
+**Saved question**: A question to the Assistant kept under a name, to insert
+with / in either question box or to run on the open page from Ctrl+K
+(`AssistantPrompt` in code, `list_saved_questions` over MCP). It belongs to
+the workspace and may hold a model. Not a **Saved prompt**, which is for runs.
+_Avoid_: Prompt (in the UI; a run's saved prompt is another thing), snippet
+
 **Harness**: The agent program a run uses (Claude Code, Codex, Gemini CLI,
 Antigravity CLI or Copilot CLI), each on the user's own installed and signed-in copy
 (`RunHarness` in code). Shown to the user as the run's **agent**.

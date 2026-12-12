@@ -229,6 +229,8 @@ export const RENDERER_METHODS = [
   'ai.localServer',
   'ai.setLocalServer',
   'ai.removedKeys',
+  'assistantPrompts.list',
+  'assistantPrompts.change',
   'connections.list',
   'connections.rename',
   'connections.add',

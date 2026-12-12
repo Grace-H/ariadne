@@ -182,6 +182,14 @@ export const TIPS: readonly Tip[] = [
     where: ['tasks'],
   },
   {
+    id: 'saved-question-slash',
+    when: { action: 'saved-question-added', count: 1 },
+    learnedBy: 'saved-question-inserted',
+    text: 'Type / in a question box to insert one of your saved questions.',
+    guide: { page: 'use/assistant', anchor: 'saved-questions' },
+    where: ['chat', 'page'],
+  },
+  {
     id: 'edit-question-key',
     when: { action: 'question-edit-button-used', count: 2 },
     learnedBy: 'question-edit-key-used',
