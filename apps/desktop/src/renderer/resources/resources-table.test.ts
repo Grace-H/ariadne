@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ResourceUse } from '../../resources/channels.ts';
+import type { ResourceUse } from '@ariadne/contracts';
 import { createResourcesTable } from './resources-table.ts';
 
 const reading = (cpu: number | null, host = true): ResourceUse => ({

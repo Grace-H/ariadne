@@ -11,6 +11,7 @@ import { workspaceServer } from '../mcp.ts';
 import type { NeedsYou } from '../needs-you/needs-you.ts';
 import type { ProjectTextSearch } from '../project-files/mcp.ts';
 import type { RpcHandlers } from '../rpc.ts';
+import type { ReadResources } from '../resources/rpc.ts';
 import type { UsageReader } from '../usage/mcp.ts';
 import type { SharedFileTools } from '../shared-files/mcp.ts';
 import type { SharedFiles } from '../shared-files/shared-files.ts';
@@ -32,7 +33,9 @@ interface ConversationTools {
   mail?: MailAgent;
   calendars?: CalendarTools;
   backlinks?: Backlinks;
+  /** What the assistant can tell about Ariadne itself. */
   usage?: UsageReader;
+  resources?: ReadResources;
   /** A project's shared files: the chat's tools, and what undoes their changes. */
   sharedFiles?: SharedFileTools & { files: SharedFiles };
 }
@@ -49,8 +52,8 @@ export function conversationFeature(
     mail: mailAgent,
     calendars,
     backlinks,
-    usage,
     sharedFiles,
+    ...about
   }: ConversationTools = {},
 ): HostFeature<ConversationMethod | 'connections.test'> {
   const {
@@ -110,15 +113,14 @@ export function conversationFeature(
         files: (id) => files.info(id),
         conversationTitle: (id) => conversations.title(id),
         conversationSearch: search,
-        // No move_conversation: the chat's changes all have Undo under the
-        // reply, and the user moves conversations from their header.
+        // No move_conversation: users move them from the conversation header.
         mailSubject: (messageId) => mail.subjectOf(messageId),
         needsYou,
         projectFiles,
         mail: mailAgent,
         calendars,
         backlinks,
-        usage,
+        ...about,
         sharedFolders: workspace.sharedFolders,
         sharedFiles,
         around,

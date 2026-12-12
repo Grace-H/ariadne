@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostConnectionState } from '../../host-client.ts';
-import type { ResourceUse } from '../../resources/channels.ts';
+import type { ResourceUse } from '@ariadne/contracts';
 import {
   createAppStatus,
   HOVER_CLOSE_MS,

@@ -60,6 +60,7 @@ export const TOOLS = {
     'query_database',
     'export_csv',
     'find_conversations',
+    'app_resource_use',
     'usage_summary',
     'usage_limits',
   ],
@@ -231,6 +232,7 @@ const quote = (value: string | undefined) =>
 
 /** Steps in words for tools whose input says nothing worth showing. */
 const STEPS: Record<string, string | undefined> = {
+  app_resource_use: 'Checking memory and CPU use',
   list_pages: 'Listing pages',
   list_calendar_events: 'Reading the agenda',
   read_calendar_event: 'Reading an event',

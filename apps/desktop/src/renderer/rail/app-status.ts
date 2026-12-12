@@ -3,7 +3,7 @@ import { describeHostState } from '../describe-state.ts';
 import { button, el } from '../dom.ts';
 import { setIcon } from '../icons.ts';
 import { createPopoverMenu, type PopoverMenu } from '../popover-menu.ts';
-import type { ResourceUse } from '../../resources/channels.ts';
+import type { ResourceUse } from '@ariadne/contracts';
 import {
   followResources,
   summaryText,

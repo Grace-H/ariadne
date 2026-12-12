@@ -18,7 +18,11 @@ import type { ArtifactStore } from './artifacts/store.ts';
 import type { FileLookup } from './files/markdown.ts';
 import type { BrowserTabs } from './browser/bridge.ts';
 import { registerCalendarTools, type CalendarTools } from './calendars/mcp.ts';
-import { registerDiagnosticsTools } from './diagnostics/mcp.ts';
+import type { ReadResources } from './resources/rpc.ts';
+import {
+  registerDiagnosticsTools,
+  registerResourceTool,
+} from './diagnostics/mcp.ts';
 import type { DiagnosticsLog } from './diagnostics/log.ts';
 import { registerBrowserTools } from './browser/mcp.ts';
 import { registerCommentTools } from './mcp-comments.ts';
@@ -127,6 +131,7 @@ export interface McpOptions {
   files?: FileLookup;
   /** The diagnostics log; agents get a tool to read it when given. */
   diagnostics?: DiagnosticsLog;
+  resources?: ReadResources;
   /** Search inside projects' linked folders; agents get a tool for it when given. */
   projectFiles?: ProjectTextSearch;
   /** Search over agent runs; agents get a tool to find runs when given. */
@@ -210,6 +215,7 @@ export interface WorkspaceTools {
   files?: FileLookup | undefined;
   /** The diagnostics log. Only agents get it, like the browser. */
   diagnostics?: DiagnosticsLog | undefined;
+  resources?: ReadResources | undefined;
   /** Search inside projects' linked folders, for agents and the chat. */
   projectFiles?: ProjectTextSearch | undefined;
   /** What happened in each project, for agents and the chat. */
@@ -261,16 +267,17 @@ export function workspaceServer({
   browserProfile,
   artifacts,
   files,
-  diagnostics,
   projectFiles,
   calendars,
   backlinks,
-  usage,
   memory,
   sharedFolders,
   sharedFiles,
   actor = { kind: 'agent', name: null, runId: null },
   userOnly = () => undefined,
+  diagnostics,
+  resources,
+  usage,
   ...work
 }: WorkspaceTools): McpServer {
   const server = new McpServer({ name: 'ariadne', version: '0.1.0' });
@@ -506,7 +513,7 @@ export function workspaceServer({
   if (browser) registerBrowserTools(server, browser, browserProfile);
   if (artifacts) registerArtifactTools(server, artifacts);
   if (backlinks) registerBacklinkTools(server, backlinks);
-  registerAboutAriadne(server, { diagnostics, usage, projects });
+  registerAboutAriadne(server, { diagnostics, resources, usage, projects });
   if (mail) registerMailTools(server, mail, actor);
   registerRememberTool(server, { memory, actor, guard });
   registerWorkTools(server, { ...work, projects });
@@ -554,16 +561,18 @@ function registerWorkTools(
     });
 }
 
-/** Tools about Ariadne itself: its diagnostics log and AI usage, when given. */
+/** Tools about Ariadne itself: diagnostics, resource use and AI usage. */
 function registerAboutAriadne(
   server: McpServer,
   {
     diagnostics,
+    resources,
     usage,
     projects,
-  }: Pick<WorkspaceTools, 'diagnostics' | 'usage' | 'projects'>,
+  }: Pick<WorkspaceTools, 'diagnostics' | 'resources' | 'usage' | 'projects'>,
 ): void {
   if (diagnostics) registerDiagnosticsTools(server, diagnostics);
+  if (resources) registerResourceTool(server, resources);
   if (usage) registerUsageTools(server, usage, projects);
 }
 
