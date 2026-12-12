@@ -228,6 +228,52 @@ describe('NoteCapture', () => {
     ]);
   });
 
+  it('saves the entire selection as plain text in a new page with the note and its source', async () => {
+    const selection =
+      'first **literal** line\n' + 'word '.repeat(45_000) + 'last words';
+    const original = pages.create(null, 'A post');
+    const saved = await add({
+      text: 'Worth a look',
+      target: { kind: 'newPage', selection },
+      webPage: { url: 'https://example.com/post', title: 'A post' },
+    });
+    expect(saved).toMatchObject({ title: 'A post', created: true });
+    expect(saved.pageId).not.toBe(original.id);
+    expect(blocks(saved.pageId)).toEqual([
+      'Worth a look',
+      'linkCard https://example.com/post',
+      selection,
+    ]);
+    expect(blocks(original.id)).toEqual([]);
+  });
+
+  it('splits a whole selection at blank lines into a bounded number of paragraphs', async () => {
+    const selection = Array.from({ length: 1500 }, (_, i) => `Line ${i}`).join(
+      '\n\n',
+    );
+    const saved = await add({
+      text: '',
+      target: { kind: 'newPage', selection },
+      webPage: { url: 'https://example.com/post', title: 'A post' },
+    });
+    const all = blocks(saved.pageId);
+    expect(all).toHaveLength(1 + 1000);
+    expect(all[1]).toBe('Line 0');
+    expect(all.at(-1)).toContain('Line 1499');
+  });
+
+  it('refuses a new selection page with no web page instead of saving to the Inbox', async () => {
+    // Straight to the store: the contract's own check refuses it first.
+    await expect(
+      capture.add({
+        text: 'Note',
+        pictures: [],
+        target: { kind: 'newPage', selection: 'Text' },
+      }),
+    ).rejects.toMatchObject({ code: 'bad_request' });
+    expect(pages.list()).toEqual([]);
+  });
+
   it('names a database row after the web page when there is no text', async () => {
     const reading = pages.create(null, 'Reading');
     pages.setDatabase(reading.id, true);
