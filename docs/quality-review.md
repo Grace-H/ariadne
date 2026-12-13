@@ -1,8 +1,8 @@
-# Daily quality review
+# Quality review
 
-Once a day Claude looks at Ariadne as it is now and files a few issues that make it better: bugs, design and interaction polish, consistency, accessibility, performance and tech debt, plus the odd feature that clearly earns its place. The goal is a better app, not a longer backlog, so each run files few issues and only ones worth building.
+Every third day Claude looks at Ariadne as it is now and files a few issues that make it better: bugs, design and interaction polish, consistency, accessibility, performance and tech debt, plus the odd feature that clearly earns its place. The goal is a better app, not a longer backlog, so each run files few issues and only ones worth building.
 
-The scheduled task "Ariadne quality review" runs this in the review thread every day at 11:37 Brussels time. It never builds anything; the factory builds what it files.
+The scheduled task "Ariadne quality review" runs this in the review thread every third day at 11:37 Brussels time (daily up to 2026-12-13; back to daily once fewer than 150 issues are open). It never builds anything; the factory builds what it files.
 
 ## 1. Prepare
 

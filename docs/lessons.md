@@ -1,6 +1,6 @@
 # Lessons
 
-What we learned from reviews, CI failures and reverts. Read this before starting work; promote anything that keeps coming up to `AGENTS.md`. Add a lesson to the end of the section it fits. Git merges this file with the `union` driver, so after a rebase check it for duplicated or misplaced lines.
+What we learned from reviews, CI failures and reverts. Before starting work, read the Environment section and the sections for the code you touch (the whole file is too long to read every time); promote anything that keeps coming up to `AGENTS.md`. Add a lesson to the end of the section it fits. Git merges this file with the `union` driver, so after a rebase check it for duplicated or misplaced lines.
 
 ## Environment
 
