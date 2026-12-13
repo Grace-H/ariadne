@@ -52,7 +52,7 @@ The backlog view keeps the epic order in its database document `backlog/roadmap`
 
 ## Snapshot
 
-Refreshed by the retrospective on 2026-12-12. The backlog view is live.
+Refreshed by the retrospective on 2026-12-13. The backlog view is live.
 
 ### Now
 
@@ -62,7 +62,8 @@ Refreshed by the retrospective on 2026-12-12. The backlog view is live.
 ### Next
 
 - Approved, parts filed: #882 **Turn pages into databases** (9/14), #898 **See everything waiting on me** (0/12), #900 **Automate agents with schedules, wakes and events** (0/13), #963 **Personal and work Copilot side by side** (0/6), #991 **Keep runs going when a plan hits its limit** (0/4).
-- Proposed, waiting on Thomas: #897 runs as threads, #899 agents under a project lead, #901 branch to merge inside Ariadne, #902 backlog and roadmap in Ariadne, #903 agents testing the app, #904 agent safety and limits, #905 the Ariadne project inside Ariadne, #1003 dictation, #1128 GitLab.
+- Proposed, waiting on Thomas: #897 runs as threads, #899 agents under a project lead, #901 branch to merge inside Ariadne, #902 backlog and roadmap in Ariadne, #903 agents testing the app, #904 agent safety and limits, #905 the Ariadne project inside Ariadne, #1003 dictation.
+- Approved on 2026-12-12: #1128 **Take code from branch to merge on GitLab too** (0/14) and #1210 **Redesign the project sidebar around the project** (0/17).
 - #676 **Keep agents and the factory working in the cloud** and #673 **Run the software factory inside Ariadne**.
 
 ### Later
