@@ -100,8 +100,8 @@ Thomas sets the product direction; Claude is the team lead. It orders, builds, r
   - It keeps the roadmap tidy (see [docs/roadmap.md](docs/roadmap.md)): it moves the parts of an epic Thomas moved, parks or unparks the open parts of an epic he parked or unparked, starts an epic thread for an epic number in `startNow`, and removes closed epics from `backlog/roadmap`. Closing an epic is the job of the thread that merges its last part; if an open epic has all its parts closed and that thread is gone, the dispatcher says so in its report.
   - **Batching** (Thomas, 2026-12-14). When ready issues share a root cause or the same files (several review findings about backup restore, say), it gives them to one build thread as one pull request, with `Closes` for each. A batch counts as one start and one slot, every issue in it gets `in progress`, and it stays small enough for one reviewer: about 3 issues, at most one `L`.
   - The brief it sends names the issue, the issues running alongside with their `Areas`, and any heads-up from threads that just merged (new migrations, changed shared modules). The steps themselves live here, not in the brief.
-- **Codex** (Thomas, 2026-12-12, to spread usage over his OpenAI plan). Thomas runs OpenAI Codex on issues labelled `codex`.
-  - **Labelling.** The dispatcher keeps about 5 open `codex` issues, but adds no `codex` label while any Codex pull request is open (Thomas, 2026-12-13, after about 40 piled up and his Claude usage ran out). When none is open, it labels ready `feature` issues of `size: S` or `size: M` with no design or cross-module work, whose `Areas` overlap neither each other, any issue `in progress`, nor the first 3 ready issues Claude would start next. It prefers review findings (issues labelled `review` or `codex-review` without `severity: high`, which carry the evidence, a sharp **Done when** and a named regression test), then depth gaps. A `codex` issue with no pull request 48 hours after it got the label loses the label and goes back to the normal queue.
+- **Codex** (Thomas, 2026-12-12, to spread usage over his OpenAI plan). Thomas runs OpenAI Codex on issues labelled `codex`, through a Codex app automation on his computer that takes one issue every 2 hours ([docs/codex-automation.md](docs/codex-automation.md)).
+  - **Labelling.** The dispatcher keeps about 5 open `codex` issues with no pull request yet, but adds no `codex` label while 3 or more Codex pull requests are open (Thomas, 2026-12-13, after about 40 piled up and his Claude usage ran out; 3 since 2026-12-14, so the Codex automation gets a steady trickle the lane can keep up with). Otherwise it labels ready `feature` issues of `size: S` or `size: M` with no design or cross-module work, whose `Areas` overlap neither each other, any issue `in progress`, nor the first 3 ready issues Claude would start next. It prefers review findings (issues labelled `review` or `codex-review` without `severity: high`, which carry the evidence, a sharp **Done when** and a named regression test), then depth gaps. A `codex` issue with no pull request 48 hours after it got the label loses the label and goes back to the normal queue.
   - **Reserved.** The dispatcher never starts a Claude thread to build a `codex` issue and treats its `Areas` as reserved, like an issue `in progress`; `codex` issues still count as ready for the top-up. If Thomas puts a `codex` issue in `startNow`, `startNow` wins: remove `codex` and start it as usual.
   - **Codex lane** (2026-12-13). One Claude thread at a time finishes the open Codex pull requests (`Closes #N` for a `codex` issue, even one whose label has lapsed). While it is working it holds one slot under `maxParallel`, whatever the number of pull requests; it adds `in progress` only to the issues of the pull requests it is working on now, so the stuck rule applies to them. It takes at most `maxCodexReviewsPerDay` pull requests a Brussels day; the rest wait unlabelled until the next day, and once the day's allowance is used up the lane stops and frees its slot for builds. It works in batches of 3 to 5 pull requests of one area, so the docs and the area are read once. Order: pull requests that close a `severity: high` finding first, then small ones that merge cleanly, then the rest; pull requests that add a migration strictly one at a time, since each merge makes the next regenerate its migration.
   - **Review tiers.** **Light** for `size: S`, under 400 changed lines, no migration and nothing touching data safety, restore, sync, security or AI permissions: a diff-only review on Sonnet against the issue and `docs/engineering.md`, `pnpm check`, and one app run of the `Try it` steps, with a screenshot only of a view that changed. **Full** for everything else: the Feature thread steps from the independent review on, including driving the real app itself (a Codex PR's own word that it was tested never replaces that), the user guide and the PR's `## Review` section.
@@ -118,11 +118,30 @@ Thomas sets the product direction; Claude is the team lead. It orders, builds, r
 
 ## Working as Codex
 
-If you are OpenAI Codex working in this repository:
+If you are OpenAI Codex working in this repository: the scheduled automation in [docs/codex-automation.md](docs/codex-automation.md) runs on Thomas's computer only to **hand out** work (steps 1 to 3, then step 4); the building happens in a Codex cloud task (steps 5 to 9). When Thomas asks you directly to build here, do steps 1 to 3 and then 5 to 9 yourself.
 
-1. Take the open issue labelled `codex` with the lowest number that has no open pull request (`Closes #N`) yet. Build only that issue.
-2. Read [docs/engineering.md](docs/engineering.md) and the sections of [docs/lessons.md](docs/lessons.md) for the code you touch first, follow the Conventions above, and build to the **Definition of finished** above, not the narrowest reading of the issue.
-3. Branch by the work, as the Conventions say (for example `tasks/peek-panel`), never `main`.
-4. Build it with tests, run `pnpm check` until it passes, and update the user guide if the app changes.
-5. Open a pull request with `Closes #N`, a `## What's new` section and a `## Try it` section. Say in it what you could not run (for example the desktop app).
-6. Stop there. Do not merge, do not change labels or other issues: the factory reviews, finishes and merges the pull request.
+1. Start from the latest `main`: `git fetch origin main` and work in a fresh worktree or branch off `origin/main`.
+2. **Hold back when the queue is full.** Count the open pull requests, drafts included, whose body closes an open issue labelled `codex` (an issue keeps the label until its pull request merges):
+
+   ```sh
+   gh issue list --label codex --state open --limit 200 --json number --jq '[.[].number]' > /tmp/codex-issues.json
+   gh pr list --state open --limit 100 --json number,body --jq '[.[] | {number, closes: ([.body | scan("(?i)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) #([0-9]+)") | .[0] | tonumber])}]' > /tmp/open-prs.json
+   jq -n --slurpfile i /tmp/codex-issues.json --slurpfile p /tmp/open-prs.json '[$p[0][] | select(any(.closes[]; . as $n | $i[0] | index($n)))] | length'
+   ```
+
+   Count each open `codex` issue with a `Codex cloud task started` comment from the last 6 hours as an open pull request too (its task is still building). If the total is 3 or more, stop and say "Skipped: N Codex pull requests wait for review." The factory reviews them first.
+
+3. Take the open issue labelled `codex` with the lowest number that no open pull request closes (from the lists above), that is not labelled `in progress` or `blocked`, has no `Codex cloud task started` comment from the last 6 hours, and whose `Follows #N` prerequisites are all closed. If there is none, stop and say so. Build only that issue.
+4. **Hand it to the cloud** (automation runs). Comment `Codex cloud task started` with the time on the issue, then start one cloud task in this folder, which picks the cloud environment for this repository, and leave it running:
+
+   ```sh
+   echo "Build issue #N of thomasmuys/ariadne: follow steps 5 to 9 of \"Working as Codex\" in AGENTS.md, from the latest origin/main." | codex exec --cloud --json -
+   ```
+
+   Start it in the background with its output in a log file, wait until the log shows `turn.started`, then end this run without stopping it: Ctrl-C or SIGTERM interrupts the cloud turn, while a process that is left alone or killed hard leaves it building (docs/lessons.md, `codex exec --cloud`). Start at most one task per run.
+
+5. Read [docs/engineering.md](docs/engineering.md) and the sections of [docs/lessons.md](docs/lessons.md) for the code you touch first, follow the Conventions above, and build to the **Definition of finished** above, not the narrowest reading of the issue.
+6. Branch by the work, as the Conventions say (for example `tasks/peek-panel`), never `main`. Before the first commit, set `git config user.email 7115622+thomasmuys@users.noreply.github.com` in the worktree so author and committer use it, never a personal address.
+7. Build it with tests, run `pnpm check` until it passes, and update the user guide if the app changes.
+8. Push and open a **draft** pull request (`gh pr create --draft`) with `Closes #N`, a `## What's new` section and a `## Try it` section. Say in it what you could not run (for example the desktop app).
+9. Stop there. Do not merge, do not change labels or other issues: the factory reviews, finishes and merges the pull request.
