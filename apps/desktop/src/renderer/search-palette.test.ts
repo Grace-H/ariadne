@@ -781,9 +781,9 @@ describe('calendar events in search', () => {
     await press('Enter', { altKey: true });
     expect(t.openExternal).toHaveBeenCalledWith(review.callUrl);
     await t.type('event:');
-    document
-      .querySelector('.hit-join')!
-      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    const join = document.querySelector('.hit-join')!;
+    for (const type of ['mousedown', 'mouseup'])
+      join.dispatchEvent(new MouseEvent(type, { bubbles: true }));
     expect(t.openExternal).toHaveBeenCalledTimes(2);
     expect(t.openEvent).not.toHaveBeenCalled();
   });
@@ -1113,6 +1113,21 @@ describe('search palette before anything is typed', () => {
     }
     t.enter();
     expect(t.newTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the visible recent row when the box is cleared before the search starts', async () => {
+    const t = setUp({ opened, openNow: { kind: 'page', id: 'p-now' } });
+    await t.type('');
+    t.call.mockClear();
+    input().value = 'boss';
+    input().dispatchEvent(new Event('input'));
+    await vi.advanceTimersByTimeAsync(10);
+    input().value = '';
+    input().dispatchEvent(new Event('input'));
+    t.enter();
+    await vi.runAllTimersAsync();
+    expect(t.call).not.toHaveBeenCalled();
+    expect(t.showTasks).toHaveBeenCalledWith('t-1');
   });
 
   it('opens a recent conversation in the Assistant', async () => {

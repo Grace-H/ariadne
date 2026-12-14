@@ -9,7 +9,7 @@ Search opens on two short lists, so you can often press Enter right away:
 - **Recent** has up to eight pages, tasks, conversations, mail messages and agent runs you opened lately, newest first, the same ones as Recent in the sidebar. A message is marked **Mail** and opens in Mail; a run is marked **Run** and opens in Agent runs. The one you are looking at is left out, so Enter takes you back to the one before. Pages you edited lately fill the list when you haven't opened many yet.
 - **Suggested** has a few actions for where you are, with their keys: on a page, **Ask the assistant about this page** and **New task in** the chosen project; in Mail, **New mail**; in Runs, **Start an agent run**; and **Open Today** and **New page** everywhere.
 
-Use ↑ and ↓ to move and Enter to open or run. Start typing to search instead.
+Use ↑ and ↓ to move and Enter to open or run. Start typing to search instead. With the mouse, click a row with the left button to open it; the row opens when you let go, so you can drag away to cancel. Right and middle clicks do nothing. Enter always opens the row that is highlighted, even if you just cleared the box.
 
 ![Search over a page with recent agent runs and pages above the suggested commands](/shots/search-start.png)
 

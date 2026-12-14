@@ -434,6 +434,9 @@ export function createPalette(options: PaletteOptions): {
     asked = query;
     const mine = searches.ask();
     if (!query.words.trim() && !hasFilters(query.filters)) {
+      // The timer is cleared above: Enter must not wait for a search that
+      // will never run, and opens the row shown.
+      timer = undefined;
       note = '';
       hits = options.start();
       active = 0;

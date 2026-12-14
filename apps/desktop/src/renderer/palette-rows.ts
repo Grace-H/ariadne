@@ -46,6 +46,27 @@ function appendMarked(into: HTMLElement, marked: string): void {
   }
 }
 
+/**
+ * Runs `act` when the primary button is pressed and released on `target`.
+ * Other buttons do nothing, and leaving before release cancels the press.
+ * The box keeps focus throughout, so the page opens from where you typed.
+ */
+function onPrimaryPress(target: HTMLElement, act: () => void): void {
+  let pressed = false;
+  target.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    pressed = event.button === 0;
+  });
+  target.addEventListener('mouseleave', () => {
+    pressed = false;
+  });
+  target.addEventListener('mouseup', (event) => {
+    const was = pressed;
+    pressed = false;
+    if (was && event.button === 0) act();
+  });
+}
+
 /** One result row, the `index`th; pressing it chooses that hit. */
 function hitItem(
   hit: PaletteHit,
@@ -114,18 +135,12 @@ function hitItem(
       'aria-description',
       'Event. Press Alt+Enter to join the call.',
     );
-    join.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      choose(index, true);
-    });
+    // Stop the row around it from also starting a press.
+    join.addEventListener('mousedown', (event) => event.stopPropagation());
+    onPrimaryPress(join, () => choose(index, true));
     item.append(join);
   }
-  // mousedown, so the input keeps focus until the page opens.
-  item.addEventListener('mousedown', (event) => {
-    event.preventDefault();
-    choose(index);
-  });
+  onPrimaryPress(item, () => choose(index));
   return item;
 }
 
