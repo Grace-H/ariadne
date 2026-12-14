@@ -1,12 +1,14 @@
 import {
   localDay,
+  TaskActivityChange,
   todayLists,
   type Task,
   type TaskToday,
   type TodayLists,
 } from '@ariadne/contracts';
-import { and, asc, eq, gte, inArray, isNotNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, lt, ne, or } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
+import { taskActivity, taskPlans } from '../db/task-activity-schema.ts';
 import { tasks } from '../db/schema.ts';
 import { loadTasks } from './store/load.ts';
 import { requireTask } from './store/queries.ts';
@@ -26,6 +28,42 @@ export class TodayList {
   constructor(db: WorkspaceDb, changed: (origin: unknown) => void) {
     this.#db = db;
     this.#changed = changed;
+  }
+
+  /** Only the chosen day, including tasks since kept or cleared. */
+  dayPlan(day: string) {
+    const rows = this.#db
+      .select({
+        id: tasks.id,
+        number: tasks.number,
+        title: tasks.title,
+        doneAt: tasks.doneAt,
+        saved: taskPlans.position,
+        current: tasks.todayPosition,
+      })
+      .from(tasks)
+      .leftJoin(
+        taskPlans,
+        and(eq(taskPlans.taskId, tasks.id), eq(taskPlans.day, day)),
+      )
+      .where(or(eq(tasks.todayOn, day), isNotNull(taskPlans.position)))
+      .all();
+    if (!rows.length) return [];
+    const position = (r: (typeof rows)[number]) => r.saved ?? r.current ?? 0;
+    rows.sort((a, b) => position(a) - position(b) || a.number - b.number);
+    const finished = finishedThatDay(
+      this.#db,
+      day,
+      rows.map((row) => row.id),
+    );
+    return rows.map(({ id, number, title, doneAt }) => ({
+      id,
+      key: 'T-' + number,
+      title,
+      done:
+        finished.get(id) ??
+        (doneAt !== null && localDay(new Date(doneAt)) === day),
+    }));
   }
 
   /** What Today lists on `today`, a day as `YYYY-MM-DD`. */
@@ -56,7 +94,7 @@ export class TodayList {
   ): Task[] {
     const wanted = new Set(ids);
     return this.#write(origin, (tx) => {
-      for (const id of ids) requireTask(tx, id);
+      for (const id of ids) remember(tx, requireTask(tx, id), day);
       const there = tx
         .select()
         .from(tasks)
@@ -81,16 +119,18 @@ export class TodayList {
   }
 
   /** Takes tasks `ids` out of Today. Returns the tasks that changed. */
-  leave(ids: readonly string[], origin?: unknown): Task[] {
+  leave(ids: readonly string[], origin?: unknown, day = localDay()): Task[] {
     return this.#write(origin, (tx) => {
       const left = tx
-        .select({ id: tasks.id })
+        .select()
         .from(tasks)
         .where(and(inArray(tasks.id, [...ids]), isNotNull(tasks.todayOn)))
-        .all()
-        .map((row) => row.id);
-      for (const id of left) setToday(tx, id, null);
-      return left;
+        .all();
+      for (const row of left) {
+        remember(tx, row, day);
+        setToday(tx, row.id, null);
+      }
+      return left.map((row) => row.id);
     });
   }
 
@@ -138,4 +178,51 @@ function setToday(tx: Tx, id: string, today: TaskToday | null): void {
     todayPosition: today?.position ?? null,
   };
   tx.update(tasks).set(set).where(eq(tasks.id, id)).run();
+}
+
+/** Same-day edits replace the plan. Only displacing an older place saves it. */
+function remember(tx: Tx, row: TaskRow, day: string): void {
+  if (!row.todayOn || row.todayOn >= day) return;
+  tx.insert(taskPlans)
+    .values({
+      day: row.todayOn,
+      taskId: row.id,
+      position: row.todayPosition ?? 0,
+    })
+    .onConflictDoNothing()
+    .run();
+}
+
+/** Reopening a task later clears doneAt. Its last status change that local
+ * day still tells us whether it was finished, even across a clock change. */
+function finishedThatDay(
+  db: WorkspaceDb,
+  day: string,
+  ids: string[],
+): Map<string, boolean> {
+  const start = new Date(day + 'T00:00:00');
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const rows = db
+    .select({ id: taskActivity.taskId, changes: taskActivity.changes })
+    .from(taskActivity)
+    .where(
+      and(
+        inArray(taskActivity.taskId, ids),
+        gte(taskActivity.at, start.toISOString()),
+        lt(taskActivity.at, end.toISOString()),
+      ),
+    )
+    .orderBy(asc(taskActivity.id))
+    .all();
+  const finished = new Map<string, boolean>();
+  for (const row of rows) {
+    if (!Array.isArray(row.changes)) continue;
+    for (const value of row.changes) {
+      const change = TaskActivityChange.safeParse(value);
+      if (change.success && change.data.field === 'status')
+        finished.set(row.id, change.data.to === 'done');
+    }
+  }
+  return finished;
 }

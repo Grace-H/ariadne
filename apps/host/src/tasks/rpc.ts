@@ -140,6 +140,8 @@ function taskHandlers<C>({
       return {};
     },
     'tasks.deleteMany': ({ ids }, connection) => bulk.delete(ids, connection),
+    'tasks.dayPlan': ({ day }) =>
+      tasks.today.dayPlan(day).map(({ id, done }) => ({ id, done })),
     'tasks.planToday': ({ ids, ...at }, connection) => ({
       changed: tasks.today.plan(ids, at, connection),
     }),

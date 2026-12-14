@@ -152,7 +152,7 @@ function applyChange(
       return;
     case 'today':
       // One chosen for that day already keeps its place.
-      if (!change.on) tasks.today.leave([task.id], origin);
+      if (!change.on) tasks.today.leave([task.id], origin, change.day);
       else if (!task.today || task.today.day < change.day)
         tasks.today.plan([task.id], change, origin);
       return;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BulkIds } from './task-bulk.ts';
-import { Task, TaskDueDate } from './tasks.ts';
+import { Task, TaskDueDate, TaskId } from './tasks.ts';
 
 // Today: the tasks the user chose to do today, in their own order, apart
 // from due dates (a due date says when something must be done, not what
@@ -8,6 +8,10 @@ import { Task, TaskDueDate } from './tasks.ts';
 // unfinished shows the next day under From yesterday, to keep or clear.
 
 export const TaskTodayMethods = {
+  'tasks.dayPlan': {
+    params: z.object({ day: TaskDueDate }),
+    result: z.array(z.object({ id: TaskId, done: z.boolean() })),
+  },
   /**
    * Puts tasks `ids` in Today for `day`, in the order given, at `index`
    * among the tasks already there (the end when left out). Tasks already in

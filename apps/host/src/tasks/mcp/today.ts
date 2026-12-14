@@ -1,4 +1,4 @@
-import { localDay, type Task } from '@ariadne/contracts';
+import { localDay, TaskDueDate, type Task } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { TaskStore } from '../store.ts';
@@ -59,10 +59,25 @@ export function registerTodayTools(
       title: 'List Today',
       description:
         "List the tasks the user chose to do today, in their order, done ones included, then the unfinished ones chosen on an earlier day (From yesterday), which wait for the user to keep or clear them. Today is the user's plan for the day, apart from due dates: list_tasks with due today lists what is due.",
-      inputSchema: {},
+      inputSchema: {
+        day: TaskDueDate.optional().describe(
+          'For a past daily note, give its date (YYYY-MM-DD) to see only that plan and what was done that day.',
+        ),
+      },
       annotations: { readOnlyHint: true },
     },
-    guard(() => text(listText(tasks))),
+    guard(({ day }: { day?: string | undefined }) => {
+      if (!day || day === localDay()) return text(listText(tasks));
+      if (day > localDay()) return failure('Choose today or an earlier date.');
+      const plan = tasks.today.dayPlan(day);
+      const rows = plan.map(
+        ({ key, title, done }) =>
+          '- ' + key + (done ? ' [done] ' : ' [not done] ') + title,
+      );
+      return text(
+        'Planned for ' + day + ':\n' + (rows.join('\n') || 'Nothing planned.'),
+      );
+    }),
   );
 
   server.registerTool(

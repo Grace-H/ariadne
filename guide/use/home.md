@@ -42,6 +42,10 @@ To see the rest of the week, open [Upcoming](/use/upcoming), right under Today i
 
 Press **Ctrl+D**, or choose **Today** in the sidebar, to open today's note. It lives under **Daily notes** in your pages, and the cursor waits in the first bullet under **Plan**. Above the note, [Today](#today) lists the tasks you chose for the day, the **Agenda** lists today's events (when you have a calendar), and **Due today**, **Overdue** and **Done today** list your tasks. Pressing Ctrl+D again later brings back the same note.
 
+Choose **Previous** to look back at an earlier note. **Planned** shows the tasks you chose for that day in order, marked **Done** or **Not done** for that day. Keeping a task for today or clearing it from **From yesterday** leaves the earlier plan in place. The list is read-only. Select a task to open it. Notes from before this update have no Planned list when a task was kept or cleared since.
+
+![An earlier daily note with Planned showing Done and Not done beside each task](/shots/daily-past-plans.png)
+
 To use your own layout, choose **New page ▾ › Daily note**, change it, press **Template** and keep the title "Daily note". From the next day on, new notes use it.
 
 ## Meeting notes

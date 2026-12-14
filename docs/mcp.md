@@ -121,7 +121,7 @@ Pass `project` as a name, id or full path inside a linked folder to see just tha
 | `stop_timer`            | Stops the running timer. Give its id to avoid stopping a different one                                                                                               |
 | `log_time`              | A finished time entry in minutes or from `started_at` to `ended_at` (ISO timestamps with a time zone)                                                                |
 | `read_time`             | A task's entries and total minutes, or the running timer when no task is given                                                                                       |
-| `list_today`            | Today's planned tasks in order, then the unfinished ones from earlier days                                                                                           |
+| `list_today`            | Today's plan and unfinished tasks from earlier days, or a past day’s plan with completion marks when given `day`                                                     |
 | `plan_today`            | Tasks put in Today, at the end or at a position                                                                                                                      |
 | `remove_from_today`     | Tasks taken out of Today                                                                                                                                             |
 | `search_events`         | Find calendar events by title, location and description, one match per series, upcoming first (20 by default). Pass `after` or `before` to narrow by start day.      |

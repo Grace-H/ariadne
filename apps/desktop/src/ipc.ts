@@ -103,6 +103,7 @@ export const RENDERER_METHODS = [
   'tasks.delete',
   'tasks.setFields',
   'tasks.changeMany',
+  'tasks.dayPlan',
   'tasks.planToday',
   'tasks.undoMany',
   'tasks.deleteMany',

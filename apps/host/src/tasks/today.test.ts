@@ -1,7 +1,11 @@
 import type { Task } from '@ariadne/contracts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { BulkTaskChanges } from './bulk.ts';
+import { migrationsBefore } from '../test-migrations.ts';
 import { TaskStore } from './store.ts';
 
 let database: OpenedDatabase;
@@ -96,6 +100,25 @@ describe('Today', () => {
     expect(tasks.get(task.id).today?.day).toBe('2026-12-11');
   });
 
+  it('keeps a past plan through bulk Clear, undo and trash restoration', () => {
+    const day = '2026-12-10';
+    const [a, b] = make('First', 'Second');
+    tasks.today.plan([b!.id, a!.id], { day });
+    const plan = () => tasks.today.dayPlan(day).map((row) => row.title);
+    const clear = bulk.change([b!.id], {
+      field: 'today',
+      on: false,
+      day: '2026-12-11',
+    });
+    expect(plan()).toEqual(['Second', 'First']);
+    tasks.trash.put([b!.id]);
+    expect(plan()).toEqual(['First']);
+    tasks.trash.untrash([b!.id]);
+    expect(plan()).toEqual(['Second', 'First']);
+    bulk.undo(clear.undo!);
+    expect(plan()).toEqual(['Second', 'First']);
+  });
+
   it('keeps its place in Today through the trash', () => {
     const [a] = make('A');
     tasks.today.plan([a!.id], { day: '2026-12-11' });
@@ -175,5 +198,31 @@ describe('Today in changes to several tasks', () => {
     tasks.today.plan([a!.id, b!.id], { day: '2026-12-10' });
     tasks.move(a!.id, { status: 'done' });
     expect(lists('2026-12-11')).toEqual({ planned: [], fromYesterday: ['B'] });
+  });
+});
+
+describe('the saved plans migration', () => {
+  it('still shows the plan a task holds from before it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ariadne-plans-'));
+    try {
+      const file = join(dir, 'workspace.db');
+      const old = openDatabase(file, {
+        migrationsFolder: migrationsBefore(dir, '0123_flat_miss_america'),
+      });
+      old.db.$client
+        .prepare(
+          "insert into tasks (id, number, title, status, position, today_on, today_position, created_at, updated_at) values ('t1', 1, 'Older plan', 'todo', 0, '2026-12-10', 0, '2026-12-10T08:00:00.000Z', '2026-12-10T08:00:00.000Z')",
+        )
+        .run();
+      old.close();
+      const upgraded = openDatabase(file);
+      const store = new TaskStore(upgraded.db);
+      expect(store.today.dayPlan('2026-12-10').map((row) => row.title)).toEqual(
+        ['Older plan'],
+      );
+      upgraded.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

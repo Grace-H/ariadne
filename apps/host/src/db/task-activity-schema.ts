@@ -3,6 +3,7 @@ import {
   blob,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -59,5 +60,19 @@ export const taskComments = sqliteTable(
   (table) => [
     uniqueIndex('task_comments_entry').on(table.entryId),
     index('task_comments_task').on(table.taskId),
+  ],
+);
+
+/** Past places displaced by Keep or Clear. Like activity, they survive trash. */
+export const taskPlans = sqliteTable(
+  'task_plans',
+  {
+    day: text('day').notNull(),
+    taskId: text('task_id').notNull(),
+    position: integer('position').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.day, table.taskId] }),
+    index('task_plans_task').on(table.taskId),
   ],
 );

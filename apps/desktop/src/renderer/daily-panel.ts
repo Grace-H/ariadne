@@ -3,7 +3,8 @@ import { createAgenda } from './agenda/agenda-section.ts';
 import type { CalendarApi } from './calendars/calendar-source.ts';
 import type { EventApi } from './calendars/event-details.ts';
 import { dayTasks, neighbours } from './daily-note.ts';
-import { el } from './dom.ts';
+import { latestAnswer } from './latest-answer.ts';
+import { button, el, keepingFocus } from './dom.ts';
 import { createEmptyState } from './empty-state.ts';
 import { holdWhilePressed } from './press-guard.ts';
 import { icon, type IconName } from './icons.ts';
@@ -35,6 +36,8 @@ interface DailyState {
   /** False until tasks have loaded, so the lists don't claim there are none. */
   tasksReady: boolean;
 }
+
+type Plan = readonly { id: string; done: boolean }[] | 'loading' | 'failed';
 
 export interface DailyPanel {
   /** Shows the bar, today's events and the task lists for `day`'s note. */
@@ -83,6 +86,30 @@ export function createDailyPanel(options: DailyPanelOptions): DailyPanel {
   today.addEventListener('click', () => options.openToday());
 
   let shown: DailyState | undefined;
+  let plan: Plan = [];
+  const requests = latestAnswer();
+
+  async function loadPlan(day: string): Promise<void> {
+    const asked = requests.ask();
+    try {
+      const rows = await options.api.call('tasks.dayPlan', { day });
+      if (asked.stale()) return;
+      plan = rows;
+    } catch (error) {
+      if (asked.stale()) return;
+      plan = 'failed';
+      options.onError(error);
+    }
+    drawLists();
+  }
+
+  function retry(): void {
+    if (!shown) return;
+    plan = 'loading';
+    drawLists();
+    void loadPlan(shown.day);
+  }
+
   /** What the lists show, to skip redraws that would change nothing. */
   let drawn: string | undefined;
   // A redraw waits for the pointer to come up, so a click isn't lost.
@@ -90,21 +117,14 @@ export function createDailyPanel(options: DailyPanelOptions): DailyPanel {
 
   function drawLists(): void {
     if (!shown || guard.held()) return;
-    const { key, build } = taskLists(shown, options);
+    const { key, build } = taskLists(shown, options, plan, retry);
     if (key === drawn) return;
     drawn = key;
-    // Keep focus on the task it was on when the lists redraw.
-    const focused = lists.contains(document.activeElement)
-      ? (document.activeElement as HTMLElement).dataset.taskId
-      : undefined;
-    lists.replaceChildren(...build());
-    if (focused) {
-      (
-        lists.querySelector<HTMLElement>(
-          `[data-task-id="${CSS.escape(focused)}"]`,
-        ) ?? lists.querySelector<HTMLElement>('button')
-      )?.focus();
-    }
+    // A task can be in Planned and Due or Done. Keep the same occurrence.
+    const hadFocus = lists.contains(document.activeElement);
+    keepingFocus(lists, () => lists.replaceChildren(...build()));
+    if (hadFocus && !lists.contains(document.activeElement))
+      (lists.querySelector('button') ?? today).focus();
   }
 
   return {
@@ -123,6 +143,14 @@ export function createDailyPanel(options: DailyPanelOptions): DailyPanel {
       else agenda.hide();
       options.today.element.hidden = !isToday;
       if (isToday) options.today.render();
+      if (state.day < state.today) {
+        if (shown?.day !== state.day || shown.day >= shown.today)
+          plan = 'loading';
+        void loadPlan(state.day);
+      } else {
+        requests.drop();
+        plan = [];
+      }
       shown = state;
       drawLists();
       root.hidden = false;
@@ -130,6 +158,7 @@ export function createDailyPanel(options: DailyPanelOptions): DailyPanel {
     hide() {
       root.hidden = true;
       agenda.hide();
+      requests.drop();
       shown = undefined;
       targets = { previous: undefined, next: undefined };
     },
@@ -156,6 +185,8 @@ function navButton(
 function taskLists(
   { day, today, tasks, tasksReady }: DailyState,
   actions: Pick<DailyPanelOptions, 'openTask' | 'openTasks'>,
+  plan: Plan,
+  retry: () => void,
 ): { key: string; build: () => HTMLElement[] } {
   if (!tasksReady) {
     return {
@@ -167,22 +198,46 @@ function taskLists(
   }
   const isToday = day === today;
   const { overdue, due, done } = dayTasks(tasks, day, today);
+  const rows = typeof plan === 'string' ? [] : plan;
+  const planned: Task[] = [];
+  if (rows.length) {
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    for (const row of rows) {
+      const task = byId.get(row.id);
+      if (task) planned.push(task);
+    }
+  }
+  const completed = new Set(
+    rows.filter((row) => row.done).map((row) => row.id),
+  );
   const key = JSON.stringify([
     isToday,
-    ...[due, overdue, done].map((list) =>
+    plan,
+    ...[planned, due, overdue, done].map((list) =>
       list.map((t) => [t.id, t.key, t.title, t.dueDate]),
     ),
   ]);
-  const none = [due, overdue, done].every((list) => list.length === 0);
+  const none =
+    typeof plan !== 'string' &&
+    [planned, due, overdue, done].every((list) => list.length === 0);
   const open = (id: string) => actions.openTask(id);
   const build = () =>
     none
       ? [nothingThisDay(isToday, () => actions.openTasks())]
       : [
+          typeof plan === 'string'
+            ? planMessage(plan, retry)
+            : section({
+                heading: 'Planned',
+                tasks: planned,
+                kind: 'planned',
+                completed,
+                open,
+              }),
           section({
             heading: isToday ? 'Due today' : 'Due',
             tasks: due,
-            empty: isToday ? 'Nothing due today.' : 'Nothing was due.',
+            ...(isToday ? { empty: 'Nothing due today.' } : {}),
             kind: 'due',
             open,
           }),
@@ -202,12 +257,28 @@ function taskLists(
   return { key, build };
 }
 
+function planMessage(
+  state: 'loading' | 'failed',
+  retry: () => void,
+): HTMLElement {
+  const message = el('p', { className: 'daily-empty' });
+  message.setAttribute('role', 'status');
+  if (state === 'loading') message.append('Loading plan…');
+  else
+    message.append(
+      'Couldn’t load the plan. ',
+      button('Try again', retry, { className: 'small' }),
+    );
+  return message;
+}
+
 /** A list of tasks under a heading; nothing when empty without `empty`. */
 function section({
   heading,
   tasks,
   empty,
   kind,
+  completed,
   open,
 }: {
   heading: string;
@@ -215,6 +286,7 @@ function section({
   /** What it says when there are none; left out, it doesn't show. */
   empty?: string;
   kind: string;
+  completed?: ReadonlySet<string>;
   open: (id: string) => void;
 }): HTMLElement | undefined {
   if (tasks.length === 0 && empty === undefined) return undefined;
@@ -238,6 +310,16 @@ function section({
       el('span', { className: 'label', textContent: task.title || 'Untitled' }),
     );
     item.dataset.taskId = task.id;
+    item.dataset.focusKey = kind + '-' + task.id;
+    if (completed) {
+      item.append(
+        ' ',
+        el('span', {
+          className: 'daily-when',
+          textContent: completed.has(task.id) ? 'Done' : 'Not done',
+        }),
+      );
+    }
     if (kind === 'overdue' && task.dueDate) {
       item.append(
         ' ',

@@ -69,6 +69,31 @@ describe('Today tools', () => {
     expect(tasks.today.lists('2026-12-11').fromYesterday).toEqual([]);
   });
 
+  it('reads yesterday in order after Keep, Clear and reopening a finished task', async () => {
+    const day = '2026-12-10';
+    vi.setSystemTime(new Date(2026, 11, 10, 12));
+    const a = tasks.create('Keep');
+    const b = tasks.create('Clear');
+    const c = tasks.create('Finished');
+    const removed = tasks.create('Removed');
+    tasks.today.plan([b.id, a.id, c.id, removed.id], { day });
+    tasks.today.leave([removed.id]);
+    tasks.move(c.id, { status: 'done' });
+    vi.setSystemTime(new Date(2026, 11, 11, 12));
+    await call('plan_today', { tasks: [a.key] });
+    await call('remove_from_today', { tasks: [b.key] });
+    tasks.move(a.id, { status: 'done' });
+    tasks.move(c.id, { status: 'todo' });
+    expect((await call('list_today', { day })).text).toBe(
+      [
+        'Planned for 2026-12-10:',
+        '- T-2 [not done] Clear',
+        '- T-1 [not done] Keep',
+        '- T-3 [done] Finished',
+      ].join('\n'),
+    );
+  });
+
   it('takes tasks out of Today, and says when they were not in it', async () => {
     tasks.create('Trailer');
     await call('plan_today', { tasks: ['T-1'] });

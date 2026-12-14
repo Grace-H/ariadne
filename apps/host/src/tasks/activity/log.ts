@@ -10,7 +10,7 @@ import {
 import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import type { WorkspaceDb } from '../../db/index.ts';
-import { taskActivity } from '../../db/task-activity-schema.ts';
+import { taskActivity, taskPlans } from '../../db/task-activity-schema.ts';
 import { commentsOf } from './comment-rows.ts';
 import { actorOf } from '../../origins.ts';
 import { now, type Tx } from '../store/rows.ts';
@@ -302,9 +302,12 @@ export class TaskActivityLog {
 
   /** Deletes the entries of tasks deleted for good. */
   forget(tx: Tx, ids: readonly string[]): void {
-    if (ids.length > 0)
-      tx.delete(taskActivity)
-        .where(inArray(taskActivity.taskId, [...ids]))
-        .run();
+    if (ids.length === 0) return;
+    tx.delete(taskPlans)
+      .where(inArray(taskPlans.taskId, [...ids]))
+      .run();
+    tx.delete(taskActivity)
+      .where(inArray(taskActivity.taskId, [...ids]))
+      .run();
   }
 }

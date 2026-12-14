@@ -118,6 +118,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'tasks.changeMany': tools('update_task'),
   'tasks.undoMany': UNDO,
   'tasks.deleteMany': tools('delete_task'),
+  'tasks.dayPlan': tools('list_today'),
   'tasks.planToday': tools('plan_today', 'remove_from_today'),
   'tasks.activity': tools('read_task_activity'),
   'tasks.comments.add': tools('add_task_comment'),

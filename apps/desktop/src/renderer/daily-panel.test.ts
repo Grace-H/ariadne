@@ -40,7 +40,10 @@ describe('daily panel', () => {
   /** What `calendars.list` answers. */
   let calendars: Calendar[] = [];
 
-  function setup() {
+  function setup(
+    loadPlan: (day: string) => Promise<{ id: string; done: boolean }[]> = () =>
+      Promise.resolve([]),
+  ) {
     document.body.innerHTML = '<section id="daily" hidden></section>';
     const root = document.querySelector<HTMLElement>('#daily')!;
     const openTask = vi.fn();
@@ -54,8 +57,10 @@ describe('daily panel', () => {
     const panel = createDailyPanel({
       root,
       api: {
-        call: (method: string) =>
-          Promise.resolve(method === 'calendars.list' ? calendars : []),
+        call: (method: string, args: { day: string }) =>
+          method === 'tasks.dayPlan'
+            ? loadPlan(args.day)
+            : Promise.resolve(method === 'calendars.list' ? calendars : []),
         onHostEvent: () => () => undefined,
       } as never,
       openTask,
@@ -171,7 +176,66 @@ describe('daily panel', () => {
     expect(headings()).toEqual(['Due today']);
   });
 
-  it('says only what happened on an older day without tasks', () => {
+  it('shows yesterday’s plan in order with read-only results and links to the tasks', async () => {
+    const day = '2026-12-08';
+    const a = task(1, { dueDate: day });
+    const b = task(2, { status: 'done' });
+    const load = vi.fn(async () => [
+      { id: b.id, done: false },
+      { id: task(3).id, done: false },
+      { id: a.id, done: true },
+    ]);
+    const { panel, root, openTask } = setup(load);
+    const state = {
+      day,
+      today: '2026-12-09',
+      notes,
+      tasks: [a, b],
+      tasksReady: true,
+    };
+    panel.show(state);
+    expect(root.textContent).toContain('Loading plan…');
+    await flush();
+    expect(load).toHaveBeenCalledWith(day);
+    const plan = root.querySelector('.daily-planned')!;
+    expect(
+      [...plan.querySelectorAll('li')].map((li) => li.textContent),
+    ).toEqual(['T-2 Task 2 Not done', 'T-1 Task 1 Done']);
+    expect(plan.querySelectorAll('button')).toHaveLength(2);
+    plan.querySelector('button')!.click();
+    expect(openTask).toHaveBeenCalledWith(b.id);
+    const due = root.querySelector<HTMLButtonElement>('.daily-due button')!;
+    due.focus();
+    panel.show({ ...state, tasks: [{ ...a, title: 'New title' }, b] });
+    await flush();
+    expect(document.activeElement).toBe(
+      root.querySelector('.daily-due button'),
+    );
+    panel.show({ ...state, day: state.today });
+    expect(root.querySelector('.daily-planned')).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a late plan when moving to a different note', async () => {
+    const delayed = Promise.withResolvers<{ id: string; done: boolean }[]>();
+    const { panel, root } = setup((day) =>
+      day === '2026-12-08' ? delayed.promise : Promise.resolve([]),
+    );
+    const state = {
+      today: '2026-12-09',
+      notes,
+      tasks: [task(1)],
+      tasksReady: true,
+    };
+    panel.show({ ...state, day: '2026-12-08' });
+    panel.show({ ...state, day: '2026-12-07' });
+    delayed.resolve([{ id: task(1).id, done: true }]);
+    await flush();
+    expect(root.querySelector('.daily-planned')).toBeNull();
+    expect(root.querySelector('.empty-state')).not.toBeNull();
+  });
+
+  it('says only what happened on an older day without tasks', async () => {
     const { root, panel } = setup();
     panel.show({
       day: '2026-12-07',
@@ -180,6 +244,7 @@ describe('daily panel', () => {
       tasks: [],
       tasksReady: true,
     });
+    await flush();
     expect(root.querySelector('.empty-state')?.textContent).toBe(
       'No tasks were due or finished on this day.',
     );
