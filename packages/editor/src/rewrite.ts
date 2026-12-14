@@ -41,6 +41,8 @@ interface Anchors {
 interface Held {
   range: TextRange;
   anchors: Anchors | undefined;
+  /** The content of the range when it was held, to tell if it changed. */
+  source: Fragment;
 }
 
 const key = new PluginKey<Held | null>('rewriteTarget');
@@ -119,7 +121,11 @@ export function holdRewriteTarget(editor: Editor, range: TextRange): void {
   };
   editor.view.dispatch(
     editor.state.tr
-      .setMeta(key, { range, anchors })
+      .setMeta(key, {
+        range,
+        anchors,
+        source: editor.state.doc.slice(range.from, range.to).content,
+      })
       .setMeta('addToHistory', false),
   );
 }
@@ -128,6 +134,19 @@ export function holdRewriteTarget(editor: Editor, range: TextRange): void {
 export function rewriteTarget(editor: Editor): TextRange | undefined {
   if (editor.isDestroyed) return undefined;
   return key.getState(editor.state)?.range;
+}
+
+/**
+ * Whether the held text is still what it was when it was held, marks
+ * included. Edits outside it, here or from another window, do not change
+ * that; an edit inside it or at either edge does. False when none is held.
+ */
+export function rewriteSourceUnchanged(editor: Editor): boolean {
+  if (editor.isDestroyed) return false;
+  const held = key.getState(editor.state);
+  if (!held || held.range.from >= held.range.to) return false;
+  const { from, to } = held.range;
+  return editor.state.doc.slice(from, to).content.eq(held.source);
 }
 
 /** Stops marking and following the held text. */
@@ -279,7 +298,7 @@ export function takeSuggestion(
   const range = rewriteTarget(editor);
   const doc = bindingOf(editor)?.doc;
   if (!range || content.size === 0) return false;
-  if (mode === 'replace' && range.from >= range.to) return false;
+  if (mode === 'replace' && !rewriteSourceUnchanged(editor)) return false;
   const { state } = editor;
   let tr = state.tr.setMeta(key, null);
   let end: number;

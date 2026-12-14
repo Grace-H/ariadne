@@ -105,7 +105,7 @@ The suggestion streams in under your text, formatted as the page will show it. N
 - **Try again** asks for another suggestion.
 - **Discard**, or **Esc** (in the suggestion or in your text), closes it and leaves your text as it was.
 
-If you change or delete the marked text before you choose, **Replace** goes away and the suggestion can still go below.
+If you change or delete the marked text before you choose, **Replace** goes away and the suggestion can still go below. That counts an edit inside the text, at its start, or a change of its formatting, here or in another window; edits before or after it do not. If the marked text holds something the AI can't read, such as a block of a kind this version doesn't know, **Replace** goes away too and the panel names it, so nothing is dropped. Images, nested lists, bold and italic together, links in a toggle's title and code that contains code fences all go to the AI and come back as they were.
 
 To change the suggestion, type what to change in **Tell the AI what to change…**, such as `warmer` or `one sentence`, and press Enter. **Stop** ends a suggestion early and keeps what was written so far.
 

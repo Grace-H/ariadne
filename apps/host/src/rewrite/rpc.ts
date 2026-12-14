@@ -9,6 +9,7 @@ import {
   type HostFeature,
 } from '../host-feature.ts';
 import { projectIdentity } from '../identities/store.ts';
+import { unsupportedBlocks } from '../markdown/write.ts';
 import { storedMarkdown } from '../stored-markdown.ts';
 import { labelNames } from '../tasks/label-names.ts';
 import { contentUpdate } from './content.ts';
@@ -76,10 +77,12 @@ export function rewriteFeature({
   return {
     handlers: {
       'rewrite.start': (params, connection) => {
+        const selection = Buffer.from(params.selection, 'base64');
+        const unsupported = unsupportedBlocks(selection);
         rewriter.start(
           {
             ...params,
-            selection: Buffer.from(params.selection, 'base64'),
+            selection,
             draft:
               params.draft === undefined
                 ? undefined
@@ -88,7 +91,7 @@ export function rewriteFeature({
           connection,
           listenerFor(connection, params.id),
         );
-        return { id: params.id };
+        return { id: params.id, unsupported };
       },
       'rewrite.stop': ({ id }, connection) => ({
         stopped: rewriter.stop(id, connection),

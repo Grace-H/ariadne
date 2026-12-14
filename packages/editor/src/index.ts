@@ -550,6 +550,7 @@ export {
 export {
   holdRewriteTarget,
   releaseRewriteTarget,
+  rewriteSourceUnchanged,
   rewriteTarget,
   selectionContent,
   suggestionContent,

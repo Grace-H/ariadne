@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 import { createAskAi, type AskAi } from './ask-ai.ts';
 
 const editors: Editor[] = [];
+let unsupported: string[] = [];
 let calls: { method: string; params: Record<string, unknown> }[];
 let hear: (event: HostEvent) => void;
 let hostState: (state: { status: string }) => void;
@@ -20,6 +21,7 @@ let askAi: AskAi;
 
 beforeEach(() => {
   calls = [];
+  unsupported = [];
   refuse = undefined;
   storage = new Map();
   askAi = createAskAi({
@@ -27,7 +29,7 @@ beforeEach(() => {
       call: ((method: string, params: Record<string, unknown>) => {
         calls.push({ method, params });
         if (refuse) return Promise.reject(new Error(`bad_request: ${refuse}`));
-        return Promise.resolve({ id: params['id'] });
+        return Promise.resolve({ id: params['id'], unsupported });
       }) as never,
       onHostEvent: (listener) => {
         hear = listener;
@@ -352,6 +354,85 @@ describe('Ask AI', () => {
     named('Insert below').click();
     expect(panel().hidden).toBe(true);
     expect(editor.getText()).toContain('The cat sat.');
+  });
+
+  it('takes Replace away when the text changes, and not for edits beside it', () => {
+    const editor = setup('<p>Teh cat sat.</p><p>End</p>');
+    select(editor, 'cat');
+    askAi.open(editor);
+    press(field(), 'Enter');
+    hear(
+      event('rewrite.done', {
+        id: lastId(),
+        content: content('<p>dog</p>'),
+        error: null,
+      }),
+    );
+    expect(named('Replace').hidden).toBe(false);
+    // Typing elsewhere leaves it.
+    editor.commands.insertContentAt(1, 'So ');
+    expect(named('Replace').hidden).toBe(false);
+    // Typing inside the marked text takes it away, and says why.
+    editor.commands.insertContentAt(
+      editor.state.doc.textContent.indexOf('cat') + 2,
+      'X',
+    );
+    expect(named('Replace').hidden).toBe(true);
+    expect(named('Insert below').hidden).toBe(false);
+    expect(panel().querySelector('[role="alert"]')?.textContent).toContain(
+      'changed while you waited',
+    );
+    named('Replace').click();
+    expect(editor.getText()).toContain('So Teh cXat sat.');
+  });
+
+  it('asks again from the text as it is now when Try again follows a change', () => {
+    const editor = setup('<p>Teh cat sat.</p>');
+    select(editor, 'cat');
+    askAi.open(editor);
+    press(field(), 'Enter');
+    hear(
+      event('rewrite.done', {
+        id: lastId(),
+        content: content('<p>dog</p>'),
+        error: null,
+      }),
+    );
+    editor.commands.insertContentAt(
+      editor.state.doc.textContent.indexOf('cat') + 2,
+      'X',
+    );
+    expect(named('Replace').hidden).toBe(true);
+    named('Try again').click();
+    hear(
+      event('rewrite.done', {
+        id: lastId(),
+        content: content('<p>dog</p>'),
+        error: null,
+      }),
+    );
+    expect(named('Replace').hidden).toBe(false);
+  });
+
+  it('offers only Insert below when the text holds blocks the AI could not read', async () => {
+    unsupported = ['gizmo'];
+    const editor = setup('<p>Teh cat sat.</p>');
+    select(editor, 'cat');
+    askAi.open(editor);
+    press(field(), 'Enter');
+    await Promise.resolve();
+    hear(
+      event('rewrite.done', {
+        id: lastId(),
+        content: content('<p>dog</p>'),
+        error: null,
+      }),
+    );
+    expect(named('Replace').hidden).toBe(true);
+    expect(named('Insert below').hidden).toBe(false);
+    expect(panel().querySelector('[role="alert"]')?.textContent).toContain(
+      'would lose gizmo',
+    );
   });
 
   it('closes on Esc in the text too', () => {

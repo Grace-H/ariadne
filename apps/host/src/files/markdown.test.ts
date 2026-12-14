@@ -112,7 +112,6 @@ describe('file links in Markdown', () => {
   it('places nothing without a store, and nothing from other links', () => {
     const lookup = vi.fn(stored);
     const lines = [
-      `![A chart](${fileUrl(PDF.id)})`,
       `See [the report](${fileUrl(PDF.id)}) first.`,
       `[x](ariadne-file://files/${PDF.id}/more)`,
       `[x](ariadne-file://other/${PDF.id})`,
@@ -121,13 +120,7 @@ describe('file links in Markdown', () => {
     const doc = pageFrom(lines.join('\n\n'), lookup);
     expect(
       blocks(doc).map((block) => (block as { type: string }).type),
-    ).toEqual([
-      'paragraph',
-      'paragraph',
-      'paragraph',
-      'paragraph',
-      'paragraph',
-    ]);
+    ).toEqual(['paragraph', 'paragraph', 'paragraph', 'paragraph']);
     expect(lookup).not.toHaveBeenCalled();
 
     const without = new Y.Doc();

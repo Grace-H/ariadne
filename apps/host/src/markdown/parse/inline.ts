@@ -91,7 +91,7 @@ function pieces(markdown: string): Piece[] {
 }
 
 /*
- * Escapes, code, bold, strike, highlight (`==`), italic (underscores only
+ * Escapes, code, bold and italic together (`***`), bold, strike, highlight (`==`), italic (underscores only
  * between words), links with balanced parentheses and equations (`$x$` or
  * `$$x$$`: no space just inside the dollars, and one that starts with a
  * digit is not followed by one, so "$5 and $10" and "$5-$10" stay text). Each alternative
@@ -99,7 +99,7 @@ function pieces(markdown: string): Piece[] {
  * capped above, so a hostile paragraph cannot make this run long.
  */
 const INLINE =
-  /\\([\\`*_~=[\]()#>+\-.!<|$])|(`+)([^`][\s\S]*?)\2|\*\*([\s\S]+?)\*\*|~~([\s\S]+?)~~|==(?!=)((?:\\[\s\S]|[^\\])+?)==|\*([^*\s][^*]*?)\*|(?<![\p{L}\p{N}])_([^_\s][^_]*?)_(?![\p{L}\p{N}])|\[((?:\\[^\n]|[^\]\\\n]){0,500})\]\(((?:[^\s()]|\([^\s()]*\)){1,2000})\)|(\$\$?)(?!\d(?:\\[\s\S]|[^$\\])*\$+\d)((?:\\[\s\S]|[^\s$\\])(?:\\[\s\S]|[^$\\])*?)(?<!\s)\11/gu;
+  /\\([\\`*_~=[\]()#>+\-.!<|$])|(`+)([^`][\s\S]*?)\2|\*\*\*([\s\S]+?)\*\*\*|\*\*([\s\S]+?)\*\*|~~([\s\S]+?)~~|==(?!=)((?:\\[\s\S]|[^\\])+?)==|\*([^*\s][^*]*?)\*|(?<![\p{L}\p{N}])_([^_\s][^_]*?)_(?![\p{L}\p{N}])|(!?)\[((?:\\[^\n]|[^\]\\\n]){0,500})\]\(((?:[^\s()]|\([^\s()]*\)){1,2000})\)|(\$\$?)(?!\d(?:\\[\s\S]|[^$\\])*\$+\d)((?:\\[\s\S]|[^\s$\\])(?:\\[\s\S]|[^$\\])*?)(?<!\s)\13/gu;
 
 /** Inline Markdown in `source`, read with `marks` already on. */
 interface Span {
@@ -132,11 +132,13 @@ function formatted(span: Span, match: RegExpExecArray): void {
     escaped,
     ,
     code,
+    both,
     bold,
     strike,
     marked,
     italic,
     italic2,
+    image,
     label,
     href,
     ,
@@ -155,19 +157,37 @@ function formatted(span: Span, match: RegExpExecArray): void {
   else if (latex !== undefined) span.out.push(inlineMath(latex));
   // Code takes no other marks in the editor, links included.
   else if (code !== undefined) span.out.push([code, { code: {} }]);
+  else if (both !== undefined) nested(both, { bold: {}, italic: {} });
   else if (bold !== undefined) nested(bold, { bold: {} });
   else if (strike !== undefined) nested(strike, { strike: {} });
   else if (marked !== undefined) nested(marked, { highlight: {} });
   else if (italic !== undefined || italic2 !== undefined)
     nested(italic ?? italic2!, { italic: {} });
-  else if (label !== undefined && href !== undefined) {
-    const chip = chipFromLink(href, label);
-    if (chip) span.out.push(chip);
-    else {
-      const safe = safeHref(href);
-      nested(label, safe ? { link: { href: safe } } : {});
-    }
+  else if (label !== undefined && href !== undefined)
+    linked(span, { label, href, image: image === '!' });
+}
+
+/**
+ * A link: a chip for an Ariadne address, else the label as a link when the
+ * address is safe. An image inside a line can't be placed there, so a remote
+ * one reads as a link; the blocks that hold stored ones come from the parser.
+ */
+function linked(
+  span: Span,
+  { label, href, image }: { label: string; href: string; image: boolean },
+): void {
+  const chip = image ? undefined : chipFromLink(href, label);
+  if (chip) {
+    span.out.push(chip);
+    return;
   }
+  const safe = safeHref(href);
+  parseInline({
+    source: label,
+    marks: { ...span.marks, ...(safe ? { link: { href: safe } } : {}) },
+    out: span.out,
+    depth: span.depth + 1,
+  });
 }
 
 /** Only these links are kept; anything else stays as its text. */

@@ -8,6 +8,7 @@ import {
   fromBase64,
   holdRewriteTarget,
   releaseRewriteTarget,
+  rewriteSourceUnchanged,
   rewriteTarget,
   selectionContent,
   suggestionContent,
@@ -66,6 +67,10 @@ interface Session {
   latest: string | undefined;
   /** The whole suggestion, once done. */
   suggestion: string | undefined;
+  /** Kinds of block in the text that a rewrite could not carry. */
+  unsupported: string[];
+  /** Why Replace is not offered right now, as the panel shows it. */
+  blocked: string | undefined;
   /** Stops following the editor. */
   unfollow(): void;
 }
@@ -103,7 +108,7 @@ export function createAskAi(options: AskAiOptions): AskAi {
 
   /** Puts the menu or panel under the held text. */
   function place(): void {
-    if (session) placeUnder(session.editor, [menu.element, panel.element]);
+    if (session) settle(session, [menu.element, panel.element], panel);
   }
   followOnScreen(place).observe(panel.element);
 
@@ -147,12 +152,18 @@ export function createAskAi(options: AskAiOptions): AskAi {
       panel.failed('The selected text is gone. Select it again.');
       return;
     }
+    holdRewriteTarget(editor, range);
     const mine = starts.ask();
     const model = options.modelFor(editor);
     api
       .call('rewrite.start', {
         ...askedOf(editor, range, { id, ask, draft }),
         ...model,
+      })
+      .then((started) => {
+        if (mine.stale() || session !== current) return;
+        current.unsupported = started.unsupported;
+        place();
       })
       .catch((error: unknown) => {
         if (mine.stale() || session?.running !== id) return;
@@ -161,24 +172,13 @@ export function createAskAi(options: AskAiOptions): AskAi {
       });
   }
 
-  /** Stops the suggestion on its way; what came so far stays. */
   function stop(): void {
-    const id = session?.running;
-    if (!id) return;
-    api.call('rewrite.stop', { id }).catch(() => {
-      // Already done or the host is gone: nothing is left to stop.
-    });
+    stopRunning(api, session);
   }
 
   /** Puts the suggestion in the page and closes. */
   function take(mode: 'replace' | 'below'): void {
-    const current = session;
-    if (!current?.suggestion) return;
-    const { editor, suggestion } = current;
-    const content = suggestionContent(editor, fromBase64(suggestion));
-    if (takeSuggestion(editor, content, mode)) end({ focus: true });
-    // The text went while the suggestion waited: it can still go below.
-    else panel.ready(previewOf(editor, suggestion), false);
+    if (session && takeFrom(session, mode, panel)) end({ focus: true });
   }
 
   /**
@@ -246,9 +246,77 @@ function heard(
     return;
   }
   current.suggestion = content;
-  const range = rewriteTarget(editor);
-  panel.ready(preview(content), !!range && range.from < range.to);
+  showReady(current, panel);
   place();
+}
+
+/**
+ * Why Replace is not offered, in words for the user, or undefined when it
+ * is: the text must still be there, exactly as it was when Ask AI began,
+ * and every block in it must have gone to the model.
+ */
+function replaceBlocked(current: Session): string | undefined {
+  const { editor, unsupported } = current;
+  const range = rewriteTarget(editor);
+  if (!range || range.from >= range.to)
+    return 'The selected text is gone. Insert the suggestion below instead.';
+  if (!rewriteSourceUnchanged(editor))
+    return 'The selected text changed while you waited. Insert the suggestion below instead.';
+  if (unsupported.length > 0)
+    return `Replace would lose ${unsupported.join(', ')}, which the AI can't read. Insert the suggestion below instead.`;
+  return undefined;
+}
+
+/** Puts `elements` under the held text, drawing the panel again if Replace came or went. */
+function settle(
+  current: Session,
+  elements: readonly HTMLElement[],
+  panel: SuggestionPanel,
+): void {
+  placeUnder(current.editor, elements);
+  if (recheckReady(current, panel)) placeUnder(current.editor, elements);
+}
+
+/** Stops the suggestion on its way; what came so far stays. */
+function stopRunning(api: AskAiOptions['api'], current: Session | undefined) {
+  const id = current?.running;
+  if (!id) return;
+  api.call('rewrite.stop', { id }).catch(() => {
+    // Already done or the host is gone: nothing is left to stop.
+  });
+}
+
+/**
+ * Puts the suggestion in the page; false, with the panel showing what is
+ * left to do, when it could not go (the text went or changed meanwhile).
+ */
+function takeFrom(
+  current: Session,
+  mode: 'replace' | 'below',
+  panel: SuggestionPanel,
+): boolean {
+  if (!current.suggestion) return false;
+  const { editor, suggestion } = current;
+  const content = suggestionContent(editor, fromBase64(suggestion));
+  const blocked = mode === 'replace' && replaceBlocked(current);
+  if (!blocked && takeSuggestion(editor, content, mode)) return true;
+  showReady(current, panel);
+  return false;
+}
+
+/** Draws the panel again if Replace came or went; says whether it did. */
+function recheckReady(current: Session, panel: SuggestionPanel): boolean {
+  if (!current.suggestion || current.running) return false;
+  if (replaceBlocked(current) === current.blocked) return false;
+  showReady(current, panel);
+  return true;
+}
+
+/** Shows the whole suggestion, with Replace only if it can still go. */
+function showReady(current: Session, panel: SuggestionPanel): void {
+  if (!current.suggestion) return;
+  current.blocked = replaceBlocked(current);
+  panel.ready(previewOf(current.editor, current.suggestion), current.blocked);
 }
 
 /** A session for `editor` with nothing asked yet. */
@@ -260,6 +328,8 @@ function newSession(editor: Editor, unfollow: () => void): Session {
     running: undefined,
     latest: undefined,
     suggestion: undefined,
+    unsupported: [],
+    blocked: undefined,
     unfollow,
   };
 }

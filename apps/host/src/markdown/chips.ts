@@ -42,6 +42,8 @@ export interface Chips {
   mailOf: TitleOf;
   /** Label names, so a tasks block's link names its label. */
   labels?: LabelNames | undefined;
+  /** Filled with the kinds of block or chip the writer could not express. */
+  lost?: Set<string> | undefined;
 }
 
 /** Characters that would start Markdown formatting in plain text. */

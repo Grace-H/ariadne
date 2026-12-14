@@ -6,6 +6,7 @@ import { createPageEditor, type Editor } from './index.ts';
 import {
   holdRewriteTarget,
   releaseRewriteTarget,
+  rewriteSourceUnchanged,
   rewriteTarget,
   selectionContent,
   suggestionContent,
@@ -189,5 +190,84 @@ describe('takeSuggestion', () => {
     await batcher.flush();
     batcher.destroy();
     expect(sent.map(({ by }) => by)).toEqual([undefined, 'ai', undefined]);
+  });
+});
+
+describe('changes to the held text', () => {
+  /** Another window types `word` at `at` characters into the paragraph. */
+  function typeElsewhere(doc: Y.Doc, at: number, word: string): void {
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+    const line = copy.getXmlFragment('content').get(0) as Y.XmlElement;
+    (line.get(0) as Y.XmlText).insert(at, word);
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(copy, Y.encodeStateVector(doc)));
+  }
+
+  /** Replaces the held text with "dog" and says if it did. */
+  function replaceWithDog(editor: Editor): boolean {
+    return takeSuggestion(editor, suggestion(editor, '<p>dog</p>'), 'replace');
+  }
+
+  // "Teh cat sat": the held "cat" is at 4 to 7 in the paragraph's text.
+  it.each([
+    ['inside it', 5, '<p>Teh cblack at sat</p>'],
+    ['at its start', 4, '<p>Teh black cat sat</p>'],
+  ])('does not replace after another window types %s', (_, at, page) => {
+    const { editor, doc } = setup('<p>Teh cat sat</p>');
+    holdRewriteTarget(editor, find(editor, 'cat'));
+    typeElsewhere(doc, at, 'black ');
+    expect(rewriteSourceUnchanged(editor)).toBe(false);
+    expect(replaceWithDog(editor)).toBe(false);
+    expect(html(editor)).toBe(page);
+  });
+
+  it('keeps what another window types just after the held text', () => {
+    const { editor, doc } = setup('<p>Teh cat sat</p>');
+    holdRewriteTarget(editor, find(editor, 'cat'));
+    typeElsewhere(doc, 7, 'black');
+    expect(replaceWithDog(editor)).toBe(true);
+    expect(html(editor)).toBe('<p>Teh dogblack sat</p>');
+  });
+
+  it('does not replace after typing inside the held text here', () => {
+    const { editor } = setup('<p>Teh cat sat</p>');
+    holdRewriteTarget(editor, find(editor, 'cat'));
+    editor.commands.insertContentAt(find(editor, 'cat').from + 1, 'X');
+    expect(rewriteSourceUnchanged(editor)).toBe(false);
+    expect(replaceWithDog(editor)).toBe(false);
+    expect(html(editor)).toBe('<p>Teh cXat sat</p>');
+    // Insert below still works.
+    expect(
+      takeSuggestion(editor, suggestion(editor, '<p>dog</p>'), 'below'),
+    ).toBe(true);
+  });
+
+  it('does not replace after the held text gets a mark', () => {
+    const { editor } = setup('<p>Teh cat sat</p>');
+    holdRewriteTarget(editor, find(editor, 'cat'));
+    editor.commands.setTextSelection(find(editor, 'cat'));
+    editor.commands.toggleBold();
+    expect(rewriteSourceUnchanged(editor)).toBe(false);
+    expect(replaceWithDog(editor)).toBe(false);
+  });
+
+  it('still replaces after edits before and after the held text', () => {
+    const { editor, doc } = setup('<p>Teh cat sat</p><p>Next</p>');
+    holdRewriteTarget(editor, find(editor, 'cat'));
+    typeElsewhere(doc, 0, 'So ');
+    editor.commands.insertContentAt(find(editor, 'Next').to, ' line');
+    editor.commands.insertContentAt(find(editor, 'sat').to, '!');
+    expect(rewriteSourceUnchanged(editor)).toBe(true);
+    expect(replaceWithDog(editor)).toBe(true);
+    expect(html(editor)).toBe('<p>So Teh dog sat!</p><p>Next line</p>');
+  });
+
+  it('reads the text as it was when it was held again', () => {
+    const { editor } = setup('<p>Teh cat sat</p>');
+    holdRewriteTarget(editor, find(editor, 'cat'));
+    editor.commands.insertContentAt(find(editor, 'cat').from + 1, 'X');
+    holdRewriteTarget(editor, find(editor, 'cXat'));
+    expect(rewriteSourceUnchanged(editor)).toBe(true);
+    expect(rewriteSourceUnchanged({ isDestroyed: true } as Editor)).toBe(false);
   });
 });

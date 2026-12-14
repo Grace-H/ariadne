@@ -18,10 +18,12 @@ export interface SuggestionPanel {
   /** Shows the suggestion so far. */
   progress(preview: Node): void;
   /**
-   * Shows the whole suggestion and what can be done with it; Replace only
-   * while the text it is for is still there, and why not when it is gone.
+   * Shows the whole suggestion and what can be done with it. Replace is
+   * offered unless `blocked` says why not (the text is gone, it changed, or
+   * Replace would lose blocks the rewrite could not carry): that line shows
+   * instead, and Insert below is left.
    */
-  ready(preview: Node, canReplace: boolean): void;
+  ready(preview: Node, blocked?: string): void;
   /** Says why there is no suggestion. */
   failed(message: string): void;
   hide(): void;
@@ -122,7 +124,8 @@ export function createSuggestionPanel(
       lay('writing');
     },
     progress: show,
-    ready(node, canReplace) {
+    ready(node, blocked) {
+      const canReplace = blocked === undefined;
       status.textContent = 'Suggestion';
       show(node);
       lay('ready', canReplace);
@@ -131,9 +134,7 @@ export function createSuggestionPanel(
       announcer.textContent = canReplace
         ? 'Suggestion ready. Replace, insert below, try again or discard.'
         : '';
-      problem.textContent = canReplace
-        ? ''
-        : 'The selected text is gone. Insert the suggestion below instead.';
+      problem.textContent = blocked ?? '';
       problem.hidden = canReplace;
     },
     failed(message) {

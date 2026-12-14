@@ -2,6 +2,7 @@ import {
   ARTIFACT_EMBED_NODE,
   COMMENT_MARK,
   FILE_NODE,
+  fileIdFromUrl,
   MATH_BLOCK_NODE,
   MATH_INLINE_NODE,
   PAGE_CONTENT_FIELD,
@@ -38,7 +39,8 @@ interface Op {
  * become links (`[Title](ariadne:page/<id>)`, `[T-12 Title](ariadne:task/<id>)`,
  * `ariadne:conversation/<id>`, `ariadne:mail/<Message-ID>`) with the
  * current title from the lookups, and tasks blocks name their label when
- * `labels` knows it.
+ * `labels` knows it. The kinds it could not express, or could only keep as
+ * text, are added to `lookups.lost`.
  */
 export function toMarkdown(
   doc: Y.Doc,
@@ -51,10 +53,27 @@ export function toMarkdown(
     conversationOf: lookups.conversationOf ?? none,
     mailOf: lookups.mailOf ?? none,
     labels: lookups.labels,
+    lost: lookups.lost,
   };
   return blocks(doc.getXmlFragment(PAGE_CONTENT_FIELD).toArray(), chips)
     .join('\n\n')
     .trim();
+}
+
+/**
+ * The kinds of block in a stored document that Markdown cannot carry as
+ * themselves: they are left out of it or kept only as text.
+ */
+export function unsupportedBlocks(state: Uint8Array): string[] {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, state);
+    const lost = new Set<string>();
+    toMarkdown(doc, { lost });
+    return [...lost];
+  } finally {
+    doc.destroy();
+  }
 }
 
 // ── Blocks ────────────────────────────────────────────────────────────────
@@ -94,11 +113,20 @@ const WRITERS: Record<string, Writer> = {
   details: toggle,
   columnList: columns,
   table,
-  image: (node) =>
-    `![${escape(attrText(node, 'alt'))}](${attrText(node, 'src')})`,
-  videoEmbed: (node) =>
-    `[Video: ${attrText(node, 'provider')} ${attrText(node, 'videoId')}]`,
-  linkCard,
+  image: (node, chips) => {
+    const src = attrText(node, 'src');
+    // Only stored images read back as images.
+    if (!fileIdFromUrl(src)) lose(node, chips);
+    return `![${escape(attrText(node, 'alt'))}](${src})`;
+  },
+  videoEmbed: (node, chips) => {
+    lose(node, chips); // Written as text that nothing reads back.
+    return `[Video: ${attrText(node, 'provider')} ${attrText(node, 'videoId')}]`;
+  },
+  linkCard: (node, chips) => {
+    lose(node, chips); // Reads back as a link in a paragraph.
+    return linkCard(node);
+  },
   [FILE_NODE]: fileMarkdown,
   [ARTIFACT_EMBED_NODE]: artifactMarkdown,
   [TASKS_BLOCK_NODE]: (node, chips) => tasksBlockMarkdown(node, chips.labels),
@@ -112,7 +140,20 @@ function block(node: Y.XmlElement, chips: Chips): string | undefined {
   const writer = Object.hasOwn(WRITERS, node.nodeName)
     ? WRITERS[node.nodeName]
     : undefined;
-  return (writer ?? unknownBlock)(node, chips);
+  const text = (writer ?? unknownBlock)(node, chips);
+  // A kind with no writer keeps only its text; a writer that gives none
+  // (a file whose address is not a stored one) leaves the block out.
+  if (text === undefined || (!writer && node.length > 0)) lose(node, chips);
+  return text;
+}
+
+/** Notes that `node` does not read back as itself, by its kind in words. */
+function lose(node: Y.XmlElement, chips: Chips): void {
+  chips.lost?.add(kindName(node.nodeName));
+}
+
+function kindName(name: string): string {
+  return name.replace(/([A-Z])/g, ' $1').toLowerCase();
 }
 
 /** Unknown containers: keep their text. */
@@ -178,7 +219,12 @@ function codeBlock(node: Y.XmlElement): string {
     .toArray()
     .map((child) => (child instanceof Y.XmlText ? String(child) : ''))
     .join('');
-  const fence = code.includes('```') ? '~~~' : '```';
+  // Longer than any run of backticks in the code, so it can't close early.
+  const longest = Math.max(
+    0,
+    ...(code.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = '`'.repeat(Math.max(3, longest + 1));
   return `${fence}${typeof language === 'string' ? language : ''}\n${code}\n${fence}`;
 }
 
@@ -346,18 +392,27 @@ function inline(node: Y.XmlElement, chips: Chips, lineBreak = '\\\n'): string {
   for (const child of node.toArray()) {
     if (child instanceof Y.XmlText) {
       for (const op of textRuns(child.toDelta() as Op[])) {
-        out += marked(op.insert, op.attributes);
+        out = join(out, marked(op.insert, op.attributes));
       }
     } else if (child instanceof Y.XmlElement) {
-      out +=
+      const text =
         child.nodeName === 'hardBreak'
           ? lineBreak
           : child.nodeName === MATH_INLINE_NODE
             ? inlineMathMarkdown(child)
             : chipMarkdown(child, chips);
+      if (!text) chips.lost?.add(kindName(child.nodeName));
+      out = join(out, text);
     }
   }
   return out;
+}
+
+/** `text` after `out`; a `!` before a link is escaped, or it reads as an image. */
+function join(out: string, text: string): string {
+  return out.endsWith('!') && text.startsWith('[')
+    ? `${out.slice(0, -1)}\\!${text}`
+    : out + text;
 }
 
 function marked(text: string, marks: Marks): string {

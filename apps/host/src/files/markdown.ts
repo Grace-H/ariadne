@@ -2,6 +2,7 @@ import {
   FILE_NODE,
   FILE_URL_SCHEME,
   fileIdFromUrl,
+  fileKind,
   fileUrl,
   MAX_FILE_NAME_CHARS,
   type FileId,
@@ -9,7 +10,7 @@ import {
 } from '@ariadne/contracts';
 import * as Y from 'yjs';
 import { escape } from '../markdown/chips.ts';
-import { soleLink } from '../markdown/sole-link.ts';
+import { soleImage, soleLink } from '../markdown/sole-link.ts';
 
 /*
  * A file block, both ways. In Markdown it is a link to its stored file,
@@ -47,6 +48,28 @@ export function fileFromLine(
   const stored = id && lookup(id);
   if (!stored) return undefined;
   return fileBlock(stored, link.label);
+}
+
+/**
+ * The image block a paragraph line stands for, `![alt](ariadne-file://…)`
+ * alone on it, when the host stores that file as an image: its type comes
+ * from the store, never from the Markdown. Any other file, an address the
+ * host does not know and a remote one make no block.
+ */
+export function imageFromLine(
+  line: string,
+  lookup: FileLookup,
+): Y.XmlElement | undefined {
+  const link = soleImage(line, FILE_LINK);
+  if (!link) return undefined;
+  const id = fileIdFromUrl(FILE_LINK + link.rest);
+  const stored = id && lookup(id);
+  if (!stored) return undefined;
+  if (fileKind(stored.type) !== 'image') return undefined;
+  const element = new Y.XmlElement('image');
+  element.setAttribute('src', fileUrl(stored.id));
+  element.setAttribute('alt', link.label);
+  return element;
 }
 
 /** A file block for a stored file, under `name`. */

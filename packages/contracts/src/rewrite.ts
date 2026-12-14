@@ -81,7 +81,15 @@ export const RewriteMethods = {
       /** Whose sign-in the model uses: that project's identity. */
       projectId: ProjectId.nullable().default(null),
     }),
-    result: z.object({ id: RewriteId }),
+    result: z.object({
+      id: RewriteId,
+      /**
+       * Kinds of block in the selection that a rewrite could not carry, so
+       * Replace would lose them (a block of a kind the editor made
+       * later than this host). Empty when the selection goes whole.
+       */
+      unsupported: z.array(z.string().max(80)).max(20).default([]),
+    }),
   },
   /** Stops a rewrite on its way; does nothing once it is done. */
   'rewrite.stop': {

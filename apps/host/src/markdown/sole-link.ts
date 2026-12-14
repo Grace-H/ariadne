@@ -34,3 +34,17 @@ function unescapeLabel(raw: string): string | undefined {
   }
   return out;
 }
+
+/**
+ * Like `soleLink`, for a line that is just one image, `![alt](prefix…)`:
+ * its alt text and the rest of the address.
+ */
+export function soleImage(
+  line: string,
+  prefix: string,
+): { label: string; rest: string } | undefined {
+  const trimmed = line.trim();
+  return trimmed.startsWith('!')
+    ? soleLink(trimmed.slice(1), prefix)
+    : undefined;
+}

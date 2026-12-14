@@ -61,7 +61,7 @@ it('rewrites the selection as page content, for the asking client only', async (
         ai: { provider: 'local', model: 'qwen3:8b' },
       }),
     ),
-  ).toEqual({ id });
+  ).toEqual({ id, unsupported: [] });
   await expect.poll(() => done(client.events, id)).toBeDefined();
   const event = done(client.events, id)!;
   expect(event.data.error).toBeNull();
@@ -96,5 +96,23 @@ it('refuses an empty selection and stops nothing twice', async () => {
   expect(
     result(await client.call('rewrite.stop', { id: crypto.randomUUID() })),
   ).toEqual({ stopped: false });
+  client.socket.close();
+});
+
+it('names the blocks of the selection that Markdown cannot carry', async () => {
+  const client = await connectClient(host.url, token);
+  const doc = new Y.Doc();
+  const gizmo = new Y.XmlElement('gizmo');
+  gizmo.insert(0, [new Y.XmlText('inside')]);
+  doc.getXmlFragment('content').insert(0, [gizmo]);
+  const response = result<{ unsupported: string[] }>(
+    await client.call('rewrite.start', {
+      id: crypto.randomUUID(),
+      ask: { action: 'improve' },
+      selection: Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64'),
+      ai: { provider: 'local', model: 'qwen3:8b' },
+    }),
+  );
+  expect(response.unsupported).toEqual(['gizmo']);
   client.socket.close();
 });

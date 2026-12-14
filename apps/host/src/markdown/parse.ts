@@ -1,6 +1,10 @@
 import * as Y from 'yjs';
 import { artifactFromLine } from '../artifacts/markdown.ts';
-import { fileFromLine, type FileLookup } from '../files/markdown.ts';
+import {
+  fileFromLine,
+  imageFromLine,
+  type FileLookup,
+} from '../files/markdown.ts';
 import { readMathBlock } from './math.ts';
 import { type LabelNames, tasksBlockFromLine } from './tasks-block.ts';
 import { webEmbedFromLine } from './web-embed.ts';
@@ -313,29 +317,81 @@ function list(source: Source, i: number): Read | undefined {
   }
   const items: Y.XmlElement[] = [];
   let next = i;
-  for (; next < lines.length; next++) {
-    const item = listItem(lines[next]!, { ordered, todo });
+  while (next < lines.length) {
+    const item = listItem(source, next, { ordered, todo });
     if (!item) break;
     count(budget);
-    items.push(item);
+    items.push(item.element);
+    next = item.next;
   }
   element.insert(0, items);
   return counted(source, element, next);
 }
 
-/** The item `line` holds, if it is one of a list of this kind. */
+/**
+ * The item that starts at line `i`, if it is one of a list of this kind,
+ * and the line after it. Lines indented under it are the item's own
+ * blocks: more paragraphs, nested lists, code.
+ */
 function listItem(
-  line: string,
+  source: Source,
+  i: number,
   kind: { ordered: boolean; todo: boolean },
-): Y.XmlElement | undefined {
+): { element: Y.XmlElement; next: number } | undefined {
+  const { lines, depth } = source;
+  const line = lines[i]!;
   const match = ITEM.exec(line);
   if (!match || /\d/.test(match[1]!) !== kind.ordered) return undefined;
   const box = kind.ordered ? null : TODO.exec(match[2]!);
   if (!!box !== kind.todo) return undefined;
-  const item = new Y.XmlElement(box ? 'taskItem' : 'listItem');
-  if (box) item.setAttribute('checked', (box[1] !== ' ') as unknown as string);
-  item.insert(0, [paragraph([box ? (box[2] ?? '') : match[2]!])]);
-  return item;
+  const element = new Y.XmlElement(box ? 'taskItem' : 'listItem');
+  if (box)
+    element.setAttribute('checked', (box[1] !== ' ') as unknown as string);
+  const head = box ? (box[2] ?? '') : match[2]!;
+  const indent = line.length - line.trimStart().length;
+  const own = depth < MAX_DEPTH ? itemLines(lines, i + 1, indent) : undefined;
+  if (!own) {
+    element.insert(0, [paragraph([head])]);
+    return { element, next: i + 1 };
+  }
+  // What lines up with the item's text comes out of its indent.
+  const width = line.length - match[2]!.length - indent;
+  const inner = [head, ...own.lines.map((raw) => dedent(raw, indent + width))];
+  const blocks = parseBlocks(inner, depth + 1, source);
+  // An item starts with a paragraph, even an empty one.
+  if (blocks[0]?.nodeName !== 'paragraph') blocks.unshift(paragraph([]));
+  element.insert(0, blocks);
+  return { element, next: own.next };
+}
+
+/**
+ * The lines from `from` on that belong to an item indented by `indent`:
+ * the ones indented deeper, with blank lines between them. Undefined when
+ * there are none.
+ */
+function itemLines(
+  lines: string[],
+  from: number,
+  indent: number,
+): { lines: string[]; next: number } | undefined {
+  let end = from;
+  let next = from;
+  while (next < lines.length) {
+    const line = lines[next]!;
+    if (line.trim()) {
+      if (line.length - line.trimStart().length <= indent) break;
+      end = next + 1;
+    }
+    next++;
+  }
+  return end > from ? { lines: lines.slice(from, end), next: end } : undefined;
+}
+
+/** `line` without up to `width` spaces or tabs at its start. */
+function dedent(line: string, width: number): string {
+  let at = 0;
+  while (at < width && (line[at] === ' ' || line[at] === '\t')) at++;
+  return line.slice(at);
 }
 
 /**
@@ -365,7 +421,7 @@ function paragraphBlock(source: Source, i: number): Read {
         tasksBlockFromLine(line, labels) ??
         webEmbedFromLine(line) ??
         databaseBlockFromLine(line) ??
-        (files && fileFromLine(line, files)))
+        (files && (imageFromLine(line, files) ?? fileFromLine(line, files))))
       : undefined;
   return counted(source, embed ?? paragraph(lines.slice(i, next)), next);
 }
