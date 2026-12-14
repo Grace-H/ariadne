@@ -60,25 +60,38 @@ export class TopSites {
     this.#now = now;
   }
 
-  /** The tiles, the newest bookmarks and how many sites were removed. */
-  newTab(profile: string): NewTabSites {
+  /** The tiles, the newest bookmarks, how many sites were removed and the icons of closed sites that are in neither list. */
+  newTab(profile: string, closedOrigins: readonly string[] = []): NewTabSites {
     const sites = this.top(profile);
     const bookmarks = this.#bookmarks.matching('', NEW_TAB_BOOKMARKS);
-    const icons = this.#icons([
+    const listed = new Set([
       ...sites.map((site) => site.origin),
       ...bookmarks.map((bookmark) => siteOf(bookmark.url)),
     ]);
+    // Closed sites already listed above reuse that icon on the client, so
+    // only the others are looked up and sent (at most NEW_TAB_CLOSED more).
+    const onlyClosed = [...new Set(closedOrigins)].filter(
+      (origin) => !listed.has(origin),
+    );
+    const icons = this.#icons([...listed, ...onlyClosed]);
     const removed = this.#db.$client
       .prepare<[], { count: number }>(
         'SELECT COUNT(*) AS count FROM browser_hidden_sites',
       )
       .get()!.count;
+    const closedIcons = Object.fromEntries(
+      onlyClosed.flatMap((origin) => {
+        const icon = icons.get(origin);
+        return icon ? [[origin, icon]] : [];
+      }),
+    );
     return {
       topSites: sites.map((site) => withIcon(site, icons.get(site.origin))),
       removed,
       bookmarks: bookmarks.map((bookmark) =>
         withIcon(bookmark, icons.get(siteOf(bookmark.url))),
       ),
+      closedIcons,
     };
   }
 

@@ -89,7 +89,8 @@ export function browserHistoryFeature({
         browserSites.historyCleared();
         return { removed };
       },
-      'browserHistory.newTab': ({ profile }) => topSites.newTab(profile),
+      'browserHistory.newTab': ({ profile, closedOrigins }) =>
+        topSites.newTab(profile, closedOrigins),
       'browserHistory.removeTopSite': ({ url }, connection) => ({
         removed: browserSites.hide(url, connection),
       }),

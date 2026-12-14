@@ -961,6 +961,7 @@ describe('browser view', () => {
             },
           ],
           removed: 0,
+          closedIcons: {},
           bookmarks: [],
         }),
       },

@@ -1,8 +1,9 @@
-import type { NewTabSites } from '@ariadne/contracts';
+import { NEW_TAB_CLOSED, type NewTabSites } from '@ariadne/contracts';
 import type {
   BrowserTab,
   ClosedTabEntry,
 } from '../../browser-tabs/browser-state.ts';
+import { originOf } from '../../browser-tabs/site-permissions.ts';
 import type { AriadneBridge } from '../../ipc.ts';
 import { button, el, keepingFocus } from '../dom.ts';
 import { errorText } from '../error-text.ts';
@@ -52,10 +53,8 @@ export interface NewTabPage {
 const showsNewTabPage = (tab: BrowserTab | undefined) =>
   !!tab && !tab.url && !tab.error && !tab.certificate;
 
-/** Most closed tabs the page lists. */
-const CLOSED_SHOWN = 8;
-
 type Link = (site: { url: string; title: string }, key: string) => SiteLink;
+type ClosedRow = ClosedTabEntry & { origin: string | undefined };
 
 /**
  * What a new tab shows: the sites its profile visits most as tiles
@@ -71,7 +70,9 @@ export function createNewTabPage(options: NewTabPageOptions): NewTabPage {
   /** What the host last said, per profile, to show at once next time. */
   const known = new Map<string, NewTabSites>();
   let shown: { tab: string; profile: string } | undefined;
-  let closed: readonly ClosedTabEntry[] = [];
+  /** The closed-tab origins each profile's last request asked icons for. */
+  const askedIcons = new Map<string, Set<string>>();
+  let closed: ClosedRow[] = [];
   const tiles = createTopSiteTiles({
     api,
     icons,
@@ -101,7 +102,9 @@ export function createNewTabPage(options: NewTabPageOptions): NewTabPage {
     const { profile } = shown;
     const asked = loads.ask();
     root.setAttribute('aria-busy', 'true');
-    api.call('browserHistory.newTab', { profile }).then(
+    const closedOrigins = closedOriginsOf(closed);
+    askedIcons.set(profile, new Set(closedOrigins));
+    api.call('browserHistory.newTab', { profile, closedOrigins }).then(
       (sites) => {
         if (asked.stale()) return;
         known.set(profile, sites);
@@ -126,7 +129,7 @@ export function createNewTabPage(options: NewTabPageOptions): NewTabPage {
       const sites = shown && known.get(shown.profile);
       tiles.draw(sites);
       parts.drawBookmarks(sites, link, icons);
-      parts.drawClosed(closed.slice(0, CLOSED_SHOWN), icons);
+      parts.drawClosed(closed, sites, icons);
     });
   }
 
@@ -160,18 +163,47 @@ export function createNewTabPage(options: NewTabPageOptions): NewTabPage {
         loads.drop();
         return;
       }
-      const closedChanged = !sameClosed(closed, nextClosed);
-      closed = nextClosed;
-      if (shown?.tab === showing.id && shown.profile === showing.profile) {
-        if (closedChanged) draw();
+      const recent = nextClosed.slice(0, NEW_TAB_CLOSED);
+      if (
+        shown?.tab === showing.id &&
+        shown.profile === showing.profile &&
+        sameClosed(closed, recent)
+      ) {
         return;
       }
+      const sameTab =
+        shown?.tab === showing.id && shown.profile === showing.profile;
+      closed = recent.map((tab) => ({ ...tab, origin: originOf(tab.url) }));
       shown = { tab: showing.id, profile: showing.profile };
       // What the profile had last time shows at once; the answer follows.
       draw();
+      // A closed list that only brings origins the last request covered
+      // needs no new answer, so a close or reopen costs no round trip.
+      const asked = askedIcons.get(showing.profile);
+      if (
+        sameTab &&
+        asked &&
+        closedOriginsOf(closed).every((origin) => asked.has(origin))
+      ) {
+        return;
+      }
       load();
     },
   };
+}
+
+const closedOriginsOf = (rows: readonly ClosedRow[]): string[] => [
+  ...new Set(rows.flatMap((tab) => (tab.origin ? [tab.origin] : []))),
+];
+
+/** The icon kept for a site: the host sends it with the section that lists the site, else under `closedIcons`. */
+function iconOfOrigin(sites: NewTabSites | undefined, origin: string) {
+  if (!sites) return undefined;
+  return (
+    sites.closedIcons[origin] ??
+    sites.topSites.find((site) => site.origin === origin)?.icon ??
+    sites.bookmarks.find((mark) => originOf(mark.url) === origin)?.icon
+  );
 }
 
 /** The Bookmarks and Recently closed sections, and what went wrong loading. */
@@ -219,7 +251,11 @@ function createParts(options: NewTabPageOptions, retry: () => void) {
           : undefined,
       );
     },
-    drawClosed(tabs: readonly ClosedTabEntry[], icons: IconUrls): void {
+    drawClosed(
+      tabs: readonly ClosedRow[],
+      sites: NewTabSites | undefined,
+      icons: IconUrls,
+    ): void {
       closed.list.replaceChildren(
         ...tabs.map((tab) =>
           siteRow(
@@ -229,7 +265,7 @@ function createParts(options: NewTabPageOptions, retry: () => void) {
               focusKey: `closed:${tab.id}`,
               open: () => options.reopen(tab.id),
             },
-            undefined,
+            tab.origin ? iconOfOrigin(sites, tab.origin) : undefined,
             icons,
           ),
         ),

@@ -64,6 +64,7 @@ const SITES: NewTabSites = {
       createdAt: '2026-12-11T10:00:00.000Z',
     },
   ],
+  closedIcons: {},
 };
 
 const CLOSED: ClosedTabEntry[] = [
@@ -143,7 +144,9 @@ describe('createNewTabPage', () => {
     await flush();
 
     expect(t.root.hidden).toBe(false);
-    expect(t.calls('browserHistory.newTab')).toEqual([{ profile: 'personal' }]);
+    expect(t.calls('browserHistory.newTab')).toEqual([
+      { profile: 'personal', closedOrigins: ['https://b.example'] },
+    ]);
     expect(t.tiles()).toEqual(['github.com', 'Nnews.example', 'Ddocs.example']);
     expect(t.root.querySelector('.new-tab-tile img')).not.toBeNull();
     const rows = [...t.root.querySelectorAll('.new-tab-row')];
@@ -156,6 +159,80 @@ describe('createNewTabPage', () => {
     expect(t.root.hidden).toBe(true);
     t.view.render(blank(), [], false);
     expect(t.root.hidden).toBe(true);
+  });
+
+  it('shows known icons and falls back to letters as tabs close on a new tab', async () => {
+    let answer = SITES;
+    const t = setUp(() => Promise.resolve(answer));
+    await flush();
+    t.view.render(blank(), CLOSED, true);
+    await flush();
+    answer = { ...SITES, closedIcons: { 'https://news.example': PNG } };
+    t.view.render(
+      blank(),
+      [
+        {
+          id: 'closed-3',
+          profile: 'work',
+          url: 'https://news.example/story',
+          title: 'Story',
+        },
+        ...CLOSED,
+      ],
+      true,
+    );
+    await flush();
+
+    expect(t.calls('browserHistory.newTab').at(-1)).toEqual({
+      profile: 'personal',
+      closedOrigins: ['https://news.example', 'https://b.example'],
+    });
+    const marks = t.root.querySelectorAll(
+      'section[aria-labelledby=new-tab-closed] .new-tab-mark',
+    );
+    const image = marks[0]!.querySelector('img');
+    expect(image?.src).toMatch(/^blob:/);
+    expect(marks[1]!.textContent).toBe('B');
+    image!.dispatchEvent(new Event('error'));
+    expect(marks[0]!.textContent).toBe('N');
+  });
+
+  it('asks again only when a closed tab brings a site the last answer did not cover, and reuses tile icons', async () => {
+    const t = setUp();
+    await flush();
+    const twin = { ...CLOSED[0]!, id: 'closed-5', url: 'https://b.example/2' };
+    t.view.render(blank(), [twin, ...CLOSED], true);
+    await flush();
+    const asked = () => t.calls('browserHistory.newTab').length;
+    expect(asked()).toBe(1);
+
+    // Same origins again (reopening one of two tabs of that site): no request.
+    t.view.render(blank(), CLOSED, true);
+    await flush();
+    expect(asked()).toBe(1);
+
+    // A site the list already shows as a tile uses the tile's icon.
+    t.view.render(
+      blank(),
+      [
+        {
+          id: 'closed-4',
+          profile: 'personal',
+          url: 'https://github.com/x/y',
+          title: 'Y',
+        },
+        ...CLOSED,
+      ],
+      true,
+    );
+    await flush();
+    expect(asked()).toBe(2);
+    const first = t.root.querySelector(
+      'section[aria-labelledby=new-tab-closed] .new-tab-mark img',
+    );
+    expect(
+      first?.getAttribute('src') ?? (first as HTMLImageElement)?.src,
+    ).toMatch(/^blob:/);
   });
 
   it('opens a site in the tab, or in a new one with Ctrl or a middle click', async () => {
@@ -251,7 +328,12 @@ describe('createNewTabPage', () => {
   });
 
   it('offers to restore removed sites, and says what goes where when empty', async () => {
-    const empty: NewTabSites = { topSites: [], removed: 2, bookmarks: [] };
+    const empty: NewTabSites = {
+      topSites: [],
+      removed: 2,
+      bookmarks: [],
+      closedIcons: {},
+    };
     const t = setUp(() => Promise.resolve(empty));
     await flush();
     t.view.render(blank(), [], true);
