@@ -77,6 +77,51 @@ describe('changing a database’s properties', () => {
     expect(rows.row(bread)?.values[kind.id]).toBe('x'.repeat(60));
   });
 
+  it('undoes a retype only on rows still as it left them', () => {
+    const size = rows.addProperty(recipes, { name: 'Size', type: 'text' });
+    const stew = pages.create(recipes, 'Stew').id;
+    rows.setValue(soup, size.id, '3');
+    rows.setValue(stew, size.id, '7');
+    const { before, left } = shapes.change(size.id, { type: 'number' });
+    if (!before) throw new Error('A retype answers with what it was');
+    // Someone writes to a row that had a value and to one that had none.
+    rows.setValue(soup, size.id, 42);
+    rows.setValue(bread, size.id, 99);
+
+    const undone = shapes.undoRetype(before, left);
+    expect(undone.skipped).toBe(2);
+    expect(undone.property.type).toBe('text');
+    expect(rows.row(soup)?.values[size.id]).toBe('42');
+    expect(rows.row(bread)?.values[size.id]).toBe('99');
+    expect(rows.row(stew)?.values[size.id]).toBe('7');
+  });
+
+  it('leaves a row empty that someone cleared since the retype', () => {
+    const size = rows.addProperty(recipes, { name: 'Size', type: 'text' });
+    rows.setValue(soup, size.id, '3');
+    const { before, left } = shapes.change(size.id, { type: 'number' });
+    if (!before) throw new Error('A retype answers with what it was');
+    rows.setValue(soup, size.id, null);
+    expect(shapes.undoRetype(before, left).skipped).toBe(1);
+    expect(rows.row(soup)?.values[size.id]).toBeUndefined();
+  });
+
+  it('undoes a retype to a select with the options later values need', () => {
+    const kind = rows.addProperty(recipes, { name: 'Kind', type: 'select' });
+    const starter = rows.addChoice(kind.id, 'Starter');
+    rows.setValue(soup, kind.id, starter.id);
+    const { before, left } = shapes.change(kind.id, { type: 'text' });
+    if (!before) throw new Error('A retype answers with what it was');
+    rows.setValue(bread, kind.id, 'Side');
+    const undone = shapes.undoRetype(before, left);
+    expect(undone.skipped).toBe(1);
+    const names = undone.property.options.choices?.map((c) => c.name);
+    expect(names).toEqual(['Starter', 'Side']);
+    const side = undone.property.options.choices?.[1]?.id;
+    expect(rows.row(bread)?.values[kind.id]).toBe(side);
+    expect(rows.row(soup)?.values[kind.id]).toBe(starter.id);
+  });
+
   it('keeps a number’s format apart from its values', () => {
     const minutes = rows.addProperty(recipes, {
       name: 'Minutes',

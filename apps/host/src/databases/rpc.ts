@@ -79,6 +79,8 @@ export function databaseFeature({
         shapes.delete(propertyId, connection),
       'databases.restoreProperty': ({ snapshot }, connection) =>
         shapes.restore(snapshot, connection),
+      'databases.undoRetype': ({ snapshot, left }, connection) =>
+        shapes.undoRetype(snapshot, left, connection),
       'databases.templates': ({ databaseId }) => templates.list(databaseId),
       'databases.newRow': ({ databaseId, template }, connection) =>
         templates.newRow(databaseId, template, connection),

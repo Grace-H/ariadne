@@ -63,6 +63,7 @@ export const RENDERER_METHODS = [
   'databases.moveProperty',
   'databases.deleteProperty',
   'databases.restoreProperty',
+  'databases.undoRetype',
   'databases.views',
   'databases.createView',
   'databases.updateView',

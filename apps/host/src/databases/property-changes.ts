@@ -57,6 +57,80 @@ export interface ChangedProperty {
   before: PropertySnapshot | null;
   /** Rows whose value the new type couldn't hold. */
   lost: number;
+  /**
+   * The values the change left, so Undo can tell a row someone wrote to
+   * since from one still as the change left it; empty when none changed.
+   */
+  left: RowValue[];
+}
+
+/** What undoing a retype did: the property back, and rows left as written since. */
+export interface UndoneRetype {
+  property: Property;
+  /** Rows whose value changed after the retype, so Undo kept it. */
+  skipped: number;
+}
+
+const sameValue = (
+  a: RowValue['value'] | undefined,
+  b: RowValue['value'] | undefined,
+) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * The values rows were given since a retype, as values of the type it is
+ * undone to; a choice they need that the old type lacks is added to
+ * `back`. Values that can't be held come back left out.
+ */
+function carryBack(
+  from: Property,
+  back: Property,
+  written: readonly RowValue[],
+): RowValue[] {
+  if (written.length === 0) return [];
+  const converted = convertProperty(
+    from,
+    {
+      type: back.type,
+      options:
+        back.type === 'number'
+          ? {
+              ...(back.options.numberFormat
+                ? { numberFormat: back.options.numberFormat }
+                : {}),
+              ...(back.options.currency
+                ? { currency: back.options.currency }
+                : {}),
+            }
+          : undefined,
+    },
+    written,
+    randomUUID,
+  );
+  const made = converted.options.choices;
+  if (!made) return converted.values;
+  const known = back.options.choices ?? [];
+  const byName = new Map(known.map((c) => [c.name.toLowerCase(), c.id]));
+  const ids = new Map<string, string | null>();
+  const added: typeof known = [];
+  for (const choice of made) {
+    const hit = byName.get(choice.name.toLowerCase());
+    if (hit) ids.set(choice.id, hit);
+    else if (known.length + added.length < MAX_PROPERTY_CHOICES) {
+      added.push(choice);
+      ids.set(choice.id, choice.id);
+    } else ids.set(choice.id, null);
+  }
+  back.options = { ...back.options, choices: [...known, ...added] };
+  return converted.values.flatMap(({ rowId, value }) => {
+    const mapped = Array.isArray(value)
+      ? value.flatMap((v) => ids.get(v) ?? [])
+      : typeof value === 'string'
+        ? (ids.get(value) ?? null)
+        : null;
+    return mapped === null || (Array.isArray(mapped) && mapped.length === 0)
+      ? []
+      : [{ rowId, value: mapped }];
+  });
 }
 
 /** Refuses a change whose Undo couldn't carry every value back. */
@@ -212,7 +286,11 @@ export class PropertyChangeStore {
         .set({ name: next.name, type: next.type, options: next.options })
         .where(eq(properties.id, id))
         .run();
-      if (result.before && next.type === 'id') giveIds(tx, next.databaseId);
+      if (result.before && next.type === 'id') {
+        giveIds(tx, next.databaseId);
+        // The numbers just given are what the change left.
+        result.left = valuesFor(tx, next).all(tx, id);
+      }
       return {
         result: { ...result, property: next },
         changed: JSON.stringify(next) !== JSON.stringify(property),
@@ -330,9 +408,32 @@ export class PropertyChangeStore {
    * undone) takes the snapshot's shape and values in place of its own.
    */
   restore(snapshot: PropertySnapshot, origin?: unknown): Property {
+    return this.#restore(snapshot, undefined, origin).property;
+  }
+
+  /**
+   * Undoes a retype: puts `snapshot` back, but only on rows whose value is
+   * still what the retype `left`. A row someone wrote to since keeps its
+   * value (as a value of the old type) and is counted in `skipped`.
+   */
+  undoRetype(
+    snapshot: PropertySnapshot,
+    left: readonly RowValue[],
+    origin?: unknown,
+  ): UndoneRetype {
+    return this.#restore(snapshot, left, origin);
+  }
+
+  #restore(
+    snapshot: PropertySnapshot,
+    left: readonly RowValue[] | undefined,
+    origin?: unknown,
+  ): UndoneRetype {
     const problem = snapshotProblem(snapshot);
     if (problem) throw new PageError(problem);
+    let skipped = 0;
     const { restored, partner } = this.#db.transaction((tx) => {
+      skipped = 0;
       const property = { ...snapshot.property };
       const set = property.options.rollup;
       if (set) {
@@ -351,6 +452,22 @@ export class PropertyChangeStore {
         ...property,
         name: freeName(others, property.name),
       };
+      // Rows written to since a retype keep what they hold.
+      let kept: RowValue[] = [];
+      let written = new Set<string>();
+      if (here && left) {
+        const was = new Map(left.map((v) => [v.rowId, v.value]));
+        const now = values.all(tx, back.id);
+        const changed = now.filter(
+          (v) => !sameValue(v.value, was.get(v.rowId)),
+        );
+        const cleared = left.filter(
+          (v) => !now.some((n) => n.rowId === v.rowId),
+        );
+        written = new Set([...changed, ...cleared].map((v) => v.rowId));
+        skipped = written.size;
+        kept = carryBack(here, back, changed);
+      }
       if (here) {
         tx.update(properties)
           .set({ name: back.name, type: back.type, options: back.options })
@@ -369,17 +486,17 @@ export class PropertyChangeStore {
         ids.splice(Math.min(snapshot.position, ids.length), 0, back.id);
         writeOrder(tx, ids);
       }
-      values.insert(
-        tx,
-        back.id,
-        restorable(tx, values, { ...snapshot, property: back }),
-      );
+      const old = restorable(tx, values, { ...snapshot, property: back });
+      values.insert(tx, back.id, [
+        ...old.filter((v) => !written.has(v.rowId)),
+        ...kept,
+      ]);
       if (back.type === 'id') giveIds(tx, back.databaseId);
       return { restored: back, partner };
     });
     this.#tell(restored.databaseId, origin);
     if (partner && partner !== restored.databaseId) this.#tell(partner, origin);
-    return restored;
+    return { property: restored, skipped };
   }
 }
 
@@ -420,7 +537,7 @@ function retype(
   tx: Tx,
   property: Property,
   { type, options }: Pick<PropertyChange, 'type' | 'options'>,
-): { property: Property; before: PropertySnapshot | null; lost: number } {
+): ChangedProperty {
   const target = type ?? property.type;
   if (options && target !== 'number' && target !== 'formula') {
     throw new PageError(`Only a number has a format.`);
@@ -433,7 +550,7 @@ function retype(
     const next = options
       ? { ...property, options: { ...kept, ...options } }
       : property;
-    return { property: next, before: null, lost: 0 };
+    return { property: next, before: null, lost: 0, left: [] };
   }
   requireRetypable(property, target);
   const values = valuesFor(tx, property);
@@ -451,5 +568,6 @@ function retype(
     property: { ...property, type: target, options: converted.options },
     before,
     lost: converted.lost,
+    left: converted.values,
   };
 }

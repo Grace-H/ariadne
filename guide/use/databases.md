@@ -210,6 +210,7 @@ Click a property's name (a column's heading in the table), or press Shift+F10 on
 
 - **Rename**: type the new name at the top and press Enter.
 - **Type** changes what the property holds. Values are carried over where they fit: text becomes options (a multi-select splits it at commas) and options become text, numbers become text and text that reads as a number becomes one, and a select's option is kept by a multi-select. When some values can't be kept, Ariadne says how many first and asks before it goes on; **Undo** brings them back. Created time, Edited time, Created by and Edited by keep their type, and so do a relation, a person, a rollup and a formula: nothing else turns into one, so add a new property instead.
+- **Undo** after a type change puts back the old values only on rows nobody has written to since. A row you or the assistant changed after the change keeps its new value, and the notice says how many rows that was. The assistant's **Undo** of a new property refuses when the property already has values, so it never deletes what you typed, and takes a formula or rollup back to its earlier setting unless you changed it again.
 - **Format** (for a number) picks plain, with commas, percent, a currency or a progress bar.
 - **Duplicate** adds a copy with every row's value right after it.
 - **Move up** and **Move down** (**Move left** and **Move right** in the table), or Alt+Up and Alt+Down on a row page's value, change the order. You can also drag a property by its name on a row page.

@@ -5,6 +5,7 @@ import {
   PropertySnapshot,
   PropertyValue,
   isSetByAriadne,
+  rollupSetUp,
   type ConversationRef,
 } from '@ariadne/contracts';
 import { z } from 'zod';
@@ -60,6 +61,10 @@ export const DATABASE_UNDO = [
     property: Property,
     renamed: z.string(),
     snapshot: PropertySnapshot.nullable(),
+    /** The values a retype left; undo keeps rows written to since. */
+    left: z.array(z.object({ rowId: PageId, value: PropertyValue })).optional(),
+    /** The property as the reply left it; undo leaves a later change alone. */
+    after: Property.optional(),
   }),
   z.object({ kind: z.literal('property-deleted'), snapshot: PropertySnapshot }),
 ] as const;
@@ -290,6 +295,15 @@ export const DATABASE_WATCHERS: Record<string, Watcher | undefined> = {
           property,
           renamed: now.name,
           snapshot: now.type === property.type ? null : snapshot,
+          after: now,
+          ...(now.type === property.type
+            ? {}
+            : {
+                // Unreadable: no row counts as unchanged, so none is overwritten.
+                left:
+                  tryOr(() => databases.properties.snapshot(now.id))?.values ??
+                  [],
+              }),
         },
       };
     };
@@ -371,7 +385,15 @@ export function undoDatabase(
       const snapshot = tryOr(() =>
         databases.properties.snapshot(undo.propertyId),
       );
-      if (snapshot) databases.properties.delete(undo.propertyId, AGENT_ORIGIN);
+      if (!snapshot) return;
+      // Someone filled it in since: deleting it would lose their values.
+      if (snapshot.values.length > 0) {
+        throw new RpcError(
+          'bad_request',
+          `${snapshot.property.name} has values now. Delete it yourself if you want it gone`,
+        );
+      }
+      databases.properties.delete(undo.propertyId, AGENT_ORIGIN);
       return;
     }
     case 'property-changed':
@@ -430,16 +452,32 @@ function undoPropertyChange(
   undo: Extract<DatabaseUndo, { kind: 'property-changed' }>,
 ): void {
   if (undo.snapshot) {
-    databases.properties.restore(undo.snapshot, AGENT_ORIGIN);
+    if (undo.left) {
+      databases.properties.undoRetype(undo.snapshot, undo.left, AGENT_ORIGIN);
+    } else databases.properties.restore(undo.snapshot, AGENT_ORIGIN);
     return;
   }
   const { property } = undo;
   const now = tryOr(() => databases.properties.snapshot(property.id))?.property;
   if (!now) return;
+  // A formula or rollup changed again since stays as it was left.
+  const { after } = undo;
+  const holds = (read: (p: Property) => unknown) =>
+    !after || same(read(now), read(after));
   databases.properties.change(
     property.id,
     {
       ...(now.name === undo.renamed ? { name: property.name } : {}),
+      ...(property.type === 'formula' &&
+      property.options.formula &&
+      holds((p) => p.options.formula?.expression)
+        ? { formula: property.options.formula.expression }
+        : {}),
+      ...(property.type === 'rollup' &&
+      property.options.rollup &&
+      holds((p) => p.options.rollup && rollupSetUp(p.options.rollup))
+        ? { rollup: rollupSetUp(property.options.rollup) }
+        : {}),
       ...(property.type === 'number'
         ? {
             options: {

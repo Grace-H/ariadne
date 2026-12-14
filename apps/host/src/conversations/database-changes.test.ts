@@ -240,6 +240,84 @@ describe('the assistant’s database changes', () => {
     expect(valueOf(soup)).toBe(45);
   });
 
+  it('keeps values written since when it takes back a retype', async () => {
+    await call('add_rows', {
+      database_id: recipes,
+      rows: [
+        { title: 'Soup', properties: { Minutes: 45 } },
+        { title: 'Salad' },
+      ],
+    });
+    const [soup, salad] = [idOf('Soup'), idOf('Salad')];
+    await call('change_property', {
+      database_id: recipes,
+      property: 'Minutes',
+      type: 'text',
+    });
+    const id = minutes()?.id ?? '';
+    databases.rows.setValue(soup, id, '50');
+    databases.rows.setValue(salad, id, '10');
+    undoLast();
+    expect(minutes()?.type).toBe('number');
+    expect(valueOf(soup)).toBe(50);
+    expect(valueOf(salad)).toBe(10);
+  });
+
+  it('refuses to delete an added property people filled in since', async () => {
+    await call('add_rows', { database_id: recipes, rows: [{ title: 'Soup' }] });
+    await call('add_property', {
+      database_id: recipes,
+      name: 'Notes',
+      type: 'text',
+    });
+    const notes = databases
+      .table(recipes)
+      .properties.find((p) => p.name === 'Notes');
+    databases.rows.setValue(idOf('Soup'), notes?.id ?? '', 'Salty');
+    expect(() => undoLast()).toThrow(/has values now/);
+    expect(databases.rows.row(idOf('Soup'))?.values[notes?.id ?? '']).toBe(
+      'Salty',
+    );
+  });
+
+  it('takes a formula change back to the earlier words, unless changed again', async () => {
+    await call('add_rows', {
+      database_id: recipes,
+      rows: [{ title: 'Soup', properties: { Minutes: 45 } }],
+    });
+    await call('add_property', {
+      database_id: recipes,
+      name: 'Double',
+      type: 'formula',
+      formula: 'prop("Minutes") * 2',
+    });
+    const expression = () =>
+      databases.table(recipes).properties.find((p) => p.name === 'Double')
+        ?.options.formula?.expression;
+    await call('change_property', {
+      database_id: recipes,
+      property: 'Double',
+      formula: 'prop("Minutes") * 3',
+    });
+    expect(expression()).toBe('prop("Minutes") * 3');
+    undoLast();
+    expect(expression()).toBe('prop("Minutes") * 2');
+
+    await call('change_property', {
+      database_id: recipes,
+      property: 'Double',
+      formula: 'prop("Minutes") * 3',
+    });
+    const mine = databases
+      .table(recipes)
+      .properties.find((p) => p.name === 'Double');
+    databases.properties.change(mine?.id ?? '', {
+      formula: 'prop("Minutes") * 4',
+    });
+    undoLast();
+    expect(expression()).toBe('prop("Minutes") * 4');
+  });
+
   it('takes back values that front matter set, beside the text', async () => {
     await call('add_rows', {
       database_id: recipes,

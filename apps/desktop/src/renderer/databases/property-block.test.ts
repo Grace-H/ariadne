@@ -114,6 +114,7 @@ function shapeHandlers(
         property: find(id),
         before: converted ? before : null,
         lost: converted?.lost ?? 0,
+        left: converted?.values ?? [],
       };
     },
     'databases.duplicateProperty': ({ propertyId }) => {
@@ -143,6 +144,10 @@ function shapeHandlers(
     },
     'databases.restoreProperty': ({ snapshot }) =>
       put(snapshot as PropertySnapshot),
+    'databases.undoRetype': ({ snapshot }) => ({
+      property: put(snapshot as PropertySnapshot),
+      skipped: 0,
+    }),
   };
 }
 

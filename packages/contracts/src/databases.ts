@@ -478,6 +478,10 @@ export const DatabaseMethods = {
       /** The property and its values before a retype; null for none. */
       before: PropertySnapshot.nullable(),
       lost: z.number().int().min(0),
+      /** The values the retype left, for `databases.undoRetype`. */
+      left: z
+        .array(z.object({ rowId: PageId, value: PropertyValue }))
+        .max(MAX_SNAPSHOT_ROWS),
     }),
   },
   /** How many values changing a property to `type` would lose. */
@@ -507,6 +511,20 @@ export const DatabaseMethods = {
   'databases.restoreProperty': {
     params: z.object({ snapshot: PropertySnapshot }),
     result: Property,
+  },
+  /**
+   * Undoes a retype: puts the property back as `snapshot` holds it, but
+   * only on rows still holding what the retype `left`. Rows written to
+   * since keep their value and are counted in `skipped`.
+   */
+  'databases.undoRetype': {
+    params: z.object({
+      snapshot: PropertySnapshot,
+      left: z
+        .array(z.object({ rowId: PageId, value: PropertyValue }))
+        .max(MAX_SNAPSHOT_ROWS),
+    }),
+    result: z.object({ property: Property, skipped: z.number().int().min(0) }),
   },
 } as const;
 

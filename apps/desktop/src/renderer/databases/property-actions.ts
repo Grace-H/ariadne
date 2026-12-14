@@ -2,6 +2,7 @@ import {
   PROPERTY_TYPE_NAMES,
   type Property,
   type PropertySnapshot,
+  type RowValue,
   type PropertyType,
   rollupSetUp,
   type RollupInput,
@@ -60,17 +61,39 @@ function retypedText(name: string, type: PropertyType, lost: number): string {
     : `${now}; ${lost.toLocaleString()} values were left out.`;
 }
 
+/** "Kind is back. 2 rows changed since, so they keep their new values." */
+function skippedText(name: string, skipped: number): string {
+  return skipped === 1
+    ? `${name} is back. 1 row changed since, so it keeps its new value.`
+    : `${name} is back. ${skipped.toLocaleString()} rows changed since, so they keep their new values.`;
+}
+
+/** What puts a deleted or retyped property back, and says what it kept. */
+function undoers({ api, notify, showError, reveal }: PropertyActionsOptions) {
+  const restore = (snapshot: PropertySnapshot) =>
+    api
+      .call('databases.restoreProperty', { snapshot })
+      .then((back) => reveal(back.id))
+      .catch(showError);
+
+  const undoRetype = (snapshot: PropertySnapshot, left: RowValue[]) =>
+    api
+      .call('databases.undoRetype', { snapshot, left })
+      .then(({ property: back, skipped }) => {
+        reveal(back.id);
+        if (skipped > 0) notify(skippedText(back.name, skipped));
+      })
+      .catch(showError);
+  return { restore, undoRetype };
+}
+
 export function createPropertyActions({
   api,
   notify,
   showError,
   reveal,
 }: PropertyActionsOptions): PropertyActions {
-  const restore = (snapshot: PropertySnapshot) =>
-    api
-      .call('databases.restoreProperty', { snapshot })
-      .then((back) => reveal(back.id))
-      .catch(showError);
+  const { restore, undoRetype } = undoers({ api, notify, showError, reveal });
 
   return {
     async previewRetype(property, type) {
@@ -98,15 +121,18 @@ export function createPropertyActions({
       });
     },
     async retype(property, type) {
-      const { before, lost } = await api.call('databases.changeProperty', {
-        propertyId: property.id,
-        type,
-      });
+      const { before, lost, left } = await api.call(
+        'databases.changeProperty',
+        {
+          propertyId: property.id,
+          type,
+        },
+      );
       if (!before) return;
       notify(retypedText(property.name, type, lost), {
         label: 'Undo',
         name: `Undo changing the type of ${property.name}`,
-        run: () => void restore(before),
+        run: () => void undoRetype(before, left),
       });
     },
     async setFormat(property, options) {
