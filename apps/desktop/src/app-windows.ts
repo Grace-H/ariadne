@@ -14,6 +14,7 @@ import { frameMayOpen } from './diagram-frames.ts';
 import { allowEmbeddedViews } from './embedded-views.ts';
 import { openPdfLinks } from './files/pdf-links.ts';
 import { mailNavigation } from './mail/frame.ts';
+import { requestFlush } from './flush-request.ts';
 import { FLUSH_CHANNEL, FLUSHED_CHANNEL } from './host-channels.ts';
 import { titleBarOverlay, windowBackground } from './theme.ts';
 import { DEFAULT_THEME, type ThemeInput } from './theme-palette.ts';
@@ -424,20 +425,19 @@ export class AppWindows {
     if (this.#closable.has(window) || window.isDestroyed()) {
       return Promise.resolve(true);
     }
-    return new Promise((resolve) => {
-      const done = (saved: boolean) => {
-        clearTimeout(timer);
-        ipcMain.off(FLUSHED_CHANNEL, onFlushed);
-        resolve(saved);
-      };
-      const onFlushed = (event: IpcMainEvent, saved: unknown) => {
-        if (!window.isDestroyed() && event.sender === window.webContents) {
-          done(saved === true);
-        }
-      };
-      const timer = setTimeout(() => done(false), 3000);
-      ipcMain.on(FLUSHED_CHANNEL, onFlushed);
-      window.webContents.send(FLUSH_CHANNEL);
+    return requestFlush({
+      send: (requestId) => window.webContents.send(FLUSH_CHANNEL, requestId),
+      listen: (onReply) => {
+        const handler = (
+          event: IpcMainEvent,
+          requestId: unknown,
+          saved: unknown,
+        ) => onReply(event.sender, requestId, saved);
+        ipcMain.on(FLUSHED_CHANNEL, handler);
+        return () => ipcMain.off(FLUSHED_CHANNEL, handler);
+      },
+      isWindow: (sender) =>
+        !window.isDestroyed() && sender === window.webContents,
     });
   }
 }

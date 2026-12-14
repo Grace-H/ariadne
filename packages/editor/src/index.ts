@@ -541,7 +541,12 @@ export {
   type ArtifactFrame,
   type ArtifactInfo,
 } from './artifact-frame.ts';
-export { fromBase64, toBase64, UpdateBatcher } from './sync.ts';
+export {
+  fromBase64,
+  toBase64,
+  UpdateBatcher,
+  UpdateTooLargeError,
+} from './sync.ts';
 export {
   holdRewriteTarget,
   releaseRewriteTarget,

@@ -599,11 +599,13 @@ textarea.doc-title:focus-visible {
   background: var(--status-pending);
 }
 
-.save-status[data-state='failed'] {
+.save-status[data-state='failed'],
+.save-status[data-state='too-large'] {
   color: var(--danger);
 }
 
-.save-status[data-state='failed']::before {
+.save-status[data-state='failed']::before,
+.save-status[data-state='too-large']::before {
   background: var(--danger);
 }
 

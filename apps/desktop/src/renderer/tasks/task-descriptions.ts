@@ -1,14 +1,16 @@
-import type { HostEvent } from '@ariadne/contracts';
+import { MAX_PAGE_UPDATE_BYTES, type HostEvent } from '@ariadne/contracts';
 import {
   AI_EDIT_ORIGIN,
   fromBase64,
   toBase64,
   UpdateBatcher,
+  UpdateTooLargeError,
 } from '@ariadne/editor';
 import * as Y from 'yjs';
 import type { AriadneBridge } from '../../ipc.ts';
 import type { SaveState } from '../view-head.ts';
 import { latestAnswer } from '../latest-answer.ts';
+import { isTooLarge, saveUntilClean } from '../save-until-clean.ts';
 
 /** Origin for updates that come from the host, so they are not sent back. */
 const FROM_HOST = Symbol('host');
@@ -128,10 +130,13 @@ export function createTaskDescriptions({
         {
           remoteOrigin: FROM_HOST,
           remoteOrigins: [AI_EDIT_ORIGIN],
+          maxUpdateBytes: MAX_PAGE_UPDATE_BYTES,
           onIdle: () => show(session, 'saved'),
-          onError: () => {
-            show(session, 'failed');
-            scheduleRetry();
+          onError: (error) => {
+            const tooLarge = error instanceof UpdateTooLargeError;
+            show(session, tooLarge ? 'too-large' : 'failed');
+            // Too big to save: the next edit tries again, a timer would not help.
+            if (!tooLarge) scheduleRetry();
           },
         },
       ),
@@ -159,7 +164,15 @@ export function createTaskDescriptions({
     }, retryMs);
   }
 
-  async function saveNow(): Promise<boolean> {
+  function saveNow(): Promise<boolean> {
+    return saveUntilClean(
+      saveRound,
+      () => unsaved.size === 0 && !current?.batcher.dirty,
+    );
+  }
+
+  /** One round of `saveNow`: sends what is pending now. */
+  async function saveRound(): Promise<boolean> {
     const work: Promise<unknown>[] = [];
     if (current) work.push(current.batcher.flush());
     for (const session of unsaved) {
@@ -173,8 +186,9 @@ export function createTaskDescriptions({
     const results = await Promise.allSettled(work);
     const ok = results.every((r) => r.status === 'fulfilled');
     if (!ok) {
-      if (current) show(current, 'failed');
-      scheduleRetry();
+      const tooLarge = isTooLarge(results);
+      if (current) show(current, tooLarge ? 'too-large' : 'failed');
+      if (!tooLarge) scheduleRetry();
     }
     return ok && unsaved.size === 0;
   }

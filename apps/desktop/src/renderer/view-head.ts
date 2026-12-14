@@ -4,13 +4,14 @@
  */
 import { iconButton } from './icons.ts';
 
-export type SaveState = 'saved' | 'pending' | 'saving' | 'failed';
+export type SaveState = 'saved' | 'pending' | 'saving' | 'failed' | 'too-large';
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: 'Saved',
   pending: 'Editing…',
   saving: 'Saving…',
   failed: 'Not saved yet, will retry',
+  'too-large': 'Too big to save: undo or delete part of it',
 };
 
 /** Shows a save state in a `.save-status` element: its dot and its word. */

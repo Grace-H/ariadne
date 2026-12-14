@@ -50,10 +50,31 @@ export interface UpdateBatcherOptions {
    * sent on its own.
    */
   maxBytes?: number;
+  /**
+   * Largest update the host accepts, in bytes. A batch over it is replaced by
+   * what the host lacks of the document (so an oversized edit that was since
+   * undone no longer blocks later saves); if even that is over, the flush
+   * fails with `UpdateTooLargeError`, which a retry cannot fix.
+   */
+  maxUpdateBytes?: number;
   /** Called when a send started by the timer fails. */
   onError?: (error: unknown) => void;
   /** Called when a flush has sent everything and nothing is waiting. */
   onIdle?: () => void;
+}
+
+/** An update the host would refuse for its size; sending it again never helps. */
+export class UpdateTooLargeError extends Error {
+  readonly bytes: number;
+  readonly limit: number;
+  constructor(bytes: number, limit: number) {
+    super(
+      `The edit is ${bytes} bytes; the most that can be saved is ${limit}.`,
+    );
+    this.name = 'UpdateTooLargeError';
+    this.bytes = bytes;
+    this.limit = limit;
+  }
 }
 
 /**
@@ -61,6 +82,9 @@ export interface UpdateBatcherOptions {
  * does not cost one round trip per keystroke.
  */
 export class UpdateBatcher {
+  /** What the host has of the document, as clocks per client. */
+  #hostClocks: Map<number, number>;
+  #maxUpdateBytes: number | undefined;
   #pending: { update: Uint8Array; by: UpdateAuthor | undefined }[] = [];
   #sending = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -81,6 +105,7 @@ export class UpdateBatcher {
       remoteOrigin,
       remoteOrigins = [],
       maxBytes = 1024 * 1024,
+      maxUpdateBytes,
       onError,
       onIdle,
     }: UpdateBatcherOptions = {},
@@ -89,10 +114,18 @@ export class UpdateBatcher {
     this.#send = send;
     this.#delayMs = delayMs;
     this.#maxBytes = maxBytes;
+    this.#maxUpdateBytes = maxUpdateBytes;
+    // The document is built from host state before the batcher starts.
+    this.#hostClocks = Y.decodeStateVector(Y.encodeStateVector(doc));
     this.#onIdle = onIdle;
     this.#onUpdate = (update, origin) => {
-      if (remoteOrigin !== undefined && origin === remoteOrigin) return;
-      if (remoteOrigins.includes(origin)) return;
+      if (
+        (remoteOrigin !== undefined && origin === remoteOrigin) ||
+        remoteOrigins.includes(origin)
+      ) {
+        this.#hostHas(update);
+        return;
+      }
       this.#pending.push({
         update,
         by: assisting.has(doc) ? 'ai' : undefined,
@@ -121,14 +154,25 @@ export class UpdateBatcher {
       .catch(() => undefined)
       .then(async () => {
         while (this.#pending.length > 0) {
-          const batch = this.#takeBatch();
+          let batch = this.#takeBatch();
           this.#sending += 1;
           const by = batch[0]?.by;
           try {
-            await this.#send(
-              Y.mergeUpdates(batch.map(({ update }) => update)),
-              by,
-            );
+            let update = Y.mergeUpdates(batch.map(({ update }) => update));
+            const limit = this.#maxUpdateBytes;
+            if (limit !== undefined && update.length > limit) {
+              // Take the rest too: the diff covers every edit made so far.
+              batch = [...batch, ...this.#pending.splice(0)];
+              update = Y.encodeStateAsUpdate(
+                this.#doc,
+                Y.encodeStateVector(this.#hostClocks),
+              );
+              if (update.length > limit) {
+                throw new UpdateTooLargeError(update.length, limit);
+              }
+            }
+            await this.#send(update, by);
+            this.#hostHas(update);
           } catch (error) {
             this.#pending = [...batch, ...this.#pending];
             throw error;
@@ -139,6 +183,16 @@ export class UpdateBatcher {
         this.#onIdle?.();
       });
     return this.#inFlight;
+  }
+
+  /** Notes that the host has what `update` holds. */
+  #hostHas(update: Uint8Array): void {
+    const clocks = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(update));
+    for (const [client, clock] of clocks) {
+      if (clock > (this.#hostClocks.get(client) ?? 0)) {
+        this.#hostClocks.set(client, clock);
+      }
+    }
   }
 
   /** Stops listening. Call `flush()` first to keep pending edits. */

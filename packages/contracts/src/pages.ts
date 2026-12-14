@@ -7,6 +7,8 @@ import { MAX_NARROWED_HITS, SearchSpan } from './search-scope.ts';
  * well under the host's WebSocket message limit (8 MiB).
  */
 export const MAX_PAGE_UPDATE_BASE64 = 4 * 1024 * 1024;
+/** The most bytes of an update that still fit once sent as base64. */
+export const MAX_PAGE_UPDATE_BYTES = (MAX_PAGE_UPDATE_BASE64 / 4) * 3;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 

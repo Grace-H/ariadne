@@ -5,9 +5,12 @@ import {
   refreshEditorLabel,
   toBase64,
   UpdateBatcher,
+  UpdateTooLargeError,
   type Editor,
 } from '@ariadne/editor';
+import { MAX_PAGE_UPDATE_BYTES } from '@ariadne/contracts';
 import * as Y from 'yjs';
+import { isTooLarge, saveUntilClean } from './save-until-clean.ts';
 import { openingView } from './diagnostics/slow-window.ts';
 import {
   $,
@@ -165,6 +168,7 @@ export function createPageSessions(
       {
         remoteOrigin: FROM_HOST,
         remoteOrigins: [AI_EDIT_ORIGIN],
+        maxUpdateBytes: MAX_PAGE_UPDATE_BYTES,
         onIdle: () => {
           if (
             shell.current?.batcher === batcher &&
@@ -173,9 +177,13 @@ export function createPageSessions(
             showSave('saved');
           }
         },
-        onError: () => {
-          if (shell.current?.batcher === batcher) showSave('failed');
-          scheduleRetry();
+        onError: (error) => {
+          const tooLarge = error instanceof UpdateTooLargeError;
+          if (shell.current?.batcher === batcher) {
+            showSave(tooLarge ? 'too-large' : 'failed');
+          }
+          // Too big to save: the next edit tries again, a timer would not help.
+          if (!tooLarge) scheduleRetry();
         },
       },
     );
@@ -234,8 +242,23 @@ export function createPageSessions(
     updateWatch();
   }
 
-  /** Sends pending text edits and renames now. Resolves false if any failed. */
-  async function saveNow(): Promise<boolean> {
+  /**
+   * Sends pending text edits and renames now, and again for what was typed
+   * meanwhile. Resolves false if any failed or anything is still pending.
+   */
+  function saveNow(): Promise<boolean> {
+    const { pendingRenames, unsaved } = shell;
+    return saveUntilClean(
+      saveRound,
+      () =>
+        pendingRenames.size === 0 &&
+        unsaved.size === 0 &&
+        !shell.current?.batcher.dirty,
+    );
+  }
+
+  /** One round of `saveNow`: sends what is pending now. */
+  async function saveRound(): Promise<boolean> {
     const { pendingRenames, unsaved } = shell;
     clearTimeout(renameTimer);
     const renames = [...pendingRenames];
@@ -261,8 +284,9 @@ export function createPageSessions(
     const ok = results.every((r) => r.status === 'fulfilled');
     const { current } = shell;
     if (!ok) {
-      showSave('failed');
-      scheduleRetry();
+      const tooLarge = isTooLarge(results);
+      showSave(tooLarge ? 'too-large' : 'failed');
+      if (!tooLarge) scheduleRetry();
     } else if (
       current &&
       !current.batcher.dirty &&

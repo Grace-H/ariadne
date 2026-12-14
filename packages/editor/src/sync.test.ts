@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { fromBase64, toBase64, UpdateBatcher } from './sync.ts';
+import {
+  fromBase64,
+  toBase64,
+  UpdateBatcher,
+  UpdateTooLargeError,
+} from './sync.ts';
 
 describe('base64', () => {
   it('round-trips bytes, including large ones', () => {
@@ -114,5 +119,77 @@ describe('UpdateBatcher', () => {
     expect(dirtyDuringSend).toEqual([true]);
     expect(idle).toEqual([false]);
     batcher.destroy();
+  });
+
+  describe('with a size limit', () => {
+    const LIMIT = 2000;
+    /** A host that refuses what is over the limit, like the real one. */
+    function setup() {
+      const host = new Y.Doc();
+      const doc = new Y.Doc();
+      const sent: number[] = [];
+      const errors: unknown[] = [];
+      const batcher = new UpdateBatcher(
+        doc,
+        async (update) => {
+          sent.push(update.length);
+          if (update.length > LIMIT) throw new Error('invalid_params');
+          Y.applyUpdate(host, update);
+        },
+        {
+          delayMs: 1000,
+          maxUpdateBytes: LIMIT,
+          onError: (e) => errors.push(e),
+        },
+      );
+      return { host, doc, batcher, sent, errors };
+    }
+    const noise = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        String.fromCharCode(33 + (i % 90)),
+      ).join('');
+
+    it('sends an edit just under the limit', async () => {
+      const { doc, host, batcher } = setup();
+      doc.getText('t').insert(0, noise(1500));
+      await batcher.flush();
+      expect(host.getText('t').length).toBe(1500);
+      batcher.destroy();
+    });
+
+    it('refuses an edit over the limit without sending it, and keeps it', async () => {
+      const { doc, batcher, sent } = setup();
+      doc.getText('t').insert(0, noise(5000));
+      await expect(batcher.flush()).rejects.toBeInstanceOf(UpdateTooLargeError);
+      expect(sent).toEqual([]);
+      expect(batcher.dirty).toBe(true);
+      expect(doc.getText('t').length).toBe(5000);
+      batcher.destroy();
+    });
+
+    it('saves again once the oversized text is deleted', async () => {
+      const { doc, host, batcher, sent } = setup();
+      doc.getText('t').insert(0, noise(5000));
+      await expect(batcher.flush()).rejects.toBeInstanceOf(UpdateTooLargeError);
+      doc.getText('t').delete(0, 5000);
+      doc.getText('t').insert(0, 'small');
+      await batcher.flush();
+      expect(host.getText('t').toString()).toBe('small');
+      expect(sent.every((n) => n <= LIMIT)).toBe(true);
+      expect(batcher.dirty).toBe(false);
+      batcher.destroy();
+    });
+
+    it('keeps what the host already has out of the replacement update', async () => {
+      const { doc, host, batcher } = setup();
+      doc.getText('t').insert(0, noise(1500));
+      await batcher.flush();
+      doc.getText('t').insert(0, noise(5000));
+      await expect(batcher.flush()).rejects.toBeInstanceOf(UpdateTooLargeError);
+      doc.getText('t').delete(0, 5000);
+      await batcher.flush();
+      expect(host.getText('t').toString()).toBe(noise(1500));
+      batcher.destroy();
+    });
   });
 });

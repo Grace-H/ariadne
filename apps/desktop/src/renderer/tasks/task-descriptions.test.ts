@@ -225,4 +225,25 @@ describe('task descriptions', () => {
     expect(t.descriptions.openId).toBeUndefined();
     expect(t.shown).toHaveLength(0);
   });
+
+  it('shows a too-big edit once, never retries it, and saves later edits', async () => {
+    const t = setup();
+    await t.descriptions.open(A);
+    // Random-looking text does not shrink, so the update is over the limit.
+    const big = Array.from({ length: 3_300_000 }, (_, i) =>
+      String.fromCharCode(33 + ((i * 7919) % 90)),
+    ).join('');
+    t.text().insert(0, big);
+    expect(await t.descriptions.saveNow()).toBe(false);
+    expect(t.states.at(-1)).toBe('too-large');
+    expect(t.calls.filter((c) => c === 'tasks.update')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(t.calls.filter((c) => c === 'tasks.update')).toHaveLength(0);
+
+    t.text().delete(0, big.length);
+    t.text().insert(0, 'back to small');
+    expect(await t.descriptions.saveNow()).toBe(true);
+    expect(t.stored(A)).toBe('back to small');
+    expect(t.states.at(-1)).toBe('saved');
+  });
 });

@@ -1,6 +1,6 @@
 # Pages
 
-Pages hold your notes, documents and plans. They save as you type: the header says **Editing…** and then **Saved**.
+Pages hold your notes, documents and plans. They save as you type: the header says **Editing…** and then **Saved**. If you paste something too big to save (several megabytes), it says **Too big to save: undo or delete part of it**; the page stays open and saves again as soon as you undo the paste. A task's description works the same way. Closing the window waits for your last edit to be saved.
 
 ![A page with the Page actions menu open](/shots/page.png)
 

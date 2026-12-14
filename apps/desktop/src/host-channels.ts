@@ -9,7 +9,7 @@ export const HOST_STATE_CHANNEL = 'ariadne:host-state';
 export const GET_HOST_STATE_CHANNEL = 'ariadne:get-host-state';
 /** Channel a window uses to call a host method through the main process. */
 export const RPC_CHANNEL = 'ariadne:rpc';
-/** Main asks a closing window to save pending edits; the window answers on FLUSHED. */
+/** Main asks a closing window to save pending edits (with a request id); the window answers on FLUSHED with the id and whether all was saved. */
 export const FLUSH_CHANNEL = 'ariadne:flush';
 export const FLUSHED_CHANNEL = 'ariadne:flushed';
 /** A window tells main which pages it has open. */
@@ -56,10 +56,11 @@ export function hostApi(ipc: RendererIpc): HostApi {
     watchRuns: (ids) => ipc.send(WATCH_RUNS_CHANNEL, [...ids]),
     onHostEvent,
     onFlushRequest(flush) {
-      ipc.on(FLUSH_CHANNEL, () => {
+      ipc.on(FLUSH_CHANNEL, (_event, requestId) => {
+        // The reply names the request, so main ignores late answers to others.
         void flush()
           .catch(() => false)
-          .then((saved) => ipc.send(FLUSHED_CHANNEL, saved));
+          .then((saved) => ipc.send(FLUSHED_CHANNEL, requestId, saved));
       });
     },
   };
