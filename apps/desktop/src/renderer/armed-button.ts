@@ -7,6 +7,7 @@ const ARM_MS = 3000;
  * Makes `button` act only on a second press within a few seconds: the first
  * press arms it (`data-armed`, `armedText`), and it disarms by itself, or when
  * the focus leaves it. `armedLabel` names it for screen readers while armed.
+ * Returns a function that disarms it at once.
  */
 export function armOnce(
   button: HTMLButtonElement,
@@ -14,8 +15,13 @@ export function armOnce(
     armedText,
     armedLabel,
     onConfirm,
-  }: { armedText: string; armedLabel?: string; onConfirm: () => void },
-): void {
+  }: {
+    armedText: string;
+    /** Read when the button is armed, for what it names then. */
+    armedLabel?: string | (() => string);
+    onConfirm: () => void;
+  },
+): () => void {
   const text = button.textContent;
   const label = button.getAttribute('aria-label');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -31,7 +37,9 @@ export function armOnce(
     if (timer === undefined) {
       button.dataset.armed = 'true';
       button.textContent = armedText;
-      if (armedLabel) button.setAttribute('aria-label', armedLabel);
+      const named =
+        typeof armedLabel === 'function' ? armedLabel() : armedLabel;
+      if (named) button.setAttribute('aria-label', named);
       timer = setTimeout(disarm, ARM_MS);
       return;
     }
@@ -39,6 +47,7 @@ export function armOnce(
     onConfirm();
   });
   button.addEventListener('blur', disarm);
+  return disarm;
 }
 
 /**

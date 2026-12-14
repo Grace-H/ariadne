@@ -340,7 +340,7 @@ function createSites(
     active: view.active,
     onError,
   });
-  createHistoryMenu({
+  const history = createHistoryMenu({
     toggle: dom.history,
     panel: dom.historyMenu,
     api,
@@ -403,6 +403,7 @@ function createSites(
       permissionBar.render(tab);
       signInBar.render(tab, state.tabs);
       siteMenu.render(tab);
+      history.sync();
       newTab.render(tab, state.closed ?? [], visible, state.canRestore);
     },
   };

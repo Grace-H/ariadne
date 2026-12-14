@@ -46,8 +46,18 @@ export function createHistoryMenu(
     /** Says what was cleared, in the window's notice bar. */
     onNotice(text: string): void;
   },
-): SiteMenu {
+): SiteMenu & {
+  /** Follows the active profile: an open list moves to it, and Clear disarms. */
+  sync(): void;
+} {
   const { api, profile } = options;
+  /** The profile the list on show was loaded for; Clear acts on this one. */
+  let shown: { id: string; name: string | undefined } | undefined;
+  const disarmers: (() => void)[] = [];
+  const hint = Object.assign(document.createElement('span'), {
+    className: 'browser-site-hint',
+    textContent: 'Clear',
+  });
   const menu = createSiteMenu({
     ...options,
     label: 'History',
@@ -55,12 +65,15 @@ export function createHistoryMenu(
     empty: (query) =>
       query ? 'No visited page matches.' : 'Pages you visit show here.',
     load: async (query) => {
-      const { id, name } = profile();
-      menu.setHeading(name ? `History · ${name}` : 'History');
+      const asked = profile();
       const visits = await api.call('browserHistory.list', {
-        profile: id,
+        profile: asked.id,
         query,
       });
+      // Only now do the rows, heading and Clear belong to this profile.
+      shown = asked;
+      hint.textContent = asked.name ? `Clear · ${asked.name}` : 'Clear';
+      menu.setHeading(asked.name ? `History · ${asked.name}` : 'History');
       const now = new Date();
       return visits.map((visit) => ({
         url: visit.url,
@@ -74,12 +87,20 @@ export function createHistoryMenu(
     const what =
       range === 'all' ? 'all history' : `history of the ${text.toLowerCase()}`;
     clear.setAttribute('aria-label', `Clear ${what}`);
-    armOnce(clear, {
+    const disarm = armOnce(clear, {
       armedText: `Clear ${text.toLowerCase()}?`,
-      armedLabel: `Confirm clearing ${what}`,
+      armedLabel: () =>
+        `Confirm clearing ${what}${shown?.name ? ` of ${shown.name}` : ''}`,
       onConfirm: () => {
+        // The profile changed since the list loaded (a shortcut switches tab
+        // without closing it): show that one's history, clear nothing.
+        const target = shown;
+        if (target?.id !== profile().id) {
+          sync();
+          return;
+        }
         api
-          .call('browserHistory.clear', { profile: profile().id, range })
+          .call('browserHistory.clear', { profile: target.id, range })
           .then(({ removed }) => {
             options.onNotice(
               removed === 1 ? 'Cleared 1 visit' : `Cleared ${removed} visits`,
@@ -88,15 +109,17 @@ export function createHistoryMenu(
           }, options.onError);
       },
     });
+    disarmers.push(disarm);
     menu.foot.append(clear);
   }
-  menu.foot.prepend(
-    Object.assign(document.createElement('span'), {
-      className: 'browser-site-hint',
-      textContent: 'Clear',
-    }),
-  );
-  return menu;
+  menu.foot.prepend(hint);
+
+  function sync(): void {
+    if (options.panel.hidden || shown?.id === profile().id) return;
+    for (const disarm of disarmers) disarm();
+    menu.refresh();
+  }
+  return { ...menu, sync };
 }
 
 /** The Bookmarks list: every bookmarked site, newest first, to search, open and remove. */

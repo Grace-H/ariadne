@@ -941,7 +941,9 @@ describe('browser view', () => {
     expect(ui.calls.map(([method]) => method)).not.toContain(
       'browserHistory.clear',
     );
-    ui.buttonNamed('Confirm clearing history of the last hour').click();
+    ui.buttonNamed(
+      'Confirm clearing history of the last hour of Studio',
+    ).click();
     expect(ui.calls).toContainEqual([
       'browserHistory.clear',
       { profile: 'p-1', range: 'hour' },
