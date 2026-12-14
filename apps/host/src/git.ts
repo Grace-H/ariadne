@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { constants } from 'node:fs';
+import { constants, existsSync } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import type { Env } from './ai/sign-in-folder.ts';
@@ -308,6 +308,41 @@ export async function removeWorktree(root: string, dir: string): Promise<void> {
       /not a working tree/i.test(error.message)
     )
       return;
+    throw error;
+  }
+}
+
+/**
+ * Removes a worktree only if nothing changed in it: Git refuses one with
+ * edits or new files, which stay where they are. Answers whether it was
+ * removed. Gone already counts as removed.
+ */
+export async function removeCleanWorktree(
+  root: string,
+  dir: string,
+): Promise<boolean> {
+  try {
+    // Asked by status, not by Git's refusal text, which is translated.
+    if (
+      existsSync(dir) &&
+      (await git(dir, 'status', '--porcelain')).trim() !== ''
+    )
+      return false;
+    await git(root, 'worktree', 'remove', '--', dir);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof GitError &&
+      /modified or untracked/i.test(error.message)
+    )
+      return false;
+    // Deleted by hand: tell Git to forget it.
+    await git(root, 'worktree', 'prune').catch(() => {});
+    if (
+      !(error instanceof GitError) ||
+      /not a working tree/i.test(error.message)
+    )
+      return true;
     throw error;
   }
 }

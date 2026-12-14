@@ -155,7 +155,7 @@ Finished runs move to **To review**. The **Changes** tab shows the agent's summa
 - [comment on lines](#comment-on-the-changes) of the diff and send them back, or type what to change and **Send** it back through the queue;
 - **Discard**, pressed twice, removes the branch.
 
-Keeping a branch, opening a pull request or discarding a run removes its working copy automatically. **Working copy** on the review shows the folder, size, age and Git state. **Remove working copy** ends the review and keeps the branch and its commits, but loses uncommitted changes. Choose **Cancel** or press **Esc** to back out.
+Keeping a branch, opening a pull request or discarding a run removes its working copy automatically, unless the copy changed after its work was committed (an edit or a new file): then it stays, the run stays waiting for review with a note saying so, and you choose Keep or Open pull request again to commit the new edits. A pull request that already opened is remembered, so it is not opened twice. **Working copy** on the review shows the folder, size, age and Git state. **Remove working copy** ends the review and keeps the branch and its commits, but loses uncommitted changes. Choose **Cancel** or press **Esc** to back out.
 
 To remove several copies or have Ariadne clean up merged runs, open [Settings › AI › Agents › Working copies](/settings/ai#working-copies).
 

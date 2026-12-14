@@ -279,6 +279,81 @@ describe('RepositoryCloner', () => {
     expect(state.ended).toBe(2);
   });
 
+  it('keeps a file added to the destination during the transfer, when cancelled or failed', async () => {
+    const gate = join(dir, 'gate');
+    fakeLfs(
+      `pull) while [ ! -e '${gate}' ]; do sleep 0.1; done; exit 1 ;;\nversion|install) exit 0 ;;`,
+    );
+    const state = setup();
+    const kept = join(state.code, 'kept');
+    const cases = [
+      { target: join(state.code, 'made', 'art'), empty: false, cancel: true },
+      { target: join(state.code, 'made2', 'art'), empty: false, cancel: false },
+      { target: kept, empty: true, cancel: true },
+      { target: join(state.code, 'kept2'), empty: true, cancel: false },
+    ];
+    for (const { target, empty, cancel } of cases) {
+      rmSync(gate, { force: true });
+      if (empty) mkdirSync(target, { recursive: true });
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/art',
+        target,
+      );
+      await vi.waitFor(
+        () =>
+          expect(
+            state.cloner.list().find((c) => c.id === started.id)?.phase,
+          ).toBe('lfs'),
+        { timeout: 10_000 },
+      );
+      mkdirSync(target, { recursive: true });
+      writeFileSync(join(target, 'mine.txt'), 'mine');
+      if (cancel) await state.cloner.cancel(started.id);
+      else writeFileSync(gate, '');
+      const clone = await ended(state, started.id);
+      expect(clone.state).toBe(cancel ? 'cancelled' : 'failed');
+      expect(readdirSync(target)).toEqual(['mine.txt']);
+      expect(
+        readdirSync(join(target, '..')).filter((n) =>
+          n.endsWith('.ariadne-clone'),
+        ),
+      ).toEqual([]);
+    }
+    expect(state.linked).toEqual([]);
+  });
+
+  it('drops a finished clone rather than cover files added to the destination', async () => {
+    const gate = join(dir, 'gate-finish');
+    rmSync(gate, { force: true });
+    fakeLfs(
+      `pull) while [ ! -e '${gate}' ]; do sleep 0.1; done; exit 0 ;;\nversion|install) exit 0 ;;`,
+    );
+    const state = setup();
+    const folder = join(state.code, 'art');
+    const started = await state.cloner.start(
+      PROJECT_ID,
+      'https://example.test/team/art',
+      folder,
+    );
+    await vi.waitFor(
+      () =>
+        expect(
+          state.cloner.list().find((c) => c.id === started.id)?.phase,
+        ).toBe('lfs'),
+      { timeout: 10_000 },
+    );
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'mine.txt'), 'mine');
+    writeFileSync(gate, '');
+    const clone = await ended(state, started.id);
+    expect(clone.state).toBe('failed');
+    expect(clone.problem?.kind).toBe('folder');
+    expect(clone.problem?.message).toMatch(/Something was added/);
+    expect(readdirSync(folder)).toEqual(['mine.txt']);
+    expect(state.linked).toEqual([]);
+  });
+
   it('says plainly when the identity can’t get the repository, and cleans up', async () => {
     const state = setup();
     const folder = join(state.code, 'secret');

@@ -9,6 +9,7 @@ import {
   deleteBranch,
   diffSince,
   gitAs,
+  removeCleanWorktree,
   removeWorktree,
 } from '../../git.ts';
 import { copyRoot, copyState } from '../git/working-copy.ts';
@@ -147,7 +148,7 @@ export class RunReview {
 
   /**
    * Accepts a queued run's work: commits what is left on its branch and
-   * removes its worktree, keeping the branch. With `pullRequest`, pushes the
+   * removes its worktree, keeping the branch, unless it changed since the commit: then the copy stays for review. With `pullRequest`, pushes the
    * branch and opens a pull request.
    */
   async accept(id: string, pullRequest: boolean): Promise<AgentRun> {
@@ -172,13 +173,24 @@ export class RunReview {
           push,
         );
       }
-      await removeWorktree(root, row.worktree!);
+      // A pull request that opened is remembered, so a retry finds it.
+      if (url !== null) this.#records.update(id, { pullRequestUrl: url });
+      // Never forced: an edit made since the commit stays in its copy.
+      if (!(await removeCleanWorktree(root, row.worktree!))) {
+        this.#records.note(
+          id,
+          `The working copy changed after it was committed${url ? `, so the pull request ${url} does not have those edits` : ''}. It stays here for review: look at it, then Keep again.`,
+        );
+        throw new RunError(
+          'The working copy changed after its work was committed. It stays for review: look at the changes, then keep it again.',
+        );
+      }
       this.#records.update(id, {
         ...settledStatus(row),
         review: 'accepted',
         worktree: null,
         workdir: null,
-        pullRequestUrl: url,
+        pullRequestUrl: url ?? row.pullRequestUrl,
       });
       this.#records.note(
         id,

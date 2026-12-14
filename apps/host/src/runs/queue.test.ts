@@ -355,6 +355,60 @@ describe('AgentRuns queue', () => {
     },
   );
 
+  it.skipIf(process.platform === 'win32')(
+    'keeps the working copy and its later edits when it changed after the commit',
+    async () => {
+      const remote = join(dir, 'remote2.git');
+      git(dir, 'init', '-q', '--bare', remote);
+      git(folder, 'remote', 'add', 'origin', remote);
+      const bin = join(dir, 'bin2');
+      mkdirSync(bin);
+      const target = join(dir, 'edit-target');
+      const once = join(dir, 'edited-once');
+      // The first `gh pr create` is slow enough for an edit to land after the commit.
+      writeFileSync(
+        join(bin, 'gh'),
+        `#!/bin/sh\nif [ ! -e "${once}" ]; then touch "${once}"; w=$(cat "${target}"); echo more >> "$w/alpha.txt"; echo new > "$w/late.txt"; fi\necho https://github.com/me/game/pull/9\n`,
+      );
+      chmodSync(join(bin, 'gh'), 0o755);
+      const path = process.env['PATH'];
+      process.env['PATH'] = `${bin}:${path ?? ''}`;
+      try {
+        const runs = create(writer(), { worktrees });
+        const { id } = await runs.start({
+          projectId,
+          prompt: 'Alpha',
+          permissionMode: 'acceptEdits',
+          queue: true,
+        });
+        await until(runs, () => runs.get(id).review === 'pending');
+        writeFileSync(target, join(worktrees, id));
+        await expect(runs.accept(id, true)).rejects.toThrow(
+          /changed after its work was committed/,
+        );
+        expect(runs.get(id)).toMatchObject({
+          review: 'pending',
+          pullRequestUrl: 'https://github.com/me/game/pull/9',
+        });
+        expect(readFileSync(join(worktrees, id, 'late.txt'), 'utf8')).toBe(
+          'new\n',
+        );
+        expect(readFileSync(join(worktrees, id, 'alpha.txt'), 'utf8')).toMatch(
+          /more/,
+        );
+        // Keeping again commits the edits, pushes them and removes the copy.
+        const accepted = await runs.accept(id, true);
+        expect(accepted).toMatchObject({
+          review: 'accepted',
+          pullRequestUrl: 'https://github.com/me/game/pull/9',
+        });
+        expect(existsSync(join(worktrees, id))).toBe(false);
+      } finally {
+        process.env['PATH'] = path;
+      }
+    },
+  );
+
   it('discards a run: its worktree and branch are gone', async () => {
     const runs = create(writer(), { worktrees });
     const { id, branch } = await runs.start({

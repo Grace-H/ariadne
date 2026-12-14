@@ -9,7 +9,7 @@ import {
   type RepositoryClone,
 } from '@ariadne/contracts';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, rmdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { Env } from '../ai/sign-in-folder.ts';
@@ -42,14 +42,16 @@ export interface CloneDeps {
 /** What a folder holds before a clone goes in it. */
 type FolderBefore = 'missing' | 'empty' | 'taken';
 
-/** How a clone holds its folder: one it made, or an empty one that was there. */
-type Claim = 'made' | 'empty';
-
-/** A clone working now: what stops it, and what it found before. */
+/**
+ * A clone working now: what stops it, and where it writes. Git writes into
+ * `staging`, a folder only this clone made beside the destination, and the
+ * destination gets it only when it is still missing or empty (#1409).
+ */
 interface Working {
   process: GitProcess | undefined;
   cancelled: boolean;
-  claim: Claim;
+  /** The folder Git writes into; `undefined` once it is the destination. */
+  staging: string | undefined;
   done: Promise<void>;
 }
 
@@ -65,8 +67,9 @@ class CloneFailure extends Error {
 /**
  * Clones repositories into projects (#1199): one Git process per clone, as
  * the project's identity, with its progress told to every window. A clone
- * that fails or is cancelled takes away what it wrote, never a folder that
- * was there before; one that works is linked to its project with its
+ * writes into a staging folder beside its destination. One that fails or is
+ * cancelled removes that folder and nothing else, so a file someone puts in
+ * the destination meanwhile stays; one that works is linked to its project with its
  * address and default branch. Large files (Git LFS) come after the
  * checkout, so their progress shows on its own.
  */
@@ -150,9 +153,9 @@ export class RepositoryCloner {
         'Another clone is going into that folder already',
       );
     this.#reserved.add(folder);
-    let claim: Claim;
+    let staging: string;
     try {
-      claim = await claimFolder(folder);
+      staging = await stageFolder(folder);
     } catch (error) {
       this.#reserved.delete(folder);
       throw error;
@@ -181,12 +184,12 @@ export class RepositoryCloner {
     const working: Working = {
       process: undefined,
       cancelled: false,
-      claim,
+      staging,
       done: Promise.resolve(),
     };
     this.#working.set(clone.id, working);
     const end = this.#deps.begin();
-    working.done = this.#run(clone, parsed, working).finally(end);
+    working.done = this.#run(clone, parsed, working, staging).finally(end);
     this.#tell(true);
     return { ...clone };
   }
@@ -223,6 +226,7 @@ export class RepositoryCloner {
     clone: RepositoryClone,
     address: CloneAddress,
     working: Working,
+    staging: string,
   ): Promise<void> {
     const context = {
       name: address.name,
@@ -236,20 +240,22 @@ export class RepositoryCloner {
       const env = this.#envOf(clone.identityId);
       const git = (args: string[], cwd: string, overlay: Env = env) =>
         this.#git(clone, working, { program, args, cwd, overlay }, context);
-      await git(
-        ['clone', '--progress', '--', clone.url, clone.folder],
-        // The folder's parents may not be there yet: Git makes them.
-        tmpdir(),
-        { ...env, GIT_LFS_SKIP_SMUDGE: '1' },
-      );
+      await git(['clone', '--progress', '--', clone.url, staging], tmpdir(), {
+        ...env,
+        GIT_LFS_SKIP_SMUDGE: '1',
+      });
       const quick = (...args: string[]) =>
-        runProgram(program, args, clone.folder, { overlay: env });
+        runProgram(program, args, staging, { overlay: env });
       clone.warning = await this.#largeFiles(clone, quick, (args) =>
-        git(args, clone.folder),
+        git(args, staging),
       );
       this.#move(clone, { phase: 'linking', percent: null, detail: '' });
       clone.defaultBranch = await defaultBranch(quick);
-      this.#link(clone, working);
+      // Once it is moved in, a late cancel comes too late: the clone is whole.
+      if (working.cancelled) throw new Error('cancelled');
+      await publish(staging, clone);
+      working.staging = undefined;
+      this.#link(clone);
       clone.state = 'done';
     } catch (error) {
       clone.state = working.cancelled ? 'cancelled' : 'failed';
@@ -258,8 +264,10 @@ export class RepositoryCloner {
           error instanceof CloneFailure
             ? error.problem
             : { kind: 'failed', message: `The clone failed: ${String(error)}` };
-      if (clone.problem?.kind !== 'project')
-        await cleanUp(clone.folder, working.claim);
+      if (working.staging !== undefined) {
+        const left = await cleanUp(working.staging);
+        if (left !== null) clone.problem = left;
+      }
     } finally {
       clone.endedAt = new Date().toISOString();
       this.#working.delete(clone.id);
@@ -325,8 +333,7 @@ export class RepositoryCloner {
   }
 
   /** Links the finished folder to its project; a deleted project keeps the folder. */
-  #link(clone: RepositoryClone, working: Working): void {
-    if (working.cancelled) throw new Error('cancelled');
+  #link(clone: RepositoryClone): void {
     try {
       this.#deps.projects.linkClone(clone.projectId, clone.folder, {
         url: clone.url,
@@ -439,36 +446,73 @@ async function folderBefore(folder: string): Promise<FolderBefore> {
 }
 
 /**
- * Takes `folder` for a clone: makes it (its parents too), or takes it when
- * it is there and empty. Making it without `recursive` proves it is the
- * clone's own: a folder someone else made meanwhile answers `EEXIST`.
+ * Makes the folder a clone writes into: a new one beside `folder`, made
+ * without `recursive` so it is proven the clone's own. Refuses a `folder`
+ * that holds files; one that is missing or empty is fine.
  */
-async function claimFolder(folder: string): Promise<Claim> {
+async function stageFolder(folder: string): Promise<string> {
+  if ((await folderBefore(folder)) === 'taken')
+    throw new RpcError(
+      'bad_request',
+      `${folder} already holds files: pick another folder`,
+    );
   await mkdir(dirname(folder), { recursive: true });
-  try {
-    await mkdir(folder);
-    return 'made';
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-  }
-  if ((await folderBefore(folder)) === 'empty') return 'empty';
-  throw new RpcError(
-    'bad_request',
-    `${folder} already holds files: pick another folder`,
+  const staging = join(
+    dirname(folder),
+    `.${basename(folder).slice(0, 100)}-${randomUUID().slice(0, 8)}.ariadne-clone`,
   );
+  await mkdir(staging);
+  return staging;
 }
 
-/** Takes away what a clone wrote: the folder it made, or what it put in an empty one. */
-async function cleanUp(folder: string, claim: Claim): Promise<void> {
-  const remove = (path: string) =>
-    rm(path, { recursive: true, force: true, maxRetries: 5 });
+/**
+ * Puts the finished clone in its folder, only if that is still missing or
+ * empty: `rmdir` takes away an empty folder and refuses one with files in
+ * it, so a file added meanwhile is never removed or covered.
+ */
+async function publish(staging: string, clone: RepositoryClone): Promise<void> {
+  const added = new CloneFailure({
+    kind: 'folder',
+    message: `Something was added to ${clone.folder} while ${clone.name} cloned, so Ariadne left it alone and dropped the clone. Pick another folder.`,
+  });
+  const isAdded = (error: unknown) =>
+    ['ENOTEMPTY', 'EEXIST'].includes(
+      (error as NodeJS.ErrnoException).code ?? '',
+    );
+  // Windows won't rename onto an existing folder; elsewhere `rename` itself
+  // replaces an empty one and refuses a folder with files.
+  const emptied = process.platform === 'win32';
+  let removed = false;
+  if (emptied)
+    try {
+      await rmdir(clone.folder);
+      removed = true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+        throw isAdded(error) ? added : error;
+    }
   try {
-    if (claim === 'made') await remove(folder);
-    else
-      for (const entry of await readdir(folder))
-        await remove(join(folder, entry));
-  } catch {
-    // Nothing was written, or it is gone already.
+    await rename(staging, clone.folder);
+  } catch (error) {
+    // Put the empty folder back that was there before.
+    if (removed) await mkdir(clone.folder).catch(() => {});
+    throw isAdded(error) ? added : error;
+  }
+}
+
+/**
+ * Takes away the staging folder, the only thing a clone wrote. Answers a
+ * problem to show when it can't be removed, and where it is left.
+ */
+async function cleanUp(staging: string): Promise<CloneProblem | null> {
+  try {
+    await rm(staging, { recursive: true, force: true, maxRetries: 5 });
+    return null;
+  } catch (error) {
+    return {
+      kind: 'folder',
+      message: `Ariadne couldn’t remove what the clone wrote (${error instanceof Error ? error.message : String(error)}). Delete ${staging} yourself.`,
+    };
   }
 }
 
