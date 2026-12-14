@@ -60,9 +60,9 @@ function setup(initial: TrashedPage[], initialTasks: TrashedTask[] = []) {
         trash = trash.filter((t) => t.id !== id);
         return { deleted: [id] };
       case 'pages.emptyTrash': {
-        const deleted = trash.map((t) => t.id);
-        trash = [];
-        return { deleted };
+        const deleted = trash.filter((t) => ids?.includes(t.id));
+        trash = trash.filter((t) => !ids?.includes(t.id));
+        return { deleted: deleted.map((t) => t.id) };
       }
     }
     throw new Error(`Unexpected ${method}`);
@@ -101,6 +101,11 @@ function setup(initial: TrashedPage[], initialTasks: TrashedTask[] = []) {
     buttonOf,
     emptyButton,
     settle,
+    /** Another window puts a page and a task in the trash. */
+    arrive(page: TrashedPage, arrived: TrashedTask) {
+      trash.push(page);
+      tasks.push(arrived);
+    },
   };
 }
 
@@ -190,6 +195,37 @@ describe('trash view', () => {
     await t.settle();
     expect(t.call).toHaveBeenCalledWith('pages.emptyTrash', { ids: [A, B] });
     expect(t.titles()).toEqual([]);
+  });
+
+  it('empties only what was on screen when it was armed', async () => {
+    const t = setup([item(A, 'Shown')], [task(T, 'Shown task')]);
+    await t.view.refresh();
+    t.emptyButton().click();
+    const later = '2026-12-09T12:00:00.000Z';
+    t.arrive(item(B, 'Arrived'), task('t-late', 'Late', 0, later));
+    await t.view.refresh();
+    t.emptyButton().click();
+    await t.settle();
+    await t.settle();
+    expect(t.call).toHaveBeenCalledWith('pages.emptyTrash', { ids: [A] });
+    expect(t.call).toHaveBeenCalledWith('tasks.emptyTrash', { ids: [T] });
+    // The newcomers were never sent, and show once the list redraws.
+    expect(t.titles()).toEqual(['T-7 Late', 'Arrived']);
+  });
+
+  it('deletes forever only the row that was pressed', async () => {
+    const t = setup([item(A, 'Shown')]);
+    await t.view.refresh();
+    const remove = t.buttonOf(A, 'Delete forever');
+    remove.click();
+    t.arrive(item(B, 'Arrived'), task('t-late', 'Late'));
+    await t.view.refresh();
+    remove.click();
+    await t.settle();
+    await t.settle();
+    expect(t.call).toHaveBeenCalledWith('pages.deleteForever', { id: A });
+    expect(t.call).not.toHaveBeenCalledWith('pages.deleteForever', { id: B });
+    expect(t.titles()).toEqual(['T-7 Late', 'Arrived']);
   });
 
   it('lists trashed tasks among the pages, newest first', async () => {

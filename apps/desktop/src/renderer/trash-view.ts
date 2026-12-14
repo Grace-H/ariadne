@@ -110,6 +110,8 @@ interface ConfirmOptions {
   name: string;
   act: () => void;
   announce: (text: string) => void;
+  /** Runs on the first press, when the button starts asking. */
+  armed?: () => void;
   /** Runs whenever the button stops asking. */
   settled: () => void;
 }
@@ -119,7 +121,7 @@ interface ConfirmOptions {
  * within 3 s, acts: for steps that cannot be undone.
  */
 function confirmButton(options: ConfirmOptions): HTMLButtonElement {
-  const { text, ask, name, act, announce, settled } = options;
+  const { text, ask, name, act, announce, armed, settled } = options;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'danger small';
@@ -138,6 +140,7 @@ function confirmButton(options: ConfirmOptions): HTMLButtonElement {
   button.addEventListener('click', () => {
     if (button.dataset.armed !== 'true') {
       button.dataset.armed = 'true';
+      armed?.();
       button.textContent = ask;
       if (name) button.setAttribute('aria-label', `${ask} ${name}`);
       announce(`${ask} Press again to confirm; this cannot be undone.`);
@@ -326,19 +329,19 @@ export function createTrashView({
   const { summary, count, note, list, announcer } = skeleton();
   const announce = (text: string) => (announcer.textContent = text);
   const writes = trashWrites({ api, announce, onRestored, onTasksRestored });
-  const settled = () => {
-    if (redrawLater) render();
-  };
+  const settled = () => void (redrawLater && render());
+  /** The list as it was when Empty trash was first pressed. */
+  let armedSeen: TrashEntry[] = [];
   const empty = confirmButton({
     text: 'Empty trash',
     ask: 'Empty trash?',
     name: '',
     act: () => void emptyTrash(),
     announce,
+    armed: () => (armedSeen = shown()),
     settled,
   });
   empty.classList.add('trash-empty');
-  // Nothing adds to the trash from here, so it has no action.
   const none = createEmptyState({
     text: `Nothing in the trash. Pages and tasks you delete stay here for ${TRASH_DAYS} days.`,
     compact: true,
@@ -420,15 +423,14 @@ export function createTrashView({
   }
 
   async function emptyTrash(): Promise<void> {
-    // Only what the user saw: things trashed since then stay.
-    const seen = shown();
-    await change(
-      seen.map((item) => item.id),
-      async () => {
-        await writes.empty(seen);
-        announce('Emptied the trash');
-      },
-    );
+    // Only what was on screen when armed: later arrivals stay.
+    const seen = armedSeen.filter((item) => !pending.has(item.id));
+    armedSeen = [];
+    const ids = seen.map((item) => item.id);
+    await change(ids, async () => {
+      await writes.empty(seen);
+      announce('Emptied the trash');
+    });
   }
 
   render();
