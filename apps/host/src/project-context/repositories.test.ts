@@ -117,6 +117,18 @@ describe('a project’s repositories', () => {
     );
   });
 
+  it('keeps the read limit mark even when trimming makes the text fit', async () => {
+    const { projects, repositories } = workspace;
+    const top = repository('big', {
+      'AGENTS.md': 'Start' + ' '.repeat(65536) + 'End',
+    });
+    const game = projects.create('Game', '', [top]);
+    await repositories.follow(game.id, top, true);
+    expect((await repositories.forChat(game.id))?.cutFiles).toEqual([
+      { index: 0, chars: 5 },
+    ]);
+  });
+
   it('cuts one repository alone too long, and keeps its closing tag', async () => {
     const { projects, repositories } = workspace;
     const big = repository('big', {
@@ -135,6 +147,44 @@ describe('a project’s repositories', () => {
     expect(prompt?.text).toMatch(
       /\[…cut here: the file goes on\]\n<\/repository-file>$/,
     );
+  });
+
+  it('counts a cut file by its own characters, not the escapes in its closing tags', async () => {
+    const { projects, repositories } = workspace;
+    const big = repository('big', {
+      'AGENTS.md': `${'</repository-file>'.repeat(200)}${'c'.repeat(MAX_REPOSITORY_INSTRUCTIONS_BYTES)}`,
+    });
+    const game = projects.create('Game', '', [big]);
+    await repositories.follow(game.id, big, true);
+    const prompt = await repositories.forChat(game.id);
+    const body = /path="AGENTS.md">\n([\s\S]*)\n\[…cut here/.exec(
+      prompt?.text ?? '',
+    )?.[1];
+    const escapes = (body?.match(/<\\\/repository-file/g) ?? []).length;
+    expect(escapes).toBeGreaterThan(0);
+    expect(prompt?.cutFiles).toEqual([
+      { index: 0, chars: [...(body ?? '')].length - escapes },
+    ]);
+  });
+
+  it('points a cut at the right file when several repositories are named', async () => {
+    const { projects, repositories } = workspace;
+    const first = repository('first', {
+      'CLAUDE.md': 'Short.',
+      'AGENTS.md': 'a'.repeat(MAX_REPOSITORY_INSTRUCTIONS_BYTES),
+    });
+    const second = repository('second', {
+      'AGENTS.md': 'b'.repeat(MAX_REPOSITORY_INSTRUCTIONS_BYTES),
+      'CLAUDE.md': 'Also long. ' + 'b'.repeat(1000),
+    });
+    const game = projects.create('Game', '', [first, second]);
+    await repositories.follow(game.id, first, true);
+    await repositories.follow(game.id, second, true);
+    const prompt = await repositories.forChat(game.id);
+    expect(prompt?.files).toEqual(['first/CLAUDE.md', 'first/AGENTS.md']);
+    expect(prompt?.cutFiles).toHaveLength(1);
+    expect(prompt?.cutFiles[0]?.index).toBe(1);
+    expect(prompt?.leftOut).toEqual(['second']);
   });
 
   it('saves the instructions into AGENTS.md, then uses the file only', async () => {

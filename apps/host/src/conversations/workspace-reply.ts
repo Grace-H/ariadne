@@ -116,6 +116,9 @@ function toldOf(
     memory: memories.personal?.told ?? null,
     projectMemory: memories.project?.told ?? null,
     files: repositoryFiles?.files ?? [],
+    ...(repositoryFiles?.cutFiles.length
+      ? { cutFiles: repositoryFiles.cutFiles }
+      : {}),
     ...(repositoryFiles?.leftOut.length
       ? { leftOut: repositoryFiles.leftOut }
       : {}),
