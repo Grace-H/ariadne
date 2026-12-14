@@ -21,6 +21,8 @@ import { createHostToken } from '../token.ts';
 import { TaskStore } from '../tasks/store.ts';
 import { Conversations, type ConversationChange } from './conversations.ts';
 import { NO_TOOLS_TEXT } from './provider-reply.ts';
+import { MAX_CALLS } from './reply-tools.ts';
+import { ReplyToolsUsed } from '@ariadne/contracts';
 
 const ID = '7f0c4a52-3b1e-4a8e-9d55-2f3c9a1b6e01';
 
@@ -514,6 +516,12 @@ describe('the assistant with a local model', () => {
     expect(message.reads).toEqual([
       { kind: 'page', id: page.id, title: 'Level design' },
     ]);
+    expect(message.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: 'Reading a page', failed: false }),
+        expect.objectContaining({ label: 'Editing a page', failed: true }),
+      ]),
+    );
     expect(message.changes).toEqual([]);
     expect(JSON.stringify(model.doStreamCalls[1]!.prompt)).toContain(
       'Only the user changes a Memory page',
@@ -630,5 +638,16 @@ describe('the assistant with a local model', () => {
     const message = await reply;
     expect(message.changes).toHaveLength(5);
     expect(tasks.list()).toHaveLength(5);
+  });
+});
+
+describe('the stored tool history', () => {
+  it('holds as many calls as one reply can make', () => {
+    const tools = Array.from({ length: MAX_CALLS }, () => ({
+      label: 'Reading a page',
+      failed: false,
+      newGroup: false,
+    }));
+    expect(ReplyToolsUsed.safeParse(tools).success).toBe(true);
   });
 });

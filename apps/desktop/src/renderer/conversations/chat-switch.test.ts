@@ -61,6 +61,7 @@ function setUp() {
     views,
     api: {
       call: call,
+      copyText: () => Promise.resolve(),
       onHostEvent: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);

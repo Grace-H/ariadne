@@ -72,3 +72,32 @@ describe('the reply changes migration', () => {
     opened.close();
   });
 });
+
+describe('the reply tools migration', () => {
+  it('keeps answers from before it, with no tool history', () => {
+    dir = mkdtempSync(join(tmpdir(), 'ariadne-store-'));
+    const file = join(dir, 'workspace.db');
+    const old = openDatabase(file, {
+      migrationsFolder: migrationsBefore(dir, '0122_mute_rick_jones'),
+    });
+    const sqlite = old.db.$client;
+    sqlite
+      .prepare(
+        'insert into conversations (id, title, created_at, updated_at) values (?, ?, ?, ?)',
+      )
+      .run('c1', 'Plans', AT, AT);
+    sqlite
+      .prepare(
+        'insert into conversation_messages (conversation_id, role, text, reads, at) values (?, ?, ?, ?, ?)',
+      )
+      .run('c1', 'assistant', 'Older answer', '[]', AT);
+    old.close();
+
+    const opened = openDatabase(file);
+    const store = new ConversationStore(opened.db, () => new Date(AT));
+    const [answer] = store.messages('c1');
+    expect(answer?.text).toBe('Older answer');
+    expect(answer?.tools).toBeUndefined();
+    opened.close();
+  });
+});
