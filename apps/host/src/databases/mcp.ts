@@ -6,7 +6,7 @@ import {
   type Page,
   type Property,
 } from '@ariadne/contracts';
-import { queryRows, today } from '@ariadne/database';
+import { queryRows, today, valueOf } from '@ariadne/database';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as Y from 'yjs';
 import { z } from 'zod';
@@ -58,9 +58,7 @@ function rowLine(
   words: LinkWords,
 ): string {
   const values = properties
-    .map(
-      (p) => [p.name, propertyValueText(p, row.values[p.id], words)] as const,
-    )
+    .map((p) => [p.name, propertyValueText(p, valueOf(row, p), words)] as const)
     .filter(([, value]) => value !== '')
     .map(([name, value]) => `${name}: ${value}`);
   const title = row.title || 'Untitled';

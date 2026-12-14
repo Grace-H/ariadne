@@ -5,7 +5,7 @@ import {
   type Property,
   type PropertyValue,
 } from '@ariadne/contracts';
-import { queryRows, shownProperties, today } from '@ariadne/database';
+import { queryRows, shownProperties, today, valueOf } from '@ariadne/database';
 import { PageError } from '../../page-rows.ts';
 import type { Databases } from '../databases.ts';
 import { toCsv } from './csv-text.ts';
@@ -77,7 +77,7 @@ export function exportCsv(
     ['Title', ...properties.map((p) => p.name)],
     ...rows.map((row) => [
       row.title,
-      ...properties.map((p) => cellText(p, row.values[p.id], words)),
+      ...properties.map((p) => cellText(p, valueOf(row, p), words)),
     ]),
   ];
   return {

@@ -9,13 +9,13 @@ import {
   hasChoices,
   isSetByAriadne,
   MAX_LINKS,
+  RowAuthor,
   MAX_PROPERTY_TEXT,
   type DateValue,
   type Property,
   type PropertyChoice,
   type PropertyOptions,
   type PropertyValue,
-  type RowAuthor,
 } from './databases.ts';
 
 /*
@@ -366,12 +366,21 @@ export function propertyValueText(
   return storedText(property, value, words);
 }
 
+/** A row author as it shows: You, Assistant or An agent. */
+function authorText(value: PropertyValue): string {
+  const author = RowAuthor.safeParse(value);
+  return author.success ? ROW_AUTHOR_NAMES[author.data] : '';
+}
+
 function storedText(
   property: Pick<Property, 'type' | 'options'>,
   value: PropertyValue | undefined,
   words: LinkWords,
 ): string {
   if (isEmptyValue(value) || value === undefined) return '';
+  if (property.type === 'createdBy' || property.type === 'editedBy') {
+    return authorText(value);
+  }
   if (property.type === 'person' && Array.isArray(value)) {
     return value.map((ref) => personName(ref, words.identities)).join(', ');
   }

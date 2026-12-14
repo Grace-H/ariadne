@@ -142,5 +142,12 @@ function fieldText(value: string): string {
 
 /** `rows` as CSV text, lines ending in CRLF as RFC 4180 has them. */
 export function toCsv(rows: readonly (readonly string[])[]): string {
-  return rows.map((row) => row.map(fieldText).join(',')).join('\r\n') + '\r\n';
+  return (
+    rows
+      .map((row) =>
+        // A sole empty field is quoted, or its line reads as a separator.
+        row.length === 1 && row[0] === '' ? '""' : row.map(fieldText).join(','),
+      )
+      .join('\r\n') + '\r\n'
+  );
 }

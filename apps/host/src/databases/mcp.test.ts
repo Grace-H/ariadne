@@ -273,6 +273,29 @@ describe('database tools', () => {
     );
   });
 
+  it('shows who made a row and when, as the app does', async () => {
+    await call('add_property', {
+      database_id: recipes,
+      name: 'Made by',
+      type: 'createdBy',
+    });
+    await call('add_property', {
+      database_id: recipes,
+      name: 'Made',
+      type: 'createdTime',
+    });
+    await call('add_property', {
+      database_id: recipes,
+      name: 'Changed by',
+      type: 'editedBy',
+    });
+    await call('add_rows', { database_id: recipes, rows: [{ title: 'Soup' }] });
+    const { text } = await call('query_database', { id: recipes });
+    expect(text).toMatch(
+      /Made by: An agent \| Made: \d{4}-\d{2}-\d{2}T.*Changed by: An agent/,
+    );
+  });
+
   it('queries with or, groups and search, and totals what it finds', async () => {
     await shape();
     await call('add_rows', {

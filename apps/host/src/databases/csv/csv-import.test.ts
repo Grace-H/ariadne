@@ -245,6 +245,34 @@ describe('importing a CSV', () => {
 });
 
 describe('exporting CSV', () => {
+  it('keeps an empty title in a title-only database', () => {
+    const made = import_(toCsv([['Title'], ['Book A'], [''], ['Book C']]));
+    expect(databases.table(made.database.id).rows).toHaveLength(3);
+    const out = databases.exportCsv({ databaseId: made.database.id });
+    expect(out.text).toBe('Title\r\nBook A\r\n""\r\nBook C\r\n');
+    const again = import_(out.text);
+    expect(databases.table(again.database.id).rows.map((r) => r.title)).toEqual(
+      ['Book A', '', 'Book C'],
+    );
+  });
+
+  it('writes the created and edited time and author of each row', () => {
+    const made = import_(BOOKS);
+    const id = made.database.id;
+    for (const type of [
+      'createdTime',
+      'editedTime',
+      'createdBy',
+      'editedBy',
+    ] as const) {
+      databases.rows.addProperty(id, { name: type, type });
+    }
+    const [row] = databases.table(id).rows;
+    const lines = databases.exportCsv({ databaseId: id }).text.split('\r\n');
+    const cells = lines[1]!.split(',').slice(-4);
+    expect(cells).toEqual([row!.createdAt, row!.updatedAt, 'You', 'You']);
+  });
+
   it('reads back as it was written', () => {
     const made = import_(BOOKS);
     const out = databases.exportCsv({ databaseId: made.database.id });
