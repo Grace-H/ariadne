@@ -64,7 +64,7 @@ As a **Task**, words like `tomorrow`, `14:00`, `#Cave Game` and `!high` set its 
 
 A note goes to the end of your **Inbox** page unless you pick another place. Ariadne remembers the last place you picked, both here and in the capture box on Home, and the box says where the next note goes (**Add a note to “Launch plan”**).
 
-- Type `>` and part of a page's title: a list of matching pages opens under the box, each with the page or project it sits in. **↓** and **↑** move, **Enter** or **Tab** picks one, **Escape** closes the list and keeps what you typed. Picking a database adds the note as a new row, titled with its first line.
+- Type `>` and part of a page's title: a list of matching pages opens under the box, each with the page or project it sits in. **↓** and **↑** move, **Enter** or **Tab** picks one, **Escape** closes the list and keeps what you typed. Picking a database adds the note as a new row, titled with its first line. When that line is longer than a title can be (500 characters) or had extra spaces, the title is a shortened copy and the full line stays in the row's page.
 - Type `#` and a project's name to send the note to that project's own **Inbox** page, which Ariadne makes in the project the first time.
 - The place shows as a chip under the box, **To “Launch plan”**. Press it to send notes to the Inbox again.
 

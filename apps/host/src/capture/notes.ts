@@ -43,8 +43,12 @@ const linesOf = (text: string) =>
     .filter(Boolean);
 
 /** A database row or a new selection page gets a title on one line. */
-const captureTitle = (line: string) =>
-  line.replace(/\s+/g, ' ').slice(0, PageTitle.maxLength ?? 500);
+const captureTitle = (line: string) => {
+  const limit = PageTitle.maxLength ?? 500;
+  const title = line.replace(/\s+/g, ' ').slice(0, limit);
+  // Never end on half of a surrogate pair: that is not a whole character.
+  return /[\uD800-\uDBFF]$/.test(title) ? title.slice(0, -1) : title;
+};
 
 /** One line of the note: a link card to fetch, or text. */
 type Line = { url: string } | { text: string };
@@ -105,11 +109,12 @@ export class NoteCapture {
           (lines.length === 0 ? note.webPage?.title : '') ||
           previews[0]?.url ||
           'Picture';
-        const row = pages.create(
-          target.page.id,
-          captureTitle(first || fallback),
-        );
-        appendBlocks(pages, row.id, first ? blocks.slice(1) : blocks);
+        const title = captureTitle(first || fallback);
+        const row = pages.create(target.page.id, title);
+        // The title holds the first line only when it fits as typed; else the
+        // whole first paragraph stays in the body so no text is lost.
+        const titleHoldsFirst = first !== '' && title === first;
+        appendBlocks(pages, row.id, titleHoldsFirst ? blocks.slice(1) : blocks);
         return { pageId: row.id, title: row.title, created: true };
       }),
     );

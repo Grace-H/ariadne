@@ -169,6 +169,54 @@ describe('NoteCapture', () => {
     expect(blocks(reading.id)).toEqual([]);
   });
 
+  describe('a database row from a long first line', () => {
+    const addRow = async (text: string) => {
+      const reading = pages.create(null, 'Reading');
+      pages.setDatabase(reading.id, true);
+      return add({ text, target: { kind: 'page', pageId: reading.id } });
+    };
+
+    it('keeps a 500 character line as the title only', async () => {
+      const text = `${'a'.repeat(499)}Z`;
+      const result = await addRow(text);
+      expect(result.title).toBe(text);
+      expect(blocks(result.pageId)).toEqual([]);
+    });
+
+    it.each([501, 10_000])(
+      'keeps the whole %i character line in the body',
+      async (length) => {
+        const text = `${'a'.repeat(length - 1)}Z`;
+        const result = await addRow(text);
+        expect(result.title).toBe('a'.repeat(500));
+        expect(blocks(result.pageId)).toEqual([text]);
+      },
+    );
+
+    it('cuts the title before half of a character', async () => {
+      const text = `${'a'.repeat(499)}😀tail`;
+      const result = await addRow(text);
+      expect(result.title).toBe('a'.repeat(499));
+      expect(blocks(result.pageId)).toEqual([text]);
+    });
+
+    it('keeps a long first line and the lines after it', async () => {
+      const first = 'b'.repeat(600);
+      const result = await addRow(`${first}\nsecond\nthird`);
+      expect(result.title).toBe('b'.repeat(500));
+      expect(blocks(result.pageId)).toEqual([first, 'second', 'third']);
+    });
+
+    it('keeps the original when spaces were collapsed, and later lines', async () => {
+      const result = await addRow('Dune   by   Herbert\nLent by Ann');
+      expect(result.title).toBe('Dune by Herbert');
+      expect(blocks(result.pageId)).toEqual([
+        'Dune   by   Herbert',
+        'Lent by Ann',
+      ]);
+    });
+  });
+
   it('turns lines that are only a web address into link cards', async () => {
     previews.set('https://example.com/', {
       url: 'https://example.com/',
