@@ -1,5 +1,6 @@
 import {
   lastQuestion,
+  STOPPED_REPLY_ERROR,
   onIdentity,
   shownMessages,
   type AssistantChoice,
@@ -56,7 +57,6 @@ export type ConversationChange =
 /** Most replies on their way at once. */
 const MAX_ANSWERING = 4;
 
-const STOPPED_TEXT = 'Stopped.';
 /** How a reply was ended, as it is now. */
 const endingOf = (live: Live): Live['ending'] => live.ending;
 const SHUTDOWN_TEXT =
@@ -521,7 +521,7 @@ export class Conversations {
     if (!this.#store.find(id)) return;
     const error =
       live.ending === 'stop'
-        ? STOPPED_TEXT
+        ? STOPPED_REPLY_ERROR
         : live.ending === 'shutdown'
           ? SHUTDOWN_TEXT
           : result.error;

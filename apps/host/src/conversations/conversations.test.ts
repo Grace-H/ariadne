@@ -690,7 +690,7 @@ describe('Conversations', () => {
     conversations.send(ID, 'Hello');
     expect(await reply).toMatchObject({
       text: 'Half of it',
-      error: 'Claude Code reported max_output_tokens.',
+      error: 'Claude Code reached its answer length limit.',
     });
   });
 
@@ -929,6 +929,28 @@ describe('Edit, Retry and the answers to flip between', () => {
     await done;
     return message;
   }
+
+  it('keeps an interrupted stream across reopening and retries the original question', async () => {
+    const query = fakeClaude(function* () {
+      yield delta('First.');
+      yield assistant({ type: 'text', text: 'First.' });
+      yield messageStart;
+      yield delta('Halfway');
+      throw new Error('connection lost');
+    });
+    const conversations = create(query);
+    const partial = await ask(conversations, 'What next?');
+    await conversations.close();
+    const next = numbered();
+    const reopened = create(next);
+    expect(reopened.get(ID).messages.at(-1)).toMatchObject({
+      text: 'First.\n\nHalfway',
+      error: expect.stringContaining('connection lost'),
+    });
+    const complete = await retry(reopened, partial.id);
+    expect(next.calls[0]!.prompt).toBe(query.calls[0]!.prompt);
+    expect(complete).toMatchObject({ error: null, hidden: false });
+  });
 
   it('asks the last question again, keeping the earlier answer hidden', async () => {
     const query = numbered();

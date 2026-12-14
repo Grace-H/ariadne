@@ -367,7 +367,9 @@ export class AiService {
     onText: (text: string) => void;
   }): Promise<Pass> {
     let error: unknown;
-    let stopped = false;
+    let stopReason: string | undefined;
+    // Only the last step's finish counts: a later step that ends well recovered.
+    let lengthStop = false;
     let text = '';
     let newStep = false;
     const steps: UsageReport[] = [];
@@ -391,20 +393,31 @@ export class AiService {
           text += piece;
           onText(piece);
           // A local server may stream on and on: stop reading.
-          if (text.length >= MAX_COMPLETION_CHARS) break;
+          if (text.length >= MAX_COMPLETION_CHARS) {
+            text = text.slice(0, MAX_COMPLETION_CHARS);
+            stopReason = 'The reply reached Ariadne’s length limit.';
+            break;
+          }
         } else if (part.type === 'finish-step') {
+          lengthStop = part.finishReason === 'length';
           newStep = true;
           steps.push(...modelServerUsage(part.usage, modelId).reports);
         } else if (part.type === 'error') {
           error = part.error;
         } else if (part.type === 'abort') {
-          stopped = true;
+          stopReason = `${LOCAL_LABEL} stopped responding. Try again.`;
         }
       }
     } catch (caught) {
       if (!signal.aborted) error = caught;
     }
-    return { error, stopped, wrote: text.length > 0, text, steps };
+    return {
+      error,
+      stopReason: stopReason ?? lengthWords(lengthStop),
+      wrote: text.length > 0,
+      text,
+      steps,
+    };
   }
 }
 
@@ -422,11 +435,15 @@ export function aiHandlers<C>(ai: AiService): Pick<RpcHandlers<C>, AiMethod> {
   };
 }
 
+/** Why an answer ended short when the model's last step hit its length limit. */
+const lengthWords = (stopped: boolean) =>
+  stopped ? 'The model reached its answer length limit.' : undefined;
+
 /** One streamed answer: what it wrote, and why it stopped short. */
 interface Pass {
   error: unknown;
-  /** Ended without the caller asking: a timeout, unless the caller stopped it. */
-  stopped: boolean;
+  /** A length limit or timeout reported without a provider error. */
+  stopReason: string | undefined;
   wrote: boolean;
   text: string;
   /** The tokens each model turn took. */
@@ -446,9 +463,7 @@ function passError(
 ): string | undefined {
   if (signal.aborted) return undefined;
   if (pass.error !== undefined) return describeError(pass.error, model, url);
-  // Aborted without the caller asking: a timeout.
-  if (pass.stopped) return `${LOCAL_LABEL} stopped responding. Try again.`;
-  return undefined;
+  return pass.stopReason;
 }
 
 /** A short reason for the user about the local server's failure. */

@@ -245,6 +245,9 @@ export type Conversation = z.infer<typeof Conversation>;
 /** A message's id: questions and answers count up together. */
 export const ConversationMessageId = z.number().int().positive();
 
+/** The error of a reply the user stopped; the answer keeps what was written. */
+export const STOPPED_REPLY_ERROR = 'Stopped.';
+
 /** Completed workspace calls. Keep labels only, never arguments or results. */
 export const ReplyToolsUsed = z
   .array(
