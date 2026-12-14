@@ -16,6 +16,7 @@ import {
   saveAttachment,
   type AttachmentDeps,
 } from './attachments.ts';
+import { boundSecrets } from './bound-secret.ts';
 import { MailCredentials } from './credentials.ts';
 import { microsoftAuth, microsoftConfig } from './microsoft/auth.ts';
 import { SecretFile } from './secret-file.ts';
@@ -35,9 +36,11 @@ export function handleMail({
   const credentials = new MailCredentials({
     host: client,
     // The file keeps its old name: it holds a Microsoft refresh token too.
-    secrets: new SecretFile(
-      join(app.getPath('userData'), 'mail-password'),
-      safeStorage,
+    secrets: boundSecrets(
+      new SecretFile(
+        join(app.getPath('userData'), 'mail-password'),
+        safeStorage,
+      ),
     ),
     microsoft:
       config &&

@@ -4,7 +4,9 @@ import type { HostConnectionState } from '../host-client.ts';
 import {
   MailCredentials,
   type MailHost,
-  type SecretStore,
+  accountBinding,
+  type BoundSecret,
+  type BoundSecretStore,
 } from './credentials.ts';
 import type { MicrosoftAuth } from './microsoft/auth.ts';
 import { MicrosoftRefused, type MicrosoftTokens } from './microsoft/oauth.ts';
@@ -65,12 +67,12 @@ function fakeMicrosoft(now: () => number) {
 
 function fakes({ encryption = true, refuse = false, microsoft = true } = {}) {
   let clock = Date.UTC(2026, 11, 10, 9);
-  let stored: string | undefined;
-  const secrets: SecretStore = {
+  let stored: BoundSecret | undefined;
+  const secrets: BoundSecretStore = {
     get: () => stored,
     available: () => encryption,
-    set: (secret) => {
-      stored = secret ?? undefined;
+    set: (next) => {
+      stored = next ?? undefined;
     },
   };
   let account: MailAccount | null = null;
@@ -108,7 +110,15 @@ function fakes({ encryption = true, refuse = false, microsoft = true } = {}) {
     credentials,
     call,
     microsoft: fakeAuth,
-    stored: () => stored,
+    stored: () => stored?.secret,
+    /** What a restore does: another account in the database, the same secret. */
+    restoreAccount: (next: MailAccount | null) => {
+      account = next;
+    },
+    /** A secret kept by an older version, or for another account. */
+    keep: (secret: BoundSecret) => {
+      stored = secret;
+    },
     connected: () => listener?.({ status: 'connected', health: {} as never }),
     /** Moves the clock on and runs the minute timer once. */
     later: async (ms: number) => {
@@ -314,5 +324,107 @@ describe('MailCredentials with a Microsoft account', () => {
     // The refresh token stays: only a new sign-in replaces it.
     expect(fake.stored()).toBe('refresh-2');
     stop();
+  });
+});
+
+describe('MailCredentials after a restore', () => {
+  const OTHER_ACCOUNT: MailAccount = {
+    ...PASSWORD_ACCOUNT,
+    user: 'other@example.com',
+  };
+  const unlocks = (fake: ReturnType<typeof fakes>) =>
+    fake.call.mock.calls.filter(([method]) => method === 'mail.unlock');
+
+  it('never sends the secret of another account', async () => {
+    const fake = fakes();
+    fake.credentials.follow();
+    await fake.credentials.connect(LOGIN);
+    fake.restoreAccount(OTHER_ACCOUNT);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fake.connected();
+    await settle();
+    expect(unlocks(fake)).toEqual([]);
+  });
+
+  it('refuses the same user on another server, port, or sign-in', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    for (const changed of [
+      { host: 'imap.other.example' },
+      { port: 143 },
+      { smtp: { host: 'smtp.other.example', port: 465 } },
+      { smtp: null },
+      { signIn: 'microsoft' as const },
+    ]) {
+      const fake = fakes();
+      fake.credentials.follow();
+      await fake.credentials.connect(LOGIN);
+      fake.restoreAccount({ ...PASSWORD_ACCOUNT, ...changed });
+      fake.connected();
+      await settle();
+      expect(unlocks(fake)).toEqual([]);
+    }
+  });
+
+  it('still reconnects the account the secret was kept for', async () => {
+    const fake = fakes();
+    fake.credentials.follow();
+    await fake.credentials.connect(LOGIN);
+    // The host is restored to the same account, written another way.
+    fake.restoreAccount({ ...PASSWORD_ACCOUNT, user: 'Me@Example.com' });
+    fake.connected();
+    await settle();
+    expect(unlocks(fake)).toEqual([
+      ['mail.unlock', { secret: 'app-password' }],
+    ]);
+  });
+
+  it('does not use a secret kept before bindings existed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fake = fakes();
+    fake.credentials.follow();
+    fake.keep({ secret: 'old-password', binding: undefined });
+    fake.restoreAccount(PASSWORD_ACCOUNT);
+    fake.connected();
+    await settle();
+    expect(unlocks(fake)).toEqual([]);
+  });
+
+  it('binds a new secret only once the host signed in', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fake = fakes({ refuse: true });
+    fake.credentials.follow();
+    fake.keep({ secret: 'a-secret', binding: accountBinding(OTHER_ACCOUNT) });
+    await expect(fake.credentials.connect(LOGIN)).rejects.toThrow(/refused/);
+    // The refused sign-in left the first binding alone.
+    fake.restoreAccount(PASSWORD_ACCOUNT);
+    fake.connected();
+    await settle();
+    expect(unlocks(fake)).toEqual([]);
+  });
+
+  it('sends nothing when a disconnect interrupts the sign-in', async () => {
+    const fake = fakes();
+    const connecting = fake.credentials.connect(LOGIN);
+    await fake.credentials.disconnect();
+    await expect(connecting).rejects.toThrow(/changed/);
+    fake.restoreAccount(PASSWORD_ACCOUNT);
+    fake.credentials.follow();
+    fake.connected();
+    await settle();
+    expect(unlocks(fake)).toEqual([]);
+  });
+
+  it('does not renew a Microsoft token for another account', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fake = fakes();
+    const signingIn = fake.credentials.signInWithMicrosoft();
+    fake.microsoft.finish();
+    await signingIn;
+    fake.credentials.follow();
+    fake.restoreAccount({ ...MICROSOFT_ACCOUNT, user: 'else@outlook.com' });
+    fake.connected();
+    await settle();
+    expect(fake.microsoft.auth.refresh).not.toHaveBeenCalled();
+    expect(unlocks(fake)).toEqual([]);
   });
 });

@@ -1,4 +1,8 @@
-import { MailLogin, type MailStatus } from '@ariadne/contracts';
+import {
+  MailLogin,
+  type MailAccount,
+  type MailStatus,
+} from '@ariadne/contracts';
 import type { HostClient } from '../host-client.ts';
 import type { MicrosoftAuth } from './microsoft/auth.ts';
 import { MicrosoftRefused } from './microsoft/oauth.ts';
@@ -8,12 +12,45 @@ export type MailHost = Pick<HostClient, 'call' | 'onState'>;
 
 /**
  * Where the account's secret is kept (the app password, or a Microsoft
- * account's refresh token): the OS keychain, or a stand-in in tests.
+ * account's refresh token) with the account it belongs to.
+ */
+export interface BoundSecretStore {
+  get(): BoundSecret | undefined;
+  available(): boolean;
+  set(stored: { secret: string; binding: string } | null): void;
+}
+
+/**
+ * Where one secret is kept: the OS keychain, or a stand-in in tests. The
+ * backup passphrase uses it as it is.
  */
 export interface SecretStore {
   get(): string | undefined;
   available(): boolean;
   set(secret: string | null): void;
+}
+
+/** A secret and the account it belongs to; no binding for an older file. */
+export interface BoundSecret {
+  secret: string;
+  binding: string | undefined;
+}
+
+/**
+ * Names the account a secret belongs to: how it signs in, who, and both
+ * servers. A restored workspace can hold another account than the one the
+ * secret was kept for; only a secret whose binding equals this one may be
+ * sent to the host.
+ */
+export function accountBinding(account: MailAccount): string {
+  const server = (s: { host: string; port: number } | null) =>
+    s && `${s.host.trim().toLowerCase()}:${s.port}`;
+  return JSON.stringify([
+    account.signIn,
+    account.user.trim().toLowerCase(),
+    server(account),
+    server(account.smtp),
+  ]);
 }
 
 /** How often main looks at whether the access token runs out soon. */
@@ -32,7 +69,7 @@ const NO_KEYCHAIN = 'This computer cannot store the password securely.';
  */
 export class MailCredentials {
   readonly #host: MailHost;
-  readonly #secrets: SecretStore;
+  readonly #secrets: BoundSecretStore;
   readonly #microsoft: MicrosoftAuth | undefined;
   readonly #now: () => number;
   /** Bumped by every connect, sign-in and disconnect: older work keeps nothing. */
@@ -50,7 +87,7 @@ export class MailCredentials {
     now = Date.now,
   }: {
     host: MailHost;
-    secrets: SecretStore;
+    secrets: BoundSecretStore;
     /** Undefined while this build has no Microsoft client id. */
     microsoft: MicrosoftAuth | undefined;
     now?: () => number;
@@ -93,7 +130,7 @@ export class MailCredentials {
     if (!this.#secrets.available()) throw new Error(NO_KEYCHAIN);
     const generation = this.#change();
     const status = await this.#host.call('mail.connect', login);
-    this.#keep(generation, login.secret, undefined);
+    this.#keep(generation, login.secret, login.account, undefined);
     return status;
   }
 
@@ -117,17 +154,18 @@ export class MailCredentials {
     });
     if (generation !== this.#generation)
       throw new Error('The account changed while signing in.');
+    const account: MailAccount = {
+      host: microsoft.servers.imap.host,
+      port: microsoft.servers.imap.port,
+      user: tokens.user,
+      smtp: microsoft.servers.smtp,
+      signIn: 'microsoft',
+    };
     const status = await this.#host.call('mail.connect', {
-      account: {
-        host: microsoft.servers.imap.host,
-        port: microsoft.servers.imap.port,
-        user: tokens.user,
-        smtp: microsoft.servers.smtp,
-        signIn: 'microsoft',
-      },
+      account,
       secret: tokens.accessToken,
     });
-    this.#keep(generation, tokens.refreshToken, tokens.expiresAt);
+    this.#keep(generation, tokens.refreshToken, account, tokens.expiresAt);
     return status;
   }
 
@@ -151,32 +189,54 @@ export class MailCredentials {
     return this.#generation;
   }
 
-  /** Keeps the secret that worked, unless the account changed meanwhile. */
+  /**
+   * Keeps the secret that worked, bound to the account it signed in to,
+   * unless the account changed meanwhile.
+   */
   #keep(
     generation: number,
     secret: string,
+    account: MailAccount,
     expiresAt: number | undefined,
   ): void {
     if (generation !== this.#generation)
       throw new Error('The account changed while signing in.');
-    this.#secrets.set(secret);
+    this.#secrets.set({ secret, binding: accountBinding(account) });
     this.#expiresAt = expiresAt;
+  }
+
+  /**
+   * The stored secret, only when it was kept for the account the host
+   * holds now. After a restore the host may hold another account (or the
+   * same address on other servers); then nothing is sent and the mail view
+   * asks to sign in. A secret from before bindings never matches.
+   */
+  async #secretFor(
+    generation: number,
+  ): Promise<{ secret: string; account: MailAccount } | undefined> {
+    const stored = this.#secrets.get();
+    if (stored === undefined) return undefined;
+    const { account } = await this.#host.call('mail.status');
+    if (!account || generation !== this.#generation) return undefined;
+    if (stored.binding !== accountBinding(account)) {
+      console.warn('[mail] the saved sign-in is for another account');
+      return undefined;
+    }
+    return { secret: stored.secret, account };
   }
 
   /** Hands the host the stored password, or a fresh Microsoft token. */
   async #unlock(): Promise<void> {
     const generation = this.#generation;
     try {
-      const secret = this.#secrets.get();
-      if (secret === undefined) return;
-      const { account } = await this.#host.call('mail.status');
-      if (!account || generation !== this.#generation) return;
-      if (account.signIn === 'microsoft') {
+      const found = await this.#secretFor(generation);
+      if (!found) return;
+      if (found.account.signIn === 'microsoft') {
         if (!this.#microsoft) return;
         // Counts as run out, so the timer retries a refresh that fails.
         this.#expiresAt = 0;
         await this.#refresh();
-      } else await this.#host.call('mail.unlock', { secret });
+      } else await this.#host.call('mail.unlock', { secret: found.secret });
     } catch (error) {
       // The host has no account (a restored backup, say): the mail view
       // asks to connect again, and the secret goes with the next one.
@@ -202,12 +262,22 @@ export class MailCredentials {
 
   async #refreshNow(): Promise<void> {
     const generation = this.#generation;
-    const refreshToken = this.#secrets.get();
-    if (!this.#microsoft || refreshToken === undefined) return;
+    if (!this.#microsoft) return;
     try {
-      const tokens = await this.#microsoft.refresh(refreshToken);
+      // Checked again here: a restore may have swapped the account since.
+      const found = await this.#secretFor(generation);
+      if (!found) {
+        this.#expiresAt = undefined;
+        return;
+      }
+      const tokens = await this.#microsoft.refresh(found.secret);
       if (generation !== this.#generation) return;
-      this.#keep(generation, tokens.refreshToken, tokens.expiresAt);
+      this.#keep(
+        generation,
+        tokens.refreshToken,
+        found.account,
+        tokens.expiresAt,
+      );
       await this.#host.call('mail.unlock', { secret: tokens.accessToken });
     } catch (error) {
       // Microsoft wants a new sign-in: stop asking. The host says so once
