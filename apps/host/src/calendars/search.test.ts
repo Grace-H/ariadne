@@ -13,7 +13,14 @@ it('indexes a saved calendar and groups its occurrences before the first sync', 
     migrationsFolder: migrationsBefore(dir, '0115_calendar_series'),
   });
   try {
-    const { id } = new CalendarStore(old.db).add('');
+    // The store reads columns added after this schema, so insert the row.
+    const id = 'c0a1b2c3-d4e5-4f60-8a7b-9c0d1e2f3a4b';
+    old.db.$client
+      .prepare(
+        `INSERT INTO calendars (id, url, name, color, shown, created_at)
+         VALUES (?, '', '', 'blue', 1, ?)`,
+      )
+      .run(id, new Date().toISOString());
     const insert = old.db.$client.prepare(
       `INSERT INTO calendar_events
        (calendar_id, id, title, location, all_day, start, end)

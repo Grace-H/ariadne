@@ -17,6 +17,7 @@ const CALENDAR: Calendar = {
   shown: true,
   syncedAt: null,
   problem: null,
+  failures: 0,
 };
 
 const EVENT: CalendarEventDetails = {

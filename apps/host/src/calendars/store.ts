@@ -8,7 +8,18 @@ import {
   type LabelColor,
   type RpcParams,
 } from '@ariadne/contracts';
-import { and, asc, eq, gt, gte, isNull, lt, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  isNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
   calendarEventNotes,
@@ -54,6 +65,7 @@ function calendarOf(row: Row): Calendar {
     shown: row.shown,
     syncedAt: row.syncedAt,
     problem: row.problem,
+    failures: row.failures,
   };
 }
 
@@ -110,6 +122,7 @@ export class CalendarStore {
       createdAt: this.#now().toISOString(),
       syncedAt: null,
       problem: null,
+      failures: 0,
     };
     this.#db.insert(calendars).values(row).run();
     return calendarOf(row);
@@ -139,7 +152,7 @@ export class CalendarStore {
     }
     const change = {
       // A new link starts over: the old link's problem no longer applies.
-      ...(newLink ? { url, problem: null } : {}),
+      ...(newLink ? { url, problem: null, failures: 0 } : {}),
       ...(name === undefined ? {} : { name }),
       ...(color === undefined ? {} : { color }),
       ...(shown === undefined ? {} : { shown }),
@@ -182,6 +195,7 @@ export class CalendarStore {
           feedName: fetched.name,
           syncedAt: this.#now().toISOString(),
           problem: null,
+          failures: 0,
         })
         .where(eq(calendars.id, id))
         .run();
@@ -192,7 +206,7 @@ export class CalendarStore {
   saveProblem(id: string, problem: string): void {
     this.#db
       .update(calendars)
-      .set({ problem })
+      .set({ problem, failures: sql`${calendars.failures} + 1` })
       .where(eq(calendars.id, id))
       .run();
   }

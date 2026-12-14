@@ -29,6 +29,7 @@ const work: Calendar = {
   shown: true,
   syncedAt: null,
   problem: null,
+  failures: 0,
 };
 
 /** An event at Brussels times on 2026-12-10, such as `09:00` to `10:00`. */

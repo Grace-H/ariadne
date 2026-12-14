@@ -19,6 +19,7 @@ const work: Calendar = {
   shown: true,
   syncedAt: '2026-12-10T08:00:00.000Z',
   problem: null,
+  failures: 0,
 };
 const home: Calendar = {
   ...work,

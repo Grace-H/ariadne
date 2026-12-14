@@ -13,6 +13,7 @@ const work: Calendar = {
   shown: true,
   syncedAt: null,
   problem: null,
+  failures: 0,
 };
 const hidden: Calendar = {
   ...work,

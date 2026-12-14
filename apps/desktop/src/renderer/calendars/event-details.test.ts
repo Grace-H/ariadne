@@ -18,6 +18,7 @@ const work: Calendar = {
   shown: true,
   syncedAt: null,
   problem: null,
+  failures: 0,
 };
 
 const TEAMS = 'https://teams.microsoft.com/l/meetup-join/19%3a1';

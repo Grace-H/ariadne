@@ -332,6 +332,7 @@ export function setup(
             shown: true,
             syncedAt: '2026-12-10T09:00:00.000Z',
             problem: null,
+            failures: 0,
           };
           calendars = [...calendars, added];
           return added;

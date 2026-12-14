@@ -24,6 +24,7 @@ const work: Calendar = {
   shown: true,
   syncedAt: '2026-12-11T08:00:00.000Z',
   problem: null,
+  failures: 0,
 };
 
 const event = (title: string, start: string, end: string): CalendarEvent => ({
