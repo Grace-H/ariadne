@@ -73,6 +73,12 @@ export const repositoryInstructionsGroup: ProjectSettingsGroup = {
       });
       const state = context.repositories.get(project.id);
       const why = failed.get(project.id);
+      // With the file-only switch on, it stays reachable whatever the
+      // repositories are doing: unticking it is the way back to the page.
+      const stuck = (): HTMLElement[] =>
+        context.instructions.get(project.id)?.fileOnly
+          ? [fileOnlyRow(context, project, false)]
+          : [];
       if (!state)
         return [
           intro,
@@ -82,6 +88,7 @@ export const repositoryInstructionsGroup: ProjectSettingsGroup = {
                 textContent: 'Looking at the repositories…',
               })
             : retryRow(why, () => load(project.id)),
+          ...stuck(),
         ];
       if (state.repositories.length === 0)
         return [
@@ -91,6 +98,7 @@ export const repositoryInstructionsGroup: ProjectSettingsGroup = {
             textContent:
               'No linked folders on this computer. Link a folder above to follow its instruction files.',
           }),
+          ...stuck(),
         ];
       const list = el('ul', { className: 'repository-instructions' });
       list.setAttribute('aria-label', `Repositories of ${project.name}`);
@@ -245,7 +253,7 @@ function fileOnlyRow(
       className: 'hint',
       textContent:
         on && !anyFollowed
-          ? 'Chats and runs get no instructions now: follow a repository with instruction files in chats, or untick this to send the Instructions page again.'
+          ? 'Chats and runs get no instructions now: link a folder and follow a repository with instruction files in chats, or untick this to send the Instructions page again.'
           : anyFollowed
             ? 'Chats and runs stop getting the Instructions page, for when a repository’s AGENTS.md holds the instructions.'
             : 'Follow a repository with instruction files in chats first; Save as AGENTS.md… does both.',

@@ -92,7 +92,7 @@ export class AddedConnections {
     name: string;
     folder?: string | undefined;
   }): Promise<AddedConnection> {
-    if (this.list().length >= MAX_ADDED_CONNECTIONS)
+    if (this.#count() >= MAX_ADDED_CONNECTIONS)
       throw new RpcError(
         'bad_request',
         `Ariadne keeps at most ${MAX_ADDED_CONNECTIONS} added connections. Remove one first.`,
@@ -112,6 +112,24 @@ export class AddedConnections {
       );
     if (given === undefined)
       await mkdir(this.#ownFolder(id), { recursive: true, mode: 0o700 });
+    // The awaits above let another add in: check again, in the same
+    // synchronous step as the insert, and leave nothing of our own behind.
+    const tooMany = this.#count() >= MAX_ADDED_CONNECTIONS;
+    const taken =
+      given !== undefined &&
+      this.list().some(
+        (other) => other.harness === harness && other.folder === given,
+      );
+    if (tooMany || taken) {
+      if (given === undefined)
+        await rm(this.#ownFolder(id), { recursive: true, force: true });
+      throw new RpcError(
+        'bad_request',
+        tooMany
+          ? `Ariadne keeps at most ${MAX_ADDED_CONNECTIONS} added connections. Remove one first.`
+          : 'Another connection already uses that folder.',
+      );
+    }
     this.#db
       .insert(aiConnections)
       .values({
@@ -156,6 +174,11 @@ export class AddedConnections {
     } finally {
       this.#removing.delete(id);
     }
+  }
+
+  /** Every record, those being removed too: a removal can still fail. */
+  #count(): number {
+    return this.#db.select().from(aiConnections).all().length;
   }
 
   #require(id: string): AddedConnection {

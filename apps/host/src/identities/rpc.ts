@@ -55,7 +55,9 @@ export function identityFeature({
         await gitHub.forget(id, login).catch((error: unknown) => {
           console.error('[host] could not forget a GitHub sign-in', error);
         });
-        return setup;
+        // Another window may have changed the setup during the sign-out:
+        // answer with what is committed now, not what it was before.
+        return store.setup();
       },
       'identities.suggest': ({ projectId }) =>
         suggestIdentity(

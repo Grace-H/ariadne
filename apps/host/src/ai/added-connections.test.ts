@@ -1,9 +1,14 @@
-import { OWN_CONNECTIONS, type ConnectionSetup } from '@ariadne/contracts';
+import {
+  MAX_ADDED_CONNECTIONS,
+  OWN_CONNECTIONS,
+  type ConnectionSetup,
+} from '@ariadne/contracts';
 import Database from 'better-sqlite3';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -185,6 +190,25 @@ describe('added connections', () => {
     } finally {
       opened.close();
     }
+  });
+
+  it('keeps to the limit when two adds race at one below it', async () => {
+    const { app } = await start();
+    for (let n = 0; n < MAX_ADDED_CONNECTIONS - 1; n++)
+      result(
+        await app.call('connections.add', { harness: 'claude', name: `C${n}` }),
+      );
+    const [first, second] = await Promise.all([
+      app.call('connections.add', { harness: 'claude', name: 'A' }),
+      app.call('connections.add', { harness: 'claude', name: 'B' }),
+    ]);
+    expect([first, second].filter((r) => 'error' in r)).toHaveLength(1);
+    const setup = result<ConnectionSetup>(await app.call('connections.list'));
+    expect(setup.added).toHaveLength(MAX_ADDED_CONNECTIONS);
+    // The loser left no folder of its own behind.
+    expect(readdirSync(join(dir, 'connections'))).toHaveLength(
+      MAX_ADDED_CONNECTIONS,
+    );
   });
 
   it('renames one, but never to no name', async () => {

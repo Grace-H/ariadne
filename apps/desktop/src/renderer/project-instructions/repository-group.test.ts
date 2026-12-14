@@ -197,4 +197,32 @@ describe('Settings › Projects › Repository instructions', () => {
     t.instructions.tellRepositories(repositories('yes'));
     expect(box().disabled).toBe(false);
   });
+
+  it('keeps the file-only switch, ticked with a warning, when no folder is linked', () => {
+    const t = setup();
+    t.instructions.tell({
+      projectId: GAME.id,
+      pageId: null,
+      chars: 0,
+      level: 'ok',
+      followed: false,
+      fileOnly: true,
+      digest: null,
+    });
+    t.instructions.tellRepositories({ projectId: GAME.id, repositories: [] });
+    const box = t.root.querySelector<HTMLInputElement>(
+      '#project-settings-file-only',
+    )!;
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(false);
+    expect(t.root.textContent).toContain(
+      'Chats and runs get no instructions now',
+    );
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    expect(t.call).toHaveBeenCalledWith('projects.useRepositoryFileOnly', {
+      projectId: GAME.id,
+      fileOnly: false,
+    });
+  });
 });

@@ -6,7 +6,7 @@ import type {
 } from '@ariadne/contracts';
 import { NO_GIT } from '@ariadne/contracts';
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ import { agentRuns, projects } from '../db/schema.ts';
 import { startHost, type RunningHost } from '../server.ts';
 import { connectClient, result } from '../test-client.ts';
 import { createHostToken } from '../token.ts';
+import { gitHubFolder } from './git-as.ts';
 import { IdentityStore } from './store.ts';
 
 const TOKEN = createHostToken();
@@ -95,6 +96,25 @@ describe('identities', () => {
       event: 'identities.changed',
       data: setup,
     });
+  });
+
+  it('answers a removal with the setup as it is when the sign-out ends', async () => {
+    const { app, other } = await start();
+    const add = async (name: string) =>
+      result<IdentitySetup>(
+        await app.call('identities.add', { name }),
+      ).identities.find((one) => one.name === name)!;
+    const work = await add('Work');
+    const side = await add('Side');
+    // A sign-in folder makes the removal wait on the sign-out.
+    mkdirSync(gitHubFolder(dir, work.id), { recursive: true });
+    const [removed] = await Promise.all([
+      app.call('identities.remove', { id: work.id }),
+      other.call('identities.setDefault', { id: side.id }),
+    ]);
+    const fresh = result<IdentitySetup>(await app.call('identities.list'));
+    expect(fresh.defaultId).toBe(side.id);
+    expect(result<IdentitySetup>(removed)).toEqual(fresh);
   });
 
   it('keeps the browser profile its agents use, and lets it follow Settings again', async () => {

@@ -41,7 +41,8 @@ export function instructionsTile(
     };
   if (state.fileOnly)
     return {
-      status: 'Not sent: the repository’s file is used instead',
+      status:
+        'Not sent: the repository’s file is used instead, if a folder with one is linked (Settings › Projects)',
       empty: false,
       warn: false,
     };
