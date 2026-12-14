@@ -37,15 +37,22 @@ describe('ShownNotices', () => {
   it('puts a button on the notification and runs it when pressed', () => {
     const { send, windows: app } = windows();
     const run = vi.fn();
+    const snooze = vi.fn();
     new ShownNotices(app).show(
       'meeting:a',
       { title: 'Design review', body: 'Starts in 5 minutes' },
       { channel: 'ariadne:open-event', id: 'a' },
       { text: 'Join', run },
+      { text: 'Snooze', run: snooze },
     );
     const shown = made.at(-1)!;
     expect(shown.shown).toBe(true);
-    expect(shown.options.actions).toEqual([{ type: 'button', text: 'Join' }]);
+    expect(shown.options.actions).toEqual([
+      { type: 'button', text: 'Join' },
+      { type: 'button', text: 'Snooze' },
+    ]);
+    shown.emit('action', {}, 1);
+    expect(snooze).toHaveBeenCalledTimes(1);
     shown.emit('action', {}, 0);
     expect(run).toHaveBeenCalledTimes(1);
     expect(send).not.toHaveBeenCalled();

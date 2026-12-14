@@ -5,7 +5,7 @@ import {
   type Calendar,
   type CalendarEvent,
   type CalendarEventDetails,
-  type LabelColor,
+  MeetingAlertSetting,
   type RpcParams,
 } from '@ariadne/contracts';
 import {
@@ -63,6 +63,14 @@ function calendarOf(row: Row): Calendar {
     hasLink,
     color: row.color,
     shown: row.shown,
+    ...(row.alertMinutes === null
+      ? {}
+      : {
+          alertMinutes:
+            row.alertMinutes === -1
+              ? null
+              : MeetingAlertSetting.parse(row.alertMinutes),
+        }),
     syncedAt: row.syncedAt,
     problem: row.problem,
     failures: row.failures,
@@ -119,6 +127,7 @@ export class CalendarStore {
       feedName: null,
       color,
       shown: true,
+      alertMinutes: null,
       createdAt: this.#now().toISOString(),
       syncedAt: null,
       problem: null,
@@ -135,12 +144,8 @@ export class CalendarStore {
       name,
       color,
       shown,
-    }: {
-      url?: string | undefined;
-      name?: string | undefined;
-      color?: LabelColor | undefined;
-      shown?: boolean | undefined;
-    },
+      alertMinutes,
+    }: Omit<RpcParams<'calendars.update'>, 'id'>,
   ): Calendar {
     const row = this.#row(id);
     const newLink = url !== undefined && url !== row.url;
@@ -155,6 +160,12 @@ export class CalendarStore {
       ...(newLink ? { url, problem: null, failures: 0 } : {}),
       ...(name === undefined ? {} : { name }),
       ...(color === undefined ? {} : { color }),
+      ...(alertMinutes === undefined
+        ? {}
+        : {
+            alertMinutes:
+              alertMinutes === 'default' ? null : (alertMinutes ?? -1),
+          }),
       ...(shown === undefined ? {} : { shown }),
     };
     if (Object.keys(change).length > 0) {

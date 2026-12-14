@@ -95,7 +95,7 @@ export function createCalendarSwitch({
     (listener) => shell.api.onOpenEvent(listener),
     (asked) => {
       const ref = openedEvent(asked);
-      if (ref) openEvent(ref);
+      if (ref) openEvent({ ...ref, alertStart: ref.start });
       else shell.showNotice('That meeting is no longer in your calendars.');
     },
   );

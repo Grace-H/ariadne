@@ -6,6 +6,22 @@ import { Page, PageId } from './pages.ts';
 import { addDays } from './task-repeat.ts';
 import { MAX_CALL_URL } from './calendar-calls.ts';
 
+/** How long before a meeting its notification comes, in minutes. */
+export const MEETING_ALERT_MINUTES = [1, 5, 10, 15] as const;
+
+/** The lead time a new workspace starts with. */
+export const DEFAULT_MEETING_ALERT = 5;
+
+/**
+ * Minutes before each timed meeting that Ariadne notifies, or null when
+ * meeting notifications are off.
+ */
+export const MeetingAlertSetting = z.union([
+  z.null(),
+  ...MEETING_ALERT_MINUTES.map((minutes) => z.literal(minutes)),
+]);
+export type MeetingAlertSetting = z.infer<typeof MeetingAlertSetting>;
+
 export const CalendarId = z.uuid();
 export type CalendarId = z.infer<typeof CalendarId>;
 
@@ -55,6 +71,7 @@ export const Calendar = z.object({
   color: LabelColor,
   /** False when the user hid its events in the calendar view. */
   shown: z.boolean(),
+  alertMinutes: MeetingAlertSetting.optional(),
   /** When its events were last fetched; null before the first time. */
   syncedAt: z.iso.datetime().nullable(),
   /** Why the last fetch failed, in words for the user; null when it worked. */
@@ -147,6 +164,7 @@ export const CalendarMethods = {
       name: CalendarName.optional(),
       color: LabelColor.optional(),
       shown: z.boolean().optional(),
+      alertMinutes: MeetingAlertSetting.or(z.literal('default')).optional(),
     }),
     result: Calendar,
   },

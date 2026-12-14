@@ -38,14 +38,14 @@ export interface Notifier {
     key: string,
     text: NoticeText,
     target: NoticeTarget,
-    action?: NoticeAction,
+    ...actions: NoticeAction[]
   ): void;
 }
 
 interface Held {
   text: NoticeText;
   target: NoticeTarget;
-  action: NoticeAction | undefined;
+  actions: NoticeAction[];
 }
 
 /**
@@ -74,7 +74,7 @@ export class ShownNotices {
     this.#paused = options.paused ?? (() => false);
     this.#store = options.store;
     for (const { key, text, target } of this.#store?.load() ?? [])
-      this.#held.set(key, { text, target, action: undefined });
+      this.#held.set(key, { text, target, actions: [] });
   }
 
   /** Writes the held notices down, when they changed. */
@@ -88,11 +88,11 @@ export class ShownNotices {
     key: string,
     text: NoticeText,
     target: NoticeTarget,
-    action?: NoticeAction,
+    ...actions: NoticeAction[]
   ): void {
     this.close(key);
     if (this.#paused()) {
-      this.#held.set(key, { text, target, action });
+      this.#held.set(key, { text, target, actions });
       for (const old of this.#held.keys()) {
         if (this.#held.size <= MAX_SHOWN) break;
         this.#held.delete(old);
@@ -104,11 +104,20 @@ export class ShownNotices {
     const notification = new Notification({
       title,
       body,
-      ...(action ? { actions: [{ type: 'button', text: action.text }] } : {}),
+      ...(actions.length
+        ? {
+            actions: actions.map(({ text }) => ({
+              type: 'button' as const,
+              text,
+            })),
+          }
+        : {}),
     });
     this.#byKey.set(key, notification);
     notification.on('click', () => bringForward(this.#windows, target));
-    if (action) notification.on('action', () => action.run());
+    notification.on('action', (_, index) => {
+      if (this.#byKey.get(key) === notification) actions[index]?.run();
+    });
     for (const old of this.#byKey.keys()) {
       if (this.#byKey.size <= MAX_SHOWN) break;
       this.close(old);
@@ -145,10 +154,10 @@ export class ShownNotices {
     const held = [...this.#held];
     this.#held.clear();
     this.#keep();
-    for (const [key, { text, target, action }] of held) {
+    for (const [key, { text, target, actions }] of held) {
       if (text.staleAt && Date.parse(text.staleAt) <= now.getTime()) continue;
       if (skip(key)) continue;
-      this.show(key, text, target, action);
+      this.show(key, text, target, ...actions);
     }
   }
 }

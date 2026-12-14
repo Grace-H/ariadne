@@ -1,4 +1,6 @@
 import type { Calendar } from '@ariadne/contracts';
+import { calendarAlertFields } from './meeting-alert-setting.ts';
+import { drawnState, holdRedraws } from '../hold-redraws.ts';
 import { button, el } from '../dom.ts';
 import type { SettingsSection } from '../settings/settings-section.ts';
 import { createCalendarSource } from './calendar-source.ts';
@@ -16,6 +18,12 @@ export const calendarsSection: SettingsSection = {
     'Events from your Outlook, Google or iCloud calendars show beside your tasks on the task calendar.',
   keywords: ['ics', 'outlook', 'google', 'icloud', 'events'],
   settings: [
+    {
+      label: 'Meeting notifications',
+      help: 'Choose how early to notify you for each calendar.',
+      keywords: ['lead time', 'notify before meetings'],
+      anchor: 'calendar-alerts',
+    },
     {
       label: 'Manage calendars',
       help: 'Add, rename or remove Outlook, Google or iCloud calendars.',
@@ -37,11 +45,15 @@ export const calendarsSection: SettingsSection = {
     const updates = el('div', { className: 'settings-fields' });
     updates.setAttribute('aria-live', 'polite');
     const rows = new Map<string, ReturnType<typeof updateRow>>();
+    const fields = el('div', { id: 'calendar-alerts', hidden: true });
     root.append(
       summary,
       updates,
       el('div', { className: 'settings-actions' }, manage),
+      fields,
     );
+    const busy = holdRedraws(fields, draw);
+    const drawn = drawnState();
     // Outside the pane, so the pane's styles stay off it.
     document.body.append(dialog.element);
 
@@ -106,15 +118,38 @@ export const calendarsSection: SettingsSection = {
         row.retry.setAttribute('aria-label', `Try again, ${name}`);
       }
       dialog.render();
+      drawAlerts(calendars);
+    }
+
+    function drawAlerts(calendars: readonly Calendar[]): void {
+      if (busy() || !drawn.changed(calendars)) return;
+      fields.hidden = !calendars.length;
+      fields.classList.toggle('settings-fields', !fields.hidden);
+      fields.replaceChildren(
+        ...calendarAlertFields(calendars, async (calendar, alertMinutes) => {
+          try {
+            await api.call('calendars.update', {
+              id: calendar.id,
+              alertMinutes,
+            });
+          } catch (error) {
+            onError(error);
+            source.retry();
+            throw error;
+          }
+        }),
+      );
     }
 
     // Status follows failures even when Settings has never been opened.
     return {
       setConnected(online) {
+        fields.inert = !online;
         if (online) source.watch();
         else source.pause();
       },
       show() {
+        fields.inert = !connected();
         if (!connected()) return;
         if (source.failed) source.retry();
         else source.watch();

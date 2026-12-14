@@ -16,6 +16,7 @@ import { calendarFeature } from './rpc.ts';
 type Method =
   | 'calendars.alertSetting'
   | 'calendars.setAlertSetting'
+  | 'calendars.snoozeAlert'
   | 'calendars.takeAlerts'
   | 'calendars.update';
 
@@ -294,4 +295,68 @@ describe('meeting notifications', () => {
     await take();
     expect(database.db.select().from(calendarAlerts).all()).toHaveLength(0);
   });
+});
+
+it('uses each calendar’s lead time, including Off, until reset to the default', async () => {
+  const id = await subscribe([review]);
+  const other = await subscribe(
+    [{ ...review, title: 'Other' }],
+    'Home',
+    'https://example.com/home.ics',
+  );
+  await call('calendars.setAlertSetting', { minutes: null });
+  await call('calendars.update', { id, alertMinutes: 10 });
+  expect(await take()).toEqual(['Design review']);
+  await call('calendars.update', { id: other, alertMinutes: null });
+  await call('calendars.setAlertSetting', { minutes: 15 });
+  expect(await take()).toEqual([]);
+  await call('calendars.update', { id: other, alertMinutes: 'default' });
+  expect(await take()).toEqual(['Other']);
+});
+
+it('snoozes to the start across restarts and another five minutes into a meeting', async () => {
+  const calendarId = await subscribe([review]);
+  clock = new Date('2026-12-11T13:56:00Z');
+  const [event] = await call('calendars.takeAlerts');
+  const ref = { calendarId, eventId: event!.id, start: event!.start };
+  await call('calendars.snoozeAlert', { ...ref, until: 'start' });
+  await feature.close?.();
+  start();
+  clock = new Date('2026-12-11T13:59:59Z');
+  expect(await take()).toEqual([]);
+  clock = new Date('2026-12-11T14:00:00Z');
+  feature.alerts.check();
+  expect(dueEvents()).toBe(1);
+  expect(await take()).toEqual(['Design review']);
+  expect(await take()).toEqual([]);
+  await call('calendars.snoozeAlert', { ...ref, until: 'fiveMinutes' });
+  clock = new Date('2026-12-11T14:04:59Z');
+  expect(await take()).toEqual([]);
+  clock = new Date('2026-12-11T14:05:00Z');
+  expect(await take()).toEqual(['Design review']);
+  expect(await take()).toEqual([]);
+  await expect(
+    call('calendars.snoozeAlert', { ...ref, until: 'start' }),
+  ).rejects.toThrow();
+});
+
+it('drops a snoozed alert when its calendar is turned Off, and says why a snooze fails', async () => {
+  const calendarId = await subscribe([review]);
+  clock = new Date('2026-12-11T13:56:00Z');
+  const [event] = await call('calendars.takeAlerts');
+  const ref = { calendarId, eventId: event!.id, start: event!.start };
+  await call('calendars.snoozeAlert', { ...ref, until: 'start' });
+  await call('calendars.update', { id: calendarId, alertMinutes: null });
+  clock = new Date('2026-12-11T14:00:00Z');
+  expect(await take()).toEqual([]);
+  await expect(
+    call('calendars.snoozeAlert', {
+      ...ref,
+      start: '2026-12-11T15:00:00.000Z',
+      until: 'start',
+    }),
+  ).rejects.toThrow('moved or was removed');
+  await expect(
+    call('calendars.snoozeAlert', { ...ref, until: 'start' }),
+  ).rejects.toThrow('snooze time has passed');
 });

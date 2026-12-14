@@ -1,3 +1,4 @@
+import type { Calendar } from '@ariadne/contracts';
 import { MEETING_ALERT_MINUTES, MeetingAlertSetting } from '@ariadne/contracts';
 import type { AriadneBridge } from '../../ipc.ts';
 import { el } from '../dom.ts';
@@ -126,4 +127,67 @@ export function createMeetingAlertSetting(
       picker.disabled = true;
     },
   };
+}
+
+/** Each subscription follows the global setting until given its own choice. */
+export function calendarAlertField(
+  calendar: Calendar,
+  save: (value: MeetingAlertSetting | 'default') => Promise<void>,
+): HTMLElement {
+  const value =
+    calendar.alertMinutes === undefined
+      ? 'default'
+      : valueOf(calendar.alertMinutes);
+  const picker = createPicker({
+    className: 'field',
+    choices: [{ value: 'default', text: 'Use default' }, ...CHOICES],
+    value,
+  });
+  picker.id = 'calendar-alert-' + calendar.id;
+  let saved = value;
+  const answers = latestAnswer();
+  picker.addEventListener('change', () => {
+    const next = picker.value;
+    const minutes = next === 'default' ? 'default' : settingOf(next);
+    if (minutes === undefined) return;
+    const asked = answers.ask();
+    save(minutes).then(
+      () => {
+        if (!asked.stale()) saved = next;
+      },
+      () => {
+        if (!asked.stale()) picker.value = saved;
+      },
+    );
+  });
+  return el(
+    'div',
+    { className: 'settings-field' },
+    el('label', { htmlFor: picker.id, textContent: calendar.name }),
+    picker,
+  );
+}
+
+/** The Calendars section's Meeting notifications group, one field per calendar. */
+export function calendarAlertFields(
+  calendars: readonly Calendar[],
+  save: (
+    calendar: Calendar,
+    value: MeetingAlertSetting | 'default',
+  ) => Promise<void>,
+): HTMLElement[] {
+  return [
+    el('h3', {
+      className: 'settings-subhead',
+      textContent: 'Meeting notifications',
+    }),
+    el('p', {
+      className: 'settings-status',
+      textContent:
+        'The default comes from Notify before meetings in Settings › Notifications.',
+    }),
+    ...calendars.map((calendar) =>
+      calendarAlertField(calendar, (value) => save(calendar, value)),
+    ),
+  ];
 }

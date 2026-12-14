@@ -27,6 +27,8 @@ export const calendars = sqliteTable('calendars', {
   feedName: text('feed_name'),
   color: text('color').$type<LabelColor>().notNull(),
   shown: integer('shown', { mode: 'boolean' }).notNull().default(true),
+  /** Null follows the workspace, -1 turns this calendar's alerts off. */
+  alertMinutes: integer('alert_minutes'),
   createdAt: text('created_at').notNull(),
   syncedAt: text('synced_at'),
   problem: text('problem'),
@@ -109,6 +111,7 @@ export const calendarAlerts = sqliteTable(
       .references(() => calendars.id, { onDelete: 'cascade' }),
     eventId: text('event_id').notNull(),
     start: text('start').notNull(),
+    snoozedUntil: text('snoozed_until'),
   },
   (table) => [
     primaryKey({ columns: [table.calendarId, table.eventId, table.start] }),

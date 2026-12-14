@@ -17,6 +17,7 @@ import type { CalendarStore } from './store.ts';
 
 export interface CalendarTools {
   store: CalendarStore;
+  setCalendarAlert(id: string, minutes: MeetingAlertSetting | 'default'): void;
   alertSetting: () => RpcResult<'calendars.alertSetting'>;
   setAlertSetting: (
     setting: RpcParams<'calendars.setAlertSetting'>,
@@ -60,7 +61,7 @@ export function registerCalendarTools(
   tools: CalendarTools | undefined,
 ): void {
   if (!tools) return;
-  const { store, alertSetting, setAlertSetting } = tools;
+  const { store } = tools;
   server.registerTool(
     'list_calendar_events',
     {
@@ -148,24 +149,52 @@ export function registerCalendarTools(
       ),
   );
 
+  registerMeetingAlertTools(server, tools);
+}
+
+function registerMeetingAlertTools(
+  server: McpServer,
+  tools: CalendarTools,
+): void {
+  const { store, alertSetting, setAlertSetting } = tools;
+  const shown = (id: string) =>
+    store.list().find((c) => c.id === id && c.shown);
   server.registerTool(
     'get_meeting_alert',
     {
       title: 'Read meeting notifications',
       description:
-        'Read Notify before meetings in Settings. Returns minutes before each timed meeting, or null for Off.',
-      inputSchema: {},
+        'Read Notify before meetings in Settings. Returns minutes before each timed meeting, or null for Off. Pass calendar_id for one shown calendar and its default.',
+      inputSchema: { calendar_id: reference.calendarId.optional() },
       annotations: readOnly,
     },
-    () => text(JSON.stringify(alertSetting())),
+    ({ calendar_id }) => {
+      if (!calendar_id) return text(JSON.stringify(alertSetting()));
+      const calendar = shown(calendar_id);
+      if (!calendar) return failure('Choose a shown calendar.');
+      const { minutes } = alertSetting();
+      return text(
+        JSON.stringify({
+          minutes:
+            calendar.alertMinutes === undefined
+              ? minutes
+              : calendar.alertMinutes,
+          uses_default: calendar.alertMinutes === undefined,
+          default_minutes: minutes,
+        }),
+      );
+    },
   );
 
   server.registerTool(
     'set_meeting_alert',
     {
       title: 'Change meeting notifications',
-      description: `Only when the user asks, set Notify before meetings in Settings to ${MEETING_ALERT_MINUTES.join(', ')} minutes or null for Off. This applies to all meetings. The answer gives the new minutes and was, the earlier value, so you can say what changed and set it back if asked.`,
-      inputSchema: { minutes: MeetingAlertSetting },
+      description: `Only when the user asks, set Notify before meetings in Settings to ${MEETING_ALERT_MINUTES.join(', ')} minutes or null for Off. Without calendar_id this sets the default. Pass calendar_id for one shown calendar, with minutes set to "default" to follow the default again. The answer gives the new minutes and was, the earlier value, so you can say what changed and set it back if asked.`,
+      inputSchema: {
+        calendar_id: reference.calendarId.optional(),
+        minutes: MeetingAlertSetting.or(z.literal('default')),
+      },
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -173,7 +202,19 @@ export function registerCalendarTools(
         openWorldHint: false,
       },
     },
-    ({ minutes }) => {
+    ({ minutes, calendar_id }) => {
+      if (calendar_id) {
+        const calendar = shown(calendar_id);
+        if (!calendar) return failure('Choose a shown calendar.');
+        const was =
+          calendar.alertMinutes === undefined
+            ? 'default'
+            : calendar.alertMinutes;
+        tools.setCalendarAlert(calendar_id, minutes);
+        return text(JSON.stringify({ minutes, was }));
+      }
+      if (minutes === 'default')
+        return failure('Choose a calendar to reset to the default.');
       const { minutes: was } = alertSetting();
       return text(JSON.stringify({ ...setAlertSetting({ minutes }), was }));
     },

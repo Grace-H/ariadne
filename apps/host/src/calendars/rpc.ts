@@ -1,4 +1,8 @@
-import type { MeetingAlertSetting, RpcMethodName } from '@ariadne/contracts';
+import type {
+  MeetingAlertSetting,
+  RpcMethodName,
+  RpcParams,
+} from '@ariadne/contracts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { DueClock } from '../due-clock.ts';
 import { WebFetcher } from '../web-fetch.ts';
@@ -72,6 +76,15 @@ export function calendarFeature(
     alertClock.check();
     return setting;
   };
+  const updateCalendar = (
+    id: string,
+    change: Omit<RpcParams<'calendars.update'>, 'id'>,
+  ) => {
+    const calendar = store.update(id, change);
+    changed();
+    if (change.alertMinutes !== undefined) alertClock.check();
+    return calendar;
+  };
   return {
     handlers: {
       'calendars.list': () => store.list(),
@@ -82,8 +95,7 @@ export function calendarFeature(
         return store.get(id);
       },
       'calendars.update': async ({ id, ...change }) => {
-        const calendar = store.update(id, change);
-        changed();
+        const calendar = updateCalendar(id, change);
         if (change.url === undefined) return calendar;
         await sync.syncNewLink(id);
         return store.get(id);
@@ -113,9 +125,18 @@ export function calendarFeature(
       },
       'calendars.alertSetting': alertSetting,
       'calendars.setAlertSetting': setAlertSetting,
+      'calendars.snoozeAlert': (params) => alerts.snooze(params, now()),
       'calendars.takeAlerts': () => alerts.take(now()),
     },
-    agentTools: { calendars: { store, alertSetting, setAlertSetting } },
+    agentTools: {
+      calendars: {
+        store,
+        alertSetting,
+        setAlertSetting,
+        setCalendarAlert: (id, alertMinutes) =>
+          updateCalendar(id, { alertMinutes }),
+      },
+    },
     alerts: alertClock,
     async close() {
       alertClock.close();

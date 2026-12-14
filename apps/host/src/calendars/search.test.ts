@@ -42,6 +42,7 @@ it('indexes a saved calendar and groups its occurrences before the first sync', 
         upgraded.db,
         () => new Date('2026-12-12'),
       );
+      expect(store.get(id).alertMinutes).toBeUndefined();
       const hits = store.search({ query: 'studio', limit: 10 });
       expect(hits.map((hit) => hit.id).sort()).toEqual([
         'team/art/2026-12-14',

@@ -431,6 +431,9 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'calendars.alertSetting': tools('get_meeting_alert'),
   'calendars.setAlertSetting': tools('set_meeting_alert'),
   'calendars.takeAlerts': SYNC,
+  'calendars.snoozeAlert': userOnly(
+    'snoozing answers a notification on screen',
+  ),
 
   // Browser
   'browser.serve': plumbing('the app serves agents’ tab calls'),

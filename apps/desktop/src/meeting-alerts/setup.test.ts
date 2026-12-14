@@ -86,8 +86,48 @@ describe('setUpMeetingAlerts', () => {
       'https://meet.google.com/abc-defg-hij',
     );
     // No call link, no Join.
-    expect(notify.mock.calls[1]![3]).toBeUndefined();
+    expect(notify.mock.calls[1]!.slice(3).map((a) => a.text)).toEqual([
+      'Snooze 5 min',
+      'Snooze until it starts',
+    ]);
     // The due event asked meanwhile runs once after the first take.
     expect(host.client.call).toHaveBeenCalledTimes(2);
+    notify.mock.calls[0]![4].run();
+    expect(host.client.call).toHaveBeenLastCalledWith('calendars.snoozeAlert', {
+      calendarId: meeting('a', null).calendarId,
+      eventId: 'a',
+      start: '2026-12-11T14:00:00.000Z',
+      until: 'fiveMinutes',
+    });
+  });
+
+  it('tells the user when a snooze fails, and opens the meeting from the notice', async () => {
+    const host = fakeClient();
+    const notify = vi.fn();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    setUpMeetingAlerts({
+      client: host.client as never,
+      notifier: { notify },
+      openCall: vi.fn(),
+      now: () => new Date('2026-12-11T13:55:00.000Z'),
+    });
+    host.connect();
+    host.answers[0]!([meeting('a', null)]);
+    await settle();
+    const [, , target, snooze] = notify.mock.calls[0]!;
+    host.client.call.mockImplementationOnce(() =>
+      Promise.reject(new Error('moved')),
+    );
+    snooze.run();
+    await settle();
+    expect(notify).toHaveBeenLastCalledWith(
+      'meeting:7d1f5c1e-9a42-4c55-9d38-3c7d0b6c2f11/a',
+      {
+        title: 'Could not snooze meeting',
+        body: 'Open the meeting to try again.',
+      },
+      target,
+    );
+    warn.mockRestore();
   });
 });

@@ -43,6 +43,7 @@ function setup({ fail = 0 } = {}) {
   let events: CalendarEvent[] = [sync];
   const errors: unknown[] = [];
   const call = vi.fn((method: string) => {
+    if (method === 'calendars.snoozeAlert') return Promise.resolve(null);
     if (method === 'calendars.event') {
       if (fail-- > 0) return Promise.reject(new Error('offline'));
       return Promise.resolve({
@@ -358,4 +359,26 @@ describe('linkedText', () => {
     box.querySelector('a')?.click();
     expect(open).toHaveBeenCalledWith('https://example.com/a_(b)');
   });
+});
+
+it('offers snooze only when opened from a notification for this start', async () => {
+  const t = setup();
+  const event = {
+    ...sync,
+    start: '2099-12-10T09:00:00.000Z',
+    end: '2099-12-10T09:30:00.000Z',
+  };
+  t.setEvents([event]);
+  t.open();
+  expect(t.button('Snooze 5 min')).toBeUndefined();
+  t.details.open({ ...event, alertStart: event.start }, t.list);
+  t.button('Snooze until it starts').click();
+  await flush();
+  expect(t.call).toHaveBeenCalledWith('calendars.snoozeAlert', {
+    calendarId: work.id,
+    eventId: 'sync',
+    start: event.start,
+    until: 'start',
+  });
+  expect(t.dialog.hidden).toBe(true);
 });

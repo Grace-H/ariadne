@@ -266,3 +266,24 @@ describe('the agenda over MCP', () => {
     ).toBeLessThan(50);
   });
 });
+
+it('reads and resets a single calendar without altering the default', async () => {
+  const ref = { calendar_id: calendarId };
+  expect(await data('set_meeting_alert', { ...ref, minutes: null })).toEqual({
+    minutes: null,
+    was: 'default',
+  });
+  expect(await data('get_meeting_alert', ref)).toEqual({
+    minutes: null,
+    uses_default: false,
+    default_minutes: 5,
+  });
+  expect(
+    await data('set_meeting_alert', { ...ref, minutes: 'default' }),
+  ).toEqual({ minutes: 'default', was: null });
+  expect(await data('get_meeting_alert', ref)).toEqual({
+    minutes: 5,
+    uses_default: true,
+    default_minutes: 5,
+  });
+});

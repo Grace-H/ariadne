@@ -3,6 +3,7 @@ import type {
   CalendarEvent,
   CalendarEventDetails,
 } from '@ariadne/contracts';
+import { snoozeChoices } from '@ariadne/contracts';
 import type { AriadneBridge } from '../../ipc.ts';
 import { button, el } from '../dom.ts';
 import { latestAnswer } from '../latest-answer.ts';
@@ -19,6 +20,8 @@ export type EventApi = Pick<
 
 /** Names one occurrence of an event. */
 export interface EventRef {
+  /** Set only on a click through a notification. */
+  alertStart?: string;
   calendarId: string;
   id: string;
 }
@@ -96,6 +99,7 @@ interface Parts {
   gone: HTMLElement;
   facts: HTMLElement;
   description: HTMLElement;
+  snooze: HTMLElement;
   join: HTMLButtonElement;
   note: HTMLButtonElement;
 }
@@ -118,6 +122,7 @@ function dialogParts(actions: {
       'This event is no longer on your calendars. It may have been moved or cancelled.',
   });
   gone.setAttribute('role', 'status');
+  const snooze = el('div');
   const join = button('Join', () => actions.join(), { className: 'primary' });
   const note = button('Meeting note', () => actions.note());
   const close = button('Close', () => actions.close());
@@ -128,11 +133,22 @@ function dialogParts(actions: {
     gone,
     facts,
     description,
+    snooze,
     el('div', { className: 'dialog-actions' }, close, note, join),
   );
   element.classList.add('event-details-backdrop');
   element.firstElementChild?.classList.add('event-details');
-  return { element, title, calendar, gone, facts, description, join, note };
+  return {
+    element,
+    title,
+    calendar,
+    gone,
+    facts,
+    description,
+    snooze,
+    join,
+    note,
+  };
 }
 
 /**
@@ -200,6 +216,30 @@ class EventDialog implements EventDetails {
     if (!shown) return;
     this.#ref = ref;
     this.#last = shown;
+    const { snooze } = this.#parts;
+    snooze.replaceChildren();
+    if (ref.alertStart === shown.event.start) {
+      for (const { text, params } of snoozeChoices(shown.event, new Date())) {
+        const action = button(text, () => {
+          if (snooze.getAttribute('aria-busy') === 'true') return;
+          snooze.setAttribute('aria-busy', 'true');
+          action.textContent = 'Snoozing…';
+          this.#options.api.call('calendars.snoozeAlert', params).then(
+            () => {
+              if (snooze.contains(action)) this.#hide();
+            },
+            (error: unknown) => {
+              if (!snooze.contains(action)) return;
+              action.textContent = text;
+              snooze.removeAttribute('aria-busy');
+              this.#options.onError(error);
+            },
+          );
+        });
+        snooze.append(action);
+      }
+    }
+    snooze.removeAttribute('aria-busy');
     this.#details = undefined;
     this.#missing = false;
     this.#makingNote = false;
@@ -285,6 +325,16 @@ class EventDialog implements EventDetails {
     this.#draw();
   }
 
+  #showSnooze(event: CalendarEvent, found: boolean): HTMLElement {
+    const { snooze } = this.#parts;
+    snooze.hidden =
+      !found ||
+      !snooze.childElementCount ||
+      this.#ref?.alertStart !== event.start;
+    snooze.classList.toggle('dialog-actions', !snooze.hidden);
+    return snooze;
+  }
+
   /** The title, the buttons and whether the event is gone. */
   #drawActions(event: CalendarEvent, found: boolean): void {
     const { title, gone, join, note } = this.#parts;
@@ -295,6 +345,7 @@ class EventDialog implements EventDetails {
     join.title = event.callUrl
       ? `Open the ${callName(event.callUrl)} call`
       : '';
+    this.#showSnooze(event, found);
     note.hidden = !found;
     const caption = this.#makingNote
       ? 'Opening…'
@@ -409,6 +460,7 @@ class EventDialog implements EventDetails {
     if (!this.#isOpen()) return;
     this.element.hidden = true;
     setOthersInert(this.element, false);
+    this.#parts.snooze.replaceChildren();
     this.#loads.drop();
     this.#notes.drop();
     const opener = this.#opener;

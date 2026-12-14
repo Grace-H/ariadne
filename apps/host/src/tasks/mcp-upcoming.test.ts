@@ -73,7 +73,12 @@ beforeEach(async () => {
     pages,
     tasks,
     projects,
-    calendars: { store, alertSetting: vi.fn(), setAlertSetting: vi.fn() },
+    calendars: {
+      store,
+      alertSetting: vi.fn(),
+      setAlertSetting: vi.fn(),
+      setCalendarAlert: vi.fn(),
+    },
   });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   client = new Client({ name: 'test', version: '0' });

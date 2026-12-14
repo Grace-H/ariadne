@@ -1,24 +1,46 @@
 import { z } from 'zod';
 import { NoParams } from './no-params.ts';
-import { CalendarEvent } from './calendars.ts';
+import { CalendarEvent, CalendarId, MeetingAlertSetting } from './calendars.ts';
 
-/** How long before a meeting its notification comes, in minutes. */
-export const MEETING_ALERT_MINUTES = [1, 5, 10, 15] as const;
+const SnoozeUntil = z.enum(['fiveMinutes', 'start']);
+export type SnoozeUntil = z.infer<typeof SnoozeUntil>;
 
-/** The lead time a new workspace starts with. */
-export const DEFAULT_MEETING_ALERT = 5;
+export function snoozeTime(
+  until: SnoozeUntil,
+  start: string,
+  now: Date,
+): number {
+  return until === 'start' ? Date.parse(start) : now.getTime() + 5 * 60_000;
+}
 
-/**
- * Minutes before each timed meeting that Ariadne notifies, or null when
- * meeting notifications are off.
- */
-export const MeetingAlertSetting = z.union([
-  z.null(),
-  ...MEETING_ALERT_MINUTES.map((minutes) => z.literal(minutes)),
-]);
-export type MeetingAlertSetting = z.infer<typeof MeetingAlertSetting>;
+/** Shared by the notification and its keyboard-accessible detail dialog. */
+export function snoozeChoices(event: CalendarEvent, now: Date) {
+  const { calendarId, id: eventId, start, end } = event;
+  const ref = { calendarId, eventId, start };
+  return [
+    {
+      text: 'Snooze 5 min',
+      params: { ...ref, until: 'fiveMinutes' as const },
+      available: snoozeTime('fiveMinutes', start, now) < Date.parse(end),
+    },
+    {
+      text: 'Snooze until it starts',
+      params: { ...ref, until: 'start' as const },
+      available: now.getTime() < Date.parse(start),
+    },
+  ].filter((choice) => choice.available);
+}
 
 export const MeetingAlertMethods = {
+  'calendars.snoozeAlert': {
+    params: z.object({
+      calendarId: CalendarId,
+      eventId: z.string().max(2000),
+      start: z.iso.datetime(),
+      until: SnoozeUntil,
+    }),
+    result: z.null(),
+  },
   /** How long before each meeting Ariadne notifies, or null for never. */
   'calendars.alertSetting': {
     params: NoParams,

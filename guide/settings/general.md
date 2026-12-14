@@ -59,7 +59,7 @@ On a Mac, Ariadne already keeps running when you close its window, as Mac apps d
 
 **Pause notifications** holds every notification back for a while: **For 1 hour**, **Until tomorrow 08:00** (**Until 08:00** before 8 in the morning) or **Until I turn them back on**. Notifications that come meanwhile show when the pause ends, except a meeting's once it has started, and a run's once it is back at work. **Off** ends the pause at once. A pause holds after a restart. The tray icon's menu has the same choices, and Ctrl+K has **Pause notifications for 1 hour**, **Pause notifications until 08:00**, **Pause notifications until I turn them back on** and **Resume notifications**.
 
-**Notify before meetings** picks how long before each meeting in your calendars its notification comes: **1**, **5** (the default), **10** or **15 minutes before**, or **Off**. Every window follows the choice at once.
+**Notify before meetings** picks how long before each meeting in your calendars its notification comes: **1**, **5** (the default), **10** or **15 minutes before**, or **Off**. Every window follows the choice at once. Set exceptions under [Settings › Calendars](/settings/apps#calendars).
 
 ![Settings › Notifications with Notify before meetings](/shots/settings-notifications.png)
 

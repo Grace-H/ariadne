@@ -1,4 +1,4 @@
-import { callServiceOf } from '@ariadne/contracts';
+import { callServiceOf, snoozeChoices } from '@ariadne/contracts';
 import type { HostClient } from '../host-client.ts';
 import type { Notifier } from '../notices/shown.ts';
 import { takeWhenDue } from '../notices/take-due.ts';
@@ -32,21 +32,41 @@ export function setUpMeetingAlerts({
     take: () => client.call('calendars.takeAlerts', undefined),
     show: (event) => {
       const { callUrl } = event;
+      const at = now();
+      const target = {
+        channel: OPEN_EVENT_CHANNEL,
+        id: JSON.stringify({
+          calendarId: event.calendarId,
+          id: event.id,
+          start: event.start,
+        }),
+      };
+      const actions = snoozeChoices(event, at).map(({ text, params }) => ({
+        text,
+        run: () => {
+          client
+            .call('calendars.snoozeAlert', params)
+            .catch((error: unknown) => {
+              console.warn('[meeting alerts] snooze failed', error);
+              notifier.notify(
+                `meeting:${event.calendarId}/${event.id}`,
+                {
+                  title: 'Could not snooze meeting',
+                  body: 'Open the meeting to try again.',
+                },
+                target,
+              );
+            });
+        },
+      }));
+      if (callUrl && callServiceOf(callUrl))
+        actions.unshift({ text: 'Join', run: () => openCall(callUrl) });
       notifier.notify(
         `meeting:${event.calendarId}/${event.id}`,
         // Held by a pause past its start, it no longer helps.
-        { ...meetingNotice(event, now()), staleAt: event.start },
-        {
-          channel: OPEN_EVENT_CHANNEL,
-          id: JSON.stringify({
-            calendarId: event.calendarId,
-            id: event.id,
-            start: event.start,
-          }),
-        },
-        callUrl && callServiceOf(callUrl)
-          ? { text: 'Join', run: () => openCall(callUrl) }
-          : undefined,
+        { ...meetingNotice(event, at), staleAt: event.start },
+        target,
+        ...actions,
       );
     },
   });

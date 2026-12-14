@@ -27,12 +27,14 @@ The [assistant](/use/assistant) and [agents](/use/agent-runs) can read your agen
 
 Five minutes before each meeting, Ariadne shows a desktop notification with its title, when it starts, its time and its call, such as _Starts in 5 minutes · 14:00–15:00 · Zoom call_. When the meeting has a call link, **Join** on the notification opens the call (on Windows and macOS; Linux shows no buttons). A click on the notification opens the meeting's details in the Calendar view, with **Join** first, so Enter joins.
 
-- Each meeting notifies once, also after you restart Ariadne, and again if it moves to another time.
+Choose **Snooze 5 min** to be reminded five minutes from now, or **Snooze until it starts** for a reminder at the start. If your system hides the buttons, click the notification and Tab to the same choices in the meeting details. Only times still ahead and before the meeting ends are offered.
+
+- Unless you snooze it, each meeting notifies once, also after you restart Ariadne, and again if it moves to another time.
 - All-day events, meetings on calendars you hid, and meetings you declined don't notify. Ariadne knows you declined when the calendar lists you as declining, by your mail account's address or, on Google, the address the calendar is named after.
 - If Ariadne was closed or your computer asleep at the time, the notification comes when it is back, as long as the meeting began less than 10 minutes ago.
 - Ariadne notifies only while it is open.
 
-Pick how long before (**1**, **5**, **10** or **15 minutes**, or **Off**) under **Notify before meetings** in [Settings › Notifications](/settings/general#notifications). You can also ask an agent to check or change this setting, for example “Notify me 10 minutes before meetings.” The assistant can check it. Turning all notifications off there turns these off too, and your system's Do Not Disturb or Focus hides them like any other.
+Pick how long before (**1**, **5**, **10** or **15 minutes**, or **Off**) under **Notify before meetings** in [Settings › Notifications](/settings/general#notifications). To choose a different time for one calendar, go to [Settings › Calendars](/settings/apps#calendars). You can also ask an agent to check or change this setting, for example “Notify me 10 minutes before meetings.” The assistant can check it. Turning all notifications off there turns these off too, and your system's Do Not Disturb or Focus hides them like any other.
 
 ## Add a calendar
 

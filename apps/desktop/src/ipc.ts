@@ -354,6 +354,7 @@ export const RENDERER_METHODS = [
   'calendars.meetingNote',
   'calendars.alertSetting',
   'calendars.setAlertSetting',
+  'calendars.snoozeAlert',
   // `mail.connect`, `mail.unlock` and `mail.disconnect` stay in main: it
   // holds the app password (see mail/credentials.ts).
   'mail.status',

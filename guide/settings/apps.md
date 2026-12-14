@@ -39,3 +39,7 @@ Shows your [calendar subscriptions](/use/calendars). **Add a calendar** (or **Ma
 Each calendar shows when it last updated successfully. If an update fails, Ariadne keeps the last good copy of your events and tells you what went wrong. Press **Try again** beside the calendar to check it now. Otherwise Ariadne checks every 30 minutes.
 
 After three failed updates in a row (automatic checks and your own **Try again** presses both count), **Status** lists **Calendars** once under **Needs you**. Select it to open these settings. The warning clears when the calendar updates again.
+
+Under **Meeting notifications**, pick **1**, **5**, **10** or **15 minutes before** for each calendar, or **Off** to silence just that calendar. **Use default** follows **Notify before meetings** in [Settings › Notifications](/settings/general#notifications), including future changes. Turning desktop notifications off silences every calendar. Setting a calendar to **Off** also cancels a reminder you had snoozed for it.
+
+On a [meeting notification](/use/calendars#before-a-meeting), choose **Snooze 5 min** or **Snooze until it starts** to get another reminder.
