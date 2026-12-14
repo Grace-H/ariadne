@@ -1,4 +1,8 @@
-import { MAX_TASK_TITLE_CHARS, type CapturedWebPage } from '@ariadne/contracts';
+import {
+  MAX_TASK_TITLE_CHARS,
+  type CapturedWebPage,
+  type Task,
+} from '@ariadne/contracts';
 import type { AriadneBridge } from '../../ipc.ts';
 import type {
   TaskWordFields,
@@ -69,16 +73,20 @@ export type CaptureStorage = Pick<
   'getItem' | 'setItem' | 'removeItem'
 >;
 
+export type SavedCapture =
+  | { kind: 'task'; task: Task }
+  | { kind: 'note'; page: { pageId: string; title: string } };
+
 /**
  * Saves captured text as a new task, or as a note at the end of its
  * target, and notes in `storage` that something was captured and where a
- * note went. Resolves to the page a note went to.
+ * note went. Returns the new task or the page a note went to.
  */
 export async function saveCapture(
   api: Pick<AriadneBridge, 'call'>,
   capture: Capture,
   storage: CaptureStorage = localStorage,
-): Promise<{ pageId: string; title: string } | undefined> {
+): Promise<SavedCapture> {
   const {
     kind,
     text,
@@ -88,11 +96,14 @@ export async function saveCapture(
     webPage,
     pageSelection,
   } = capture;
-  let saved: { pageId: string; title: string } | undefined;
+  let saved: SavedCapture;
   if (kind === 'task') {
-    await api.call('tasks.create', { title: text, ...fields });
+    saved = {
+      kind,
+      task: await api.call('tasks.create', { title: text, ...fields }),
+    };
   } else {
-    saved = await api.call('capture.note', {
+    const page = await api.call('capture.note', {
       text,
       target: pageSelection
         ? { kind: 'newPage', selection: pageSelection }
@@ -102,6 +113,7 @@ export async function saveCapture(
         ? { webPage: pageSelection ? { ...webPage, selection: '' } : webPage }
         : {}),
     });
+    saved = { kind, page };
     if (!pageSelection) rememberTarget(storage, target);
   }
   if (storage.getItem(CAPTURED_KEY) === null)
