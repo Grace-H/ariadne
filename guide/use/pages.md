@@ -175,7 +175,7 @@ A page can be a database: its subpages become its rows, shown as a table with a 
 
 ## Trash
 
-Press the trash can on a page's row (**Move to trash**), or **Delete** in the tree, to move it and its subpages to the **Trash** at the bottom of the sidebar. Trashed pages stay 30 days. **Restore** puts a page back where it was, with its history; **Delete forever** and **Empty trash** ask once more before removing them for good, and **Empty trash** removes only what the list showed when you pressed it the first time: anything trashed in another window meanwhile stays. [Deleted tasks](/use/tasks#delete-and-restore-tasks) wait in the same Trash, with their key before their title, and **Empty trash** removes them too.
+Press the trash can on a page's row (**Move to trash**), or **Delete** in the tree, to move it and its subpages to the **Trash** at the bottom of the sidebar. Trashed pages stay 30 days. If you were typing in a page when another window trashed it, the text is saved to the page, and a title you had not saved yet is kept on this computer and put back on the page when you restore it. **Restore** puts a page back where it was, with its history; **Delete forever** and **Empty trash** ask once more before removing them for good, and **Empty trash** removes only what the list showed when you pressed it the first time: anything trashed in another window meanwhile stays. [Deleted tasks](/use/tasks#delete-and-restore-tasks) wait in the same Trash, with their key before their title, and **Empty trash** removes them too.
 
 ## File archive
 

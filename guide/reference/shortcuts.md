@@ -33,7 +33,7 @@ These are the menu's **Edit**, **View** and **Window** keys. They work anywhere 
 | Ctrl+Plus, Ctrl+-      | Zoom in, zoom out                                            |
 | Ctrl+0                 | Actual size                                                  |
 | F11                    | Full screen                                                  |
-| Ctrl+R, Ctrl+Shift+R   | Reload the window, without its cache                         |
+| Ctrl+R, Ctrl+Shift+R   | Save, then reload the window (without its cache)             |
 | Ctrl+Shift+I           | Developer tools                                              |
 | Ctrl+M                 | Minimise the window                                          |
 | Ctrl+W                 | Close the window (on Windows, the last one goes to the tray) |

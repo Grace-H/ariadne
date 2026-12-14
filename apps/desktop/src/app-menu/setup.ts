@@ -61,6 +61,10 @@ export function setUpAppMenu(options: AppMenuOptions): { rebuild(): void } {
           newWindow: () => windows.createBeside(),
           quickCapture: options.quickCapture,
           quit: options.quit,
+          reload: (chosen, ignoreCache) => {
+            const window = target(chosen);
+            if (window) void windows.reloadSaved(window, { ignoreCache });
+          },
           toggleMaximize: (chosen) => {
             const window = target(chosen);
             if (window?.isMaximized()) window.unmaximize();

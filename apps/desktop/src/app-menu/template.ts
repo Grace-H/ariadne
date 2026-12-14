@@ -14,6 +14,11 @@ interface AppMenuActions {
   quit(): void;
   /** Maximizes the window, or restores it when it is maximized. */
   toggleMaximize(window: BaseWindow | undefined): void;
+  /**
+   * Reloads the window after saving what it holds, like closing it does;
+   * `ignoreCache` also drops the cached files.
+   */
+  reload(window: BaseWindow | undefined, ignoreCache: boolean): void;
 }
 
 export interface AppMenuOptions {
@@ -80,7 +85,13 @@ export function appMenuTemplate({
         },
         SEPARATOR,
         { id: 'edit', label: 'Edit', submenu: editItems(mac) },
-        { id: 'view', label: 'View', submenu: viewItems(mac, command) },
+        {
+          id: 'view',
+          label: 'View',
+          submenu: viewItems(mac, command, (window, ignoreCache) =>
+            actions.reload(window, ignoreCache),
+          ),
+        },
         { id: 'window', label: 'Window', submenu: windowItems(actions, mac) },
         SEPARATOR,
         {
@@ -149,6 +160,7 @@ function viewItems(
     label: string,
     keys?: string,
   ) => MenuItemConstructorOptions,
+  reload: AppMenuActions['reload'],
 ): MenuItemConstructorOptions[] {
   return [
     command('search', 'Search or run a command', 'CmdOrCtrl+K'),
@@ -185,13 +197,13 @@ function viewItems(
     SEPARATOR,
     {
       id: 'reload',
-      role: 'reload',
+      click: (_item, window) => reload(window, false),
       label: 'Reload window',
       accelerator: 'CmdOrCtrl+R',
     },
     {
       id: 'force-reload',
-      role: 'forceReload',
+      click: (_item, window) => reload(window, true),
       label: 'Reload window without cache',
       accelerator: 'Shift+CmdOrCtrl+R',
     },

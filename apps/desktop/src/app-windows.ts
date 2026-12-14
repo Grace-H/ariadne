@@ -15,6 +15,7 @@ import { allowEmbeddedViews } from './embedded-views.ts';
 import { openPdfLinks } from './files/pdf-links.ts';
 import { mailNavigation } from './mail/frame.ts';
 import { requestFlush } from './flush-request.ts';
+import { reloadAfterSave } from './reload-saved.ts';
 import { FLUSH_CHANNEL, FLUSHED_CHANNEL } from './host-channels.ts';
 import { titleBarOverlay, windowBackground } from './theme.ts';
 import { DEFAULT_THEME, type ThemeInput } from './theme-palette.ts';
@@ -244,9 +245,33 @@ export class AppWindows {
     // First, while the windows are surely still open: an update's installer
     // may stop the app before they close.
     this.#state.saveNow();
-    if (!(await this.flushAll()) && !(await confirmDiscard())) return false;
+    if (!(await this.flushAll()) && !(await confirmDiscard('quit')))
+      return false;
     this.allowClose();
     return true;
+  }
+
+  /**
+   * Reloads a window's page (the View menu's two reload items) after the
+   * same save as closing it: edits typed in the last moments would be lost
+   * otherwise. When they can't be saved, the user may keep the window as is.
+   */
+  readonly #reloading = new Set<object>();
+
+  async reloadSaved(
+    window: BrowserWindow,
+    { ignoreCache = false } = {},
+  ): Promise<void> {
+    if (window.isDestroyed()) return;
+    await reloadAfterSave(this.#reloading, window, {
+      flush: () => this.#flush(window),
+      confirm: () => confirmDiscard('reload', window),
+      reload: () => {
+        if (window.isDestroyed()) return;
+        if (ignoreCache) window.webContents.reloadIgnoringCache();
+        else window.webContents.reload();
+      },
+    });
   }
 
   /** Asks every window to save pending edits; resolves to whether all did. */
@@ -385,7 +410,7 @@ export class AppWindows {
         return;
       }
       void this.#flush(window).then(async (saved) => {
-        if (saved || (await confirmDiscard(window))) {
+        if (saved || (await confirmDiscard('close', window))) {
           this.#closable.add(window);
           window.close();
         }
@@ -442,16 +467,25 @@ export class AppWindows {
   }
 }
 
-/** Asks whether to close anyway when some edits could not be saved. */
-async function confirmDiscard(window?: BrowserWindow): Promise<boolean> {
+/** Asks whether to go on anyway when some edits could not be saved. */
+async function confirmDiscard(
+  action: 'close' | 'quit' | 'reload',
+  window?: BrowserWindow,
+): Promise<boolean> {
   const options = {
     type: 'warning' as const,
-    buttons: ['Keep open', window ? 'Close anyway' : 'Quit anyway'],
+    buttons: [
+      action === 'reload' ? 'Keep working' : 'Keep open',
+      action === 'close'
+        ? 'Close anyway'
+        : action === 'quit'
+          ? 'Quit anyway'
+          : 'Reload anyway',
+    ],
     defaultId: 0,
     cancelId: 0,
     message: 'Some changes could not be saved',
-    detail:
-      "Recent edits have not reached Ariadne's background service yet. If you close now, they will be lost.",
+    detail: `Recent edits have not reached Ariadne's background service yet. If you ${action} now, they will be lost.`,
   };
   const { response } =
     window && !window.isDestroyed()

@@ -10,6 +10,7 @@ function build(mac = false, captureKey: string | null = 'Alt+Shift+Space') {
     quickCapture: vi.fn(),
     quit: vi.fn(),
     toggleMaximize: vi.fn(),
+    reload: vi.fn(),
   };
   const template = appMenuTemplate({ actions, captureKey, mac });
   return { actions, template };
@@ -51,8 +52,6 @@ describe('appMenuTemplate', () => {
       'copy',
       'paste',
       'selectAll',
-      'reload',
-      'forceReload',
       'toggleDevTools',
       'resetZoom',
       'zoomIn',
@@ -65,6 +64,21 @@ describe('appMenuTemplate', () => {
     }
     // Quit keeps its key, through the app's own quit (see below).
     expect(byId(build().template, 'quit')?.accelerator).toBe('CmdOrCtrl+Q');
+  });
+
+  it('keeps the reload keys, and saves before reloading (#1388)', () => {
+    const { template, actions } = build();
+    for (const [id, accelerator, ignoreCache] of [
+      ['reload', 'CmdOrCtrl+R', false],
+      ['force-reload', 'Shift+CmdOrCtrl+R', true],
+    ] as const) {
+      const item = byId(template, id);
+      // Not Electron's own reload role, which rebuilds the page at once.
+      expect(item?.role).toBeUndefined();
+      expect(item?.accelerator).toBe(accelerator);
+      (item?.click as (...args: unknown[]) => void)(undefined, undefined);
+      expect(actions.reload).toHaveBeenLastCalledWith(undefined, ignoreCache);
+    }
   });
 
   it('has an item for each of the window commands, which runs it', () => {

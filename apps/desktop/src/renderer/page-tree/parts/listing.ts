@@ -6,6 +6,7 @@ import { addsRows, followList, withRows } from '../../list-changes.ts';
 import { LAST_PAGE_KEY } from '../../shell.ts';
 import { withLocalTitle } from '../local-title.ts';
 import { buildTree, pagesOf } from '../tree.ts';
+import { applyTitleDrafts, rescueRemoved } from '../trash-rescue.ts';
 import type { TreeContext } from './context.ts';
 
 /** What changed when pages are shown again. */
@@ -104,6 +105,18 @@ export function createPageListing(
       listed.map((page) => withLocalTitle(shell, page)),
     );
     if (addedOrRemoved) await listDailyNotes();
+    // Pages back from the trash get the title typed before they went.
+    const titled = await applyTitleDrafts(shell, shell.pages);
+    if (titled.length > 0) {
+      shell.pages = shell.pages.map(
+        (page) => titled.find((t) => t.id === page.id) ?? page,
+      );
+      shell.showNotice(
+        titled.length === 1
+          ? `Kept the title you typed: “${titled[0]?.title}”.`
+          : `Kept the titles you typed on ${titled.length} restored pages.`,
+      );
+    }
     deps.renderTree();
     shell.renderDaily();
     deps.onPagesChanged();
@@ -116,25 +129,12 @@ export function createPageListing(
     }
     if (!shell.current && shell.opening === 0) {
       await openFirstShown();
-    } else if (!shell.pages.some((p) => p.id === shell.current?.id)) {
-      // Deleted elsewhere: there is nothing left to save its edits to.
-      await shell.closePage(false);
     }
-    forgetGonePages();
+    // Trashed elsewhere: send the text, keep a typed title as a draft.
+    await rescueRemoved(shell);
     showEmpty();
     // Pages that link here may have been renamed or deleted.
     if (shell.current) await shell.loadBacklinks();
-  }
-
-  /** Drops unsaved edits and typed titles of pages that are gone. */
-  function forgetGonePages(): void {
-    const known = (id: string) => shell.pages.some((p) => p.id === id);
-    for (const session of shell.unsaved) {
-      if (!known(session.id)) shell.dropSession(session);
-    }
-    for (const id of shell.pendingRenames.keys()) {
-      if (!known(id)) shell.pendingRenames.delete(id);
-    }
   }
 
   async function openFirstShown(): Promise<void> {
