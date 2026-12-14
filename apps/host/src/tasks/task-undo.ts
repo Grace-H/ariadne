@@ -143,8 +143,12 @@ function restoredValues(
   db: WorkspaceDb,
   { before, after, now, still }: ValuesRestore,
 ): Pick<TaskFields, 'fieldValues'> {
-  // Back in its old project first, or its values have no home.
-  const settled = !('projectId' in before) || still('projectId');
+  // Back in its old project first, or its values have no home. A subtask
+  // that went back with its parent is there already.
+  const settled =
+    !('projectId' in before) ||
+    still('projectId') ||
+    now.projectId === before.projectId;
   const project = still('projectId') ? before.projectId : now.projectId;
   if (!before.fieldValues || !settled || !project) return {};
   const allowed = new Set(
@@ -254,6 +258,48 @@ function restoreOwn(
     tasks.rename(id, before.title, origin);
 }
 
+/**
+ * Puts tasks back in their old projects, parents before their subtasks:
+ * a subtask sent back alone while its parent is still elsewhere would leave
+ * the parent, and a parent brings its subtasks along. A subtask whose parent
+ * is not in that project (it went elsewhere since) stays with its parent.
+ */
+function restoreProjects(
+  tasks: TaskStore,
+  changes: readonly TaskDiff[],
+  exists: (id: string) => boolean,
+  origin: unknown,
+): void {
+  const depth = (id: string): number => {
+    let at = 0;
+    for (
+      let parent = tasks.get(id).parentId;
+      parent && at <= changes.length + 1;
+      parent = tasks.get(parent).parentId
+    )
+      at += 1;
+    return at;
+  };
+  const moved = changes
+    .filter(
+      ({ id, before, after }) =>
+        exists(id) &&
+        'projectId' in before &&
+        sameValue(tasks.get(id).projectId, after.projectId),
+    )
+    .map((change) => ({ change, depth: depth(change.id) }))
+    .sort((a, b) => a.depth - b.depth);
+  for (const { change } of moved) {
+    const { id, before, after } = change;
+    const now = tasks.get(id);
+    // Moved with its parent since, or the parent is elsewhere now.
+    if (!sameValue(now.projectId, after.projectId)) continue;
+    const parent = now.parentId ? tasks.get(now.parentId) : undefined;
+    if (parent && parent.projectId !== before.projectId) continue;
+    tasks.setFields(id, { projectId: before.projectId }, origin);
+  }
+}
+
 /** What `restoreTasks` takes back. */
 export interface TaskRestore {
   /** The tasks changed, in the order to put them back (`taskDiffs`). */
@@ -288,6 +334,7 @@ export function restoreTasks(
         changes.filter((c) => exists(c.id)),
         origin,
       );
+      restoreProjects(tasks, changes, exists, origin);
       const today: { id: string; today: TaskToday | null }[] = [];
       for (const { id, before, after, index } of changes) {
         if (!exists(id)) continue;

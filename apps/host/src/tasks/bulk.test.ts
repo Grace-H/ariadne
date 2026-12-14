@@ -231,6 +231,69 @@ describe('BulkTaskChanges', () => {
     expect(tasks.get(child).parentId).toBe(parent);
   });
 
+  it('gives back values and parent links when a mixed selection moves back', () => {
+    const game = projects.create('Game').id;
+    const site = projects.create('Site').id;
+    const points = tasks.fields.create({
+      projectId: game,
+      name: 'Points',
+      type: 'number',
+      choices: [],
+    });
+    // The child is in To do, so the board's order meets it before its parent.
+    const parent = tasks.add('Parent', { projectId: game, status: 'doing' }).id;
+    const child = tasks.add('Child', { parentId: parent }).id;
+    const loose = tasks.add('Loose', { projectId: game }).id;
+    tasks.setFields(parent, { fieldValues: { [points.id]: 21 } });
+    tasks.setFields(child, { fieldValues: { [points.id]: 17 } });
+    tasks.setFields(loose, { fieldValues: { [points.id]: 5 } });
+    later();
+
+    const { undo } = bulk.change([child, parent, loose], {
+      field: 'project',
+      projectId: site,
+    });
+    expect(tasks.get(parent).fieldValues).toEqual({});
+    later();
+    bulk.undo(undo!);
+
+    expect(field([parent, child, loose], 'projectId')).toEqual([
+      game,
+      game,
+      game,
+    ]);
+    expect(tasks.get(child).parentId).toBe(parent);
+    expect(field([parent, child, loose], 'fieldValues')).toEqual([
+      { [points.id]: 21 },
+      { [points.id]: 17 },
+      { [points.id]: 5 },
+    ]);
+  });
+
+  it('gives back a parent moved alone with its subtasks', () => {
+    const game = projects.create('Game').id;
+    const site = projects.create('Site').id;
+    const points = tasks.fields.create({
+      projectId: game,
+      name: 'Points',
+      type: 'number',
+      choices: [],
+    });
+    const parent = tasks.add('Parent', { projectId: game, status: 'doing' }).id;
+    const child = tasks.add('Child', { parentId: parent }).id;
+    tasks.setFields(child, { fieldValues: { [points.id]: 17 } });
+    later();
+    const { undo } = bulk.change([parent], {
+      field: 'project',
+      projectId: site,
+    });
+    later();
+    bulk.undo(undo!);
+    expect(field([parent, child], 'projectId')).toEqual([game, game]);
+    expect(tasks.get(child).parentId).toBe(parent);
+    expect(tasks.get(child).fieldValues).toEqual({ [points.id]: 17 });
+  });
+
   it('keeps a subtask in its parent when both move, whatever their order', () => {
     const game = projects.create('Game').id;
     const site = projects.create('Site').id;

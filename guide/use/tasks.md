@@ -88,7 +88,7 @@ The table keeps its columns, widths, sort and totals for next time, and each [sa
 
 In the list, the table or the board, hold Ctrl (⌘ on macOS) and click tasks to select them (in the table, tick a row's box), or click one and Shift-click another to select every task between them. **Ctrl+A** selects every task shown, and **Esc** clears the selection. With the keyboard, move to a task with **J** and **K** and press **X** (or **Shift+Space**).
 
-A bar at the bottom shows how many tasks are selected. Use it to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
+A bar at the bottom shows how many tasks are selected. Use it to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
 
 ## Work from the keyboard
 

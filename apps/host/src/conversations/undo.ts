@@ -1,5 +1,8 @@
 import type { BrowserSites } from '../browser/history-rpc.ts';
 import type { ArtifactStore } from '../artifacts/store.ts';
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { timeEntries } from '../db/schema.ts';
+import { taskComments } from '../db/task-activity-schema.ts';
 import { undoPlanning } from './planning-changes.ts';
 import type { MailAgent } from '../mail/agent.ts';
 import { removeThread, type CommentStore } from '../comments.ts';
@@ -157,7 +160,7 @@ function undoTask(
   const { tasks } = stores;
   switch (undo.kind) {
     case 'task-created':
-      if (tasks.all().some((t) => t.id === id)) tasks.delete(id, USER_ORIGIN);
+      undoCreatedTask(stores, id, undo.updatedAt);
       return;
     case 'task-planned':
       undoPlanning(tasks, undo.change);
@@ -178,6 +181,48 @@ function undoTask(
       return;
     }
   }
+}
+
+/** Whether `table` has a row matching `where`. */
+function hasRows(
+  db: WorkspaceDb,
+  table: typeof timeEntries | typeof taskComments,
+  where: SQL,
+): boolean {
+  return (
+    db
+      .select({ n: sql`1` })
+      .from(table)
+      .where(where)
+      .limit(1)
+      .all().length > 0
+  );
+}
+
+/**
+ * Deletes a task the chat created, unless it was worked on since: renamed,
+ * described, given time, comments or subtasks. Deleting takes all of that
+ * for good, so the user trashes such a task themselves.
+ */
+function undoCreatedTask(
+  { db, tasks }: UndoStores,
+  id: string,
+  updatedAt: string | undefined,
+): void {
+  const all = tasks.all();
+  const task = all.find((t) => t.id === id);
+  if (!task) return;
+  const worked =
+    (updatedAt !== undefined && task.updatedAt !== updatedAt) ||
+    all.some((t) => t.parentId === id) ||
+    hasRows(db, timeEntries, eq(timeEntries.taskId, id)) ||
+    hasRows(db, taskComments, eq(taskComments.taskId, id));
+  if (worked)
+    throw new RpcError(
+      'bad_request',
+      'that task was worked on since. Move it to the trash yourself if you no longer want it',
+    );
+  tasks.delete(id, USER_ORIGIN);
 }
 
 /**
@@ -216,6 +261,17 @@ function undoArtifact(
   undo: Extract<Undo, { kind: 'artifact-created' | 'artifact-updated' }>,
 ): void {
   if (undo.kind === 'artifact-created') {
+    // Revised since: undo would take that work too.
+    const made = artifacts.find(id);
+    if (
+      made &&
+      undo.updatedAt !== undefined &&
+      made.updatedAt !== undo.updatedAt
+    )
+      throw new RpcError(
+        'bad_request',
+        'that artifact was changed since. Delete it yourself if you no longer want it',
+      );
     // Pages that embed it say it is gone; already gone is as good as undone.
     artifacts.delete(id);
     return;

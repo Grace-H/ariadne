@@ -1,4 +1,4 @@
-import { TaskTemplateDraft } from '@ariadne/contracts';
+import { PAGE_CONTENT_FIELD, TaskTemplateDraft } from '@ariadne/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
@@ -11,11 +11,13 @@ import {
   vi,
 } from 'vitest';
 import * as Y from 'yjs';
+import { timeEntries } from '../db/schema.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { Databases } from '../databases/databases.ts';
 import { workspaceServer } from '../mcp.ts';
 import { DailyNotes } from '../daily.ts';
 import { TemplateService } from '../templates.ts';
+import { fromMarkdown } from '../markdown/parse.ts';
 import { PageStore } from '../pages.ts';
 import { ProjectStore } from '../projects.ts';
 import { TaskStore } from '../tasks/store.ts';
@@ -264,7 +266,7 @@ describe('recordChanges and undoChange', () => {
     await call('create_task', { title: 'Book flights' });
     const task = tasks.list()[0]!;
     expect(recorded[0]).toMatchObject({
-      undo: { kind: 'task-created' },
+      undo: { kind: 'task-created', updatedAt: task.updatedAt },
       ref: { kind: 'task', id: task.id, title: `${task.key} Book flights` },
     });
     undoLast();
@@ -512,11 +514,58 @@ describe('recordChanges and undoChange', () => {
       {
         ref: { kind: 'artifact', id: made.id, title: 'Damage' },
         summary: 'Made',
-        undo: { kind: 'artifact-created' },
+        undo: { kind: 'artifact-created', updatedAt: made.updatedAt },
       },
     ]);
     undoLast();
     expect(artifacts.list()).toEqual([]);
+  });
+
+  it('keeps an artifact the chat made that was revised since', async () => {
+    await call('create_artifact', { title: 'Damage', html: '<p>1</p>' });
+    const made = artifacts.list()[0]!;
+    artifacts.update(made.id, { html: '<p>2</p>' });
+    expect(() => undoLast()).toThrow(/Could not undo that: that artifact/);
+    expect(artifacts.find(made.id)?.html).toBe('<p>2</p>');
+  });
+
+  it.each([
+    ['renamed', (id: string) => tasks.rename(id, 'Renamed')],
+    [
+      'given time',
+      (id: string) =>
+        void database.db
+          .insert(timeEntries)
+          .values({
+            id: 'e1',
+            taskId: id,
+            startedAt: '2026-12-10T09:00:00Z',
+            endedAt: '2026-12-10T10:00:00Z',
+          })
+          .run(),
+    ],
+    [
+      'given a subtask',
+      (id: string) => void tasks.add('Sub', { parentId: id }),
+    ],
+    [
+      'commented on',
+      (id: string) => {
+        const doc = new Y.Doc();
+        doc
+          .getXmlFragment(PAGE_CONTENT_FIELD)
+          .insert(0, fromMarkdown('Looks good'));
+        tasks.comments.add(id, Y.encodeStateAsUpdate(doc), 'app');
+      },
+    ],
+  ])('keeps a task the chat created that was %s since', async (_, work) => {
+    await call('create_task', { title: 'Book flights' });
+    const task = tasks.list()[0]!;
+    work(task.id);
+    expect(() => undoLast()).toThrow(
+      /Could not undo that: that task was worked on/,
+    );
+    expect(tasks.list().some((t) => t.id === task.id)).toBe(true);
   });
 
   it('puts back what an artifact update changed, unless it changed again', async () => {

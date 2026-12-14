@@ -40,7 +40,14 @@ import { field } from './tools.ts';
 /** What takes a change back, stored as JSON with the change, by its kind. */
 export const Undo = z.discriminatedUnion('kind', [
   ...PAGE_UNDO,
-  z.object({ kind: z.literal('task-created') }),
+  /**
+   * `updatedAt` is the task as the chat left it, so undo can tell it was
+   * worked on since (records from before it lack it).
+   */
+  z.object({
+    kind: z.literal('task-created'),
+    updatedAt: z.string().optional(),
+  }),
   /**
    * The tasks it changed, in the order to put them back, and the copies
    * that finishing repeating tasks made.
@@ -50,7 +57,11 @@ export const Undo = z.discriminatedUnion('kind', [
     tasks: z.array(TaskDiff),
     copies: z.array(TaskId).optional(),
   }),
-  z.object({ kind: z.literal('artifact-created') }),
+  /** `updatedAt` is the artifact as the chat made it. */
+  z.object({
+    kind: z.literal('artifact-created'),
+    updatedAt: z.string().optional(),
+  }),
   /**
    * Its title and HTML before, and what the update left them as (the HTML
    * as a hash), so undo leaves alone what changed again since.
@@ -229,7 +240,7 @@ const createdTask: Watcher = ({ tasks }) => {
       task && {
         ref: taskRef(task),
         summary: 'Created',
-        undo: { kind: 'task-created' },
+        undo: { kind: 'task-created', updatedAt: task.updatedAt },
       }
     );
   };
@@ -267,7 +278,7 @@ const WATCHERS: Record<string, Watcher | undefined> = {
         made && {
           ref: artifactRef(made),
           summary: 'Made',
-          undo: { kind: 'artifact-created' },
+          undo: { kind: 'artifact-created', updatedAt: made.updatedAt },
         }
       );
     };
