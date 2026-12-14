@@ -2,6 +2,7 @@ import {
   DEFAULT_VIEW_SETTINGS,
   type DatabaseRow,
   type DatabaseViewSettings,
+  type FilterCondition,
   type Property,
 } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
@@ -150,6 +151,47 @@ describe('a view’s filter in words', () => {
     ).toBe('Served is “constructor”');
   });
 
+  it('still words date values on date properties, beside literal text', () => {
+    const made = property('e', 'Added', 'createdTime');
+    const by = property('f', 'Author', 'createdBy');
+    const editor = property('g', 'Editor', 'editedBy');
+    const props = [...ALL, made, by, editor];
+    const text = (c: FilterCondition) => conditionText(props, c);
+    expect(
+      text({ property: 'c', operator: 'is_within', value: 'next_year' }),
+    ).toBe('Served is within the next year');
+    expect(
+      text({ property: 'e', operator: 'is_within', value: 'past_month' }),
+    ).toBe('Added is within the past month');
+    expect(text({ property: 'c', operator: 'is', value: 'yesterday' })).toBe(
+      'Served is yesterday',
+    );
+    // The same words on other properties are only text.
+    expect(
+      text({ property: 'title', operator: 'is', value: 'next_year' }),
+    ).toBe('Title is “next_year”');
+    expect(
+      text({ property: 'title', operator: 'contains', value: 'constructor' }),
+    ).toBe('Title contains “constructor”');
+  });
+
+  it('words author filters, keeping names that are not authors as typed', () => {
+    const by = property('f', 'Author', 'createdBy');
+    const editor = property('g', 'Editor', 'editedBy');
+    const props = [by, editor];
+    const text = (c: FilterCondition) => conditionText(props, c);
+    expect(text({ property: 'f', operator: 'is', value: 'ai' })).toBe(
+      'Author is Assistant',
+    );
+    for (const id of ['f', 'g']) {
+      for (const name of ['constructor', 'toString', '__proto__']) {
+        expect(text({ property: id, operator: 'is', value: name })).toBe(
+          `${id === 'f' ? 'Author' : 'Editor'} is ${name}`,
+        );
+      }
+    }
+  });
+
   it('starts a condition on a property, keeping what still fits', () => {
     expect(conditionOn(A)).toEqual({
       property: 'a',
@@ -238,6 +280,62 @@ describe('the rows a view shows', () => {
         }),
       ),
     ).toEqual(['1', '2', '3']);
+  });
+
+  it('matches a title filter of "constructor" as literal text only', () => {
+    const named = [
+      row('1', 'Constructor notes', {}),
+      row('2', 'Soup', {}),
+      row('3', 'My constructor', {}),
+      row('4', 'toString', {}),
+    ];
+    const titled = (value: string) =>
+      ids(
+        shownRows({
+          properties: ALL,
+          rows: named,
+          settings: settings({
+            filter: {
+              join: 'and',
+              items: [{ property: 'title', operator: 'contains', value }],
+            },
+          }),
+          search: '',
+          pinned: new Set(),
+        }),
+      );
+    expect(titled('constructor')).toEqual(['1', '3']);
+    expect(titled('toString')).toEqual(['4']);
+    expect(titled('next_year')).toEqual([]);
+  });
+
+  it('matches no row for a createdBy filter of "constructor"', () => {
+    // createdBy is user, ai or agent, so a name like this matches nothing.
+    const by = property('f', 'Author', 'createdBy');
+    const made = [
+      { ...row('1', 'A', {}), createdBy: 'agent' as const },
+      { ...row('2', 'B', {}), createdBy: 'user' as const },
+      { ...row('3', 'C', {}), createdBy: 'ai' as const },
+    ];
+    const authored = (value: string) =>
+      ids(
+        shownRows({
+          properties: [...ALL, by],
+          rows: made,
+          settings: settings({
+            filter: {
+              join: 'and',
+              items: [{ property: 'f', operator: 'is', value }],
+            },
+          }),
+          search: '',
+          pinned: new Set(),
+        }),
+      );
+    expect(authored('constructor')).toEqual([]);
+    expect(authored('toString')).toEqual([]);
+    expect(authored('user')).toEqual(['2']);
+    expect(authored('agent')).toEqual(['1']);
   });
 
   it('keeps rows just worked on in sight, in their sorted place', () => {
