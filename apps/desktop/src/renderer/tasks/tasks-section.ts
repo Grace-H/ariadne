@@ -3,6 +3,10 @@ import { el } from '../dom.ts';
 import { latestAnswer } from '../latest-answer.ts';
 import { createPicker } from '../picker/picker.ts';
 import type { SettingsSection } from '../settings/settings-section.ts';
+import {
+  mountTaskTemplates,
+  taskTemplateSettings,
+} from '../task-templates/section.ts';
 
 const label = 'Archive done tasks after';
 const anchor = 'archive-done-tasks';
@@ -11,9 +15,13 @@ export const tasksSection: SettingsSection = {
   label: 'Tasks',
   group: 'Apps',
   description:
-    'Archived tasks leave lists. Find them with Ctrl+K and open one to restore it.',
-  settings: [{ label, anchor, keywords: ['completed', 'finished', 'restore'] }],
-  mount(root, { api, connected, onError }) {
+    'Archived tasks leave lists, and templates save tasks you create often.',
+  settings: [
+    { label, anchor, keywords: ['completed', 'finished', 'restore'] },
+    ...taskTemplateSettings,
+  ],
+  mount(root, context) {
+    const { api, connected, onError } = context;
     const picker = createPicker({
       className: 'field',
       choices: [
@@ -33,6 +41,7 @@ export const tasksSection: SettingsSection = {
         picker,
       ),
     );
+    const templates = mountTaskTemplates(root, context);
     const answers = latestAnswer();
     let shown = false;
     function showValue(value: ArchiveAfter) {
@@ -79,12 +88,17 @@ export const tasksSection: SettingsSection = {
       show() {
         shown = true;
         load();
+        templates.show?.();
       },
       hide() {
         shown = false;
         answers.drop();
+        templates.hide?.();
       },
-      setConnected: load,
+      setConnected(isConnected) {
+        load();
+        templates.setConnected?.(isConnected);
+      },
     };
   },
 };

@@ -9,7 +9,13 @@ import {
   projectRepositories,
 } from './db/project-context-schema.ts';
 import { savedPrompts } from './db/prompts-schema.ts';
-import { agentRuns, conversations, livePages, tasks } from './db/schema.ts';
+import {
+  agentRuns,
+  conversations,
+  livePages,
+  tasks,
+  taskTemplates,
+} from './db/schema.ts';
 import { runSchedules } from './db/schedules-schema.ts';
 
 /**
@@ -42,6 +48,7 @@ export function projectInUse(db: WorkspaceDb, project: Project): boolean {
 export const PROJECT_TABLES = [
   livePages,
   tasks,
+  taskTemplates,
   conversations,
   agentRuns,
   projectContext,

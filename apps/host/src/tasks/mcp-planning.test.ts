@@ -57,6 +57,28 @@ const project = async () =>
   result<{ id: string }>(await app.call('projects.create', { name: 'Game' }));
 
 describe('task planning through the agent server, seen by the open app', () => {
+  it('lists and uses a project template saved in Settings', async () => {
+    const { id: projectId } = await project();
+    const { id } = result<{ id: string }>(
+      await app.call('taskTemplates.create', {
+        projectId,
+        name: 'Bug',
+        prefix: 'Bug: ',
+        checklist: ['Reproduce'],
+      }),
+    );
+    expect(await call('list_task_templates', { projectId })).toContain(id);
+    expect(
+      await call('create_task_from_template', {
+        projectId,
+        id,
+        title: 'Crash',
+      }),
+    ).toContain('Bug: Crash');
+    expect(await list<Task>('tasks.list')).toMatchObject([
+      { projectId, title: 'Bug: Crash' },
+    ]);
+  });
   it('creates a label once, renames and recolours it on tasks, and removes it', async () => {
     expect(await call('list_labels')).toContain('No task labels');
     await call('create_label', { name: '  Bug ', color: 'red' });

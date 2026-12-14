@@ -1,5 +1,6 @@
 import type { Task, TaskStatus } from '@ariadne/contracts';
-import { el } from './dom.ts';
+import { chooseTaskTemplate } from './task-templates/choose.ts';
+import { button, el } from './dom.ts';
 import { isFiltered } from './tasks/task-fields.ts';
 import { STATUS_LABELS } from './tasks/task-moves.ts';
 import type { TasksContext } from './tasks/tasks-context.ts';
@@ -110,8 +111,33 @@ export function createNewTaskBox(context: TasksContext): NewTaskBox {
         ),
     );
   });
+  const templates = button(
+    'Templates',
+    () =>
+      chooseTaskTemplate({
+        api: context.api,
+        selected: context.project,
+        created(task) {
+          context.changes.drop();
+          context.tasks = [
+            ...context.tasks.filter((t) => t.id !== task.id),
+            task,
+          ];
+          context.pinned.add(task.id);
+          context.render();
+          context.run(context.openTask(task.id, 'title'));
+        },
+      }),
+    { title: 'New task from template (Ctrl+K)' },
+  );
+  templates.setAttribute('aria-haspopup', 'dialog');
   return {
-    element: el('div', { className: 'new-task-box' }, input, chips.element),
+    element: el(
+      'div',
+      { className: 'new-task-box' },
+      el('div', { className: 'task-template-new' }, input, templates),
+      chips.element,
+    ),
     input,
     startIn(to) {
       setTarget(

@@ -16,6 +16,14 @@ Click a task's key to open it. There you can write a **Description**, set its fi
 
 To plan a task for today, press **Ctrl+T** on it, press **Today** at the top of the open task, or drag it onto **Today** in the sidebar. See [Today](/use/home#today).
 
+## Task templates
+
+Choose **Templates** beside **Add a task**, or press **Ctrl+K** and run **New task from template**. If you’re looking at all projects, choose a project first. Pick a template, type the part of the title that follows its prefix and press **Create task**. The task opens with its own description, unchecked checklist, labels and fields.
+
+![Choosing the Bug report template and filling in the task title](/shots/task-template.png)
+
+[Set up templates in Settings › Tasks](/settings/tasks). Each project has its own list.
+
 ## Dates, projects and priority as you type
 
 In **Add a task**, the capture box on Home and quick capture (as a **Task**), a few words set the new task's fields. Each shows as a chip under the box, and the words leave the title. Typing `Call Jonas tomorrow #Cave Game !high` adds **Call Jonas**, due tomorrow, in Cave Game, with High priority.

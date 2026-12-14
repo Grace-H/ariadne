@@ -1,3 +1,4 @@
+import { chooseTaskTemplate } from './task-templates/choose.ts';
 import type { RunsTarget } from './runs/runs-view.ts';
 import type { TaskFocus } from './tasks/task-detail.ts';
 import { addSampleCommand } from './sample/sample-command.ts';
@@ -79,6 +80,18 @@ export function addWindowCommands(
       keywords: ['create', 'add', 'todo'],
       enabled,
       run: newTask,
+    },
+    {
+      id: 'tasks.fromTemplate',
+      title: 'New task from template',
+      keywords: ['create', 'add', 'checklist'],
+      enabled,
+      run: () =>
+        chooseTaskTemplate({
+          api: shell.api,
+          selected: shell.selectedProject,
+          created: (task) => showTasks(task.id, 'title'),
+        }),
     },
     {
       id: 'tasks.comment',

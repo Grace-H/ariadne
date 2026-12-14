@@ -1,5 +1,7 @@
 # Apps
 
+[Tasks](/settings/tasks) holds each project’s task templates.
+
 ## Browser
 
 Whether Ariadne is your default browser, which profile opens links from other apps, where web links open, where browser downloads are saved, where agents browse, whether ads and trackers are blocked, which extensions each profile runs, what sites may use, and bookmarks to import from other browsers. Each [browser](/use/browser) profile keeps its own sign-ins and cookies. Add, rename or remove profiles from the profile menu at the end of the browser's tab row. **Open the browser** takes you there.

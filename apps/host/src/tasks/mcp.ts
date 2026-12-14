@@ -48,6 +48,7 @@ import { updateTask, UpdateInput, type TaskUpdate } from './mcp/update.ts';
 import { registerLabels, registerFields } from './mcp/labels-fields.ts';
 import { registerSprints } from './mcp/sprints.ts';
 import { registerTime } from './mcp/time.ts';
+import { registerTaskTemplates } from './mcp/templates.ts';
 import { registerViews } from './mcp/views.ts';
 import { listFields } from './mcp/fields.ts';
 import {
@@ -261,6 +262,7 @@ export function registerTaskTools(server: McpServer, tools: TaskTools): void {
   registerFields(server, planning);
   registerSprints(server, planning);
   registerTime(server, planning);
+  registerTaskTemplates(server, planning);
   registerViews(server, planning);
   registerCommentTools(server, { ...tools, guard });
   registerTodayTools(server, { tasks, origin: tools.origin, guard });

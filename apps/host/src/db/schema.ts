@@ -1,3 +1,4 @@
+import type { TaskTemplateDraft } from '@ariadne/contracts';
 import type { PropertyValue, TaskRepeat } from '@ariadne/contracts';
 import { isNull, sql } from 'drizzle-orm';
 import {
@@ -560,3 +561,17 @@ export * from './semantic-schema.ts';
 
 // The sidebar's Favourites and Recent.
 export * from './shortcuts-schema.ts';
+
+export const taskTemplates = sqliteTable(
+  'task_templates',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    content: text('content', { mode: 'json' })
+      .$type<Omit<TaskTemplateDraft, 'projectId'>>()
+      .notNull(),
+  },
+  (table) => [index('task_templates_project').on(table.projectId)],
+);

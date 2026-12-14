@@ -80,6 +80,7 @@ import {
 } from './repository-clone.ts';
 import { RunSearchMethods } from './run-filters.ts';
 import { RunPlanMethods } from './run-plan.ts';
+import { TaskTemplateEvents, TaskTemplateMethods } from './task-templates.ts';
 import { SavedViewEvents, SavedViewMethods } from './saved-views.ts';
 import { ScheduleEvents, ScheduleMethods } from './schedules.ts';
 import { ShortcutEvents, ShortcutMethods } from './shortcuts.ts';
@@ -179,6 +180,7 @@ export * from './run-plan.ts';
 export * from './run-comments.ts';
 export * from './run-diff.ts';
 export * from './sample.ts';
+export * from './task-templates.ts';
 export * from './saved-views.ts';
 export * from './schedules.ts';
 export * from './shortcuts.ts';
@@ -375,6 +377,7 @@ export const HostEvent = z.discriminatedUnion('event', [
   ...DatabaseEvents,
   ...DatabaseViewEvents,
   ...TimeEvents,
+  ...TaskTemplateEvents,
   ...SavedViewEvents,
   ...ProjectEvents,
   ...ProjectActivityEvents,
@@ -442,6 +445,7 @@ export const RpcMethods = {
   ...DatabaseCsvMethods,
   ...DatabaseLinkMethods,
   ...DatabaseViewMethods,
+  ...TaskTemplateMethods,
   ...SavedViewMethods,
   ...TimeMethods,
   ...DailyMethods,

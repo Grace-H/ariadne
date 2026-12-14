@@ -33,6 +33,7 @@ import {
   sprintChange,
 } from './store/sprint.ts';
 import { TimeEntryStore } from './time.ts';
+import { TaskTemplates } from './templates.ts';
 import { SavedViewStore } from './saved-views.ts';
 import { SprintStore } from './sprints.ts';
 import { CustomFieldStore } from './custom-fields.ts';
@@ -106,6 +107,7 @@ export class TaskStore {
   /** The sprints tasks are pulled into; their changes are task changes. */
   readonly sprints: SprintStore;
   readonly time: TimeEntryStore;
+  readonly templates: TaskTemplates;
   readonly views: SavedViewStore;
   /** The custom fields of each project; their changes are task changes. */
   readonly fields: CustomFieldStore;
@@ -128,6 +130,7 @@ export class TaskStore {
     const changed = (origin: unknown) => this.#emit({ kind: 'list', origin });
     this.activity = new TaskActivityLog(db);
     this.time = new TimeEntryStore(db);
+    this.templates = new TaskTemplates(db, this);
     this.views = new SavedViewStore(db);
     this.sprints = new SprintStore(db, changed, this.activity);
     this.fields = new CustomFieldStore(db, changed, this.activity);

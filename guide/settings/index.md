@@ -2,7 +2,7 @@
 
 Every setting lives in **Settings**: click **Settings** (the gear) at the bottom of the project rail, or press Ctrl+K and type `>` and the section's name. Settings opens as a page with its sections grouped on the left. Click **Settings** again to go back.
 
-![Settings, on AI › Assistant and subscriptions](/shots/settings.png)
+![Settings, on Apps › Tasks with a bug report template](/shots/settings.png)
 
 | Group                        | Sections                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------------------- |

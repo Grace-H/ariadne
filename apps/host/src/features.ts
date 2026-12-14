@@ -39,6 +39,7 @@ import { runFeature } from './runs/rpc.ts';
 import { sampleFeature } from './sample/rpc.ts';
 import { scheduleFeature } from './runs/schedule-rpc.ts';
 import { repositoryCloneFeature } from './repository-clone/rpc.ts';
+import { taskTemplateFeature } from './tasks/templates.ts';
 import { savedViewFeature } from './tasks/saved-views.ts';
 import { searchFeature } from './search-rpc.ts';
 import { shortcutFeature } from './shortcut-rpc.ts';
@@ -67,6 +68,7 @@ export function startFeatures(context: HostContext) {
     databaseFeature(context),
     searchFeature(context),
     taskFeature(context),
+    taskTemplateFeature(context),
     savedViewFeature(context),
     dailyFeature(context),
     projectFeature(context, runs.agentRuns.copies),

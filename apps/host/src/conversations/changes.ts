@@ -221,6 +221,20 @@ type Watcher = (
   args: unknown,
 ) => () => NewChange | NewChange[] | undefined;
 
+const createdTask: Watcher = ({ tasks }) => {
+  const before = new Set(tasks.list().map((t) => t.id));
+  return () => {
+    const task = tasks.list().find((t) => !before.has(t.id));
+    return (
+      task && {
+        ref: taskRef(task),
+        summary: 'Created',
+        undo: { kind: 'task-created' },
+      }
+    );
+  };
+};
+
 const WATCHERS: Record<string, Watcher | undefined> = {
   ...PROJECT_WATCHERS,
   ...PAGE_WATCHERS,
@@ -243,19 +257,8 @@ const WATCHERS: Record<string, Watcher | undefined> = {
       };
     };
   },
-  create_task: ({ tasks }) => {
-    const before = new Set(tasks.list().map((t) => t.id));
-    return () => {
-      const task = tasks.list().find((t) => !before.has(t.id));
-      return (
-        task && {
-          ref: taskRef(task),
-          summary: 'Created',
-          undo: { kind: 'task-created' },
-        }
-      );
-    };
-  },
+  create_task: createdTask,
+  create_task_from_template: createdTask,
   create_artifact: ({ artifacts }) => {
     const before = new Set(artifacts.list().map((a) => a.id));
     return () => {

@@ -1,3 +1,4 @@
+import { TaskTemplateDraft } from '@ariadne/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
@@ -240,6 +241,25 @@ describe('recordChanges and undoChange', () => {
     expect(pages.list()[0]!.title).toBe('Mine');
   });
 
+  it('undoes a task made from a template and keeps the template', async () => {
+    const { id: projectId } = new ProjectStore(
+      database.db,
+      pages,
+      tasks,
+    ).create('Game');
+    const saved = tasks.templates.save(
+      TaskTemplateDraft.parse({ projectId, name: 'Review', prefix: 'Review ' }),
+    );
+    await call('create_task_from_template', {
+      projectId,
+      id: saved.id,
+      title: 'flight',
+    });
+    expect(tasks.list()[0]?.title).toBe('Review flight');
+    undoLast();
+    expect(tasks.list()).toEqual([]);
+    expect(tasks.templates.list(projectId)).toEqual([saved]);
+  });
   it('deletes a task the chat created', async () => {
     await call('create_task', { title: 'Book flights' });
     const task = tasks.list()[0]!;
@@ -676,6 +696,7 @@ describe('planning in the assistant', () => {
     const gate = new ToolGate();
     for (const name of [
       'list_task_fields',
+      'list_task_templates',
       'list_sprints',
       'read_time',
       'list_saved_views',
@@ -686,6 +707,7 @@ describe('planning in the assistant', () => {
       'update_sprint',
       'close_sprint',
       'create_task_field',
+      'create_task_from_template',
       'update_task_field',
       'start_timer',
       'stop_timer',

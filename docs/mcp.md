@@ -201,6 +201,8 @@ Tools that take a task accept its key, such as `T-12`, or its id.
 
 For example, call `create_sprint` with `{"name":"Launch","start_date":"2026-12-14","end_date":"2026-12-18","tasks":["T-12","T-13"]}`. Both sprint tools take up to 50 tasks to add in `tasks`. On `update_sprint`, pass the sprint's `id` and use `remove_tasks` to return tasks to the backlog. Open subtasks follow their parent. A failed assignment leaves the sprint and tasks unchanged.
 
+Use `list_task_templates` with a `projectId` to see the project’s templates and their defaults. Give `create_task_from_template` that `projectId`, the template’s `id` and the part of the `title` that follows its prefix. The answer lists what was copied and anything the template named that no longer exists (a deleted label or field), which is left out. Manage templates in Settings › Tasks. The assistant cannot create, edit or delete templates: they set defaults for every later task, so they stay in Settings.
+
 To log two hours ending now, call `log_time` with `{"task":"T-12","minutes":120}`. To save a board for the current sprint, give `create_saved_view` `{"name":"This sprint","layout":"board","filters":{"sprint":"current"}}`. Add `project` to save it in one project.
 
 The assistant offers **Undo** under its reply for these changes. Only agents can delete a label, sprint or custom field through MCP. Those deletions are permanent.
