@@ -324,7 +324,7 @@ function addRows(
 
 function updateRows(
   server: McpServer,
-  { pages, databases, guard }: ToolContext,
+  { databases, guard }: ToolContext,
 ): void {
   server.registerTool(
     'update_rows',
@@ -354,23 +354,15 @@ function updateRows(
           properties?: Record<string, InputValue> | undefined;
         }[];
       }) => {
-        const valued = rows.filter(
-          (row) => Object.keys(row.properties ?? {}).length > 0,
+        // One operation: a bad id, title or value changes no row at all.
+        databases.updateRows(
+          rows.map((row) => ({
+            rowId: row.id,
+            title: row.title,
+            values: row.properties,
+          })),
+          AGENT_ORIGIN,
         );
-        // Values first: a bad one changes nothing, titles included.
-        if (valued.length > 0) {
-          databases.rows.setInput(
-            valued.map((row) => ({
-              rowId: row.id,
-              values: row.properties ?? {},
-            })),
-            { origin: AGENT_ORIGIN },
-          );
-        }
-        for (const row of rows) {
-          if (row.title !== undefined)
-            pages.rename(row.id, row.title, AGENT_ORIGIN);
-        }
         return text(
           `Updated ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`,
         );

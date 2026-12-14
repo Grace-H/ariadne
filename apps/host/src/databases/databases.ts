@@ -294,6 +294,39 @@ export class Databases {
   }
 
   /**
+   * Changes titles and values of rows of one database, all or none (#1404):
+   * every id must be a live row of the same database, named once, and a bad
+   * value changes nothing, titles included. Events wait until all is in.
+   */
+  updateRows(
+    entries: readonly {
+      rowId: string;
+      title?: string | undefined;
+      values?: Readonly<Record<string, InputValue>> | undefined;
+    }[],
+    origin: unknown,
+  ): void {
+    const ids = entries.map((entry) => entry.rowId);
+    if (new Set(ids).size < ids.length) {
+      throw new PageError('Name each row once.');
+    }
+    const pages = this.#pages;
+    pages.hold(() =>
+      this.#db.transaction((tx) => {
+        databaseOfRows(tx, ids);
+        for (const { rowId, title } of entries) {
+          if (title !== undefined) pages.rename(rowId, title, origin);
+        }
+        const changes = entries
+          .map(({ rowId, values = {} }) => ({ rowId, values }))
+          .filter(({ values }) => Object.keys(values).length > 0);
+        // Last, so nothing after it can roll back what it told views.
+        if (changes.length > 0) this.rows.setInput(changes, { origin });
+      }),
+    );
+  }
+
+  /**
    * Copies rows `ids` of database `databaseId`, each right after itself
    * (#998): title, icon, text and values; an ID gets the next number when
    * the copy is first read. All or none. Answers with the copies' ids, in

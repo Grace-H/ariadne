@@ -5,6 +5,7 @@ import {
   FilterValue,
   hasChoices,
   parseNumber,
+  parsePlainNumber,
   MAX_FILTER_ITEMS,
   MAX_SORTS,
   TITLE_FIELD,
@@ -95,7 +96,7 @@ function propertyId(properties: readonly Property[], ref: string): string {
 function numberValue(property: Property, value: string): FilterValue {
   const words =
     property.type === 'id' ? (/\d+$/.exec(value.trim())?.[0] ?? '') : value;
-  return parseNumber(words) ?? value;
+  return parsePlainNumber(words) ?? parseNumber(words) ?? value;
 }
 
 /**

@@ -155,11 +155,16 @@ export function editInPlace(options: TextEditOptions): TextEdit {
   const problem = el('p', { className: 'property-problem' });
   problem.setAttribute('role', 'alert');
   let done = false;
+  // What the field holds as made: an input drops a newline, so compare to
+  // this, not to the stored text, to know whether anyone typed (#1381).
+  const opened = field.value;
 
   /** Ends the edit; false while the words can't be saved. */
   function end(save: boolean, byKey = false): boolean {
     if (done) return true;
-    if (save) {
+    // Nothing typed, nothing written: the stored value may have changed
+    // meanwhile, and a number's text may read differently than it prints.
+    if (save && field.value !== opened) {
       const parsed = parsePropertyText(property, field.value);
       if (parsed.problem !== undefined) {
         problem.textContent = parsed.problem;

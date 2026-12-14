@@ -1,6 +1,7 @@
 import {
   hasChoices,
   isSetByAriadne,
+  parsePlainNumber,
   parsePropertyText,
   propertyValueProblem,
   type Property,
@@ -129,6 +130,7 @@ export function inputValue(
   if (property.type === 'checkbox') return tickOf(property, input) || null;
   if (isBlank(input)) return null;
   let value: PropertyValue;
+  let plain: number | undefined;
   if (hasChoices(property.type)) {
     value = choiceValue(property, input);
   } else if (property.type === 'date') {
@@ -137,6 +139,13 @@ export function inputValue(
     value = input;
   } else if (Array.isArray(input)) {
     throw new PageError(`${property.name} takes words, not a list.`);
+  } else if (
+    property.type === 'number' &&
+    typeof input === 'string' &&
+    (plain = parsePlainNumber(input)) !== undefined
+  ) {
+    // Text a machine wrote reads exactly: `1.234` is not a thousand (#1381).
+    value = plain;
   } else {
     const parsed = parsePropertyText(property, String(input));
     if (parsed.problem !== undefined) throw new PageError(parsed.problem);

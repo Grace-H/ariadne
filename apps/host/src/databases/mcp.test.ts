@@ -370,6 +370,81 @@ describe('database tools', () => {
     expect(Object.keys(databases.rows.row(soup)?.values ?? {})).toHaveLength(1);
   });
 
+  it('keeps decimals with three fraction digits through strings and front matter (#1381)', async () => {
+    await shape();
+    await call('add_rows', { database_id: recipes, rows: [{ title: 'Soup' }] });
+    const soup = idOf('Soup');
+    const minutes = () =>
+      Object.values(databases.rows.row(soup)?.values ?? {})[0];
+    for (const word of ['1.234', '0.125', '-1.234']) {
+      await call('update_rows', {
+        rows: [{ id: soup, properties: { Minutes: word } }],
+      });
+      expect(minutes()).toBe(Number(word));
+      const read = (await call('read_page', { id: soup })).text;
+      expect(read).toContain(`Minutes: ${word}`);
+      await call('update_rows', {
+        rows: [{ id: soup, properties: { Minutes: 7 } }],
+      });
+      const front = read.slice(
+        read.indexOf('---'),
+        read.lastIndexOf('---') + 3,
+      );
+      expect(
+        (await call('append_to_page', { id: soup, markdown: front })).isError,
+      ).toBe(false);
+      expect(minutes()).toBe(Number(word));
+    }
+    await call('update_rows', {
+      rows: [{ id: soup, properties: { Minutes: '1,234.5' } }],
+    });
+    expect(minutes()).toBe(1234.5);
+  });
+
+  it('rejects a whole update_rows call that names a bad row (#1404)', async () => {
+    await shape();
+    await call('add_rows', {
+      database_id: recipes,
+      rows: [{ title: 'Soup' }, { title: 'Gone' }],
+    });
+    const shelf = pages.create(null, 'Shelf').id;
+    pages.setDatabase(shelf, true);
+    const [stray] = databases.addRows(
+      shelf,
+      [{ title: 'Stray', values: {}, blocks: [] }],
+      undefined,
+    );
+    const soup = idOf('Soup');
+    const gone = idOf('Gone');
+    const plain = pages.create(null, 'Plain').id;
+    pages.delete(gone);
+    const heard: unknown[] = [];
+    const stop = pages.onChange((change) => heard.push(change));
+    const batches = [
+      [{ id: soup, title: 'X', properties: { Minutes: 1 } }, { id: gone }],
+      [
+        { id: soup, title: 'X', properties: { Minutes: 1 } },
+        { id: plain, title: 'Renamed' },
+      ],
+      [
+        { id: soup, title: 'X' },
+        { id: soup, title: 'Y' },
+      ],
+      [
+        { id: soup, title: 'X' },
+        { id: stray ?? '', title: 'Z' },
+      ],
+    ];
+    for (const rows of batches) {
+      expect((await call('update_rows', { rows })).isError).toBe(true);
+    }
+    stop();
+    expect(pages.list().find((p) => p.id === soup)?.title).toBe('Soup');
+    expect(pages.list().find((p) => p.id === plain)?.title).toBe('Plain');
+    expect(Object.keys(databases.rows.row(soup)?.values ?? {})).toHaveLength(0);
+    expect(heard).toEqual([]);
+  });
+
   it('changes and deletes properties by name', async () => {
     await shape();
     await call('add_rows', {

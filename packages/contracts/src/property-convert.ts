@@ -16,6 +16,7 @@ import {
   isEmptyValue,
   nextChoiceColor,
   parseNumber,
+  parsePlainNumber,
   parsePropertyText,
   propertyValueProblem,
   rowIdText,
@@ -170,7 +171,10 @@ function convertOne(
     case 'number':
       if (typeof value === 'number') return value;
       if (typeof value === 'boolean') return value ? 1 : undefined;
-      return parseNumber(wordsOf(from, value)) ?? null;
+      {
+        const words = wordsOf(from, value);
+        return parsePlainNumber(words) ?? parseNumber(words) ?? null;
+      }
     case 'checkbox': {
       const tick = tickOf(from, value);
       return tick === false ? undefined : tick;

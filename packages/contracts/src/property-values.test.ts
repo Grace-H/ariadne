@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Property } from './databases.ts';
 import {
+  parsePlainNumber,
   chosen,
   formatNumber,
   isEmptyValue,
@@ -134,6 +135,18 @@ describe('propertyValueProblem', () => {
         'Field is set by Ariadne.',
       );
     }
+  });
+});
+
+describe('parsePlainNumber', () => {
+  it('reads plain decimals exactly, three fraction digits included', () => {
+    expect(parsePlainNumber('1.234')).toBe(1.234);
+    expect(parsePlainNumber('0.125')).toBe(0.125);
+    expect(parsePlainNumber('-1.234')).toBe(-1.234);
+    expect(parsePlainNumber(' 1e3 ')).toBe(1000);
+    expect(parsePlainNumber('1,234.5')).toBeUndefined();
+    expect(parsePlainNumber('1.234,5')).toBeUndefined();
+    expect(parsePlainNumber('€ 12')).toBeUndefined();
   });
 });
 

@@ -182,6 +182,20 @@ export function parseNumber(text: string): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
+/**
+ * `text` as a number only when it is a plain decimal (`1.234`, `-0.125`,
+ * `1e3`): what the app and MCP write. Machine paths try this before
+ * `parseNumber`, which would read `1.234` as one thousand two hundred
+ * thirty-four.
+ */
+export function parsePlainNumber(text: string): number | undefined {
+  const plain = text.trim();
+  if (plain.length > MAX_NUMBER_TEXT) return undefined;
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(plain)) return undefined;
+  const number = Number(plain);
+  return Number.isFinite(number) ? number : undefined;
+}
+
 /** A web address as typed, with `https://` added when it has no scheme. */
 function webAddress(text: string): string {
   return /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`;
