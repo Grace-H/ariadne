@@ -71,7 +71,7 @@ function namedValue(field: Field, value: string): string | undefined {
   switch (field.type) {
     case 'createdBy':
     case 'editedBy':
-      return AUTHOR_WORDS[value] ?? value;
+      return Object.hasOwn(AUTHOR_WORDS, value) ? AUTHOR_WORDS[value] : value;
     case 'person':
       return personWords(value);
     case 'relation':
@@ -81,6 +81,12 @@ function namedValue(field: Field, value: string): string | undefined {
   }
 }
 
+/** Whether `field` holds dates, the only fields whose filters use date words. */
+const isDateField = (field: Field): boolean =>
+  field.type === 'date' ||
+  field.type === 'createdTime' ||
+  field.type === 'editedTime';
+
 /** What a filter's value reads as, for `field`. */
 function filterValueText(field: Field, value: FilterValue | undefined): string {
   if (value === undefined) return '';
@@ -88,10 +94,12 @@ function filterValueText(field: Field, value: FilterValue | undefined): string {
   if (typeof value === 'number') return value.toLocaleString();
   const named = namedValue(field, value);
   if (named !== undefined) return named;
-  if (value in RELATIVE_DAY_WORDS) {
-    return RELATIVE_DAY_WORDS[value as RelativeDay].toLocaleLowerCase();
+  if (isDateField(field)) {
+    if (Object.hasOwn(RELATIVE_DAY_WORDS, value)) {
+      return RELATIVE_DAY_WORDS[value as RelativeDay].toLocaleLowerCase();
+    }
+    if (Object.hasOwn(SPAN_WORDS, value)) return SPAN_WORDS[value as DateSpan];
   }
-  if (value in SPAN_WORDS) return SPAN_WORDS[value as DateSpan];
   if (field.id === TITLE_FIELD) return `“${value}”`;
   const choice = field.options.choices?.find((c) => c.id === value);
   if (choice) return choice.name;

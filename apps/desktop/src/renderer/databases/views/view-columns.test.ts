@@ -128,6 +128,28 @@ describe('a view’s filter in words', () => {
     ).toBe('Notes is empty or 1 more');
   });
 
+  it('shows typed text literally, even when it looks like a date word', () => {
+    for (const text of ['constructor', 'toString', '__proto__', 'next_year']) {
+      expect(
+        conditionText(ALL, {
+          property: 'title',
+          operator: 'contains',
+          value: text,
+        }),
+      ).toBe(`Title contains “${text}”`);
+      expect(
+        conditionText(ALL, { property: 'd', operator: 'is', value: text }),
+      ).toBe(`Notes is “${text}”`);
+    }
+    expect(
+      conditionText(ALL, {
+        property: 'c',
+        operator: 'is',
+        value: 'constructor',
+      }),
+    ).toBe('Served is “constructor”');
+  });
+
   it('starts a condition on a property, keeping what still fits', () => {
     expect(conditionOn(A)).toEqual({
       property: 'a',
