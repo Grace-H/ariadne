@@ -1,11 +1,11 @@
 import {
+  mailHeaderLine,
   MAX_MAIL_REPLY_CHARS,
   MAX_MAIL_SUMMARY_CHARS,
   type MailAddress,
   type MailTriage,
 } from '@ariadne/contracts';
 import type { Completion } from '../ai/ai.ts';
-import { oneLine } from './parse.ts';
 
 /*
  * What the model is asked about mail, and how its answers are read. A
@@ -102,7 +102,7 @@ export function parseTriage(
   const rest = first
     .replace(pattern, '')
     .replace(/^[\s*#:._-]*(label\s*[:.-]?)?[\s*#:._-]*/i, '');
-  const summary = oneLine(
+  const summary = mailHeaderLine(
     (lines[1] ?? rest).replace(/^[\s*_#]*summary[\s*_]*:[\s*_]*/i, ''),
   ).slice(0, MAX_MAIL_SUMMARY_CHARS);
   return { triage, summary };

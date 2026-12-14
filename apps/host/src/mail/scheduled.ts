@@ -1,4 +1,5 @@
 import {
+  mailRecipientLabel,
   MAX_MAIL_SCHEDULED,
   MAX_MAIL_FIELD_CHARS,
   MailScheduledKind,
@@ -309,7 +310,7 @@ export class MailSchedule {
       const late = sentAt.getTime() - Date.parse(row.sendAt) > LATE_MS;
       const told = {
         subject: row.subject,
-        to: addressesOf(row.to).join(', '),
+        to: addressesOf(row.to).map(mailRecipientLabel).join(', '),
         sendAt: row.sendAt,
         late,
       };

@@ -1,18 +1,20 @@
-import { mailLinkUrl } from '@ariadne/contracts';
+import { mailHeaderLine, mailLinkUrl } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
-import { oneLine, parseBody, parseHeaders, safeHtml } from './parse.ts';
+import { parseBody, parseHeaders, safeHtml } from './parse.ts';
 import { typicalMs } from '../../../../test-fixtures/timing.ts';
 
 const message = (headers: string, body: string) =>
   Buffer.from(`${headers}\r\n\r\n${body}`.replace(/\r?\n/g, '\r\n'));
 
-describe('oneLine', () => {
+describe('mailHeaderLine', () => {
   it('puts a header on one line without control or bidi characters', () => {
-    expect(oneLine('Pay‮exe.pdf\r\n  now\u0007')).toBe('Pay exe.pdf now');
+    expect(mailHeaderLine('Pay‮exe.pdf\r\n  now\u0007')).toBe(
+      'Pay exe.pdf now',
+    );
   });
 
   it('caps a long value', () => {
-    expect(oneLine('x'.repeat(10_000))).toHaveLength(500);
+    expect(mailHeaderLine('x'.repeat(10_000))).toHaveLength(500);
   });
 });
 

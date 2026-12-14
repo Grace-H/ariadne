@@ -1,6 +1,7 @@
 import {
   daySpan,
-  isMailAddress,
+  formatMailRecipient,
+  parseMailRecipient,
   MATCH_END,
   MATCH_START,
   MAX_MAIL_FIELD_CHARS,
@@ -31,7 +32,16 @@ const Addresses = z
     z
       .string()
       .max(MAX_MAIL_FIELD_CHARS)
-      .refine(isMailAddress, 'Give each address like name@example.com'),
+      .transform((entry, ctx) => {
+        const recipient = parseMailRecipient(entry);
+        if (recipient) return formatMailRecipient(recipient);
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'Give each address like name@example.com or Name <name@example.com>',
+        });
+        return z.NEVER;
+      }),
   )
   .max(MAX_MAIL_RECIPIENTS);
 

@@ -1,7 +1,7 @@
 import {
   isMailAddress,
   MAIL_URL_SCHEME,
-  MAX_MAIL_FIELD_CHARS,
+  mailHeaderLine,
   MAX_MAIL_RECIPIENTS,
   mailLinkUrl,
   MessageIdHeader,
@@ -30,21 +30,6 @@ const MAX_MAIL_HTML_CHARS = 1_000_000;
 /** HTML longer than this is not turned into text when there is no text part. */
 const MAX_HTML_TO_TEXT = 2_000_000;
 
-/** Line breaks, other control characters and bidi overrides. */
-const UNSAFE_IN_LINE =
-  // eslint-disable-next-line no-control-regex -- control characters are what it removes
-  /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g;
-
-/** A header value as one line: no control characters, spaces squeezed, capped. */
-export function oneLine(value: string | undefined): string {
-  return (value ?? '')
-    .slice(0, MAX_MAIL_FIELD_CHARS * 4)
-    .replace(UNSAFE_IN_LINE, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_MAIL_FIELD_CHARS);
-}
-
 /** What the inbox list keeps of a message's headers. */
 export interface MailHeaders {
   from: MailAddress;
@@ -64,8 +49,8 @@ export interface MailHeaders {
 function firstAddress(from: AddressObject | undefined): MailAddress {
   const first = from?.value[0];
   return {
-    name: oneLine(first?.name),
-    address: oneLine(first?.address),
+    name: mailHeaderLine(first?.name),
+    address: mailHeaderLine(first?.address),
   };
 }
 
@@ -87,7 +72,7 @@ function addressList(to: AddressHeader): string {
       name && address ? `${name} <${address}>` : name || address || '',
     )
     .filter(Boolean);
-  return oneLine(each.join(', '));
+  return mailHeaderLine(each.join(', '));
 }
 
 /**
@@ -111,12 +96,12 @@ export async function parseHeaders(raw: Buffer): Promise<MailHeaders> {
   });
   return {
     from: firstAddress(parsed.from),
-    subject: oneLine(parsed.subject),
+    subject: mailHeaderLine(parsed.subject),
     date: headerDate(parsed),
     messageId: messageIdOf(parsed.messageId),
     inReplyTo: inReplyTo(parsed),
     references: referencesOf(parsed),
-    recipients: oneLine(
+    recipients: mailHeaderLine(
       [addressList(parsed.to), addressList(parsed.cc)]
         .filter(Boolean)
         .join(', '),
@@ -141,7 +126,8 @@ function mailAddresses(header: AddressHeader): MailAddress[] {
   for (const { name, address } of eachAddress(header)) {
     if (found.length >= MAX_MAIL_RECIPIENTS) break;
     const bare = (address ?? '').trim();
-    if (isMailAddress(bare)) found.push({ name: oneLine(name), address: bare });
+    if (isMailAddress(bare))
+      found.push({ name: mailHeaderLine(name), address: bare });
   }
   return found;
 }

@@ -5,6 +5,7 @@ import {
   suggestAddresses,
   withRecipient,
 } from './address-book.ts';
+import { readFields } from './recipient-fields.ts';
 
 const ann = { name: 'Ann Lee', address: 'ann@example.com' };
 const bo = { name: 'Bo Annand', address: 'bo@example.com' };
@@ -45,12 +46,38 @@ describe('address book', () => {
       readRecipients(
         'Ann Lee <ann@example.com>, bo@example.com; ann@EXAMPLE.com, ',
       ),
-    ).toEqual({ addresses: ['ann@example.com', 'bo@example.com'], bad: [] });
+    ).toEqual({
+      addresses: ['Ann Lee <ann@example.com>', 'bo@example.com'],
+      bad: [],
+    });
     expect(readRecipients('ann, bo@example.com')).toEqual({
       addresses: ['bo@example.com'],
       bad: ['ann'],
     });
     expect(readRecipients('  ')).toEqual({ addresses: [], bad: [] });
+  });
+
+  it('keeps separators inside a quoted name and excludes the address from suggestions', () => {
+    const entry = '"Lee, Ann; Team" <ann@example.com>';
+    const { addresses, bad } = readRecipients(
+      entry + ', ANN@example.com; bo@example.com',
+    );
+    expect(bad).toEqual([]);
+    expect(addresses).toEqual([entry, 'bo@example.com']);
+    expect(suggestAddresses([ann], 'an', addresses)).toEqual([]);
+  });
+
+  it('lets an unclosed quote swallow the commas after it, and reports it as one entry', () => {
+    const { addresses, bad } = readRecipients(
+      '"Lee, Ann <ann@example.com>, bo@example.com',
+    );
+    expect(addresses).toEqual([]);
+    expect(bad).toHaveLength(1);
+    expect(
+      readFields({ to: '"Lee, Ann <ann@example.com>', cc: '', bcc: '' }),
+    ).toMatchObject({
+      problem: expect.stringContaining('A quote is not closed.'),
+    });
   });
 
   it('puts a picked address in place of what is typed', () => {

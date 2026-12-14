@@ -1,4 +1,4 @@
-import type { MailScheduled } from '@ariadne/contracts';
+import { mailRecipientLabel, type MailScheduled } from '@ariadne/contracts';
 import { armOnce } from '../armed-button.ts';
 import { button, el } from '../dom.ts';
 import { holdWhilePressed } from '../press-guard.ts';
@@ -26,7 +26,7 @@ function toLine(mail: Pick<MailScheduled, 'to' | 'cc' | 'bcc'>): string {
   const all = [...mail.to, ...mail.cc, ...mail.bcc];
   if (all.length === 0) return 'No one';
   const more = all.length > 2 ? ` and ${all.length - 2} more` : '';
-  return `To ${all.slice(0, 2).join(', ')}${more}`;
+  return `To ${all.slice(0, 2).map(mailRecipientLabel).join(', ')}${more}`;
 }
 
 /** Where a scheduled mail stands, in words: waiting, going, or why it failed. */

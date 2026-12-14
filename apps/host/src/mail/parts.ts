@@ -1,6 +1,5 @@
-import { MAX_MAIL_ATTACHMENTS } from '@ariadne/contracts';
+import { mailHeaderLine, MAX_MAIL_ATTACHMENTS } from '@ariadne/contracts';
 import type { MailPart, MailSession, MessagePlace } from './imap.ts';
-import { oneLine } from './parse.ts';
 
 /*
  * A message's attachments, read from its BODYSTRUCTURE instead of its
@@ -70,7 +69,7 @@ export function listedParts(root: MailPart): ListedPart[] {
     if (!isAttachment(node)) return;
     const name = node.dispositionParameters?.filename ?? node.parameters?.name;
     found.push({
-      name: oneLine(name) || 'Attachment',
+      name: mailHeaderLine(name) || 'Attachment',
       section,
       encoding: (node.encoding ?? '').toLowerCase(),
       encodedSize: node.size ?? 0,

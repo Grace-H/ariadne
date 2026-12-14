@@ -356,6 +356,18 @@ describe('mail tools', () => {
     expect(agent.drafts()).toEqual([]);
   });
 
+  it("keeps recipients' names in a new mail draft, quoted where needed", async () => {
+    await setUp();
+    await call('draft_new_mail', {
+      to: ['"Lee, Ann" <ann@example.com>', 'Bo\r\nKay <bo@example.com>'],
+      subject: '',
+      text: 'Hi',
+    });
+    expect(agent.drafts()[0]?.to).toBe(
+      '"Lee, Ann" <ann@example.com>, Bo Kay <bo@example.com>',
+    );
+  });
+
   it('keeps a new draft the user changed since', async () => {
     const stores = await setUp();
     await call('draft_new_mail', {
