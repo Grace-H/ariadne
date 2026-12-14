@@ -86,6 +86,7 @@ import {
 } from './conversations/mcp.ts';
 import type { AssistantPromptStore } from './conversations/assistant-prompts.ts';
 import type { TaskStore } from './tasks/store.ts';
+import type { UserOnlyPages } from './project-context/user-only-pages.ts';
 import { startMcpHttp, type RunningMcp } from './mcp-http.ts';
 import { DaySpanInput } from './search-scope.ts';
 import { registerUsageTools, type UsageReader } from './usage/mcp.ts';
@@ -113,8 +114,8 @@ export interface McpOptions {
   activity?: ProjectActivity;
   /** Search by meaning, when the host has a model. */
   semantic?: MeaningSearch | undefined;
-  /** Why a page is the user's alone to change (`WorkspaceTools.userOnly`). */
-  userOnly?: ((id: string) => string | undefined) | undefined;
+  /** Why a page is the user's alone to change (Instructions and Memory pages) (`WorkspaceTools.userOnly`). */
+  userOnly?: UserOnlyPages | undefined;
   /** The token, or a function that reads it once the port is bound. */
   token: string | (() => string);
   port?: number;
@@ -248,7 +249,7 @@ export interface WorkspaceTools extends BrowserTools {
    * Why page `id` is the user's alone to change (a project's Instructions
    * page), or undefined when agents may change it.
    */
-  userOnly?: ((id: string) => string | undefined) | undefined;
+  userOnly?: UserOnlyPages | undefined;
 }
 
 /** The tools an agent gets. Writes go through the stores like the app's own. */
@@ -302,8 +303,8 @@ export function workspaceServer({
   };
 
   /** Refuses a change to a page only the user changes. */
-  const refuseUserOnly = (id: string) => {
-    const why = userOnly(id);
+  const refuseUserOnly = (id: string, inside = false) => {
+    const why = userOnly(id, inside);
     if (why !== undefined) throw new EditError(why);
   };
 

@@ -12,6 +12,10 @@ import { Memory } from './memory.ts';
 import { PageStore } from './pages.ts';
 import { ProjectActivity } from './project-activity/store.ts';
 import { ProjectInstructionsStore } from './project-context/instructions.ts';
+import {
+  userOnlyPages,
+  type UserOnlyPages,
+} from './project-context/user-only-pages.ts';
 import { ProjectMemoryStore } from './project-context/memory.ts';
 import { RepositoryInstructionsStore } from './project-context/repositories.ts';
 import { SharedFolders } from './project-context/shared-folder.ts';
@@ -47,6 +51,8 @@ export interface Workspace {
   instructions: ProjectInstructionsStore;
   /** What has been learned about each project: its Memory page. */
   projectMemory: ProjectMemoryStore;
+  /** Which pages agents and the chat may not change: one rule for all. */
+  userOnly: UserOnlyPages;
   /** Each project's repositories and their own instruction files. */
   repositories: RepositoryInstructionsStore;
   /** Each project's shared folder, which the user and its runs read and write. */
@@ -110,6 +116,13 @@ export function openWorkspace(
   });
   const templates = new TemplateService(db, pages, tasks);
   const memory = new Memory({ db, pages, tasks });
+  const projectMemory = new ProjectMemoryStore({
+    db,
+    pages,
+    tasks,
+    projects,
+    memory,
+  });
   return {
     pages,
     databases: new Databases(db, pages, tasks),
@@ -126,13 +139,8 @@ export function openWorkspace(
     linkPreviewer: new LinkPreviewer({ db, files }),
     memory,
     instructions,
-    projectMemory: new ProjectMemoryStore({
-      db,
-      pages,
-      tasks,
-      projects,
-      memory,
-    }),
+    projectMemory,
+    userOnly: userOnlyPages({ instructions, memory, projectMemory, pages }),
     repositories: new RepositoryInstructionsStore({
       db,
       projects,

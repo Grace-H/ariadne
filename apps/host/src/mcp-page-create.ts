@@ -105,7 +105,7 @@ export interface PageActions {
   markdown: (state: Uint8Array) => string;
   pages: PageStore;
   tasks: TaskStore;
-  refuseUserOnly: (id: string) => void;
+  refuseUserOnly: (id: string, inside?: boolean) => void;
   databases: Databases | undefined;
   scope: (ref: string | undefined) => Project | undefined;
   projectById: (id: string) => Project | undefined;
@@ -252,6 +252,7 @@ function registerCreatePageTool(
     scope,
     projectById,
     guard,
+    refuseUserOnly,
     toBlocks,
     change,
   }: PageActions,
@@ -286,6 +287,7 @@ function registerCreatePageTool(
         const parent = destination(pages, parent_id, project);
         if ('error' in parent) return failure(parent.error);
         const { parentId, projectId } = parent;
+        if (parentId !== null) refuseUserOnly(parentId);
         if (template !== undefined) {
           if (!templates) return failure('Page templates are unavailable.');
           if (markdown !== undefined)

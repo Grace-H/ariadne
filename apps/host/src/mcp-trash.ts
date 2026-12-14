@@ -28,7 +28,7 @@ export function registerTrashTools(
       annotations: { destructiveHint: true, idempotentHint: false },
     },
     guard(({ id }: { id: string }) => {
-      refuseUserOnly(id);
+      refuseUserOnly(id, true);
       const title = pages.list().find((page) => page.id === id)?.title;
       const inside = pages.delete(id, AGENT_ORIGIN).length - 1;
       const also =

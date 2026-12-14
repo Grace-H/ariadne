@@ -97,7 +97,7 @@ export function conversationFeature(
     sharedFiles: tools.sharedFiles?.files,
     tools: (around) =>
       workspaceServer({
-        userOnly: (id) => instructions.userOnly(id),
+        userOnly: workspace.userOnly,
         pages,
         templates: workspace.templates,
         daily: workspace.daily,

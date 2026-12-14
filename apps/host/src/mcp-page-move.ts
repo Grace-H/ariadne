@@ -47,10 +47,20 @@ function siblingPlace(
 
 interface MoveActions {
   pages: PageStore;
-  refuseUserOnly: (id: string) => void;
+  refuseUserOnly: (id: string, inside?: boolean) => void;
   scope: (ref: string | undefined) => Project | undefined;
   projectById: (id: string) => Project | undefined;
   guard: <A>(run: (args: A) => ToolResult) => (args: A) => ToolResult;
+}
+
+/** Refuses moving a user-only page, or anything with one inside, or into one. */
+function refuseMove(
+  refuse: (id: string, inside?: boolean) => void,
+  id: string,
+  places: (string | undefined)[],
+): void {
+  refuse(id, true);
+  for (const place of places) if (place !== undefined) refuse(place);
 }
 
 export function registerMovePage(
@@ -67,7 +77,7 @@ export function registerMovePage(
     },
     guard(
       ({ id, parent_id, project, index, before_id, after_id }: MoveArgs) => {
-        refuseUserOnly(id);
+        refuseMove(refuseUserOnly, id, [parent_id]);
         if (parent_id !== undefined && project !== undefined)
           return failure('Give either parent_id or project.');
         if (
