@@ -103,7 +103,7 @@ function entryRow(
       ? () => openPage(item.pageId)
       : item.kind === 'task'
         ? () => openTask(item.taskId)
-        : openRun && (() => openRun(item.runId));
+        : item.kind === 'run' && openRun && (() => openRun(item.runId));
   const sentence = el(
     'span',
     { className: 'home-activity-text' },

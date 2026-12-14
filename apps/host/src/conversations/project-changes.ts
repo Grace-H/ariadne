@@ -2,6 +2,7 @@ import {
   isArchived,
   LabelColor,
   ProjectDescription,
+  ProjectGoal,
   ProjectIcon,
   ProjectName,
   type Project,
@@ -16,6 +17,8 @@ import { field } from './tools.ts';
 const Details = z.object({
   name: ProjectName,
   description: ProjectDescription,
+  goal: ProjectGoal.default(''),
+  statusId: z.int().optional(),
   icon: ProjectIcon,
   color: LabelColor.nullable(),
 });
@@ -43,8 +46,15 @@ export function isProjectUndo(undo: { kind: string }): undo is ProjectUndo {
 }
 type Stores = { projects?: ProjectStore | undefined };
 
-function details({ name, description = '', icon, color }: Project) {
-  return { name, description, icon, color };
+function details({
+  name,
+  description = '',
+  icon,
+  color,
+  goal = '',
+  statusId,
+}: Project) {
+  return { name, description, icon, color, goal, statusId };
 }
 
 function change(
@@ -113,7 +123,7 @@ export const PROJECT_WATCHERS = {
       if (!changed.length) return undefined;
       const summary = changed.includes('name')
         ? `Renamed project “${before.name}” to`
-        : `Changed ${changed.join(', ').replace('color', 'colour')} of project`;
+        : `Changed ${changed.join(', ').replace('color', 'colour').replace('statusId', 'status update')} of project`;
       return change(saved, summary, { kind: 'project-updated', before, after });
     };
   }),
@@ -165,7 +175,13 @@ export function undoProject(
         throw new ProjectError('the project has changed since');
       projects.update(
         id,
-        Object.fromEntries(restore.map((key) => [key, before[key]])),
+        Object.fromEntries(
+          restore.map((key): [string, string | number | null | undefined] =>
+            key === 'statusId'
+              ? ['undoStatus', after.statusId]
+              : [key, before[key]],
+          ),
+        ),
         AGENT_ORIGIN,
       );
       return;

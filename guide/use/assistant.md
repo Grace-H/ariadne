@@ -22,7 +22,7 @@ Click **Used 4 tools** to see what the assistant did, or Tab to the line and pre
 
 ## Set up a project
 
-Try “Create a green project called Garden with a Planting plan page and a Buy seeds task.” The assistant can also rename a project, edit its description, change its icon or tile colour, and move it up or down the project list. Only you can [link a folder](/start/projects#link-folders).
+Try “Create a green project called Garden with a Planting plan page and a Buy seeds task.” The assistant can also rename a project, edit its description or goal, post a dated status update, read past updates, change its icon or tile colour, and move it up or down the project list. Only you can [link a folder](/start/projects#link-folders).
 
 Under **Changed**, click the project name to open its home. Each change has its own **Undo**. To undo the whole setup, undo the tasks, pages and edits first. Undo can remove the project while it’s empty and unchanged.
 

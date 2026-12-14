@@ -53,6 +53,10 @@ These are the menu's **Edit**, **View** and **Window** keys. They work anywhere 
 | --------------------- | ------------------------------------------------------------------------------------------------------- |
 | Menu key or Shift+F10 | On a folder in [Files](/start/projects#files), its menu: **Leave out of search** or **Search it again** |
 
+## Project home
+
+On [Project home](/start/projects#description-goal-and-status), press Ctrl+Enter to save the goal or post a status update. Enter saves the description. Escape cancels a description or goal edit.
+
 ## Shared files
 
 In the [shared files list](/start/projects#the-shared-files-list) on a project's home (Cmd for Ctrl on macOS):

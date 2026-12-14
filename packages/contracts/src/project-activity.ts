@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PageId } from './pages.ts';
-import { ProjectId } from './projects.ts';
+import { ProjectId, ProjectStatus, ProjectUpdateNote } from './projects.ts';
 import { RunId } from './runs.ts';
 import { TaskActor } from './task-activity.ts';
 import { actorText } from './task-activity-text.ts';
@@ -13,6 +13,11 @@ import { TaskId, TaskKey } from './tasks.ts';
  * the user, the assistant, or an agent (a run's names its program).
  */
 export const ProjectActivityItem = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('status'),
+    status: ProjectStatus,
+    note: ProjectUpdateNote.nullable(),
+  }),
   z.object({
     kind: z.literal('page'),
     pageId: PageId,
@@ -75,6 +80,8 @@ export function activityVerb(item: ProjectActivityItem): string {
   switch (item.kind) {
     case 'page':
       return 'changed';
+    case 'status':
+      return 'set the project to';
     case 'task':
       return 'finished';
     case 'run':
@@ -87,6 +94,8 @@ export function activityItemName(item: ProjectActivityItem): string {
   switch (item.kind) {
     case 'page':
       return item.title || 'Untitled';
+    case 'status':
+      return item.status + (item.note ? ' — ' + item.note : '');
     case 'task':
       return `${item.key} ${item.title || 'Untitled task'}`;
     case 'run':
@@ -111,6 +120,7 @@ export const ProjectActivityMethods = {
   'projects.activity': {
     params: z.object({
       projectId: ProjectId,
+      updatesOnly: z.boolean().optional(),
       since: z.iso.datetime().optional(),
       before: ActivityCursor.optional(),
       limit: z.number().int().min(1).max(MAX_PROJECT_ACTIVITY_PAGE).optional(),

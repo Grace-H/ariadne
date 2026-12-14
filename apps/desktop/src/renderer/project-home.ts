@@ -5,6 +5,10 @@ import {
   type Project,
   type Task,
 } from '@ariadne/contracts';
+import {
+  createOverview,
+  type OverviewOptions,
+} from './project-progress/overview.ts';
 import { projectLabel } from './archived-projects.ts';
 import type { AriadneBridge } from '../ipc.ts';
 import { buildTree, type TreeNode } from './page-tree/tree.ts';
@@ -86,6 +90,7 @@ export interface ProjectHomeOptions {
   runs?: ProjectHomeRuns;
   /** Left out, the home offers no Improve Ariadne. */
   improve?: ProjectHomeImprove;
+  overview?: OverviewOptions;
   /** Reads the project's activity; left out, the home has no Activity. */
   activity?: Pick<AriadneBridge, 'call' | 'onHostEvent'>;
   onError: (error: unknown) => void;
@@ -144,6 +149,7 @@ export function createProjectHome({
   sharedList,
   runs,
   improve,
+  overview,
   activity,
   onError,
 }: ProjectHomeOptions): ProjectHome {
@@ -154,6 +160,9 @@ export function createProjectHome({
         openTask,
         ...(runs ? { openRun: (id: string) => runs.open(id) } : {}),
       })
+    : undefined;
+  const summary = overview
+    ? createOverview(overview, () => void feed?.refresh())
     : undefined;
   const runLinks: RunLinks | undefined = runs
     ? createRunLinks({
@@ -364,12 +373,20 @@ export function createProjectHome({
   });
   root.replaceChildren(
     head.element,
+    ...(summary ? [summary.element] : []),
     workspace.element,
     body,
     sharedList.element,
     fileBrowser.element,
   );
   onIdentities(() => render());
+
+  function showIdentity(p: Project) {
+    const who = identityOf(p);
+    identity.hidden = !who || !hasIdentities();
+    identity.textContent = who ? `Works as ${who.name}` : '';
+    identity.title = 'Change it in the project’s settings';
+  }
 
   function render(): void {
     if (root.hidden) return;
@@ -379,7 +396,9 @@ export function createProjectHome({
     }
     renderLater = false;
     const p = project();
+    summary?.show(p);
     if (!p) {
+      feed?.show(undefined);
       heading.textContent = 'Project';
       body.replaceChildren(hint('Choose a project to see its home.'));
       workspace.element.hidden = true;
@@ -390,10 +409,7 @@ export function createProjectHome({
     const active = document.activeElement as HTMLElement | null;
     const focus = body.contains(active) ? active?.dataset.focusKey : undefined;
     heading.textContent = projectLabel(p);
-    const who = identityOf(p);
-    identity.hidden = !who || !hasIdentities();
-    identity.textContent = who ? `Works as ${who.name}` : '';
-    identity.title = 'Change it in the project’s settings';
+    showIdentity(p);
     const today = localDay();
     body.replaceChildren(
       progressSection({
@@ -440,6 +456,7 @@ export function createProjectHome({
     },
     hide() {
       root.hidden = true;
+      summary?.hide();
       workspace.hide();
       sharedList.hide();
       fileBrowser.hide();
@@ -458,6 +475,7 @@ export function createProjectHome({
         workspace.refresh(),
         sharedList.refresh(),
         runLinks?.refresh(),
+        summary?.refresh(),
         feed?.refresh(),
       ]);
     },

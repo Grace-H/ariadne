@@ -20,16 +20,10 @@ import {
 } from './project-fields.ts';
 import { projectInUse } from './project-in-use.ts';
 import { searchChoiceFor } from './project-folder-search.ts';
-import { RpcError } from './rpc.ts';
+import { ProjectError, recordStatus } from './project-status.ts';
 import type { TaskStore } from './tasks/store.ts';
 
-/** A request the client got wrong, such as a missing project. */
-export class ProjectError extends RpcError {
-  constructor(message: string) {
-    super('bad_request', message);
-  }
-}
-
+export { ProjectError } from './project-status.ts';
 type ProjectRow = typeof projects.$inferSelect;
 type FolderRow = typeof projectFolders.$inferSelect;
 type Tx = Pick<WorkspaceDb, 'select' | 'insert' | 'update' | 'delete'>;
@@ -217,6 +211,9 @@ export class ProjectStore {
         name: name.trim(),
         icon: icon.trim(),
         description: description.trim(),
+        goal: '',
+        status: null,
+        statusId: null,
         color,
         pinned: false,
         position: (last?.value ?? -1) + 1,
@@ -259,15 +256,20 @@ export class ProjectStore {
     const before = this.#require(id);
     if (fields.identityId != null) this.#requireIdentity(fields.identityId);
     const set = changedFields(before, fields);
-    if (Object.keys(set).length === 0) return this.#toProject(before);
-    const [row] = this.#db
-      .update(projects)
-      .set({ ...set, updatedAt: now() })
-      .where(eq(projects.id, id))
-      .returning()
-      .all();
-    if (!row) throw new ProjectError('Project not found');
-    this.#emit(origin);
+    const at = now();
+    const row = this.#db.transaction((tx) => {
+      Object.assign(set, recordStatus(tx, before, fields, { at, origin }));
+      if (Object.keys(set).length === 0) return before;
+      const [row] = tx
+        .update(projects)
+        .set({ ...set, updatedAt: at })
+        .where(eq(projects.id, id))
+        .returning()
+        .all();
+      if (!row) throw new ProjectError('Project not found');
+      return row;
+    });
+    if (row !== before) this.#emit(origin);
     return this.#toProject(row);
   }
 
@@ -485,6 +487,9 @@ export class ProjectStore {
       id: row.id,
       name: row.name,
       description: row.description,
+      goal: row.goal,
+      status: row.status ?? undefined,
+      statusId: row.statusId ?? undefined,
       icon: row.icon,
       color: colorOf(row.color),
       pinned: row.pinned,

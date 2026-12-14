@@ -1,6 +1,7 @@
+import { statusIcons } from '../project-progress/status.ts';
 import type { Project } from '@ariadne/contracts';
 import { button, el } from '../dom.ts';
-import { setIcon } from '../icons.ts';
+import { icon, setIcon } from '../icons.ts';
 import { createMenu, placeMenu, type Menu } from '../menu-button.ts';
 import { countWords } from '../needs-you/count.ts';
 import { attachRailDrag } from './rail-drag.ts';
@@ -57,8 +58,8 @@ function markWaiting(
 ): void {
   const name =
     waiting > 0 ? `${project.name}, ${countWords(waiting)}` : project.name;
-  tile.title = name;
-  tile.setAttribute('aria-label', name);
+  tile.title = project.status ? name + ', ' + project.status : name;
+  tile.setAttribute('aria-label', tile.title);
   const dot = tile.querySelector('.rail-tile-dot');
   if (waiting === 0) dot?.remove();
   else if (!dot) {
@@ -100,7 +101,18 @@ function projectTile(
   element.setAttribute('aria-haspopup', 'menu');
   element.setAttribute('aria-expanded', 'false');
   if (state.selected) element.setAttribute('aria-current', 'true');
-  return el('li', {}, element);
+  const row = el('li', {}, element);
+  if (project.status) {
+    const label = el(
+      'span',
+      { className: 'rail-health' },
+      icon(statusIcons[project.status]),
+      project.status,
+    );
+    label.setAttribute('aria-hidden', 'true');
+    row.append(label);
+  }
+  return row;
 }
 
 /** Where a key moves the focus among `count` tiles from `at`, if it does. */
@@ -199,6 +211,7 @@ export function createProjectRail(options: ProjectRailOptions): ProjectRail {
         p.color,
         p.pinned,
         p.position,
+        p.status,
       ]),
     ]);
     if (state === drawn) return;

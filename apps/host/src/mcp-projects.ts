@@ -5,6 +5,9 @@ import {
   ProjectName,
   ProjectIcon,
   ProjectDescription,
+  ProjectGoal,
+  ProjectStatus,
+  ProjectUpdateNote,
   type Project,
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -94,8 +97,10 @@ export function registerProjectTools(
     pages,
     tasks,
     sharedFolders,
+    origin,
   }: {
     projects: ProjectStore;
+    origin: unknown;
     pages: Pick<PageStore, 'list'>;
     tasks: Pick<TaskStore, 'list'>;
     sharedFolders?: SharedFolderPaths | undefined;
@@ -151,7 +156,7 @@ export function registerProjectTools(
     {
       title: 'List projects',
       description:
-        'List the projects in order with their ids, descriptions, tile colours, linked folders, shared folder and how many pages and open tasks each has. Archived projects say so: they are finished, left out of searches without a project, and agents cannot run in them. Pass a project to the page and task tools to see and create only its items.',
+        'List the projects in order with their ids, descriptions, goals, statuses, tile colours, linked folders, shared folder and how many pages and open tasks each has. Archived projects say so: they are finished, left out of searches without a project, and agents cannot run in them. Pass a project to the page and task tools to see and create only its items.',
       annotations: { readOnlyHint: true },
     },
     () => {
@@ -203,7 +208,7 @@ export function registerProjectTools(
       );
     },
   );
-  registerProjectWrites(server, projects);
+  registerProjectWrites(server, projects, origin);
   registerArchiveTool(server, projects);
 }
 
@@ -245,13 +250,16 @@ function projectDetails(project: Project): string {
   const description = project.description
     ? `\n  description: ${project.description}`
     : '';
-  return `${tile}${description}${project.pinned ? '\n  pinned' : ''}`;
+  const goal = project.goal ? '\n  goal: ' + project.goal : '';
+  const status = project.status ? '\n  status: ' + project.status : '';
+  return `${goal}${status}${tile}${description}${project.pinned ? '\n  pinned' : ''}`;
 }
 
 /** Keep folder access, identities and cloud permissions in the app. */
 function registerProjectWrites(
   server: McpServer,
   projects: ProjectStore,
+  origin: unknown,
 ): void {
   const fields = {
     icon: ProjectIcon.optional().describe(
@@ -289,27 +297,29 @@ function registerProjectWrites(
     {
       title: 'Edit project',
       description:
-        'Rename a project or change its description, icon or tile colour. Omitted fields stay as they are.',
+        'Rename or change description, goal (Markdown), icon, tile colour or status. Add a note to post a dated update with the supplied or current status. Read updates with read_project_activity. Omitted fields stay as they are.',
       inputSchema: z.strictObject({
         project: ProjectRef,
         name: ProjectName.optional(),
+        goal: ProjectGoal.optional(),
+        status: ProjectStatus.optional(),
+        note: ProjectUpdateNote.optional(),
         ...fields,
       }),
-      annotations: { idempotentHint: true },
     },
-    ({ project, name, icon, color, description }) =>
+    ({ project, ...changes }) =>
       withProject(projects, project, ({ id }) => {
-        if (
-          [name, icon, color, description].every((value) => value === undefined)
-        )
-          return failure('Give a name, description, icon or colour to change.');
-        const saved = projects.update(
-          id,
-          { name, icon, color, description },
-          AGENT_ORIGIN,
-        );
+        if (Object.values(changes).every((value) => value === undefined))
+          return failure(
+            'Give a name, description, icon or colour to change, or a goal, status or note.',
+          );
+        // One origin for the whole call, so every change has one author.
+        const saved = projects.update(id, changes, origin);
+        const posted = changes.note
+          ? `\nPosted update (status ${saved.status ?? 'none'}, ${new Date().toISOString()}): ${changes.note}`
+          : '';
         return text(
-          `Project is now ${projectName(saved)} (id: ${id}).${projectDetails(saved)}`,
+          `Project is now ${projectName(saved)} (id: ${id}).${projectDetails(saved)}${posted}`,
         );
       }),
   );

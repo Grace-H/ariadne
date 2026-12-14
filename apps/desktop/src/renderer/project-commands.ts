@@ -82,3 +82,30 @@ export function projectSettingsCommand(
     run: open,
   };
 }
+
+export function addHomeCommands(
+  shell: Shell,
+  showHome: () => void,
+  projectHome: { focusActivity(): void },
+) {
+  shell.commands.add({
+    id: 'projects.status',
+    title: 'Change project status or post an update',
+    keywords: ['goal', 'description', 'project home'],
+    enabled: () => shell.connected && shell.selectedProject !== undefined,
+    run: () => {
+      showHome();
+      document.getElementById('project-status')?.focus();
+    },
+  });
+  shell.commands.add({
+    id: 'projects.activity',
+    title: 'Show project activity',
+    keywords: ['progress', 'recent', 'changes', 'feed', 'home', 'history'],
+    enabled: () => shell.connected && shell.selectedProject !== undefined,
+    run: () => {
+      showHome();
+      projectHome.focusActivity();
+    },
+  });
+}

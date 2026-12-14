@@ -67,6 +67,13 @@ export function shortcutGroups({
     { title: 'Tasks', entries: TASKS },
     { title: 'Calendar', entries: CALENDAR },
     { title: 'Mail', entries: MAIL },
+    {
+      title: 'Project home',
+      entries: [
+        press('Save the goal or post a status update', 'Mod-Enter'),
+        press('Cancel editing the description or goal', 'Escape'),
+      ],
+    },
     { title: 'Shared files on a project’s home', entries: SHARED_FILES },
     { title: 'Needs you', entries: NEEDS_YOU },
     { title: 'Settings', entries: SETTINGS },

@@ -25,6 +25,8 @@ function itemId(entry: ProjectActivityEntry): string {
       return `page id: ${entry.item.pageId}`;
     case 'task':
       return `task id: ${entry.item.taskId}`;
+    case 'status':
+      return entry.id;
     case 'run':
       return `run id: ${entry.item.runId}`;
   }
@@ -42,9 +44,13 @@ export function registerActivityTools(
     {
       title: 'Read project activity',
       description:
-        'What happened in a project lately, newest first, as its home’s Activity feed shows it: pages changed (one line per page, person and day), tasks finished, and agent runs that ended, each with who did it, when (UTC) and the item’s id.',
+        'What happened in a project lately, newest first, as its home’s Activity feed shows it: project status updates, pages changed (one line per page, person and day), tasks finished, and agent runs that ended, each with who did it, when (UTC) and the item’s id.',
       inputSchema: {
         project: ProjectRef,
+        updatesOnly: z
+          .boolean()
+          .optional()
+          .describe('Only dated project status updates'),
         days: z
           .number()
           .int()
@@ -61,7 +67,7 @@ export function registerActivityTools(
       },
       annotations: { readOnlyHint: true },
     },
-    ({ project: ref, days, limit }) => {
+    ({ project: ref, days, limit, updatesOnly }) => {
       let project;
       try {
         project = findProject(projects, ref);
@@ -73,6 +79,7 @@ export function registerActivityTools(
       const { entries, more } = activity.list({
         projectId: project.id,
         since,
+        updatesOnly,
         limit,
       });
       const span = `the last ${days} ${days === 1 ? 'day' : 'days'}`;

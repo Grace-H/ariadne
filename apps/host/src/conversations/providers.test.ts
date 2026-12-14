@@ -221,6 +221,9 @@ describe('the assistant with a local model', () => {
               project: 'Garden',
               name: 'Herbs',
               description: 'Pots',
+              goal: 'Grow basil',
+              status: 'On track',
+              note: 'Planted',
               icon: '🌿',
               color: 'green',
             },
@@ -244,11 +247,17 @@ describe('the assistant with a local model', () => {
       'project-moved',
     ]);
     expect(projects.list().map((p) => p.id)).toEqual([b.id, a.id]);
+    expect(projects.get(b.id)).toMatchObject({
+      goal: 'Grow basil',
+      status: 'On track',
+    });
     projects.update(b.id, { description: 'Kitchen' });
     await conversations.undo(message.changes[0]!.id);
     expect(projects.get(b.id)).toMatchObject({
       name: 'Garden',
       description: 'Kitchen',
+      goal: '',
+      status: undefined,
       icon: '🌱',
       color: null,
     });

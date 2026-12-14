@@ -312,3 +312,42 @@ describe('project activity', () => {
     expect(activity.projectOfPage(loose.id)).toBeUndefined();
   });
 });
+
+it('pages status updates at identical times and only undoes the latest', () => {
+  const first = projects.update(
+    projectId,
+    { goal: '**Ship**', status: 'On track', note: 'Started' },
+    AI_ORIGIN,
+  );
+  const second = projects.update(projectId, {
+    status: 'At risk',
+    note: 'Blocked',
+  });
+  projects.update(projects.create('Other').id, { status: 'Done' });
+  expect(() =>
+    projects.update(projectId, { undoStatus: first.statusId }),
+  ).toThrow('changed since');
+  const page = activity.list({ projectId, limit: 1 });
+  expect(page.more).toBe(true);
+  expect(page.entries[0]).toMatchObject({
+    actor: { kind: 'user' },
+    item: { kind: 'status', status: 'At risk', note: 'Blocked' },
+  });
+  expect(
+    activity.list({ projectId, before: page.entries[0], updatesOnly: true })
+      .entries,
+  ).toMatchObject([
+    { actor: { kind: 'assistant' }, item: { note: 'Started' } },
+  ]);
+  expect(
+    projects.update(projectId, { undoStatus: second.statusId }),
+  ).toMatchObject({
+    goal: '**Ship**',
+    status: 'On track',
+    statusId: first.statusId,
+  });
+  expect(
+    projects.update(projectId, { undoStatus: first.statusId }).status,
+  ).toBeUndefined();
+  expect(activity.list({ projectId }).entries).toEqual([]);
+});

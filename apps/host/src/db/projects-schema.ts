@@ -1,4 +1,5 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { ProjectStatus } from '@ariadne/contracts';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /*
  * The projects table. `schema.ts` exports it with the rest; the chat's
@@ -11,6 +12,9 @@ export const projects = sqliteTable('projects', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
+  goal: text('goal').notNull().default(''),
+  status: text('status').$type<ProjectStatus>(),
+  statusId: integer('status_id'),
   icon: text('icon').notNull().default(''),
   /** The rail tile's colour (`LabelColor`); null for one from the name. */
   color: text('color'),
@@ -37,3 +41,18 @@ export const projects = sqliteTable('projects', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const projectUpdates = sqliteTable(
+  'project_updates',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    status: text('status').$type<ProjectStatus>().notNull(),
+    note: text('note'),
+    actor: text('actor').notNull(),
+    at: text('at').notNull(),
+  },
+  (t) => [index('project_updates_time').on(t.projectId, t.at, t.id)],
+);

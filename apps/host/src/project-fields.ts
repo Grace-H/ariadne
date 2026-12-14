@@ -1,4 +1,9 @@
-import { AiChoice, LabelColor, type ProjectFolder } from '@ariadne/contracts';
+import {
+  AiChoice,
+  LabelColor,
+  type ProjectStatus,
+  type ProjectFolder,
+} from '@ariadne/contracts';
 import type { projectFolders, projects } from './db/schema.ts';
 
 /*
@@ -14,6 +19,10 @@ const now = () => new Date().toISOString();
 
 /** What `update` can change; fields left out stay as they are. */
 export interface ProjectFields {
+  goal?: string | undefined;
+  status?: ProjectStatus | undefined;
+  note?: string | undefined;
+  undoStatus?: number | undefined;
   name?: string | undefined;
   icon?: string | undefined;
   description?: string | undefined;
@@ -36,7 +45,7 @@ export function changedFields(
   fields: ProjectFields,
 ): Partial<ProjectRow> {
   const set: Partial<ProjectRow> = {};
-  for (const key of ['name', 'icon', 'description'] as const) {
+  for (const key of ['name', 'icon', 'description', 'goal'] as const) {
     const value = fields[key]?.trim();
     if (value !== undefined && value !== before[key]) set[key] = value;
   }

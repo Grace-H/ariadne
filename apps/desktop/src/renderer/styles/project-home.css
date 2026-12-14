@@ -156,3 +156,48 @@ div.home-item {
 .home-activity [hidden] {
   display: none;
 }
+
+.project-overview {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.project-overview[hidden] {
+  display: none;
+}
+.project-overview h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.project-overview .field {
+  display: block;
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+.project-overview textarea.field {
+  height: auto;
+  padding: var(--space-2);
+  resize: vertical;
+}
+.project-overview .project-updates {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.project-overview li {
+  margin-bottom: var(--space-2);
+}
+.project-overview time {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.project-overview .chat-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.project-overview pre {
+  overflow: auto;
+}

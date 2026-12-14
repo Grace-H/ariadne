@@ -23,6 +23,7 @@ export const workspaceMeta = sqliteTable('workspace_meta', {
 
 // Projects, in their own file so the chat's tables can point at them.
 export { projects };
+export { projectUpdates } from './projects-schema.ts';
 
 /** Folders on disk linked to a project. Ariadne only keeps the path. */
 export const projectFolders = sqliteTable(

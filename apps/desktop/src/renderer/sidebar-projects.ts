@@ -9,6 +9,7 @@ import {
 import { createProjectsView } from './projects-view.ts';
 import {
   archiveCommands,
+  addHomeCommands,
   projectSettingsCommand,
   switchCommands,
 } from './project-commands.ts';
@@ -499,6 +500,14 @@ export function createSidebarProjects(
     restoreProject: (project) => run(setArchived(project, false)),
     runs: { api, ...runs },
     improve,
+    overview: {
+      api,
+      takeProject,
+      showNotice: shell.showNotice,
+      onError: shell.showError,
+      openPage: openFromHome,
+      openTask: (id) => shell.showTasks(id),
+    },
     activity: api,
     onError: shell.showError,
   });
@@ -515,17 +524,7 @@ export function createSidebarProjects(
     run(shell.loadTasks());
   }
 
-  shell.commands.add({
-    id: 'projects.activity',
-    title: 'Show project activity',
-    keywords: ['progress', 'recent', 'changes', 'feed', 'home', 'history'],
-    enabled: () => shell.connected && shell.selectedProject !== undefined,
-    run: () => {
-      showHome();
-      projectHome.focusActivity();
-    },
-  });
-
+  addHomeCommands(shell, showHome, projectHome);
   /** Chooses project `id` and shows its home. */
   function openHome(id: string): void {
     if (!anyProject(shell, id))

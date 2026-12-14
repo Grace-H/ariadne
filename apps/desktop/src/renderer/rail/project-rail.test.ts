@@ -226,3 +226,13 @@ describe('project rail', () => {
     expect(t.$<HTMLButtonElement>('all').disabled).toBe(true);
   });
 });
+
+it('shows a live project status with its icon and accessible name', () => {
+  const p = project('Garden', 0);
+  const t = setup([p]);
+  p.status = 'At risk';
+  t.rail.render();
+  expect(t.names('list')).toEqual(['Garden, At risk']);
+  expect(t.$('list').querySelector('.rail-health svg')).not.toBeNull();
+  expect(t.$('list').textContent).toContain('At risk');
+});

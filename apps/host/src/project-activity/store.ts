@@ -3,6 +3,7 @@ import {
   PROJECT_ACTIVITY_PAGE,
   RUN_HARNESSES,
   TaskActor,
+  type ProjectStatus,
   type ActivityCursor,
   type ProjectActivityEntry,
   type RunHarness,
@@ -14,6 +15,7 @@ import { byNewest, PageChanges, type Window } from './page-changes.ts';
 /** What one call asks for; see `projects.activity` in contracts. */
 export interface ActivityQuery {
   projectId: string;
+  updatesOnly?: boolean | undefined;
   since?: string | undefined;
   before?: ActivityCursor | undefined;
   limit?: number | undefined;
@@ -61,6 +63,26 @@ const RUNS_SQL = `
     AND ${inWindow('r.ended_at', RUN_ID)}
   ORDER BY r.ended_at DESC, ${RUN_ID} DESC LIMIT @limit`;
 
+const UPDATE_ID = "'status:' || printf('%016d', id)";
+const UPDATES_SQL = `SELECT ${UPDATE_ID} AS entryId,at,status,note,actor FROM project_updates
+WHERE project_id=@projectId AND ${inWindow('at', UPDATE_ID)}
+ORDER BY at DESC,id DESC LIMIT @limit`;
+
+function updateEntry(row: {
+  entryId: string;
+  at: string;
+  actor: string;
+  status: ProjectStatus;
+  note: string | null;
+}): ProjectActivityEntry {
+  return {
+    id: row.entryId,
+    at: row.at,
+    actor: readActor(row.actor),
+    item: { kind: 'status', status: row.status, note: row.note },
+  };
+}
+
 /**
  * Whether a project has an entry older than `@at`, starting from its own
  * pages, tasks and runs. A page version counts at its own time, which can
@@ -68,6 +90,8 @@ const RUNS_SQL = `
  */
 const OLDER_SQL = `
   SELECT 1 WHERE EXISTS (
+    SELECT 1 FROM project_updates WHERE project_id=@projectId AND at < @at
+  ) OR EXISTS (
     SELECT 1 FROM live_pages p
     JOIN page_versions v INDEXED BY page_versions_page ON v.page_id = p.id
     WHERE p.project_id = @projectId AND v.created_at < @at
@@ -174,6 +198,7 @@ function sqlSource<Row>(
  * own and every change shows whoever made it.
  */
 export class ProjectActivity {
+  readonly #updates: (w: Window) => ProjectActivityEntry[];
   readonly #sources: readonly ((w: Window) => ProjectActivityEntry[])[];
   readonly #pageProject: Statement<[string]>;
   readonly #older: Statement<[Record<string, unknown>]>;
@@ -181,7 +206,9 @@ export class ProjectActivity {
   constructor(db: WorkspaceDb) {
     const sqlite = db.$client;
     const pages = new PageChanges(db);
+    this.#updates = sqlSource(sqlite.prepare(UPDATES_SQL), updateEntry);
     this.#sources = [
+      this.#updates,
       (w) => pages.read(w),
       sqlSource(sqlite.prepare(TASKS_SQL), taskEntry),
       sqlSource(sqlite.prepare(RUNS_SQL), runEntry),
@@ -208,7 +235,8 @@ export class ProjectActivity {
   }
 
   /** The newest `w.limit` entries of every source in the window. */
-  #read(w: Window): ProjectActivityEntry[] {
+  #read(w: Window, updatesOnly: boolean): ProjectActivityEntry[] {
+    if (updatesOnly) return this.#updates(w);
     return this.#sources
       .flatMap((source) => source(w))
       .sort(byNewest)
@@ -220,6 +248,7 @@ export class ProjectActivity {
     projectId,
     since,
     before,
+    updatesOnly = false,
     limit = PROJECT_ACTIVITY_PAGE,
     timeZone,
     utcOffsetMinutes,
@@ -229,20 +258,36 @@ export class ProjectActivity {
     since = since === undefined ? undefined : canon(since);
     before = before && { at: canon(before.at), id: before.id };
     // One more than asked says whether more are left inside the window.
-    const read = this.#read({
-      projectId,
-      since: since ?? null,
-      before: before ?? null,
-      timeZone,
-      utcOffsetMinutes,
-      limit: limit + 1,
-    });
+    const read = this.#read(
+      {
+        projectId,
+        since: since ?? null,
+        before: before ?? null,
+        timeZone,
+        utcOffsetMinutes,
+        limit: limit + 1,
+      },
+      updatesOnly,
+    );
     const entries = read.slice(0, limit);
     if (read.length > limit || since === undefined)
       return { entries, more: read.length > limit };
     // The window stopped at `since`: is anything older than it left?
     const floor = { at: since, id: '' };
     const older = before && newerThan(floor, before) ? before : floor;
+    if (updatesOnly)
+      return {
+        entries,
+        more:
+          this.#updates({
+            projectId,
+            since: null,
+            before: older,
+            limit: 1,
+            timeZone,
+            utcOffsetMinutes,
+          }).length > 0,
+      };
     return { entries, more: this.#olderThan(projectId, older.at) };
   }
 }

@@ -84,11 +84,19 @@ To read it, open Projects (**+**) and find it under **Archived projects**: **Ope
 
 With a project chosen, **Project home** in the sidebar shows what agents work with in the project, how the project is going, what happened lately, its pages, open tasks, agent runs and the files in its linked folders.
 
-![A project's home with its Workspace tiles, its progress, the tasks due this week and its recent activity](/shots/project-home.png)
+![A project's home with its description, goal, latest update and Workspace tiles](/shots/project-home.png)
+
+### Description, goal and status
+
+Choose **Edit** beside **Description** to say what the project is for, or beside **Goal** to describe what success looks like. Use Markdown such as `**bold**`, `*italic*` or `[plan](https://example.com)`, then **Save**. Escape cancels the edit.
+
+Choose **Set status** or press Ctrl+K and search for **Change project status**. Use the arrow keys and Enter to choose **On track**, **At risk**, **Off track** or **Done**. The rail shows the status below the tile. **Done** keeps the project in the rail until you archive it.
+
+Write a short note about what changed and choose **Post update** (Ctrl+Enter). Each update keeps its date and status. The latest appears here and in **Activity**. Choose **Show older updates** for the history. **Undo** in the notice takes back the last status change or note.
 
 ### Workspace
 
-**Workspace**, under the project's name, has a tile for each part of what you and your agents work with in the project:
+**Workspace**, below the project status, has a tile for each part of what you and your agents work with in the project:
 
 - **Instructions** is how work is done in the project, written once on a page that every chat and every agent run in the project follows. With none yet, the tile says **Write how work is done here, for every chat and run**: click it to make the page (see [Instructions](#instructions) below). Once there is one, the tile says how long it is, and clicking it opens the page.
 - **Repositories** lists the project's linked folders: for each, its name and the Git branch checked out in it, or **Folder** when it isn't a Git repository, or **Not found** when it isn't there any more. The first line counts them, such as _2 repositories, 1 folder_. Two linked folders in the same repository count as one repository. Ariadne looks again whenever you come back to the window, so a branch you switched in a terminal shows at once. Click the tile to link, unlink or change folders in the project's settings; with no folder linked yet, the tile says **Link a folder or repository** and clicking it takes you there. If Ariadne can't check the folders (for example while it is reconnecting), the strip says why, with **Try again**.

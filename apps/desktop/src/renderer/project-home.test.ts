@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import type { AgentRun, Page, Project, Task } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  createOverview,
+  type OverviewOptions,
+} from './project-progress/overview.ts';
 import { fakeMemory } from './project-memory/fake-memory.ts';
 import {
   fakeShared,
@@ -428,4 +432,135 @@ describe('project home activity', () => {
     const asked = call.mock.calls.filter(([m]) => m === 'projects.activity');
     expect(asked).toHaveLength(2);
   });
+});
+
+it('keeps a goal draft and ignores late history after a project switch', async () => {
+  const pending = Promise.withResolvers<{
+    entries: unknown[];
+    more: boolean;
+  }>();
+  const api = {
+    call: vi.fn(() => pending.promise),
+  } as unknown as OverviewOptions['api'];
+  const changed = vi.fn();
+  const overview = createOverview(
+    {
+      api,
+      takeProject: vi.fn(),
+      showNotice: vi.fn(),
+      onError: vi.fn(),
+      openPage: vi.fn(),
+      openTask: vi.fn(),
+    },
+    changed,
+  );
+  const first = { ...project(P1, 'Game'), description: '**Play** together' };
+  overview.show(first);
+  const root = overview.element;
+  expect(root.querySelector('strong')?.textContent).toBe('Play');
+  root.querySelector<HTMLButtonElement>('[aria-label="Edit goal"]')!.click();
+  const goal = root.querySelector<HTMLTextAreaElement>('[aria-label="Goal"]')!;
+  goal.value = 'Draft';
+  overview.show({ ...first, goal: 'Elsewhere', status: 'Done', statusId: 1 });
+  expect(changed).toHaveBeenCalledOnce();
+  expect(goal.value).toBe('Draft');
+  overview.show(project(P2, 'Other'));
+  pending.resolve({
+    entries: [
+      {
+        item: { kind: 'status', status: 'Done', note: 'Old project' },
+        actor: { kind: 'user' },
+        at: NOW,
+      },
+    ],
+    more: false,
+  });
+  await pending.promise;
+  expect(root.textContent).not.toContain('Old project');
+  expect(goal.value).toBe('');
+});
+
+function overviewWith(call: (name: string, params: unknown) => unknown) {
+  const showNotice = vi.fn();
+  const onError = vi.fn();
+  const openWebLink = vi.fn<(url: string) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
+  const overview = createOverview(
+    {
+      api: {
+        call: vi.fn(call),
+        openWebLink,
+      } as unknown as OverviewOptions['api'],
+      takeProject: vi.fn(),
+      showNotice,
+      onError,
+      openPage: vi.fn(),
+      openTask: vi.fn(),
+    },
+    vi.fn(),
+  );
+  return { overview, showNotice, onError, openWebLink };
+}
+
+it('shows only web links in a goal as links and never opens other schemes', () => {
+  const { overview, openWebLink } = overviewWith(() =>
+    Promise.resolve({ entries: [], more: false }),
+  );
+  overview.show({
+    ...project(P1, 'Game'),
+    goal: '[x](javascript:alert(1)) [y](file:///etc/passwd) [ok](https://example.com)',
+  });
+  const links = [...overview.element.querySelectorAll('a')];
+  for (const link of links) link.click();
+  expect(
+    links.every(
+      (link) => !/^(javascript|file):/.test(link.getAttribute('href') ?? ''),
+    ),
+  ).toBe(true);
+  expect(
+    openWebLink.mock.calls.every(([url]) => String(url).startsWith('https:')),
+  ).toBe(true);
+});
+
+it('explains an undo that no longer applies, and keeps focus on Post update', async () => {
+  const stale = new Error(
+    'The project status has changed since. Check the latest update.',
+  );
+  let posted = false;
+  const { overview, showNotice, onError } = overviewWith((name, params) => {
+    if (name === 'projects.activity')
+      return Promise.resolve({ entries: [], more: false });
+    if ((params as { undoStatus?: number }).undoStatus)
+      return Promise.reject(stale);
+    posted = true;
+    return Promise.resolve({
+      ...project(P1, 'Game'),
+      status: 'On track',
+      statusId: 7,
+    });
+  });
+  document.body.append(overview.element);
+  overview.show({ ...project(P1, 'Game'), status: 'On track', statusId: 6 });
+  const note = overview.element.querySelector<HTMLTextAreaElement>(
+    '[aria-label="Status update"]',
+  )!;
+  const post = [...overview.element.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Post update',
+  )!;
+  note.value = 'Shipped';
+  post.focus();
+  post.click();
+  expect(post.disabled).toBe(true);
+  await vi.waitFor(() => expect(showNotice).toHaveBeenCalled());
+  expect(posted).toBe(true);
+  expect(post.disabled).toBe(false);
+  expect(document.activeElement).toBe(post);
+  const undo = showNotice.mock.calls[0]![1] as { run: () => void };
+  undo.run();
+  await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+  expect(String((onError.mock.calls[0]![0] as Error).message)).toContain(
+    'can’t be undone',
+  );
+  overview.element.remove();
 });

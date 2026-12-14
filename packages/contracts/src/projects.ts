@@ -13,6 +13,16 @@ export const ProjectDescription = z
   .max(MAX_PROJECT_DESCRIPTION)
   .regex(/^[^\r\n]*$/, 'Give a one-line project description');
 
+export const ProjectStatus = z.enum([
+  'On track',
+  'At risk',
+  'Off track',
+  'Done',
+]);
+export type ProjectStatus = z.infer<typeof ProjectStatus>;
+export const ProjectGoal = z.string().trim().max(2000);
+export const ProjectUpdateNote = z.string().trim().min(1).max(500);
+
 export const ProjectName = z.string().trim().min(1).max(100);
 
 /** Longest project or page icon, in UTF-16 units: room for joined emoji. */
@@ -57,6 +67,9 @@ export const Project = z.object({
   id: ProjectId,
   name: ProjectName,
   description: ProjectDescription.optional(),
+  goal: ProjectGoal.optional(),
+  status: ProjectStatus.optional(),
+  statusId: z.int().positive().optional(),
   icon: ProjectIcon,
   /**
    * The colour of its tile in the project rail, behind its icon or first
@@ -153,6 +166,10 @@ export const ProjectMethods = {
       id: ProjectId,
       name: ProjectName.optional(),
       description: ProjectDescription.optional(),
+      goal: ProjectGoal.optional(),
+      status: ProjectStatus.optional(),
+      note: ProjectUpdateNote.optional(),
+      undoStatus: z.int().positive().optional(),
       icon: ProjectIcon.optional(),
       color: LabelColor.nullable().optional(),
       pinned: z.boolean().optional(),

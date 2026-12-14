@@ -511,8 +511,8 @@ export function workspaceServer({
   });
   registerCalendarTools(server, calendars);
   if (comments) registerCommentTools(server, comments, pages);
-  if (projects)
-    registerProjectTools(server, { projects, pages, tasks, sharedFolders });
+  const projectEnv = { pages, tasks, sharedFolders, origin };
+  if (projects) registerProjectTools(server, { projects, ...projectEnv });
   if (activity) registerActivityTools(server, activity, projects);
   registerFolderTools(server, { projects, projectFiles, sharedFiles });
   registerBrowserTools(

@@ -9,6 +9,7 @@ import { startMcp, type RunningMcp } from './mcp.ts';
 import { AGENT_ORIGIN } from './origins.ts';
 import { PageStore } from './pages.ts';
 import { SharedFolders } from './project-context/shared-folder.ts';
+import { ProjectActivity } from './project-activity/store.ts';
 import { ProjectStore } from './projects.ts';
 import type { MeaningFilter, MeaningSearch } from './semantic.ts';
 import { TaskStore } from './tasks/store.ts';
@@ -65,6 +66,7 @@ beforeEach(async () => {
     pages,
     tasks,
     projects,
+    activity: new ProjectActivity(database.db),
     semantic,
     sharedFolders,
     token: TOKEN,
@@ -154,7 +156,10 @@ describe('MCP project tools', () => {
       icon: '',
       color: null,
     });
-    expect(heard).toEqual([AGENT_ORIGIN, AGENT_ORIGIN, AGENT_ORIGIN]);
+    // Creating is the outside agent's; every edit has the caller's one origin.
+    expect(heard[0]).toBe(AGENT_ORIGIN);
+    expect(heard.slice(1)).toHaveLength(2);
+    expect(heard.slice(1)).not.toContain(AGENT_ORIGIN);
   });
 
   it('refuses invalid details, access to disk and changes to permissions', async () => {
@@ -439,4 +444,22 @@ describe('archive_project', () => {
       isError: true,
     });
   });
+});
+
+it('posts dated updates with the current status and reads the project brief', async () => {
+  projects.create('Garden');
+  const project = 'Garden';
+  await call('update_project', {
+    project,
+    goal: 'Plant **herbs**',
+    description: 'Kitchen',
+    status: 'On track',
+  });
+  await call('update_project', { project, note: 'Basil planted' });
+  const list = (await call('list_projects')).text;
+  expect(list).toContain('goal: Plant **herbs**');
+  expect(list).toContain('status: On track');
+  expect(
+    (await call('read_project_activity', { project, updatesOnly: true })).text,
+  ).toContain('On track — Basil planted');
 });

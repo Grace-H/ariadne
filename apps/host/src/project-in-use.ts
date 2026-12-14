@@ -11,6 +11,7 @@ import {
 import { savedPrompts } from './db/prompts-schema.ts';
 import {
   agentRuns,
+  projectUpdates,
   conversations,
   livePages,
   tasks,
@@ -51,6 +52,7 @@ export const PROJECT_TABLES = [
   taskTemplates,
   conversations,
   agentRuns,
+  projectUpdates,
   projectContext,
   projectRepositories,
   agentNotes,
