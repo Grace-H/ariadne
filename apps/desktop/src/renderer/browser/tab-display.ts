@@ -7,7 +7,7 @@ import type { CertificateProblem } from '../../browser-tabs/certificate-error.ts
 import type { BrowserProfiles } from '../../browser-tabs/profiles.ts';
 
 /** What a tab is called: its page's title, else its host, else "New tab". */
-export function tabLabel(tab: BrowserTab): string {
+export function tabLabel(tab: Pick<BrowserTab, 'title' | 'url'>): string {
   const title = tab.title.trim();
   if (title) return title;
   if (!tab.url) return 'New tab';

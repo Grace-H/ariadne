@@ -15,6 +15,16 @@ import type {
   SitePermissionsState,
 } from './site-permissions.ts';
 
+/** Only the fields another window needs for tab search. */
+export type SearchTab = Pick<
+  BrowserState['tabs'][number],
+  'id' | 'url' | 'title' | 'audible' | 'muted'
+>;
+export type OtherTab = SearchTab & { windowId: number };
+
+export const OTHER_TABS_CHANNEL = 'ariadne:other-tabs';
+export const SHOW_OTHER_TAB_CHANNEL = 'ariadne:show-other-tab';
+
 /** A window asks for its web tabs' `BrowserState`; main pushes changes on STATE. */
 export const GET_BROWSER_STATE_CHANNEL = 'ariadne:get-browser-state';
 export const BROWSER_STATE_CHANNEL = 'ariadne:browser-state';
@@ -68,7 +78,8 @@ export const WEB_NOTIFICATION_CLICK_CHANNEL = 'ariadne:web-notification-click';
 
 /** A window's web tabs. */
 export interface BrowserApi {
-  /** This window's web tabs. */
+  getOtherTabs(): Promise<OtherTab[]>;
+  showOtherTab(windowId: number, id: string): Promise<boolean>;
   getBrowserState(): Promise<BrowserState>;
   onBrowserState(listener: (state: BrowserState) => void): () => void;
   /** Opens, closes, steers or places this window's web tabs. */
@@ -121,6 +132,9 @@ export interface BrowserApi {
 
 export function browserApi(ipc: RendererIpc): BrowserApi {
   return {
+    getOtherTabs: () => ipc.invoke(OTHER_TABS_CHANNEL) as Promise<OtherTab[]>,
+    showOtherTab: (windowId, id) =>
+      ipc.invoke(SHOW_OTHER_TAB_CHANNEL, windowId, id) as Promise<boolean>,
     getBrowserState: () =>
       ipc.invoke(GET_BROWSER_STATE_CHANNEL) as Promise<BrowserState>,
     onBrowserState: (listener) => listen(ipc, BROWSER_STATE_CHANNEL, listener),

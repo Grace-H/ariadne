@@ -15,7 +15,6 @@ import {
   GET_SITE_PERMISSIONS_CHANNEL,
   SITE_PERMISSION_ACTION_CHANNEL,
   SITE_PERMISSIONS_CHANNEL,
-  SHOW_BROWSER_CHANNEL,
   WEB_NOTIFICATION_CLICK_CHANNEL,
 } from './channels.ts';
 import { ScreenShare, type DisplayCallback } from './screen-share.ts';
@@ -28,6 +27,7 @@ import {
   requestedKinds,
   SitePermissionStore,
 } from './site-permissions.ts';
+import { revealTab } from './tab-search.ts';
 import type { WindowTabs } from './window-tabs.ts';
 
 /** Longest permissions file read, in characters: 500 sites in each of 13 profiles fit. */
@@ -178,13 +178,7 @@ function watchNotificationClicks(
     if (now - (lastClick.get(contents) ?? -Infinity) < CLICK_INTERVAL_MS)
       return;
     lastClick.set(contents, now);
-    const { window } = found;
-    if (window.isDestroyed()) return;
-    found.tabs.showTab(found.tab.id);
-    if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
-    window.webContents.send(SHOW_BROWSER_CHANNEL);
+    revealTab(found.window, found.tabs, found.tab.id);
   });
 }
 

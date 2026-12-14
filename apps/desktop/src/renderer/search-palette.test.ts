@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCommandRegistry } from './commands/registry.ts';
 import { createSearchPalette } from './search-palette.ts';
+import type { OtherTab } from '../browser-tabs/channels.ts';
 import type { Shell } from './shell.ts';
 import type {
   RecentItem,
@@ -56,6 +57,8 @@ function setUp(start: Partial<StartState> = {}) {
     title: 'Ask the assistant',
     run: () => undefined,
   });
+  const getOtherTabs = vi.fn(async (): Promise<OtherTab[]> => []);
+  const showOtherTab = vi.fn(async () => true);
   const browserAction = vi.fn(async () => undefined);
   const browser: { state: BrowserState; push(state: BrowserState): void } = {
     state: { version: 1, tabs: [], activeId: undefined },
@@ -73,6 +76,8 @@ function setUp(start: Partial<StartState> = {}) {
     api: {
       call,
       browserAction,
+      getOtherTabs,
+      showOtherTab,
       openProjectFile,
       openExternal,
       onHostEvent: (listener: (event: { event: string }) => void) => {
@@ -152,6 +157,8 @@ function setUp(start: Partial<StartState> = {}) {
     enter,
     answers,
     browserAction,
+    getOtherTabs,
+    showOtherTab,
     showView,
     showTasks,
     openMail,
@@ -282,6 +289,58 @@ describe('search palette', () => {
       id: 'tab-2',
     });
     expect(t.showView).toHaveBeenCalledWith('browser');
+  });
+
+  it('ranks tabs together and shows a matching tab in its own window even with the same local id', async () => {
+    const t = setUp();
+    const local = openTab('tab-1', {
+      url: 'https://radio.example/',
+      title: 'News',
+    });
+    t.browser.push({ version: 2, activeId: local.id, tabs: [local] });
+    t.getOtherTabs.mockResolvedValue([
+      { ...local, windowId: 7, title: 'Radio', muted: true },
+    ]);
+    await t.type('tab: radio');
+    expect(t.rows()).toEqual([
+      'RadioTabOther window · radio.example · Muted',
+      'NewsTabradio.example',
+    ]);
+    t.enter();
+    await vi.runAllTimersAsync();
+    expect(t.showOtherTab).toHaveBeenCalledWith(7, 'tab-1');
+    expect(t.showView).not.toHaveBeenCalled();
+    expect(t.browserAction).not.toHaveBeenCalled();
+  });
+
+  it('says no tabs are open only when no window has any, not when words match none', async () => {
+    const t = setUp();
+    await t.type('tab:');
+    expect(document.querySelector('.palette-empty')?.textContent).toContain(
+      'No tabs are open in the Browser',
+    );
+    await t.type('tab: nomatch');
+    expect(document.querySelector('.palette-empty')?.textContent).not.toContain(
+      'No tabs are open',
+    );
+  });
+
+  it('reports a tab closed in another window since the search', async () => {
+    const t = setUp();
+    t.getOtherTabs.mockResolvedValue([
+      {
+        ...openTab('tab-1', { url: 'https://radio.example/', title: 'Radio' }),
+        windowId: 8,
+      },
+    ]);
+    t.showOtherTab.mockResolvedValue(false);
+    await t.type('tab:');
+    expect(t.rows()).toEqual(['RadioTabOther window · radio.example']);
+    t.enter();
+    await vi.runAllTimersAsync();
+    expect(t.shell.showError).toHaveBeenCalledWith(
+      new Error('That tab was closed.'),
+    );
   });
 
   it('still lists open tabs when the host can’t search, and says a closed one is gone', async () => {

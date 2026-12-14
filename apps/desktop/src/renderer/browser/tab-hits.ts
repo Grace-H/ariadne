@@ -1,9 +1,10 @@
 import { MATCH_END, MATCH_START } from '@ariadne/contracts';
+import type { BrowserState } from '../../browser-tabs/browser-state.ts';
 import type {
-  BrowserState,
-  BrowserTab,
-} from '../../browser-tabs/browser-state.ts';
-import type { BrowserApi } from '../../browser-tabs/channels.ts';
+  BrowserApi,
+  SearchTab,
+  OtherTab,
+} from '../../browser-tabs/channels.ts';
 import type { PaletteHit } from '../palette.ts';
 import { shortUrl } from './site-menu.ts';
 import { newerState, tabLabel } from './tab-display.ts';
@@ -80,18 +81,28 @@ export function markWords(
 }
 
 /** What a tab's row says under its title: its address and its sound. */
-function tabSnippet(tab: BrowserTab): string {
+function tabSnippet(tab: SearchTab | OtherTab): string {
   const sound = tab.muted ? 'Muted' : tab.audible ? 'Playing sound' : '';
-  return [shortUrl(tab.url), sound].filter(Boolean).join(' · ');
+  return ['windowId' in tab ? 'Other window' : '', shortUrl(tab.url), sound]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** An open tab as a palette row; `words` are marked in its title. */
-function tabHit(tab: BrowserTab, words: readonly string[]): PaletteHit {
+function tabHit(
+  tab: SearchTab | OtherTab,
+  words: readonly string[],
+): PaletteHit {
   const title = tabLabel(tab);
   const titleMatch = markWords(title, words);
   return {
     kind: 'tab',
-    id: tab.id,
+    ...('windowId' in tab
+      ? {
+          id: `${tab.windowId}:${tab.id}`,
+          otherTab: { windowId: tab.windowId, id: tab.id },
+        }
+      : { id: tab.id }),
     title,
     ...(titleMatch ? { titleMatch } : {}),
     snippet: tabSnippet(tab),
@@ -110,12 +121,13 @@ export function findTabs(
   state: BrowserState | undefined,
   query: string,
   most: number,
+  others: readonly OtherTab[] = [],
 ): PaletteHit[] {
-  if (!state || most <= 0) return [];
+  if (most <= 0) return [];
   const words = queryWords(query);
-  const byTitle: BrowserTab[] = [];
-  const byAddress: BrowserTab[] = [];
-  for (const tab of state.tabs) {
+  const byTitle: (SearchTab | OtherTab)[] = [];
+  const byAddress: (SearchTab | OtherTab)[] = [];
+  for (const tab of [...(state?.tabs ?? []), ...others]) {
     if (!tab.url) continue;
     const title = tabLabel(tab).toLowerCase();
     const both = `${title}\n${tab.url.toLowerCase()}`;

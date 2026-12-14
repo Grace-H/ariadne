@@ -55,6 +55,20 @@ describe('findTabs', () => {
     expect(findTabs(tabs, 'radio', 1).map((hit) => hit.id)).toEqual(['b']);
   });
 
+  it('keeps window-local IDs distinct and shares the hit limit across windows', () => {
+    const other = tab('b', {
+      url: 'https://radio.example/',
+      title: 'Radio station',
+    });
+    const hits = findTabs(tabs, 'radio', 2, [
+      { ...other, windowId: 3 },
+      { ...other, windowId: 4 },
+    ]);
+    expect(hits.map((hit) => hit.id)).toEqual(['b', '3:b']);
+    expect(hits[1]?.snippet).toBe('Other window · radio.example');
+    expect(hits[1]?.otherTab).toEqual({ windowId: 3, id: 'b' });
+  });
+
   it('lists every tab with a page when no words are given', () => {
     expect(findTabs(tabs, '  ', 50).map((hit) => hit.id)).toEqual([
       'a',

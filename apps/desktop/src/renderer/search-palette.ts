@@ -84,7 +84,7 @@ const SHOWS_ITEM = new Map([
 
 /**
  * The search palette (Ctrl K): pages by words and meaning, tasks, chat
- * conversations, agent runs, mail, calendar events, the window's open tabs, sites, lines
+ * conversations, agent runs, mail, calendar events, open tabs across windows, sites, lines
  * inside a project's linked files, and the window's commands (only those
  * after `>`). Chips under the box, or
  * `page:`, `#Project`, `after:` and `before:` typed in it, narrow the
@@ -149,7 +149,7 @@ export function createSearchPalette(
       const found = await searchWithTabs(
         api,
         query,
-        tabHits(openTabs(), query),
+        tabHits(api, openTabs(), query, shell.showError),
         shell.showError,
       );
       if (hasFilters(query.filters)) return found;
@@ -178,7 +178,7 @@ export function createSearchPalette(
     emptyText: (query) =>
       narrowedEmptyText(query, {
         hasFolders: hasFiles(filesProject(query), false),
-      }) ?? tabsEmptyText(openTabs(), query, mac),
+      }) ?? tabsEmptyText(query, mac),
     most: ({ filters }) => (hasFilters(filters) ? MAX_NARROWED_HITS : MAX_HITS),
     start: () => startHits(shell, options, mac),
     pageIcon: (id) => shell.pagesById.get(id)?.icon ?? '',
@@ -281,28 +281,38 @@ function openSite(shell: Shell, hit: PaletteHit): void {
  * The open tabs `query` finds: up to a few among the other kinds, more when
  * narrowed to tabs, none when narrowed to another kind, a project or days.
  */
-function tabHits(
+async function tabHits(
+  api: Shell['api'],
   state: BrowserState | undefined,
   { words, filters }: FilteredQuery,
-): PaletteHit[] {
+  onError: (error: unknown) => void,
+): Promise<PaletteHit[]> {
   const { kind, project, after, before } = filters;
   if ((kind && kind !== 'tab') || project || after || before) return [];
-  return findTabs(state, words, kind ? MAX_NARROWED_HITS : MAX_TAB_HITS);
+  const others = await api.getOtherTabs().catch((error: unknown) => {
+    onError(error);
+    return [];
+  });
+  return findTabs(
+    state,
+    words,
+    kind ? MAX_NARROWED_HITS : MAX_TAB_HITS,
+    others,
+  );
 }
 
 /**
  * What a search narrowed to tabs says when it finds none because of a date
- * or because the window has none open.
+ * or because no window has any open.
  */
 function tabsEmptyText(
-  state: BrowserState | undefined,
-  { filters }: FilteredQuery,
+  { words, filters }: FilteredQuery,
   mac: boolean,
 ): string | undefined {
   if (filters.kind !== 'tab') return;
   if (filters.after || filters.before)
     return 'Open tabs have no date. Remove the date filter to find them.';
-  if (state?.tabs.some((tab) => tab.url)) return;
+  if (words.trim()) return;
   return `No tabs are open in the Browser. Open one there with ${mac ? '⌘T' : 'Ctrl+T'}.`;
 }
 
@@ -344,7 +354,14 @@ function openHit(
       openSite(shell, hit);
       return;
     case 'tab':
-      showTab(shell, hit.id, tabs);
+      if (hit.otherTab) {
+        void api
+          .showOtherTab(hit.otherTab.windowId, hit.otherTab.id)
+          .then((shown) => {
+            if (!shown) shell.showError(new Error('That tab was closed.'));
+          })
+          .catch(shell.showError);
+      } else showTab(shell, hit.id, tabs);
       return;
     case 'file':
       if (hit.path)
@@ -376,21 +393,26 @@ function openHit(
 }
 
 /**
- * What the host finds, with the window's open tabs among it. Tabs need no
+ * What the host finds, with open tabs across windows among it. Tabs need no
  * host: when every host search fails they still show, and the failure is
  * reported; it fails only when there are no tabs to show either.
  */
 async function searchWithTabs(
   api: Shell['api'],
   query: FilteredQuery,
-  tabs: PaletteHit[],
+  tabs: Promise<PaletteHit[]>,
   onError: (error: unknown) => void,
 ): Promise<PaletteHit[]> {
   try {
-    return withTabHits(await searchHost(api, query, onError), tabs);
+    const [found, open] = await Promise.all([
+      searchHost(api, query, onError),
+      tabs,
+    ]);
+    return withTabHits(found, open);
   } catch (error) {
-    if (tabs.length === 0) throw error;
+    const open = await tabs;
+    if (open.length === 0) throw error;
     onError(error);
-    return tabs;
+    return open;
   }
 }

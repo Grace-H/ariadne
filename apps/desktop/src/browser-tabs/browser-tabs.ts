@@ -55,6 +55,7 @@ import { setUpTabSession } from './session-files.ts';
 import { pageSeen } from './visits.ts';
 import { fetchIcon, SiteIcons } from './site-icons.ts';
 import { AGENT_PROFILE_ID } from './profiles.ts';
+import { handleTabSearch } from './tab-search.ts';
 import { WindowTabs } from './window-tabs.ts';
 import { MutedSites } from './muted-sites.ts';
 import { ZoomStore } from './zoom.ts';
@@ -196,6 +197,7 @@ export function setUpBrowserTabs(
     return created;
   }
 
+  handleTabSearch(windows, tabs);
   windows.handle(GET_BROWSER_STATE_CHANNEL, (event) => tabsOf(event).state());
   windows.handle(BROWSER_ACTION_CHANNEL, (event, value) => {
     const action = parseBrowserAction(value);
@@ -212,12 +214,11 @@ export function setUpBrowserTabs(
   });
 
   serveAgents(client, agentWindows(windows, tabs, tabsOfWindow));
-  const openLink = handleOpenLinks(windows, tabsOfWindow);
   handleDefaultBrowser(windows);
   handleBookmarkImport(windows, client);
   return {
     stepTab: (window, step) => tabs.get(window)?.stepHistory(step) ?? false,
-    openLink,
+    openLink: handleOpenLinks(windows, tabsOfWindow),
     openOutsideLinks: outsideLinkOpener(windows, tabsOfWindow, profiles),
     frontPage: (window) => frontPage(tabs.get(window)),
   };

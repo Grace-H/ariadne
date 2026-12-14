@@ -61,6 +61,7 @@ export interface PaletteHit {
   /** A site's or open tab's address; the profile a site was last visited in. */
   url?: string;
   profile?: string;
+  otherTab?: { windowId: number; id: string };
   event?: EventSearchHit;
   /** A file's path, for a line found inside it. */
   path?: string;

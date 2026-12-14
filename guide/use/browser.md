@@ -51,7 +51,7 @@ A new tab shows your **Top sites**, your newest **Bookmarks** and the tabs you *
 
 ## Find a tab and mute it
 
-- Press **Ctrl+K** and type part of a tab's title or address: open tabs show first among the web results, marked **Tab**. Press Enter to switch to it. Type `tab:` to list every tab open in this window.
+- Press **Ctrl+K** and type part of a tab's title or address: open tabs show first among the web results, marked **Tab**. Tabs in other Ariadne windows say **Other window**. Press Enter to bring the tab’s window forward and show the tab. Type `tab:` to list up to 50 open tabs across all windows.
   ![Search shows the Radio tab marked Muted and offers Unmute tab](/shots/browser-tab-search.png)
 
 - **One tab.** Click the speaker on a tab playing sound, or right-click the tab and choose **Mute tab**. Click the crossed-out speaker or choose **Unmute tab** to hear it again. A pinned tab shows its speaker beside its letter. A tab you mute stays muted while open, even when it goes to sleep and wakes. Agents can see which tabs play sound, which are muted and whether a site rule did it, and can mute or unmute a tab too.
