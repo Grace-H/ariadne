@@ -286,7 +286,8 @@ createSearchPalette(shell, [searchButton, rail.titleBar.search], {
   openMail: (id) => mail.open(id),
   openEvent: (ref) => openCalendarEvent(ref),
   shortcuts: () => shortcuts,
-  ...viewLinks,
+  openRun: viewLinks.openRun,
+  descriptionEditor: () => chips.descriptionEditor,
   openConversation: (id, messageId) => chat.show({ id, messageId }),
   sharedFolder: (id) => projects.sharedFolders.get(id), // read once projects exist
 });

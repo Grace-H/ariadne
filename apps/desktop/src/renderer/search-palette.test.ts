@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPageEditor, type Editor } from '@ariadne/editor';
+import * as Y from 'yjs';
 import { createCommandRegistry } from './commands/registry.ts';
 import { createSearchPalette } from './search-palette.ts';
 import type { OtherTab } from '../browser-tabs/channels.ts';
@@ -121,7 +123,9 @@ function setUp(start: Partial<StartState> = {}) {
   const sharedFolders = new Map<string, SharedFolderState>([
     ['empty', { projectId: 'empty', state: 'none' }],
   ]);
-  createSearchPalette(shell, [button], {
+  let description: Editor | undefined;
+  const palette = createSearchPalette(shell, [button], {
+    descriptionEditor: () => description,
     openMail,
     openEvent,
     openConversation,
@@ -147,6 +151,11 @@ function setUp(start: Partial<StartState> = {}) {
   const enter = () =>
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   return {
+    palette,
+    setEditors(page: Editor, task: Editor) {
+      shell.current!.editor = page;
+      description = task;
+    },
     sharedFolders,
     openExternal,
     changed,
@@ -176,6 +185,58 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('search palette', () => {
+  it.each([
+    ['Insert block equation', 'mathBlock'],
+    ['Insert inline equation', 'mathInline'],
+    ['Insert diagram', 'codeBlock'],
+  ])(
+    'runs %s at the cursor in the editor that opened search',
+    async (title, node) => {
+      const t = setUp();
+      const makeEditor = () =>
+        createPageEditor({
+          element: document.body.appendChild(document.createElement('div')),
+          doc: new Y.Doc(),
+        });
+      const page = makeEditor();
+      const task = makeEditor();
+      t.setEditors(page, task);
+      try {
+        await t.type('> ' + title);
+        expect(t.rows()).toEqual([]);
+        t.palette.hide();
+        for (const editor of [page, task]) {
+          editor.commands.setContent('<p>beforeafter</p>');
+          editor.commands.setTextSelection(7);
+          editor.view.focus();
+          await t.type('> ' + title);
+          expect(t.rows()).toEqual([title]);
+          t.enter();
+          await vi.advanceTimersByTimeAsync(0);
+          const doc = editor.state.doc;
+          const parent = node === 'mathInline' ? doc.child(0) : doc;
+          expect(parent.child(0).textContent).toBe('before');
+          expect(parent.child(1).type.name).toBe(node);
+          expect(parent.child(2).textContent).toBe('after');
+          if (node === 'codeBlock') {
+            expect(parent.child(1).attrs.language).toBe('mermaid');
+            expect(editor.state.selection.$from.parent).toBe(parent.child(1));
+            await t.type('> Insert diagram');
+            expect(t.rows()).toEqual([]);
+            t.palette.hide();
+          } else {
+            expect(document.activeElement).toBe(
+              editor.view.dom.querySelector('.math-source textarea'),
+            );
+          }
+        }
+      } finally {
+        page.destroy();
+        task.destroy();
+      }
+    },
+  );
+
   it('lists a command whose title starts with the text before what search found, and runs it', async () => {
     const t = setUp();
     await t.type('new task');

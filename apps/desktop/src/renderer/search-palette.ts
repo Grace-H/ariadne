@@ -17,6 +17,8 @@ import {
   inArchivedProject,
   outsideArchived,
 } from './archived-projects.ts';
+import type { Editor } from '@ariadne/editor';
+import { addEquationCommands } from './equation-commands.ts';
 import type { CalendarView } from './calendar-view/calendar-view.ts';
 import { joinCall } from './calendars/event-details.ts';
 import type { Command } from './commands/registry.ts';
@@ -48,6 +50,7 @@ import type { ShortcutsView } from './shortcuts.ts';
 import { $, isMac, onCommandKey, type Shell } from './shell.ts';
 
 export interface SearchPaletteOptions {
+  descriptionEditor(): Editor | undefined;
   openEvent: CalendarView['openEvent'];
   /** Shows a message in Mail. */
   openMail(id: number): void;
@@ -209,6 +212,10 @@ export function createSearchPalette(
     didAction('key:search');
     openSearch();
   });
+  addEquationCommands(commands, palette.origin, () => [
+    shell.current?.editor,
+    options.descriptionEditor(),
+  ]);
   commands.add(searchMailCommand(shell, openSearch));
   return { ...palette, show: openSearch };
 }
