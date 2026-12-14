@@ -18,7 +18,7 @@ import type { MessagePlace } from './imap.ts';
 import { snoozedUntil, summarize } from './conversation-list.ts';
 import { folderOf, onceEach, toSummary, type MessageRow } from './rows.ts';
 import {
-  holdScheduled,
+  changeScheduledAccount,
   replaceRows,
   restoreSnoozes,
   snoozesOf,
@@ -138,8 +138,8 @@ export class MailStore {
     this.#db.transaction((tx) => {
       tx.delete(mailMessages).run();
       tx.delete(mailFolders).run();
+      changeScheduledAccount(tx, this.account(), { ...account, smtp });
       tx.delete(mailAccounts).run();
-      holdScheduled(tx);
       tx.insert(mailAccounts)
         .values({
           id: ACCOUNT_ID,
@@ -158,10 +158,10 @@ export class MailStore {
   /** Forgets the account and its messages. */
   clear(): void {
     this.#db.transaction((tx) => {
+      changeScheduledAccount(tx, this.account());
       tx.delete(mailMessages).run();
       tx.delete(mailFolders).run();
       tx.delete(mailAccounts).run();
-      holdScheduled(tx);
     });
   }
 

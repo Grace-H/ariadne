@@ -185,6 +185,8 @@ export const mailScheduled = sqliteTable(
     subject: text('subject').notNull(),
     /** The user's own words. */
     text: text('text').notNull(),
+    /** The disconnected account that can resume this row, hashed without credentials. */
+    heldFor: text('held_for'),
     sendAt: text('send_at').notNull(),
     /** `MailScheduledState`: waiting, sending or failed. */
     state: text('state').notNull().default('waiting'),
@@ -196,3 +198,17 @@ export const mailScheduled = sqliteTable(
   },
   (table) => [index('mail_scheduled_next_try').on(table.nextTry)],
 );
+
+/** A forward belongs to exactly one schedule or draft. Keep its bytes out of list queries. */
+export const mailForwards = sqliteTable('mail_forwards', {
+  id: integer('id').primaryKey(),
+  scheduledId: text('scheduled_id')
+    .unique()
+    .references(() => mailScheduled.id, { onDelete: 'cascade' }),
+  draftId: text('draft_id')
+    .unique()
+    .references(() => mailDrafts.id, { onDelete: 'cascade' }),
+  original: text('original').notNull(),
+  names: text('names', { mode: 'json' }).$type<string[]>().notNull(),
+  contents: text('contents', { mode: 'json' }).$type<string[]>().notNull(),
+});

@@ -59,8 +59,12 @@ export function draftActions({
     },
     /** Opens kept draft `id`, as a link from the assistant does. */
     async openDraftById(id: string): Promise<void> {
-      await loadDrafts();
-      const draft = state.drafts.find((each) => each.id === id);
+      // Unscheduling also triggers a list refresh. Only a newer navigation
+      // can supersede the user's request to open the returned draft.
+      const asked = answers.message.ask();
+      const drafts = await api.call('mail.drafts');
+      if (asked.stale()) return;
+      const draft = drafts.find((each) => each.id === id);
       if (draft) openDraft(draft);
       else layout().note.textContent = 'That draft was sent or discarded.';
     },

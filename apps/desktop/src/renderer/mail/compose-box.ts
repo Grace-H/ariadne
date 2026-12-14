@@ -58,6 +58,7 @@ interface Fields {
   recipients: RecipientFields;
   subject: HTMLInputElement;
   text: HTMLTextAreaElement;
+  forward: HTMLDetailsElement;
   /** A mail is on its way: the fields are read-only until it lands. */
   sending: boolean;
   say(words: string): void;
@@ -78,7 +79,7 @@ function lock(fields: Fields, on: boolean): void {
 
 /** The draft as the host takes it, or what is wrong and where. */
 function draftOf(
-  fields: Pick<Fields, 'recipients' | 'subject' | 'text'>,
+  fields: Fields,
 ): { draft: MailNew } | { problem: string; field: HTMLElement } {
   const read = readFields(fields.recipients.texts());
   if ('problem' in read)
@@ -86,11 +87,12 @@ function draftOf(
       problem: read.problem,
       field: fields.recipients.inputs[read.field],
     };
-  if (!fields.text.value.trim())
+  if (fields.forward.hidden && !fields.text.value.trim())
     return { problem: 'Write something to send first.', field: fields.text };
   return {
     draft: {
       ...read.recipients,
+      ...(fields.forward.hidden ? {} : { forwarding: true }),
       subject: fields.subject.value,
       text: fields.text.value,
     },
@@ -102,6 +104,8 @@ function clear(fields: Fields): void {
   fields.subject.value = '';
   fields.text.value = '';
   fields.say('');
+  fields.forward.hidden = true;
+  fields.forward.replaceChildren();
   fields.keeper.forget();
 }
 
@@ -276,6 +280,7 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
       spellcheck: true,
       maxLength: MAX_MAIL_REPLY_CHARS,
     }),
+    forward: el('details', { hidden: true, className: 'mail-forward-preview' }),
     sending: false,
     say: (words) => sayInStatus(status, words),
     keeper: createDraftKeeper({
@@ -293,6 +298,7 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
     ...recipients.rows,
     labelled('Subject', fields.subject),
     labelled('Message', fields.text),
+    fields.forward,
     el(
       'div',
       { className: 'mail-reply-actions' },
@@ -333,6 +339,17 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
       recipients.set(draft);
       fields.subject.value = draft.subject;
       fields.text.value = draft.text;
+      const { forward } = draft;
+      fields.forward.hidden = !forward;
+      fields.forward.open = false;
+      fields.forward.replaceChildren();
+      if (forward)
+        fields.forward.append(
+          el('summary', {
+            textContent: ['Forwarded message', ...forward.names].join(' · '),
+          }),
+          el('p', { textContent: forward.preview }),
+        );
       fields.say(
         draft.writtenBy
           ? `Written by ${draft.writtenBy}. Read it through before you send it.`

@@ -310,18 +310,28 @@ function checkRecipients(
     });
 }
 
-const SomeText = MailReplyText.refine(
-  (text) => text.trim().length > 0,
-  'Write something to send first',
-);
-
 /** A new mail the user wrote: not a reply to anything in the inbox. */
 export const MailNew = MailRecipients.extend({
   subject: z.string().max(MAX_MAIL_FIELD_CHARS),
-  text: SomeText,
+  text: MailReplyText,
+  forwarding: z.boolean().optional(),
   /** The kept draft it was written in, which goes once the mail is sent. */
   draftId: z.uuid().optional(),
-}).superRefine(checkRecipients);
+}).superRefine((mail, context) => {
+  checkRecipients(mail, context);
+  if (!(mail.forwarding && mail.draftId) && !mail.text.trim())
+    context.addIssue({
+      code: 'custom',
+      path: ['text'],
+      message: 'Write something to send first',
+    });
+  if (mail.forwarding && !mail.draftId)
+    context.addIssue({
+      code: 'custom',
+      path: ['draftId'],
+      message: 'Open the saved forward first',
+    });
+});
 export type MailNew = z.infer<typeof MailNew>;
 
 /**

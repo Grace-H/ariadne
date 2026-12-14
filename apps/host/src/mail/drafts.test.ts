@@ -1,6 +1,8 @@
 import { MAX_MAIL_DRAFTS } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { typicalMs } from '../../../../test-fixtures/timing.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
+import { mailForwards } from '../db/mail-schema.ts';
 import { MailDrafts } from './drafts.ts';
 
 const fields = {
@@ -29,7 +31,30 @@ beforeEach(() => {
 
 afterEach(() => database.close());
 
+const saved = (draftId: string) => ({
+  draftId,
+  original: 'Original text',
+  names: ['a.txt'],
+  contents: ['QQ=='],
+});
+
 describe('MailDrafts', () => {
+  it('keeps a forward preview when autosave returns the draft', () => {
+    const draft = drafts.save(fields);
+    database.db.insert(mailForwards).values(saved(draft.id)).run();
+    const again = drafts.save({ ...fields, text: 'More' }, { id: draft.id });
+    expect(again.forward).toMatchObject({ names: ['a.txt'] });
+    expect(drafts.find(draft.id)?.forward).toEqual(again.forward);
+  });
+
+  it('lists 200 forward drafts fast', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const draft = drafts.save({ ...fields, subject: `Fwd ${i}` });
+      database.db.insert(mailForwards).values(saved(draft.id)).run();
+    }
+    expect(typicalMs(() => drafts.list())).toBeLessThan(100);
+  });
+
   it('keeps drafts newest first, and who wrote one first stays after an edit', () => {
     const agent = drafts.save(fields, { writtenBy: 'Claude Code' });
     const own = drafts.save({ ...fields, subject: 'Mine' });

@@ -3,10 +3,10 @@ import {
   type MailDraft,
   type MailDraftFields,
 } from '@ariadne/contracts';
-import { count, desc, eq } from 'drizzle-orm';
+import { count, desc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceDb } from '../db/index.ts';
-import { mailDrafts } from '../db/mail-schema.ts';
+import { mailDrafts, mailForwards } from '../db/mail-schema.ts';
 import { RpcError } from '../rpc.ts';
 
 type DraftRow = typeof mailDrafts.$inferSelect;
@@ -48,23 +48,29 @@ export class MailDrafts {
     this.#now = now;
   }
 
+  // The compose box shows what will go out. File bytes stay in the host.
+  #drafts() {
+    return this.#db
+      .select({
+        draft: mailDrafts,
+        names: mailForwards.names,
+        preview: sql<string | null>`substr(${mailForwards.original},1,500)`,
+      })
+      .from(mailDrafts)
+      .leftJoin(mailForwards, eq(mailForwards.draftId, mailDrafts.id));
+  }
+
   /** Every draft, newest first. */
   list(): MailDraft[] {
-    return this.#db
-      .select()
-      .from(mailDrafts)
+    return this.#drafts()
       .orderBy(desc(mailDrafts.updatedAt), desc(mailDrafts.id))
       .all()
-      .map(toDraft);
+      .map(withForward);
   }
 
   find(id: string): MailDraft | undefined {
-    const row = this.#db
-      .select()
-      .from(mailDrafts)
-      .where(eq(mailDrafts.id, id))
-      .get();
-    return row && toDraft(row);
+    const row = this.#drafts().where(eq(mailDrafts.id, id)).get();
+    return row && withForward(row);
   }
 
   /**
@@ -102,7 +108,7 @@ export class MailDrafts {
       return toDraft(row);
     });
     this.#changed();
-    return saved;
+    return this.find(saved.id) ?? saved;
   }
 
   /** Throws draft `id` away; true when it was there. */
@@ -113,4 +119,18 @@ export class MailDrafts {
     if (gone) this.#changed();
     return gone;
   }
+}
+
+function withForward({
+  draft,
+  names,
+  preview,
+}: {
+  draft: DraftRow;
+  names: string[] | null;
+  preview: string | null;
+}): MailDraft {
+  return names && preview
+    ? { ...toDraft(draft), forward: { names, preview } }
+    : toDraft(draft);
 }

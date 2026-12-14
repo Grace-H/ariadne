@@ -62,6 +62,7 @@ function setUp() {
   let inbox: MailConversationSummary[] = [mailRow(1), mailRow(2)];
   let snoozed = [SNOOZED];
   let scheduled = [scheduledMail()];
+  let refreshOnEdit = false;
   const call = vi.fn((method: string, params?: Record<string, unknown>) => {
     switch (method) {
       case 'mail.status':
@@ -72,6 +73,17 @@ function setUp() {
       case 'mail.folders':
         return Promise.resolve(mailFolders());
       case 'mail.drafts':
+        if (scheduled.length) return Promise.resolve([]);
+        if (refreshOnEdit) {
+          refreshOnEdit = false;
+          listeners.forEach((listener) =>
+            listener({
+              type: 'event',
+              event: 'mail.changed',
+              data: { status: READY },
+            }),
+          );
+        }
         return Promise.resolve([
           {
             id: '00000000-0000-4000-8000-000000000008',
@@ -102,6 +114,7 @@ function setUp() {
         snoozed = snoozed.filter((row) => row.id !== params?.['id']);
         return Promise.resolve(null);
       case 'mail.unschedule':
+        refreshOnEdit = true;
         scheduled = [];
         return Promise.resolve({
           kind: 'new',
@@ -304,7 +317,7 @@ describe('mail for later', () => {
     ).toBe(false);
   });
 
-  it('opens a scheduled new mail as a draft on Edit', async () => {
+  it('opens a scheduled draft on Edit even when a host change refreshes the list', async () => {
     const app = setUp();
     void app.view.show();
     await flush();

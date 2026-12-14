@@ -1,5 +1,6 @@
 import {
   MAX_MAIL_SCHEDULED,
+  MAX_MAIL_FIELD_CHARS,
   MailScheduledKind,
   MailScheduledState,
   type MailNew,
@@ -7,10 +8,10 @@ import {
   type MailScheduled,
   type MailUnscheduled,
 } from '@ariadne/contracts';
-import { and, asc, count, eq, isNotNull, lte, ne } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceDb } from '../db/index.ts';
-import { mailScheduled } from '../db/mail-schema.ts';
+import { mailScheduled, mailForwards } from '../db/mail-schema.ts';
 import { RpcError } from '../rpc.ts';
 import { forwardSubject, replySubject } from './assist.ts';
 import type { MailDrafts } from './drafts.ts';
@@ -71,7 +72,7 @@ export class MailSchedule {
   readonly #db: WorkspaceDb;
   readonly #store: MailStore;
   readonly #mail: Pick<Mail, 'canSend' | 'notify'>;
-  readonly #outbox: Pick<MailOutbox, 'send' | 'sendNew'>;
+  readonly #outbox: Pick<MailOutbox, 'send' | 'sendNew' | 'snapshot'>;
   readonly #drafts: Pick<MailDrafts, 'save' | 'delete'>;
   readonly #now: () => Date;
   readonly #sentLater: (sent: SentLater) => void;
@@ -81,7 +82,7 @@ export class MailSchedule {
   constructor(options: {
     db: WorkspaceDb;
     mail: Pick<Mail, 'canSend' | 'notify'>;
-    outbox: Pick<MailOutbox, 'send' | 'sendNew'>;
+    outbox: Pick<MailOutbox, 'send' | 'sendNew' | 'snapshot'>;
     drafts: Pick<MailDrafts, 'save' | 'delete'>;
     /** A scheduled mail went out, or failed, by itself. */
     sentLater: (sent: SentLater) => void;
@@ -119,17 +120,31 @@ export class MailSchedule {
   }
 
   /** Schedules a reply or forward; the message's draft moves in here. */
-  scheduleReply({
+  async scheduleReply({
     mail: { id, kind, text, to, cc, bcc },
     sendAt,
   }: {
     mail: MailReplySend;
     sendAt: string;
-  }): MailScheduled {
+  }): Promise<MailScheduled> {
     const at = laterTime(sendAt, this.#now(), 'send it');
     const message = this.#store.find(id);
     if (!message)
       throw new RpcError('bad_request', 'That message is no longer there.');
+    const snapshot =
+      kind === 'forward' ? await this.#outbox.snapshot(id) : undefined;
+    if (snapshot) {
+      const current = this.#store.find(id);
+      if (
+        current?.messageId !== message.messageId ||
+        current.draft !== message.draft ||
+        JSON.stringify(current.draftHead) !== JSON.stringify(message.draftHead)
+      )
+        throw new RpcError(
+          'bad_request',
+          'The message or draft changed. Open it again before scheduling.',
+        );
+    }
     const subject =
       kind === 'forward'
         ? forwardSubject(message.subject)
@@ -146,6 +161,11 @@ export class MailSchedule {
         text,
         sendAt: at,
       });
+      if (snapshot)
+        this.#db
+          .insert(mailForwards)
+          .values({ scheduledId: kept.id, ...snapshot })
+          .run();
       this.#store.setDraft(id, null);
       return kept;
     });
@@ -155,7 +175,7 @@ export class MailSchedule {
 
   /** Schedules a new mail; the draft it was written in moves in here. */
   scheduleNew({
-    mail: { to, cc, bcc, subject, text, draftId },
+    mail: { to, cc, bcc, subject, text, draftId, forwarding },
     sendAt,
   }: {
     mail: MailNew;
@@ -164,7 +184,7 @@ export class MailSchedule {
     const at = laterTime(sendAt, this.#now(), 'send it');
     const row = this.#db.transaction(() => {
       const kept = this.#insert({
-        kind: 'new',
+        kind: forwarding ? 'forward' : 'new',
         answers: null,
         answersHeader: '',
         to,
@@ -174,7 +194,19 @@ export class MailSchedule {
         text,
         sendAt: at,
       });
-      if (draftId !== undefined) this.#drafts.delete(draftId);
+      if (draftId !== undefined) {
+        const moved = this.#db
+          .update(mailForwards)
+          .set({ draftId: null, scheduledId: kept.id })
+          .where(eq(mailForwards.draftId, draftId))
+          .run().changes;
+        if (Boolean(moved) !== Boolean(forwarding))
+          throw new RpcError(
+            'bad_request',
+            'This forward changed. Open Drafts again before scheduling.',
+          );
+        this.#drafts.delete(draftId);
+      }
       return kept;
     });
     this.#mail.notify();
@@ -182,8 +214,8 @@ export class MailSchedule {
   }
 
   /**
-   * Takes a mail off the schedule and keeps it as a draft: an answer on
-   * its message while that is kept, else as a new mail.
+   * Restore a reply in its original box only while that box is free.
+   * A saved forward always follows its files into a separate draft.
    */
   unschedule(id: string): MailUnscheduled {
     const row = this.#row(id);
@@ -194,14 +226,11 @@ export class MailSchedule {
     const bcc = addressesOf(row.bcc).join(', ');
     const kind = MailScheduledKind.safeParse(row.kind).data ?? 'new';
     const message = kind === 'new' ? undefined : this.#answered(row);
-    if (message?.draft)
-      throw new RpcError(
-        'bad_request',
-        'Its message has another reply being written. Send or discard that one first.',
-      );
     const back: MailUnscheduled = this.#db.transaction(() => {
-      this.#db.delete(mailScheduled).where(eq(mailScheduled.id, id)).run();
-      if (message && kind !== 'new') {
+      const drop = () =>
+        this.#db.delete(mailScheduled).where(eq(mailScheduled.id, id)).run();
+      if (message?.draft === null && kind !== 'new' && !this.#hasForward(id)) {
+        drop();
         this.#store.setDraft(message.id, row.text, { kind, to, cc, bcc });
         return { kind: 'reply' as const, id: message.id };
       }
@@ -209,9 +238,15 @@ export class MailSchedule {
         to,
         cc,
         bcc,
-        subject: row.subject,
+        subject: row.subject.slice(0, MAX_MAIL_FIELD_CHARS),
         text: row.text,
       });
+      this.#db
+        .update(mailForwards)
+        .set({ scheduledId: null, draftId: draft.id })
+        .where(eq(mailForwards.scheduledId, id))
+        .run();
+      drop();
       return { kind: 'new' as const, id: draft.id };
     });
     this.#mail.notify();
@@ -257,6 +292,7 @@ export class MailSchedule {
       .from(mailScheduled)
       .where(
         and(
+          isNull(mailScheduled.heldFor),
           isNotNull(mailScheduled.nextTry),
           lte(mailScheduled.nextTry, now),
           ne(mailScheduled.state, 'sending'),
@@ -302,6 +338,7 @@ export class MailSchedule {
           ...(dueBy === undefined
             ? []
             : [
+                isNull(mailScheduled.heldFor),
                 isNotNull(mailScheduled.nextTry),
                 lte(mailScheduled.nextTry, dueBy),
               ]),
@@ -332,17 +369,33 @@ export class MailSchedule {
     this.#mail.notify();
   }
 
+  #hasForward(id: string): boolean {
+    return !!this.#db
+      .select({ id: mailForwards.id })
+      .from(mailForwards)
+      .where(eq(mailForwards.scheduledId, id))
+      .get();
+  }
+
   async #send(row: ScheduledRow, sent: () => void): Promise<void> {
     const to = addressesOf(row.to);
     const cc = addressesOf(row.cc);
     const bcc = addressesOf(row.bcc);
     const kind = MailScheduledKind.safeParse(row.kind).data ?? 'new';
-    if (kind === 'new') {
+    const forwarding = kind === 'forward' && this.#hasForward(row.id);
+    if (kind === 'new' || forwarding) {
       await this.#outbox.sendNew(
-        { to, cc, bcc, subject: row.subject, text: row.text },
-        { scheduled: true },
+        { to, cc, bcc, subject: row.subject, text: row.text, forwarding },
+        { scheduled: row.id },
       );
       sent();
+      const answered = forwarding && this.#answered(row);
+      if (answered)
+        this.#store.markForwarded(
+          answered.id,
+          this.#now().toISOString(),
+          false,
+        );
     } else {
       const message = this.#answered(row);
       if (!message)
@@ -401,6 +454,7 @@ export class MailSchedule {
       | 'error'
       | 'nextTry'
       | 'tries'
+      | 'heldFor'
       | 'createdAt'
     > & { to: string[]; cc: string[]; bcc: string[] },
   ): ScheduledRow {
@@ -411,6 +465,11 @@ export class MailSchedule {
         'bad_request',
         `Ariadne keeps at most ${MAX_MAIL_SCHEDULED} scheduled mails. Send or cancel some first.`,
       );
+    if (!this.#store.account())
+      throw new RpcError(
+        'bad_request',
+        'Connect a mail account before scheduling.',
+      );
     const row: ScheduledRow = {
       ...fields,
       id: randomUUID(),
@@ -420,6 +479,7 @@ export class MailSchedule {
       state: 'waiting',
       error: null,
       nextTry: fields.sendAt,
+      heldFor: null,
       tries: 0,
       createdAt: this.#now().toISOString(),
     };
@@ -439,6 +499,7 @@ export class MailSchedule {
 
   #toScheduled(row: ScheduledRow): MailScheduled {
     const kind = MailScheduledKind.safeParse(row.kind).data ?? 'new';
+    const held = row.heldFor !== null && row.state !== 'sending';
     return {
       id: row.id,
       kind,
@@ -449,9 +510,14 @@ export class MailSchedule {
       subject: row.subject,
       text: row.text,
       sendAt: row.sendAt,
-      state: MailScheduledState.safeParse(row.state).data ?? 'failed',
-      error: row.error,
-      retrying: row.state === 'failed' && row.nextTry !== null,
+      state: held
+        ? 'failed'
+        : (MailScheduledState.safeParse(row.state).data ?? 'failed'),
+      error: held
+        ? (row.error ??
+          'The mail account was disconnected. Reconnect it to resume, or Edit, Cancel or Send now from the current account.')
+        : row.error,
+      retrying: !held && row.state === 'failed' && row.nextTry !== null,
     };
   }
 }

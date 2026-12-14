@@ -1,5 +1,6 @@
-import type { MailFolder, MailSummary } from '@ariadne/contracts';
-import { and, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import type { MailAccount, MailFolder, MailSummary } from '@ariadne/contracts';
+import { and, eq, inArray, isNull, isNotNull, ne } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
 import { mailMessages, mailScheduled } from '../db/mail-schema.ts';
 
@@ -164,17 +165,26 @@ export function restoreSnoozes(tx: Tx, kept: readonly KeptSnooze[]): void {
       .run();
 }
 
-/** Why scheduled mail stopped when its account went. */
-const ACCOUNT_GONE =
-  'The mail account was disconnected. Edit or Cancel it, or Send now from the account connected now.';
+// Keep retry deadlines and terminal failures intact while the account is away.
+function accountKey({ host, port, user }: MailAccount): string {
+  return createHash('sha256')
+    .update(JSON.stringify([host.toLowerCase(), port, user]))
+    .digest('hex');
+}
 
-/**
- * Holds every scheduled mail that has not gone out as the account goes,
- * so none leaves from another account by itself.
- */
-export function holdScheduled(tx: Tx): void {
-  tx.update(mailScheduled)
-    .set({ state: 'failed', error: ACCOUNT_GONE, nextTry: null })
-    .where(ne(mailScheduled.state, 'sending'))
-    .run();
+export function changeScheduledAccount(
+  tx: Tx,
+  previous: MailAccount | undefined,
+  next?: MailAccount,
+): void {
+  if (previous)
+    tx.update(mailScheduled)
+      .set({ heldFor: accountKey(previous) })
+      .where(isNull(mailScheduled.heldFor))
+      .run();
+  if (next)
+    tx.update(mailScheduled)
+      .set({ heldFor: null })
+      .where(eq(mailScheduled.heldFor, accountKey(next)))
+      .run();
 }

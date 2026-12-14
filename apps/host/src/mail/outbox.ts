@@ -5,6 +5,8 @@ import type {
   MailReplyKind,
   MailReplySend,
 } from '@ariadne/contracts';
+import { eq } from 'drizzle-orm';
+import { mailForwards } from '../db/mail-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { RpcError } from '../rpc.ts';
 import {
@@ -54,6 +56,7 @@ export const oneLineSubject = (subject: string) =>
  * while one is on its way sends nothing.
  */
 export class MailOutbox {
+  readonly #db: WorkspaceDb;
   readonly #store: MailStore;
   readonly #mail: Mail;
   readonly #send: SendMail;
@@ -65,6 +68,7 @@ export class MailOutbox {
   #sendingNew = false;
 
   constructor(options: MailOutboxOptions) {
+    this.#db = options.db;
     this.#store = new MailStore(options.db);
     this.#mail = options.mail;
     this.#send = options.send;
@@ -164,6 +168,43 @@ export class MailOutbox {
     return this.current(id);
   }
 
+  /** Freeze the same body and bounded set of files as an immediate forward. */
+  async snapshot(id: number) {
+    const { row, body } = await this.#mail.open(id);
+    const files = await this.#files(id);
+    return {
+      original: forwardText('', { ...row, ...body }),
+      names: files.map((file) => file.name),
+      contents: files.map((file) => file.content.toString('base64')),
+    };
+  }
+
+  /** A missing draft must never silently turn a forward into plain mail. */
+  #forwardWhere(draftId: string | undefined, scheduledId: string | undefined) {
+    if (!draftId && !scheduledId) return;
+    return scheduledId
+      ? eq(mailForwards.scheduledId, scheduledId)
+      : eq(mailForwards.draftId, draftId!);
+  }
+
+  /** Only ids: the saved files can be large and are read when sending. */
+  #isForward(draftId: string | undefined, scheduledId: string | undefined) {
+    const where = this.#forwardWhere(draftId, scheduledId);
+    return (
+      where !== undefined &&
+      this.#db
+        .select({ id: mailForwards.id })
+        .from(mailForwards)
+        .where(where)
+        .get() !== undefined
+    );
+  }
+
+  #forward(draftId: string | undefined, scheduledId: string | undefined) {
+    const where = this.#forwardWhere(draftId, scheduledId);
+    return where && this.#db.select().from(mailForwards).where(where).get();
+  }
+
   /**
    * Sends a new mail to the given addresses and nobody else, through the
    * account's SMTP server, and drops the draft it was written in.
@@ -171,12 +212,18 @@ export class MailOutbox {
    * busy: its schedule makes sure it goes once.
    */
   async sendNew(
-    { subject, text, draftId, ...fields }: MailNew,
-    { scheduled = false }: { scheduled?: boolean } = {},
+    { subject, text, draftId, forwarding, ...fields }: MailNew,
+    { scheduled }: { scheduled?: string } = {},
   ) {
     const account = this.#mail.sender();
+    if (this.#isForward(draftId, scheduled) !== Boolean(forwarding))
+      throw new RpcError(
+        'bad_request',
+        'This forward changed. Open Drafts again before sending.',
+      );
     if (this.#sendingNew && !scheduled)
       throw new RpcError('bad_request', 'That mail is already being sent.');
+    const kept = this.#forward(draftId, scheduled);
     if (!scheduled) this.#sendingNew = true;
     try {
       await this.#send({
@@ -185,8 +232,15 @@ export class MailOutbox {
           from: account.user,
           ...recipientsOf(fields),
           subject: oneLineSubject(subject),
-          text,
-          files: [],
+          text: kept
+            ? (text.trimEnd() ? text.trimEnd() + '\n\n' : '') + kept.original
+            : text,
+          files: kept
+            ? kept.names.map((name, i) => ({
+                name,
+                content: Buffer.from(kept.contents[i]!, 'base64'),
+              }))
+            : [],
           inReplyTo: undefined,
           references: [],
         },

@@ -33,6 +33,9 @@ export type MailDraftFields = z.infer<typeof MailDraftFields>;
 /** A kept new mail, not yet sent. */
 export const MailDraft = MailDraftFields.extend({
   id: MailDraftId,
+  forward: z
+    .object({ names: z.array(z.string()), preview: z.string() })
+    .optional(),
   /**
    * Who wrote it first: an agent's name, `Assistant`, or null for the
    * user. Shown so the user knows to read it before sending.

@@ -951,6 +951,40 @@ describe('Drafts', () => {
   const field = (root: HTMLElement, id: string) =>
     root.querySelector(`#${id}`) as HTMLInputElement;
 
+  it('shows a saved forward and sends it without a cover note', async () => {
+    const app = setUp(
+      READY,
+      [summary(1, 'Lunch?')],
+      [
+        {
+          ...AGENT_DRAFT,
+          writtenBy: null,
+          text: '',
+          forward: { names: ['report.pdf'], preview: 'Original text' },
+        },
+      ],
+    );
+    void app.view.show();
+    await flush();
+    draftRows(app.root)[0]?.click();
+    expect(app.root.querySelector('summary')?.textContent).toContain(
+      'report.pdf',
+    );
+    expect(app.root.textContent).toContain('Original text');
+    press(app.root, 'Send');
+    press(app.root, 'Send now?');
+    await flush();
+    expect(app.call).toHaveBeenCalledWith(
+      'mail.sendNew',
+      expect.objectContaining({
+        draftId: DRAFT_ID,
+        forwarding: true,
+        text: '',
+      }),
+    );
+    expect(app.root.textContent).not.toContain('report.pdf');
+  });
+
   it('lists drafts above the inbox with who wrote them, and sends one only on Send', async () => {
     const app = setUp(READY, [summary(1, 'Lunch?')], [AGENT_DRAFT]);
     void app.view.show();

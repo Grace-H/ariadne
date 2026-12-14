@@ -546,6 +546,16 @@ button.mail-card-head:hover {
   overflow-y: auto;
 }
 
+.mail-forward-preview {
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.mail-forward-preview p {
+  white-space: pre-wrap;
+}
+
 .mail-compose-row {
   display: flex;
   flex-direction: column;

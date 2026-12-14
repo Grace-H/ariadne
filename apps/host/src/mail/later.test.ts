@@ -36,6 +36,7 @@ let server: ImapStandIn;
 let smtp: SmtpStandIn;
 let mail: Mail;
 let snoozes: MailSnoozes;
+let outbox: MailOutbox;
 let schedule: MailSchedule;
 let drafts: MailDrafts;
 let told: SentLater[];
@@ -56,11 +57,12 @@ const send: SendMail = async (asked) => {
 /** A schedule over the same database, as a fresh start makes one. */
 function startSchedule(): MailSchedule {
   drafts = new MailDrafts({ db: database.db, changed: () => undefined });
-  const outbox = new MailOutbox({
+  outbox = new MailOutbox({
     db: database.db,
     mail,
     send,
-    files: () => Promise.resolve([]),
+    files: () =>
+      Promise.resolve([{ name: 'notes.txt', content: Buffer.from('hello') }]),
     drafts,
   });
   return new MailSchedule({
@@ -251,7 +253,7 @@ describe('send later', () => {
       cc: '',
       bcc: '',
     });
-    const scheduled = schedule.scheduleReply({
+    const scheduled = await schedule.scheduleReply({
       mail: reply(id),
       sendAt: later,
     });
@@ -351,7 +353,7 @@ describe('send later', () => {
   it('puts a reply back in its message’s reply box when taken off the schedule', async () => {
     await connect();
     const id = idOf('Report');
-    const scheduled = schedule.scheduleReply({
+    const scheduled = await schedule.scheduleReply({
       mail: {
         ...reply(id, 'Thanks!'),
         kind: 'replyAll',
@@ -360,12 +362,6 @@ describe('send later', () => {
       sendAt: later,
     });
     expect(schedule.unschedule(scheduled.id)).toEqual({ kind: 'reply', id });
-    const outbox = new MailOutbox({
-      db: database.db,
-      mail,
-      send,
-      files: () => Promise.resolve([]),
-    });
     expect(await outbox.current(id)).toMatchObject({
       kind: 'replyAll',
       to: 'ann@example.com',
@@ -377,15 +373,13 @@ describe('send later', () => {
   it('never writes over a reply written since, on Cancel or when it goes out', async () => {
     await connect();
     const id = idOf('Report');
-    const scheduled = schedule.scheduleReply({
+    const scheduled = await schedule.scheduleReply({
       mail: reply(id, 'Thanks!'),
       sendAt: later,
     });
-    const outbox = new MailOutbox({
-      db: database.db,
-      mail,
-      send,
-      files: () => Promise.resolve([]),
+    const second = await schedule.scheduleReply({
+      mail: reply(id, 'Later'),
+      sendAt: later,
     });
     outbox.saveDraft(id, 'One more thing.', {
       kind: 'reply',
@@ -393,7 +387,11 @@ describe('send later', () => {
       cc: '',
       bcc: '',
     });
-    expect(() => schedule.unschedule(scheduled.id)).toThrow(/another reply/);
+    expect(schedule.unschedule(scheduled.id).kind).toBe('new');
+    expect(drafts.list()).toMatchObject([
+      { subject: 'Re: Report', text: 'Thanks!', to: 'ann@example.com' },
+    ]);
+    expect(schedule.list().map((row) => row.id)).toEqual([second.id]);
     at('2026-12-11T12:00:30Z');
     await schedule.sendDue();
     expect(smtp.received).toHaveLength(1);
@@ -403,7 +401,7 @@ describe('send later', () => {
   it('never sends again what the SMTP server took, whatever fails after', async () => {
     await connect();
     const id = idOf('Tickets');
-    schedule.scheduleReply({ mail: reply(id), sendAt: later });
+    await schedule.scheduleReply({ mail: reply(id), sendAt: later });
     // The message goes from Ariadne right as the reply leaves.
     afterSend = () => {
       database.db.delete(mailMessages).where(eq(mailMessages.id, id)).run();
@@ -420,7 +418,7 @@ describe('send later', () => {
 
   it('sends at once on Send now', async () => {
     await connect();
-    const scheduled = schedule.scheduleReply({
+    const scheduled = await schedule.scheduleReply({
       mail: reply(idOf('Tickets')),
       sendAt: later,
     });
@@ -434,7 +432,10 @@ describe('send later', () => {
 
   it('tries a failed send again a few times, then waits for the user', async () => {
     await connect();
-    schedule.scheduleReply({ mail: reply(idOf('Tickets')), sendAt: later });
+    await schedule.scheduleReply({
+      mail: reply(idOf('Tickets')),
+      sendAt: later,
+    });
     refuse = 'The mail server is down.';
     for (const time of [
       '2026-12-11T12:00:00Z',
@@ -461,12 +462,14 @@ describe('send later', () => {
 
   it('never sends twice what was going out when Ariadne stopped', async () => {
     await connect();
-    const scheduled = schedule.scheduleReply({
+    const scheduled = await schedule.scheduleReply({
       mail: reply(idOf('Tickets')),
       sendAt: later,
     });
     database.db.update(mailScheduled).set({ state: 'sending' }).run();
     schedule = startSchedule();
+    mail.disconnect();
+    await connect();
     at('2026-12-11T13:00:00Z');
     await schedule.sendDue();
     expect(smtp.received).toHaveLength(0);
@@ -479,7 +482,7 @@ describe('send later', () => {
   it('keeps a reply whose message went, and makes it a new mail on Edit', async () => {
     await connect();
     const id = idOf('Lunch?');
-    const scheduled = schedule.scheduleReply({
+    const scheduled = await schedule.scheduleReply({
       mail: reply(id),
       sendAt: later,
     });
@@ -496,27 +499,138 @@ describe('send later', () => {
     ]);
   });
 
-  it('holds what has not gone out when the account is disconnected', async () => {
+  it('resumes scheduled replies when the same account reconnects', async () => {
     await connect();
-    schedule.scheduleReply({ mail: reply(idOf('Tickets')), sendAt: later });
+    await schedule.scheduleReply({
+      mail: reply(idOf('Tickets')),
+      sendAt: later,
+    });
     mail.disconnect();
     await connect();
     now = new Date('2026-12-12T10:00:00.000Z');
     await schedule.sendDue();
+    expect(smtp.received).toHaveLength(1);
+    expect(schedule.list()).toEqual([]);
+  });
+
+  it('holds mail through a different account and resumes only for its owner', async () => {
+    await connect();
+    schedule.scheduleNew({
+      mail: {
+        to: ['bo@example.com'],
+        cc: [],
+        bcc: [],
+        subject: 'Hi',
+        text: 'Hi',
+      },
+      sendAt: later,
+    });
+    const original = server;
+    server = await startImapStandIn({
+      user: USER,
+      password: PASSWORD,
+      messages: [],
+    });
+    try {
+      await connect();
+      at('2026-12-11T12:30:00Z');
+      await schedule.sendDue();
+      expect(smtp.received).toEqual([]);
+      expect(schedule.list()).toMatchObject([
+        { state: 'failed', retrying: false },
+      ]);
+      database.db
+        .update(mailScheduled)
+        .set({ error: 'The server refused it.' })
+        .run();
+      expect(schedule.list()[0]?.error).toBe('The server refused it.');
+      mail.disconnect();
+    } finally {
+      await server.close();
+      server = original;
+    }
+    await connect();
+    await schedule.sendDue();
+    expect(smtp.received).toHaveLength(1);
+  });
+
+  it.each(['due', 'edit', 'reschedule'])(
+    'keeps the original and files after a forward loses its message (%s)',
+    async (mode) => {
+      await connect();
+      const id = idOf('Lunch?');
+      const scheduled = await schedule.scheduleReply({
+        mail: { ...reply(id, ''), kind: 'forward' },
+        sendAt: later,
+      });
+      server.remove(1);
+      await mail.sync();
+      schedule = startSchedule();
+      if (mode !== 'due') {
+        const back = schedule.unschedule(scheduled.id);
+        const draft = drafts.list()[0]!;
+        expect(draft).toMatchObject({
+          id: back.id,
+          subject: 'Fwd: Lunch?',
+          forward: { names: ['notes.txt'] },
+        });
+        const edited = {
+          forwarding: true,
+          to: ['ann@example.com'],
+          cc: [],
+          bcc: [],
+          text: 'Updated',
+          subject: draft.subject,
+          draftId: draft.id,
+        };
+        if (mode === 'edit') await outbox.sendNew(edited);
+        else schedule.scheduleNew({ mail: edited, sendAt: later });
+      }
+      at('2026-12-11T12:01:00Z');
+      await schedule.sendDue();
+      expect(smtp.received).toHaveLength(1);
+      const raw = smtp.received[0]!.raw;
+      expect(raw).toContain('Message 1.');
+      expect(raw).toContain('notes.txt');
+      expect(raw).toContain('aGVsbG8=');
+      if (mode !== 'due') expect(raw).toContain('Updated');
+    },
+  );
+
+  it('never sends a stale forward without its attachments', async () => {
+    await connect();
+    const scheduled = await schedule.scheduleReply({
+      mail: { ...reply(idOf('Report')), kind: 'forward' },
+      sendAt: later,
+    });
+    const back = schedule.unschedule(scheduled.id);
+    expect(back.kind).toBe('new');
+    drafts.delete(String(back.id));
+    const edited = {
+      draftId: String(back.id),
+      forwarding: true,
+      to: ['bo@example.com'],
+      cc: [],
+      bcc: [],
+      subject: 'Fwd: Report',
+      text: 'Hi',
+    };
+    await expect(outbox.sendNew(edited)).rejects.toThrow(/forward changed/);
+    expect(() => schedule.scheduleNew({ mail: edited, sendAt: later })).toThrow(
+      /forward changed/,
+    );
+    expect(schedule.list()).toEqual([]);
     expect(smtp.received).toEqual([]);
-    expect(schedule.list()).toMatchObject([
-      { state: 'failed', error: expect.stringMatching(/disconnected/) },
-    ]);
   });
 
   it('refuses a time gone by', async () => {
     await connect();
-    expect(() =>
+    await expect(
       schedule.scheduleReply({
         mail: reply(idOf('Tickets')),
         sendAt: '2026-12-11T09:00:00Z',
       }),
-    ).toThrow(/from now on/);
+    ).rejects.toThrow(/from now on/);
     expect(schedule.list()).toEqual([]);
   });
 });
