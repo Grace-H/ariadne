@@ -200,17 +200,20 @@ describe('Project memory in chats', () => {
       {
         text: 'The game targets the Steam Deck.',
         status: 'suggested',
+        projectId: game.id,
         scope: 'project',
       },
       {
         text: 'They write in British English.',
         status: 'suggested',
+        projectId: game.id,
         scope: 'everywhere',
       },
       // Left out, a fact in a project's chat is the project's.
       {
         text: 'The jam ends on Sunday.',
         status: 'suggested',
+        projectId: game.id,
         scope: 'project',
       },
     ]);
@@ -245,8 +248,60 @@ describe('Project memory in chats', () => {
     expect(reply.memory).toEqual([
       { text: 'Games use Godot.', status: 'suggested' },
     ]);
-    service.answerMemory(reply.id, 0, true, 'project');
+    service.answerMemory(reply.id, 0, true);
     expect(textOf(workspace.memory.page()!.id)).toContain('- Games use Godot.');
+  });
+
+  it('refuses a project choice once the chat has left the project', async () => {
+    const { projects, memory } = workspace;
+    const game = projects.create('Game');
+    suggest = [{ fact: 'Games use Godot.', where: 'project' }];
+    await ask(ID, 'Hello', game.id);
+    service.move(ID, null);
+    const reply = service.get(ID).messages.at(-1)!;
+    expect(() => service.answerMemory(reply.id, 0, true, 'project')).toThrow(
+      /no longer in the project/,
+    );
+    expect(memory.page()).toBeUndefined();
+    expect(service.get(ID).messages.at(-1)!.memory[0]?.status).toBe(
+      'suggested',
+    );
+  });
+
+  it('refuses a project choice once the chat is in another project', async () => {
+    const { projects, projectMemory } = workspace;
+    const game = projects.create('Game');
+    const other = projects.create('Other');
+    suggest = [{ fact: 'Games use Godot.', where: 'project' }];
+    await ask(ID, 'Hello', game.id);
+    service.move(ID, other.id);
+    const reply = service.get(ID).messages.at(-1)!;
+    expect(() => service.answerMemory(reply.id, 0, true)).toThrow(
+      /no longer in the project/,
+    );
+    expect(projectMemory.page(other.id)).toBeUndefined();
+    // Dismissing is still fine.
+    service.answerMemory(reply.id, 0, false);
+  });
+
+  it('remembers which page a saved fact went to after the chat moves', async () => {
+    const { projects, memory, projectMemory } = workspace;
+    const game = projects.create('Game');
+    const other = projects.create('Other');
+    suggest = [{ fact: 'The game targets the Steam Deck.', where: 'project' }];
+    await ask(ID, 'Hello', game.id);
+    const reply = service.get(ID).messages.at(-1)!;
+    const saved = service.answerMemory(reply.id, 0, true, 'project');
+    expect(saved.message.memory[0]).toMatchObject({
+      status: 'saved',
+      scope: 'project',
+      pageId: projectMemory.page(game.id)!.id,
+    });
+    service.move(ID, other.id);
+    expect(service.get(ID).messages.at(-1)!.memory[0]?.pageId).toBe(
+      projectMemory.page(game.id)!.id,
+    );
+    expect(memory.page()).toBeUndefined();
   });
 
   it('keeps a suggestion that never asked where on the user’s own page', async () => {
@@ -263,15 +318,24 @@ describe('Project memory in chats', () => {
     expect(projectMemory.page(game.id)).toBeUndefined();
   });
 
-  it('saves to the user’s own page while the project is archived', async () => {
+  it('writes nothing when the project is archived before Save', async () => {
     const { projects, memory, projectMemory } = workspace;
     const game = projects.create('Game');
     suggest = [{ fact: 'The jam ends on Sunday.', where: 'project' }];
     await ask(ID, 'Hello', game.id);
     projects.update(game.id, { archived: true });
     const reply = service.get(ID).messages.at(-1)!;
-    service.answerMemory(reply.id, 0, true);
+    expect(() => service.answerMemory(reply.id, 0, true, 'project')).toThrow(
+      /archived/,
+    );
+    expect(() => service.answerMemory(reply.id, 0, true)).toThrow(/archived/);
     expect(projectMemory.page(game.id)).toBeUndefined();
-    expect(textOf(memory.page()!.id)).toContain('- The jam ends on Sunday.');
+    expect(memory.page()).toBeUndefined();
+    // Choosing Everywhere still works, and records the user's own page.
+    const saved = service.answerMemory(reply.id, 0, true, 'everywhere');
+    expect(saved.message.memory[0]).toMatchObject({
+      scope: 'everywhere',
+      pageId: memory.page()!.id,
+    });
   });
 });

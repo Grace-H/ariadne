@@ -11,6 +11,7 @@ import {
   type MemoryScope,
 } from '@ariadne/contracts';
 import { RpcError } from '../rpc.ts';
+import { memoryScope, suggestionIn } from './memory-scope.ts';
 import type { NewChange } from './changes.ts';
 import { attach, type AttachmentSources } from './attachments.ts';
 import {
@@ -347,8 +348,8 @@ export class Conversations {
   /**
    * Saves a fact a reply suggested to a Memory page, or dismisses it, and
    * tells clients about the reply as it is now. In a project's chat the
-   * fact goes where `scope` says (or the reply suggested): the project's
-   * page or the user's own. One already answered stays as it is.
+   * fact goes where `scope` says (or the reply suggested), or the save is
+   * refused. One already answered stays as it is.
    */
   answerMemory(
     messageId: number,
@@ -363,22 +364,25 @@ export class Conversations {
     pages.hold(() =>
       db.transaction(() => {
         const suggestion = this.#store.message(messageId).message.memory[index];
-        // A suggestion that never asked where (made before projects kept
-        // a memory, or outside one) goes to the user's own page, as it says.
-        const where =
-          projectId === null || !projectMemory.takes(projectId)
-            ? undefined
-            : (scope ?? suggestion?.scope ?? 'everywhere');
-        const before = this.#store.answerMemory(
-          messageId,
-          index,
-          save ? 'saved' : 'dismissed',
-          save ? where : undefined,
+        // Dismissing, and answering again, need no page.
+        if (suggestion?.status !== 'suggested') return;
+        if (!save) {
+          this.#store.answerMemory(messageId, index, 'dismissed');
+          return;
+        }
+        const where = memoryScope(
+          { projectId, scope, suggestion },
+          projectId !== null && projectMemory.takes(projectId),
         );
-        if (!save || before?.status !== 'suggested') return;
-        if (where === 'project' && projectId !== null)
-          projectMemory.add(projectId, before.text);
-        else memory.add(before.text);
+        // Written first, to record which page it went to.
+        const { pageId } =
+          where === 'project' && projectId !== null
+            ? projectMemory.add(projectId, suggestion.text)
+            : { pageId: memory.add(suggestion.text).id };
+        this.#store.answerMemory(messageId, index, 'saved', {
+          pageId,
+          ...(projectId === null ? {} : { scope: where }),
+        });
       }),
     );
     const found = this.#store.message(messageId);
@@ -531,10 +535,7 @@ export class Conversations {
       reads: result.reads,
       ...(result.tools?.length && { tools: result.tools }),
       changes,
-      memory: suggested.map((fact) => ({
-        ...fact,
-        status: 'suggested' as const,
-      })),
+      memory: suggested.map((fact) => suggestionIn(fact, row.projectId)),
       error: error ?? null,
       ai: asked,
       told: result.told,

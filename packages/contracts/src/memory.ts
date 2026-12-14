@@ -25,6 +25,17 @@ export const MemorySuggestion = z.object({
    * replies from before, which go to the user's own Memory page.
    */
   scope: MemoryScope.optional(),
+  /**
+   * The project the reply was made in, with a `scope`: Save to **This
+   * project** is refused once the chat is in another one.
+   */
+  projectId: z.string().optional(),
+  /**
+   * Once saved: the Memory page it went to, so Open Memory still finds it
+   * after the chat moves to another project or out of every project.
+   * Missing in facts saved before.
+   */
+  pageId: z.string().optional(),
 });
 export type MemorySuggestion = z.infer<typeof MemorySuggestion>;
 

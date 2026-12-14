@@ -150,7 +150,7 @@ Whichever you pick, the assistant reads and changes your pages and tasks the sam
 
 Tell the assistant something to remember, such as "My games use Godot". Under the reply, **Save to memory** adds the fact to your **Memory** page, which every new conversation reads. Open it with **Memory** in the header and edit it like any page.
 
-In a project's chat, the suggestion also asks where to keep it: **This project** saves it on the project's own [Memory page](/start/projects#memory), which only that project's chats and runs read, and **Everywhere** on yours. The likely one is picked; press the other to change it. Under a saved fact, **Open Memory** opens the page it went to. A project can also leave your own Memory page out of its chats and runs with **Use my Memory in this project**.
+In a project's chat, the suggestion also asks where to keep it: **This project** saves it on the project's own [Memory page](/start/projects#memory), which only that project's chats and runs read, and **Everywhere** on yours. The likely one is picked; press the other to change it. Under a saved fact, **Open Memory** opens the page it went to, even if you later move the chat to another project. If the project was archived, or the chat left it, before you pressed **Save to memory**, nothing is saved and a message says so; choose **Everywhere** to save it to your own page. A project can also leave your own Memory page out of its chats and runs with **Use my Memory in this project**.
 
 To keep part of an answer for the project, select it and press **Remember in project**; see [Memory](/start/projects#memory).
 

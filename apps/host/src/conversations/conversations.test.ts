@@ -835,7 +835,7 @@ describe('Conversations', () => {
     conversations.answerMemory(message.id, 0, true);
     conversations.answerMemory(message.id, 1, true);
     expect(conversations.get(ID).messages[1]!.memory).toEqual([
-      { text: 'Their games use the Godot engine.', status: 'saved' },
+      expect.objectContaining({ status: 'saved' }),
       { text: 'They like short answers.', status: 'dismissed' },
       { text: 'They work alone.', status: 'suggested' },
     ]);

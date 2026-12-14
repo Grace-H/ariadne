@@ -24,10 +24,15 @@ export interface MemoryAnswers {
   /** Picks **This project** or **Everywhere** for a suggestion. */
   chooseScope(messageId: number, index: number, scope: MemoryScope): void;
   /**
-   * Opens a Memory page: project `projectId`'s for `project`, or else the
+   * Opens the Memory page a fact was saved to (`pageId`); for one saved
+   * before that was kept, project `projectId`'s for `project`, or else the
    * user's own.
    */
-  openMemory(scope?: MemoryScope, projectId?: string | null): void;
+  openMemory(
+    scope?: MemoryScope,
+    projectId?: string | null,
+    pageId?: string,
+  ): void;
 }
 
 /** What the rows need: the answers, and the conversation's own project. */
@@ -85,7 +90,11 @@ export function memorySuggestions(
               textContent: savedText(suggestion.scope),
             }),
             rowButton('Open Memory', `${id}:save`, () =>
-              answers.openMemory(suggestion.scope, answers.projectId?.()),
+              answers.openMemory(
+                suggestion.scope,
+                answers.projectId?.(),
+                suggestion.pageId,
+              ),
             ),
           ]
         : suggestion.status === 'dismissed'
@@ -293,8 +302,12 @@ export function createMemoryAnswers({
           redraw();
         });
     },
-    openMemory(scope, project) {
+    openMemory(scope, project, pageId) {
       if (opening) return;
+      if (pageId) {
+        if (visible()) openPage(pageId);
+        return;
+      }
       opening = true;
       (scope === 'project' && project
         ? api.call('projects.openMemory', { projectId: project })
