@@ -128,4 +128,29 @@ describe('BackupPassphraseKeeper', () => {
     none.keeper.keepAfterRestore(undefined);
     expect(none.secrets.set).not.toHaveBeenCalled();
   });
+
+  it('says why when the restored passphrase cannot be kept, and never throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const noKeychain = setup({ available: false });
+    expect(() =>
+      noKeychain.keeper.keepAfterRestore('correct horse'),
+    ).not.toThrow();
+    expect(noKeychain.secrets.set).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('cannot store the passphrase securely'),
+    );
+
+    const failing = setup();
+    failing.secrets.set.mockImplementation(() => {
+      throw new Error('keychain locked');
+    });
+    expect(() =>
+      failing.keeper.keepAfterRestore('correct horse'),
+    ).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(
+      '[backups] could not keep the passphrase',
+      'keychain locked',
+    );
+    warn.mockRestore();
+  });
 });

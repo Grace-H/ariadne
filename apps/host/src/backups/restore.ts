@@ -92,7 +92,10 @@ export function applyStagedRestore(
  * `workspace_meta` key, `on` while new backups are encrypted. The passphrase
  * itself is never in the workspace: only this flag, so a host that starts
  * without it makes no plain backup by mistake. A choice of this computer,
- * kept across restores (`keepChoices`).
+ * kept across restores (`keepChoices`). `off` is the user's own choice to
+ * stop encrypting; a workspace that never chose has no value, and a restore
+ * of an encrypted backup then keeps `on`, so a computer without the
+ * passphrase waits for it (`locked`) instead of making plain backups.
  */
 export const ENCRYPT_KEY = 'backups.encrypt';
 
@@ -112,7 +115,8 @@ const KEPT_CHOICES = [
  * Gives a staged restore the workspace's backup choices (`KEPT_CHOICES`). A
  * backup from before encryption was turned on would otherwise bring back
  * plain backups, and one from before it was turned off a host waiting for a
- * passphrase. Runs before the swap, reads the workspace without changing
+ * passphrase. The one exception is a workspace that never chose about
+ * encryption (a new computer): the backup's own `on` stays. Runs before the swap, reads the workspace without changing
  * it, and never throws: the app hands the passphrase over at connect, which
  * turns encryption back on.
  */
@@ -140,8 +144,9 @@ function keepChoices(stagedPath: string, workspacePath: string): void {
       );
       staged.transaction(() => {
         KEPT_CHOICES.forEach((key, index) => {
-          remove.run(key);
           const value = values[index];
+          if (key === ENCRYPT_KEY && typeof value !== 'string') return;
+          remove.run(key);
           if (typeof value === 'string') insert.run(key, value);
         });
       })();

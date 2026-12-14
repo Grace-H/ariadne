@@ -228,6 +228,51 @@ describe('Backups with a passphrase', () => {
     expect((await backups.status()).encryption).toBe('locked');
   });
 
+  it('waits locked, and writes no plain backup, when a fresh computer restores an encrypted one', async () => {
+    await backups.setFolder(folder);
+    await backups.setPassphrase(PASSPHRASE);
+    await backups.run();
+    await backups.close();
+    database.close();
+
+    // A new computer: its workspace never chose about encryption, and the
+    // keychain gave the host no passphrase after the restore.
+    workspacePath = join(dir, 'fresh', 'workspace.sqlite');
+    open();
+    await backups.setFolder(folder);
+    expect(await backups.status()).toMatchObject({ encryption: 'off' });
+    await backups.restore(`${TODAY}.enc`, PASSPHRASE);
+    await backups.close();
+    database.close();
+    applyStagedRestore(workspacePath);
+    open();
+
+    expect((await backups.status()).encryption).toBe('locked');
+    now = new Date(2026, 11, 11, 9);
+    await backups.backUpIfDue();
+    expect(readdirSync(folder)).toEqual([TODAY + '.enc']);
+    // Turning it off is the user's own choice, and then plain backups go on.
+    await backups.setPassphrase(null);
+    await backups.backUpIfDue();
+    expect(readdirSync(folder).sort()).toEqual([
+      `${TODAY}.enc`,
+      'ariadne-2026-12-11.sqlite',
+    ]);
+  });
+
+  it('keeps a deliberate stop of encryption through a restore of an encrypted backup', async () => {
+    await backups.setFolder(folder);
+    await backups.setPassphrase(PASSPHRASE);
+    await backups.run();
+    await backups.setPassphrase(null);
+    await backups.restore(`${TODAY}.enc`, PASSPHRASE);
+    await backups.close();
+    database.close();
+    applyStagedRestore(workspacePath);
+    open();
+    expect((await backups.status()).encryption).toBe('off');
+  });
+
   it('goes back to plain backups when encryption is turned off', async () => {
     await backups.setFolder(folder);
     await backups.setPassphrase(PASSPHRASE);

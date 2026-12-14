@@ -202,7 +202,9 @@ export class Backups {
       passphrase !== null &&
       this.encryption() !== 'locked' &&
       passphrase !== this.#passphrase;
-    this.#setMeta(ENCRYPT_KEY, passphrase === null ? null : 'on');
+    // `off` is remembered as a choice, so a restore of an encrypted backup
+    // does not turn encryption back on (`keepChoices`).
+    this.#setMeta(ENCRYPT_KEY, passphrase === null ? 'off' : 'on');
     this.#passphrase = passphrase ?? undefined;
     this.#onChange();
     const folder = this.folder();

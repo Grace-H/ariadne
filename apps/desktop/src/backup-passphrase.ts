@@ -6,7 +6,7 @@ import type { SecretStore } from './mail/credentials.ts';
 export type PassphraseHost = Pick<HostClient, 'call' | 'onState'>;
 
 const NO_KEYCHAIN =
-  'This computer cannot store the passphrase securely, so backups stay unencrypted.';
+  'This computer cannot store the passphrase securely, so it cannot keep a passphrase for encrypted backups.';
 
 /**
  * The passphrase that encrypts backups, on its way from the user to the
@@ -71,7 +71,10 @@ export class BackupPassphraseKeeper {
     if (passphrase === undefined || this.#secrets.get() !== undefined) return;
     if (!BackupPassphrase.safeParse(passphrase).success) return;
     try {
+      // Without it the host waits, locked, and makes no plain backups; the
+      // Backups section says so and asks for the passphrase.
       if (this.#secrets.available()) this.#secrets.set(passphrase);
+      else console.warn(`[backups] ${NO_KEYCHAIN}`);
     } catch (error) {
       console.warn('[backups] could not keep the passphrase', describe(error));
     }
