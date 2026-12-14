@@ -15,14 +15,17 @@ const ARCHIVED_PROJECT =
 
 /** Throws when project `id` is archived: agents don't work in those. */
 export function refuseArchived(
-  projects: ProjectStore,
+  projects: Pick<ProjectStore, 'get'>,
   id: string | null,
 ): void {
   if (id !== null) activeProject(projects, id);
 }
 
 /** Project `id`, unless it is archived: agents don't work in those. */
-function activeProject(projects: ProjectStore, id: string): Project {
+function activeProject(
+  projects: Pick<ProjectStore, 'get'>,
+  id: string,
+): Project {
   const project = projects.get(id);
   if (isArchived(project)) throw new RunError(ARCHIVED_PROJECT);
   return project;
@@ -55,7 +58,7 @@ function workFolders(project: Project, shared: RunShared): string[] {
  * Looks again whether the shared folder is there, for the run's start.
  */
 export async function folderFor(
-  projects: ProjectStore,
+  projects: Pick<ProjectStore, 'get'>,
   projectId: string,
   asked?: string,
   shared: RunShared = NO_SHARED,
@@ -90,7 +93,7 @@ export async function folderFor(
  * the shared folder is there, for the run's start.
  */
 export async function checkFolder(
-  projects: ProjectStore,
+  projects: Pick<ProjectStore, 'get'>,
   row: RunRow,
   shared: RunShared = NO_SHARED,
 ): Promise<void> {

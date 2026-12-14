@@ -26,7 +26,7 @@ export function scheduleFeature(
     restoreState,
   }: Pick<HostContext, 'db' | 'clients'> &
     Partial<Pick<HostContext, 'restoreState'>> & {
-      workspace: { projects: Pick<Workspace['projects'], 'get'> };
+      workspace: { projects: Pick<Workspace['projects'], 'get' | 'onChange'> };
     },
   agentRuns: Pick<AgentRuns, 'start'>,
   { now = () => new Date(), timers = true }: ScheduleFeatureOptions = {},
@@ -50,6 +50,9 @@ export function scheduleFeature(
         queue: schedule.queue,
       }),
   });
+  const unsubscribe = workspace.projects.onChange(() => {
+    if (store.syncProjects()) changed();
+  });
   if (timers) scheduler.every();
   /** Runs a change, then tells every client, the one that asked too. */
   const change = <T>(make: () => T): T => {
@@ -72,6 +75,9 @@ export function scheduleFeature(
           return null;
         }),
     },
-    close: () => scheduler.close(),
+    close: () => {
+      unsubscribe();
+      return scheduler.close();
+    },
   };
 }

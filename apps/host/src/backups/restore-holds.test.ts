@@ -99,9 +99,8 @@ function senders() {
       db: database.db,
       workspace: {
         projects: {
-          get: () => {
-            throw new Error('Not here');
-          },
+          get: () => ({ archivedAt: null }) as never,
+          onChange: () => () => {},
         },
       },
       clients: { broadcast: () => undefined },
