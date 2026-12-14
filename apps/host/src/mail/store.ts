@@ -11,13 +11,19 @@ import {
 } from '@ariadne/contracts';
 import { and, desc, eq, inArray, isNull, like, ne, or } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
-import { mailAccounts, mailFolders, mailMessages } from '../db/mail-schema.ts';
+import {
+  mailAccounts,
+  mailFolders,
+  mailMessages,
+  mailUnsubscribes,
+} from '../db/mail-schema.ts';
 import { TableCache } from '../table-cache.ts';
 import { conversationKeys } from './conversations.ts';
 import type { MessagePlace } from './imap.ts';
 import { snoozedUntil, summarize } from './conversation-list.ts';
 import { folderOf, onceEach, toSummary, type MessageRow } from './rows.ts';
 import {
+  accountKey,
   changeScheduledAccount,
   replaceRows,
   restoreSnoozes,
@@ -140,6 +146,10 @@ export class MailStore {
       tx.delete(mailFolders).run();
       changeScheduledAccount(tx, this.account(), { ...account, smtp });
       tx.delete(mailAccounts).run();
+      // The same mailbox signed in again keeps what it unsubscribed from.
+      tx.delete(mailUnsubscribes)
+        .where(ne(mailUnsubscribes.account, accountKey(account)))
+        .run();
       tx.insert(mailAccounts)
         .values({
           id: ACCOUNT_ID,
@@ -162,6 +172,7 @@ export class MailStore {
       tx.delete(mailMessages).run();
       tx.delete(mailFolders).run();
       tx.delete(mailAccounts).run();
+      tx.delete(mailUnsubscribes).run();
     });
   }
 

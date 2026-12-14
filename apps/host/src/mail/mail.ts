@@ -20,9 +20,11 @@ import { MailRefused, type MailSession, type OpenMailSession } from './imap.ts';
 import { parseBody, type MailThread } from './parse.ts';
 import { attachmentList } from './parts.ts';
 import {
+  listKey,
   unsubscribeShown,
   type UnsubscribeOptions,
 } from './unsubscribe-header.ts';
+import { UnsubscribedLists } from './unsubscribed.ts';
 import { searchMail, type MailQuery } from './search.ts';
 import type { SendMail } from './smtp.ts';
 import { summaryOf } from './rows.ts';
@@ -70,6 +72,7 @@ export interface MailOptions {
  */
 export class Mail {
   readonly #store: MailStore;
+  readonly #lists: UnsubscribedLists;
   readonly #folders: MailFolderStore;
   readonly #tasks: TaskStore;
   readonly #open: OpenMailSession;
@@ -93,6 +96,9 @@ export class Mail {
 
   constructor(options: MailOptions) {
     this.#store = new MailStore(options.db);
+    this.#lists = new UnsubscribedLists(options.db, () =>
+      this.#store.account(),
+    );
     this.#flags = new ReadFlags(options.db, this.#store);
     this.#folders = new MailFolderStore(options.db);
     this.#tasks = options.tasks;
@@ -341,7 +347,21 @@ export class Mail {
       const oldest = this.#bodies.keys().next();
       if (!oldest.done) this.#bodies.delete(oldest.value);
     }
+    // The body stays cached while another message or window can stop this list.
+    const offer = opened.body.unsubscribe;
+    const unsubscribedAt = offer && this.#lists.at(offer.key);
+    if (offer && unsubscribedAt)
+      return {
+        ...opened,
+        row,
+        body: { ...opened.body, unsubscribe: { ...offer, unsubscribedAt } },
+      };
     return { row, ...opened };
+  }
+
+  /** Invalidates an in-flight unsubscribe when the account changes. */
+  get generation(): number {
+    return this.#generation;
   }
 
   /** The account's SMTP server and sign-in, or why mail can't go out. */
@@ -536,12 +556,14 @@ export class Mail {
     const { thread, unsubscribe, ...body } = await parseBody(
       source.subarray(0, MAX_MAIL_SOURCE_BYTES),
     );
+    const shown = row.folder === 'sent' ? null : unsubscribeShown(unsubscribe);
+    const key = listKey(unsubscribe?.listId, row);
     return {
       body: {
         ...body,
         attachments,
         truncated,
-        unsubscribe: unsubscribeShown(unsubscribe),
+        unsubscribe: shown && { ...shown, key },
       },
       thread,
       unsubscribe,

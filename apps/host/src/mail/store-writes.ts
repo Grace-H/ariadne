@@ -166,7 +166,11 @@ export function restoreSnoozes(tx: Tx, kept: readonly KeptSnooze[]): void {
 }
 
 // Keep retry deadlines and terminal failures intact while the account is away.
-function accountKey({ host, port, user }: MailAccount): string {
+export function accountKey({
+  host,
+  port,
+  user,
+}: Pick<MailAccount, 'host' | 'port' | 'user'>): string {
   return createHash('sha256')
     .update(JSON.stringify([host.toLowerCase(), port, user]))
     .digest('hex');

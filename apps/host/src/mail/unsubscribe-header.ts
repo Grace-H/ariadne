@@ -29,6 +29,7 @@ export interface UnsubscribeMail {
 
 /** Where a message's list takes an unsubscribe. */
 export interface UnsubscribeOptions {
+  listId?: string;
   /** The https address, a page or the one-click endpoint. */
   web: string | undefined;
   /** The https address takes a one-click POST. */
@@ -107,8 +108,12 @@ export function unsubscribeOf(
     else if (link?.kind === 'mail' && !mail) mail = mailOf(link.url);
   }
   if (!web && !mail) return undefined;
+  const listId = /<([a-z0-9._+-]{1,255})>/i.exec(
+    valueOf(lines, 'list-id'),
+  )?.[1];
   const post = valueOf(lines, 'list-unsubscribe-post');
   return {
+    ...(listId ? { listId: listId.toLowerCase() } : {}),
     web,
     oneClick: web !== undefined && /^List-Unsubscribe=One-Click$/i.test(post),
     mail,
@@ -121,10 +126,26 @@ export function unsubscribeOf(
  */
 export function unsubscribeShown(
   options: UnsubscribeOptions | undefined,
-): MailUnsubscribe | null {
+): Pick<MailUnsubscribe, 'via' | 'target'> | null {
   if (!options) return null;
   const { web, oneClick, mail } = options;
   if (web && oneClick) return { via: 'one-click', target: web };
   if (mail) return { via: 'mail', target: mail.to };
   return web ? { via: 'web', target: web } : null;
+}
+
+/**
+ * The key that remembers an unsubscribe: the List-Id with the sender's domain
+ * (anyone can write another list's List-Id, but not its domain's mail), else
+ * the sender's address, else the message.
+ */
+export function listKey(
+  listId: string | undefined,
+  row: { id: number; from: { address: string } },
+): string {
+  const address = row.from.address.toLowerCase();
+  if (!isMailAddress(address)) return 'message:' + row.id;
+  if (listId)
+    return `list:${listId}@${address.slice(address.lastIndexOf('@') + 1)}`;
+  return 'from:' + address;
 }

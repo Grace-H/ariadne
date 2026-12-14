@@ -2,6 +2,7 @@ import { isNotNull } from 'drizzle-orm';
 import {
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   unique,
@@ -212,3 +213,18 @@ export const mailForwards = sqliteTable('mail_forwards', {
   names: text('names', { mode: 'json' }).$type<string[]>().notNull(),
   contents: text('contents', { mode: 'json' }).$type<string[]>().notNull(),
 });
+
+/**
+ * What the user has unsubscribed from, by the account's key (a hash of host,
+ * port and user name) and the list's key. Reconnecting the same mailbox keeps
+ * it; disconnecting clears it.
+ */
+export const mailUnsubscribes = sqliteTable(
+  'mail_unsubscribes',
+  {
+    account: text('account').notNull(),
+    key: text('key').notNull(),
+    unsubscribedAt: text('unsubscribed_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.account, table.key] })],
+);
