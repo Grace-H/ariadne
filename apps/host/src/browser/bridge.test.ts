@@ -1,4 +1,4 @@
-import type { HostEvent } from '@ariadne/contracts';
+import type { BrowserAnswer, HostEvent } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { BrowserBridge } from './bridge.ts';
 
@@ -94,6 +94,42 @@ describe('BrowserBridge', () => {
     tabs.drop('other window');
     tabs.answer('app', lastRequestId(), { kind: 'tabs', tabs: [] });
 
+    await expect(answer).resolves.toEqual({ kind: 'tabs', tabs: [] });
+  });
+});
+
+describe('BrowserBridge across a host restart', () => {
+  it('never repeats a request id of an earlier bridge', () => {
+    const one = bridge();
+    const two = bridge();
+    one.bridge.serve('app');
+    two.bridge.serve('app');
+    void one.bridge.request({ kind: 'list' });
+    void two.bridge.request({ kind: 'list' });
+
+    expect(one.lastRequestId()).not.toBe(two.lastRequestId());
+    expect(one.lastRequestId().length).toBeLessThanOrEqual(64);
+  });
+
+  it("does not let an earlier host's answer settle the new host's request", async () => {
+    const old = bridge();
+    old.bridge.serve('app');
+    void old.bridge.request({ kind: 'list' });
+    const staleId = old.lastRequestId();
+
+    const fresh = bridge();
+    fresh.bridge.serve('app');
+    const answer = fresh.bridge.request({ kind: 'list' });
+    const stale: BrowserAnswer = { kind: 'tabs', tabs: [] };
+
+    expect(fresh.bridge.answer('app', staleId, stale)).toBe(false);
+    expect(
+      fresh.bridge.answer('app', fresh.lastRequestId(), {
+        kind: 'tabs',
+        tabs: [],
+      }),
+    ).toBe(true);
+    expect(fresh.bridge.answer('app', staleId, stale)).toBe(false);
     await expect(answer).resolves.toEqual({ kind: 'tabs', tabs: [] });
   });
 });

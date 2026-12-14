@@ -166,7 +166,11 @@ export type AgentHost = Pick<HostClient, 'call' | 'onState' | 'onEvent'>;
  * connect, and answers each one.
  */
 export function serveAgents(client: AgentHost, windows: AgentWindows): void {
+  // Counts host connections: an answer finished after the connection changed
+  // belongs to a request the old host made, so it is dropped, not sent.
+  let generation = 0;
   client.onState((state) => {
+    generation += 1;
     if (state.status !== 'connected') return;
     client.call('browser.serve').catch((error: unknown) => {
       // Agents hear the browser is not available; the app works on.
@@ -176,11 +180,15 @@ export function serveAgents(client: AgentHost, windows: AgentWindows): void {
   client.onEvent((event) => {
     if (event.event !== 'browser.request') return;
     const { requestId, request } = event.data;
-    void answerAgent(request, windows).then((answer) =>
-      client
-        .call('browser.answer', { requestId, answer })
-        // The connection dropped: the host already told the agent.
-        .catch(() => undefined),
-    );
+    const asked = generation;
+    void answerAgent(request, windows).then((answer) => {
+      if (asked !== generation) return;
+      return (
+        client
+          .call('browser.answer', { requestId, answer })
+          // The connection dropped: the host already told the agent.
+          .catch(() => undefined)
+      );
+    });
   });
 }

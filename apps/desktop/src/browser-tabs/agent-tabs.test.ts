@@ -357,4 +357,35 @@ describe('serveAgents', () => {
       ],
     ]);
   });
+
+  it('drops an answer that finishes after the host connection changed', async () => {
+    const fake = fakeHost();
+    serveAgents(fake.host, windows(first));
+    fake.state({ status: 'connected', health: {} as never });
+    fake.call.mockClear();
+
+    fake.event({
+      type: 'event',
+      event: 'browser.request',
+      data: { requestId: 'browser-a-1', request: { kind: 'list' } },
+    });
+    fake.state({ status: 'reconnecting', attempt: 1, retryInMs: 250 });
+    fake.state({ status: 'connected', health: {} as never });
+    // A request of the new connection is the control: once it is answered,
+    // the older one would have been too.
+    fake.event({
+      type: 'event',
+      event: 'browser.request',
+      data: { requestId: 'browser-b-1', request: { kind: 'list' } },
+    });
+    await vi.waitFor(() => expect(fake.call).toHaveBeenCalledTimes(2));
+
+    expect(fake.call.mock.calls.map(([method]) => method)).toEqual([
+      'browser.serve',
+      'browser.answer',
+    ]);
+    expect(fake.call.mock.calls[1]?.[1]).toMatchObject({
+      requestId: 'browser-b-1',
+    });
+  });
 });

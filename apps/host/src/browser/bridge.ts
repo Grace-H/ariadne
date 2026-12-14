@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   BrowserAnswer,
   BrowserRequest,
@@ -49,6 +50,8 @@ export class BrowserBridge<C> implements BrowserTabs {
   readonly #timeouts: Record<BrowserRequest['kind'], number>;
   readonly #waiting = new Map<string, Waiting<C>>();
   #server: C | undefined;
+  /** Per bridge (one per host process), so a restarted host never repeats an id an old one used. */
+  readonly #epoch = randomUUID();
   #nextId = 1;
 
   constructor(
@@ -95,7 +98,7 @@ export class BrowserBridge<C> implements BrowserTabs {
         ),
       );
     }
-    const requestId = `browser-${this.#nextId++}`;
+    const requestId = `browser-${this.#epoch}-${this.#nextId++}`;
     return new Promise((resolve) => {
       const timer = setTimeout(
         () => settle(failed('Ariadne did not answer in time.')),
