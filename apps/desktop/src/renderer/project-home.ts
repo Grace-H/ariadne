@@ -381,6 +381,16 @@ export function createProjectHome({
   );
   onIdentities(() => render());
 
+  /** The project the shared files list is bound to. */
+  let sharedFor: string | undefined;
+
+  /** The list follows the project shown, before it takes an action. */
+  function bindShared(p: Project): void {
+    if (p.id === sharedFor) return;
+    sharedFor = p.id;
+    sharedList.show(p);
+  }
+
   function showIdentity(p: Project) {
     const who = identityOf(p);
     identity.hidden = !who || !hasIdentities();
@@ -426,6 +436,7 @@ export function createProjectHome({
     );
     workspace.element.hidden = false;
     workspace.update(p);
+    bindShared(p);
     sharedList.element.hidden = false;
     fileBrowser.element.hidden = false;
     fileBrowser.update(p);
@@ -448,6 +459,7 @@ export function createProjectHome({
       const p = project();
       if (p) {
         workspace.show(p);
+        sharedFor = p.id;
         sharedList.show(p);
         fileBrowser.show(p);
       }
@@ -459,6 +471,7 @@ export function createProjectHome({
       summary?.hide();
       workspace.hide();
       sharedList.hide();
+      sharedFor = undefined;
       fileBrowser.hide();
       pressing = false;
       renderLater = false;

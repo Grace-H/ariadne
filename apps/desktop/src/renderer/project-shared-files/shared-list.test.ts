@@ -47,6 +47,8 @@ let listeners: ((event: HostEvent) => void)[];
 let trashed: string[];
 let errors: unknown[];
 let opened: string[];
+/** Holds back the listing of the first project while set. */
+let held: Promise<void> | undefined;
 const PAGE_ID = '4b1e2c3d-5f6a-4b7c-8d9e-0f1a2b3c4d5e';
 const projectPages = [
   { id: PAGE_ID, title: 'Design notes', projectId: ID, parentId: null },
@@ -71,6 +73,7 @@ beforeEach(() => {
   trashed = [];
   errors = [];
   opened = [];
+  held = undefined;
 });
 
 afterEach(() => {
@@ -84,10 +87,14 @@ async function host(
   calls.push({ method, params });
   switch (method) {
     case 'sharedFiles.list': {
-      const path = (params['path'] as string | undefined) ?? ROOT;
+      const own = params['projectId'] === ID;
+      const path =
+        (params['path'] as string | undefined) ??
+        (own ? ROOT : '/docs/Ariadne/Beta');
+      if (own) await held;
       return {
-        projectId: ID,
-        root: ROOT,
+        projectId: params['projectId'],
+        root: own ? ROOT : '/docs/Ariadne/Beta',
         path,
         entries: folders.get(path) ?? [],
         truncated: false,
@@ -393,6 +400,34 @@ describe('the shared files list', () => {
       'sharedFiles.watch',
       false,
     ]);
+  });
+
+  it('drops a late listing of the project left, and acts on the one shown', async () => {
+    const OTHER = '9a1c2d3e-4b5f-4a6b-8c7d-0e1f2a3b4c5d';
+    const BETA = '/docs/Ariadne/Beta';
+    const { list, shared } = setup();
+    shared.tell({ ...ready, projectId: OTHER, path: BETA });
+    folders.set(BETA, [entry(`${BETA}/From-Beta.txt`)]);
+    list.open();
+    await vi.waitFor(() => expect(names()).toHaveLength(3));
+    // Alpha's next listing is still on its way when Beta is shown.
+    let release: () => void = () => {};
+    held = new Promise<void>((resolve) => (release = resolve));
+    folders.set(ROOT, [entry(`${ROOT}/From-Alpha.txt`)]);
+    void list.refresh();
+    list.show({ id: OTHER, name: 'Beta' } as Project);
+    await vi.waitFor(() => expect(names()).toEqual(['From-Beta.txt']));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(names()).toEqual(['From-Beta.txt']);
+    calls.length = 0;
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.title.startsWith('New folder'))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(methods()).toContain('sharedFiles.newFolder'),
+    );
+    for (const call of calls) expect(call.params['projectId']).toBe(OTHER);
   });
 
   it('offers to make a shared folder when the project has none', () => {

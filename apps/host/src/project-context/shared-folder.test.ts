@@ -1,7 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { ProjectStore } from '../projects.ts';
@@ -73,6 +79,66 @@ describe('a project’s shared folder', () => {
     expect(await store.make(other)).toMatchObject({
       path: join(parent(), 'Game 3'),
     });
+  });
+
+  it('never takes over a folder that was there before', async () => {
+    mkdirSync(join(parent(), 'Game'), { recursive: true });
+    writeFileSync(join(parent(), 'Game', 'old.md'), 'old');
+    const other = projects.create('Game', '', []).id;
+    const [a, b] = await Promise.all([store.make(game), store.make(other)]);
+    if (a.state !== 'ready' || b.state !== 'ready') throw new Error('not made');
+    expect(a.path).not.toBe(b.path);
+    for (const made of [a, b]) {
+      expect(made.path).not.toBe(join(parent(), 'Game'));
+      expect(made.files).toBe(0);
+    }
+    expect(readdirSync(join(parent(), 'Game'))).toEqual(['old.md']);
+  });
+
+  it('makes one folder when the same project is made twice at once', async () => {
+    const [a, b] = await Promise.all([store.make(game), store.make(game)]);
+    expect(a).toEqual(b);
+    expect(readdirSync(parent())).toHaveLength(1);
+  });
+
+  it('puts a restored folder where nothing was before', async () => {
+    mkdirSync(join(parent(), 'Elsewhere'), { recursive: true });
+    writeFileSync(join(parent(), 'Elsewhere', 'old.md'), 'old');
+    const place = await store.restorePlace(
+      join(dir, 'gone', 'Elsewhere'),
+      'Elsewhere',
+      [],
+    );
+    expect(place).toBe(join(parent(), 'Elsewhere 2'));
+    expect(readdirSync(place)).toEqual([]);
+  });
+
+  it('counts a partial number, without an error, at the count or time limit', async () => {
+    const made = await store.make(game);
+    if (made.state !== 'ready') throw new Error('not made');
+    for (const name of ['a', 'b', 'c'])
+      writeFileSync(join(made.path, name), 'x');
+    const changed = vi.fn();
+    const capped = new SharedFolders({
+      db: database.db,
+      projects,
+      documentsFolder: join(dir, 'Documents'),
+      maxCount: 2,
+    });
+    capped.onChange(changed);
+    expect(await capped.state(game)).toMatchObject({ files: 2, more: true });
+    const late = new SharedFolders({
+      db: database.db,
+      projects,
+      documentsFolder: join(dir, 'Documents'),
+      countMs: -1,
+    });
+    late.onChange(changed);
+    expect(await late.set(game, made.path)).toMatchObject({
+      state: 'ready',
+      more: true,
+    });
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 
   it('says a folder that went is missing, and makes it again where it was', async () => {

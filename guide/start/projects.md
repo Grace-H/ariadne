@@ -152,7 +152,7 @@ A project's **shared folder** is a real folder on your computer for the files yo
 
 ![Settings › Projects › Shared files on Ember Run, with its folder, its file count, and Open folder, Change… and Stop sharing](/shots/settings-project-shared-files.png)
 
-- **Make one.** Click the **Shared files** tile on the project's home, or **Make a shared folder** in [Settings › Projects](/settings/general#projects) under **Shared files**. Ariadne makes a folder named after the project in _Documents › Ariadne_ (with a number after the name when that is taken) and a notice offers **Open folder**.
+- **Make one.** Click the **Shared files** tile on the project's home, or **Make a shared folder** in [Settings › Projects](/settings/general#projects) under **Shared files**. Ariadne makes a folder named after the project in _Documents › Ariadne_ (with a number after the name when a folder of that name is there already: Ariadne never takes over a folder that was there before, so to share one, use **Choose a folder…**) and a notice offers **Open folder**.
 - **Or choose one.** **Choose a folder…** shares a folder you already have, such as one in OneDrive or Dropbox. **Change…** shares another one instead, with **Undo** in the notice.
 - **Open it.** Click the tile, or choose **Open shared files** in Ctrl+K, to open the [list of shared files](#the-shared-files-list) on the project's home. **Open folder** in Settings opens the folder in your file manager.
 - **Search inside shared files**, under **Shared files** in Settings, is on at first: Ctrl+K and the project's **Find a file or words in files** find words inside the folder's text files, as they do in linked folders. File names are always found.

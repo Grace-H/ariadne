@@ -387,6 +387,43 @@ describe('Claude Code runs on the project home', () => {
   });
 });
 
+describe('project home shared files', () => {
+  it('binds the shared files list to the project shown after a switch', () => {
+    document.body.innerHTML = '<section id="project-home" hidden></section>';
+    const root = document.querySelector<HTMLElement>('#project-home')!;
+    let shown: Project | undefined = project(P1, 'Game');
+    const sharedList = fakeSharedList();
+    const api = {
+      call: vi.fn(async () => ({ entries: [], truncated: false })),
+      onHostEvent: () => () => {},
+    };
+    const home = createProjectHome({
+      root,
+      project: () => shown,
+      pages: () => [],
+      tasks: () => [],
+      tasksReady: () => true,
+      openPage: vi.fn(),
+      openTask: vi.fn(),
+      files: api as unknown as ProjectHomeOptions['files'],
+      editProjects: vi.fn(),
+      restoreProject: vi.fn(),
+      instructions: fakeInstructions(),
+      memory: fakeMemory(),
+      shared: fakeShared(),
+      sharedList,
+      onError: vi.fn(),
+    });
+    home.show();
+    home.render();
+    expect(sharedList.calls).toEqual([`show:${P1}`]);
+    shown = project(P2, 'Other');
+    home.render();
+    home.render();
+    expect(sharedList.calls).toEqual([`show:${P1}`, `show:${P2}`]);
+  });
+});
+
 describe('project home activity', () => {
   it('shows the project’s activity, stops when hidden, and takes the keyboard to it', async () => {
     document.body.innerHTML = '<section id="project-home" hidden></section>';

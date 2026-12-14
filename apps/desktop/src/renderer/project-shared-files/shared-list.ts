@@ -158,7 +158,7 @@ class SharedListView implements SharedList {
     if (project.id !== this.#projectId) {
       this.#projectId = project.id;
       this.#reset();
-      this.#marked.clear();
+      this.#draw();
     }
     this.#shown = true;
     void this.#load();
@@ -206,14 +206,16 @@ class SharedListView implements SharedList {
       : { ...entry, new: true };
   }
 
-  /** Back to the top of the folder, with nothing listed or picked. */
+  /** Back to the top, for another project or folder: nothing listed or picked, late answers dropped. */
   #reset(): void {
+    this.#lists.drop();
     this.#path = undefined;
     this.#listing = undefined;
     this.#picked = NOTHING_PICKED;
     this.#nameNext = undefined;
     this.#watcher.stop();
     this.#linkPanel.close(false);
+    this.#marked.clear();
   }
 
   #setExpanded(open: boolean, load = true): void {
@@ -583,15 +585,14 @@ class SharedListView implements SharedList {
     });
     follower.onChange((changed) => {
       if (changed.projectId !== this.#projectId) return;
-      // Another folder, or none: start again at its top.
       const root = this.#listing?.root;
       if (
         changed.state !== 'ready' ||
         (root !== undefined && root !== changed.path)
       )
         this.#reset();
-      if (!this.#listing) void this.#load();
-      else this.#draw();
+      if (this.#listing) this.#draw();
+      else void this.#load();
       // New files in a folder below the one shown.
       this.#markSeen(changed).catch(() => {});
     });

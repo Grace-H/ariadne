@@ -4,7 +4,7 @@ import {
   type SharedFolderState,
 } from '@ariadne/contracts';
 import { and, eq, isNotNull } from 'drizzle-orm';
-import { mkdir, opendir, stat } from 'node:fs/promises';
+import { mkdir, opendir, rmdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { WorkspaceDb } from '../db/index.ts';
@@ -78,9 +78,10 @@ interface Counted {
 }
 
 /**
- * How many files `folder` holds, links not followed, up to `max`, and how
- * many came in after `since` (none counted when null). Paths `skip` names
- * (deletes waiting for the trash) are left out.
+ * How many files `folder` holds, links not followed, up to `max` or until
+ * `until` (then `more` is true), and how many came in after `since` (none
+ * counted when null). Paths `skip` names (deletes waiting for the trash)
+ * are left out.
  */
 async function countFiles(options: {
   folder: string;
@@ -88,7 +89,7 @@ async function countFiles(options: {
   until: number;
   since: number | null;
   skip: (path: string) => boolean;
-}): Promise<Counted | undefined> {
+}): Promise<Counted> {
   const { max, until, since, skip } = options;
   const counted: Counted = { files: 0, more: false, newFiles: 0 };
   // Files to stat for their birth, a batch at a time side by side.
@@ -108,9 +109,10 @@ async function countFiles(options: {
       continue; // A folder it may not read counts as empty.
     }
     for await (const entry of dir) {
+      // Leaving the loop closes the folder: closing it here too fails.
       if (Date.now() > until) {
-        await dir.close().catch(() => {});
-        return undefined;
+        await statBatch();
+        return { ...counted, more: true };
       }
       const path = join(next, entry.name);
       if (skip(path)) continue;
@@ -120,7 +122,6 @@ async function countFiles(options: {
         batch.push(path);
         if (batch.length >= STAT_BATCH) await statBatch();
         if (counted.files >= max) {
-          await dir.close().catch(() => {});
           await statBatch();
           return { ...counted, more: true };
         }
@@ -148,6 +149,7 @@ export class SharedFolders {
   readonly #documents: string;
   readonly #data: string | undefined;
   readonly #countMs: number;
+  readonly #maxCount: number;
   /** Whether each shared folder was there when last looked at, by path. */
   readonly #present = new Map<string, boolean>();
   /** Deletes still in their Undo time, hidden from lists and counts. */
@@ -161,6 +163,7 @@ export class SharedFolders {
     documentsFolder = join(homedir(), 'Documents'),
     dataFolder,
     countMs = COUNT_MS,
+    maxCount = MAX_COUNTED_SHARED_FILES,
     now = Date.now,
   }: {
     db: WorkspaceDb;
@@ -170,6 +173,8 @@ export class SharedFolders {
     /** The host's own data, which no agent may write to. */
     dataFolder?: string | undefined;
     countMs?: number;
+    /** Most files counted before the count says `more`. */
+    maxCount?: number;
     now?: () => number;
   }) {
     this.#db = db;
@@ -177,6 +182,7 @@ export class SharedFolders {
     this.#documents = documentsFolder;
     this.#data = dataFolder;
     this.#countMs = countMs;
+    this.#maxCount = maxCount;
     this.deletes = new PendingDeletes(now);
   }
 
@@ -289,7 +295,7 @@ export class SharedFolders {
     const counted = count
       ? await countFiles({
           folder: path,
-          max: MAX_COUNTED_SHARED_FILES,
+          max: this.#maxCount,
           until: Date.now() + this.#countMs,
           since: this.seenAt(projectId),
           skip: (each) => this.deletes.hides(each),
@@ -313,8 +319,6 @@ export class SharedFolders {
   async make(projectId: string): Promise<SharedFolderState> {
     const project = this.#projects.get(projectId);
     const current = this.pathOf(projectId);
-    const path =
-      current ?? (await this.#freePath(project.name, this.#takenBy(projectId)));
     // Made again only where it was: a folder on a drive that is not
     // connected would be made on the system disk under its mount point.
     if (
@@ -325,14 +329,23 @@ export class SharedFolders {
       throw new ProjectError(
         `The folder ${dirname(current)} is not there either. Connect its drive, or choose a folder.`,
       );
-    try {
-      await mkdir(path, { recursive: true });
-    } catch (error) {
-      throw new ProjectError(
-        `Could not make the folder ${path}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    if (current === null) {
+      // A new folder is reserved by making it, so it is never one that was
+      // there before; two makes at once get two folders.
+      const path = await this.#reserve(project.name, this.#takenBy(projectId));
+      const now = this.pathOf(projectId);
+      if (now === null) this.#store(projectId, path);
+      // A make for this project finished first: drop the spare, empty folder.
+      else await rmdir(path).catch(() => {});
+    } else {
+      try {
+        await mkdir(current, { recursive: true });
+      } catch (error) {
+        throw new ProjectError(
+          `Could not make the folder ${current}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
-    if (current === null) this.#store(projectId, path);
     return this.state(projectId);
   }
 
@@ -393,7 +406,7 @@ export class SharedFolders {
       ((await folderExists(path)) || (await folderExists(dirname(path))))
     )
       return path;
-    return this.#freePath(name, taken);
+    return this.#reserve(name, taken);
   }
 
   /** Looks again whether the project's shared folder is there, for `forRun`. */
@@ -471,18 +484,35 @@ export class SharedFolders {
   }
 
   /**
-   * `Documents/Ariadne/<name>`, or `<name> 2` and on when that is a file or
-   * holds, or is inside, one of the `taken` folders.
+   * Makes `Documents/Ariadne/<name>`, or `<name> 2` and on when that is
+   * there already, a file, or holds, or is inside, one of the `taken`
+   * folders, and returns it. The folder is made exclusively (its parent
+   * first, then it without `recursive`), so one that was there is never
+   * taken over: it is shared only when the user chooses it.
    */
-  async #freePath(name: string, taken: readonly string[]): Promise<string> {
+  async #reserve(name: string, taken: readonly string[]): Promise<string> {
     const parent = this.#parent();
     const base = folderNameFor(name);
+    try {
+      await mkdir(parent, { recursive: true });
+    } catch (error) {
+      throw new ProjectError(
+        `Could not make the folder ${parent}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     for (let n = 1; n <= MAX_TRIES; n++) {
       const path = join(parent, n === 1 ? base : `${base} ${n}`);
       if (taken.some((other) => isInside(path, other) || isInside(other, path)))
         continue;
-      const info = await stat(path).catch(() => undefined);
-      if (!info || info.isDirectory()) return path;
+      try {
+        await mkdir(path);
+        return path;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
+        throw new ProjectError(
+          `Could not make the folder ${path}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
     throw new ProjectError(
       `Every name like ${base} is taken in ${parent}. Choose a folder instead.`,
