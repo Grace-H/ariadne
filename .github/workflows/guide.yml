@@ -1,23 +1,15 @@
 name: Guide
-# Publishes the user guide (guide/) to GitHub Pages when a merge to main
-# changes it, and after each published Windows build, whose changelog the
-# guide's What's new page shows. Pull requests don't run this: `pnpm check`
-# already builds the guide and fails on a broken link. Actions are pinned to
-# commits.
+# Publishes the user guide (guide/) to GitHub Pages once a night, after the
+# nightly Windows build (which builds nothing on a night when only docs
+# changed, and then still counts as a success), since the guide's What's new
+# page shows that build's changelog. Run workflow publishes it at once.
+# Pull requests don't run this: `pnpm check` already builds the guide and
+# fails on a broken link. Actions are pinned to commits.
 on:
   workflow_run:
     workflows: [Windows build]
     types: [completed]
     branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - 'guide/**'
-      - 'docs/mcp.md'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/guide.yml'
-      - '.github/scripts/changelog.mjs'
-      - 'apps/desktop/src/renderer/whats-new/changelog.*'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +19,7 @@ concurrency:
 jobs:
   build:
     name: Build the guide
-    # After a Windows build, only when it published a release.
+    # After a Windows build, only when it succeeded.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10

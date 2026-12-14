@@ -1,9 +1,13 @@
 name: Check
-# Standard runners are free for this public repository, but runs take time
-# and share a concurrency limit. Pull requests run on Linux only; Windows is
-# covered by the installer build on merges to main (windows-build.yml).
+# One Linux job per pull request, run once it is ready to merge: a draft runs
+# nothing, so a pull request is opened as a draft, reviewed and fixed, then
+# marked ready (see "CI" in docs/engineering.md). Every job is billed in whole
+# minutes, and on a private repository every minute counts against the plan,
+# so the What's new check, the check and the slow suites share one job. The
+# Windows installer is built once a night (windows-build.yml).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,8 +20,9 @@ concurrency:
 jobs:
   check:
     name: Check (ubuntu-latest)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,24 +34,20 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
       - run: pnpm check
         env:
           BUDGET_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-  # The suites that build a big workspace, beside the check so neither waits
-  # for the other (see "Checks" in docs/engineering.md).
-  slow:
-    name: Slow tests (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check:slow
+      # The suites that build a big workspace (see "Checks" in
+      # docs/engineering.md). They run even when the check failed, so one run
+      # reports both.
+      - name: Slow tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm check:slow
+      - name: What's new names each change's kind
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: node .github/scripts/whats-new-check.mjs
+        env:
+          # Passed through the environment, never into the shell's own text.
+          PR_BODY: ${{ github.event.pull_request.body }}

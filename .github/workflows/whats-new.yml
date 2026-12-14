@@ -1,10 +1,12 @@
 name: What's new
 # Checks that a pull request's "## What's new" section names the kind of each
-# change (New, Improved or Fixed), which the changelog groups them by. Runs
-# again when the description is edited, without the full check.
+# change (New, Improved or Fixed), which the changelog groups them by. The
+# Check workflow runs the same script on every push; this one runs only when
+# the description of a pull request that is ready is edited, without the full
+# check.
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    types: [edited]
 permissions:
   contents: read
 concurrency:
@@ -13,6 +15,8 @@ concurrency:
 jobs:
   whats-new:
     name: What's new names each change's kind
+    # Only a changed description, not a changed title or base branch.
+    if: ${{ !github.event.pull_request.draft && github.event.changes.body }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

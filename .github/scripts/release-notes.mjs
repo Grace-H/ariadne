@@ -18,7 +18,16 @@ const previous = releases[0]?.tag_name;
 
 // The first build lists everything since the v2 fresh start.
 const since = previous ?? 'v0-archive';
-const commits = api(`compare/${since}...${sha}`).commits;
+// A nightly build covers a day of merges: page through them, since one
+// compare page holds 30 commits by default.
+const commits = [];
+for (let page = 1; ; page++) {
+  const batch = api(
+    `compare/${since}...${sha}?per_page=100&page=${page}`,
+  ).commits;
+  commits.push(...batch);
+  if (batch.length < 100) break;
+}
 
 const prNumbers = [
   ...new Set(
@@ -61,10 +70,22 @@ const withSteps = pulls.flatMap((pr) => {
   const steps = tryIt(pr.body);
   return steps ? [{ pr, steps }] : [];
 });
+// GitHub refuses release notes over 125,000 characters; a day of merges
+// can come close, so the Try it steps stop well before that.
+const NOTES_LIMIT = 100_000;
 if (withSteps.length > 0) {
   lines.push('## Try it', '');
-  for (const { pr, steps } of withSteps) {
-    lines.push(`**${pr.title}** (#${pr.number})`, '', steps, '');
+  let size = lines.join('\n').length;
+  for (const [index, { pr, steps }] of withSteps.entries()) {
+    const block = [`**${pr.title}** (#${pr.number})`, '', steps, ''];
+    size += block.join('\n').length + 1;
+    if (size > NOTES_LIMIT) {
+      lines.push(
+        `The steps for ${withSteps.length - index} more pull requests are in their descriptions.`,
+      );
+      break;
+    }
+    lines.push(...block);
   }
 }
 process.stdout.write(`${lines.join('\n')}\n`);

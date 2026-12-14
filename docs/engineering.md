@@ -113,7 +113,7 @@ A feature plugs into the app from its own module and adds one line to each list;
 
 Lint runs as three processes, for the host, the desktop app and the rest, since each builds the types of only what it lints. The short checks run at a lower priority and fill the gaps left by the long ones (the tests, typecheck and the two big lint runs).
 
-`pnpm check:slow` runs the suites that build a big workspace (the speed check and the benchmark's seeding, `SLOW` in `vitest.config.ts`). CI runs it on every pull request as its own job beside the check. Run it yourself when you change what they cover: the host's hot paths (see [Speed](#speed)) or the benchmark.
+`pnpm check:slow` runs the suites that build a big workspace (the speed check and the benchmark's seeding, `SLOW` in `vitest.config.ts`). CI runs it in the same job right after the check, on every pull request that is ready for review (drafts run no CI), so both report in one run. Run it yourself when you change what they cover: the host's hot paths (see [Speed](#speed)) or the benchmark.
 
 `vitest.config.ts` splits the tests into sets. Files that run in Node (`node`) and files that draw a page in happy-dom (`page`) share their worker's modules (`isolate: false`), since loading the app's modules afresh for each file took longer than most tests; see Tests above for what that asks of a test. Files that mock a module (`isolated`) each get a fresh worker. A test may take up to 15 seconds, since the other checks run beside it.
 
