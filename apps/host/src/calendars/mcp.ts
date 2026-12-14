@@ -70,10 +70,10 @@ export function registerCalendarTools(
       inputSchema: { ...range.shape, offset: z.int().nonnegative().optional() },
       annotations: readOnly,
     },
-    ({ from, to, offset = 0 }) => {
+    async ({ from, to, offset = 0 }) => {
       const parsed = range.safeParse({ from, to });
       if (!parsed.success) return failure(parsed.error.issues[0]!.message);
-      const rows = store.agenda(from, to, offset, PAGE_SIZE + 1);
+      const rows = await store.agenda(from, to, offset, PAGE_SIZE + 1);
       const events = rows
         .slice(0, PAGE_SIZE)
         .map((event) => eventData(event, event.calendar, PREVIEW));
@@ -99,11 +99,11 @@ export function registerCalendarTools(
       },
       annotations: readOnly,
     },
-    ({ calendar_id, event_id }) => {
+    async ({ calendar_id, event_id }) => {
       const calendar = store
         .list()
         .find((c) => c.id === calendar_id && c.shown);
-      const event = calendar && store.details(calendar_id, event_id);
+      const event = calendar && (await store.details(calendar_id, event_id));
       if (!calendar || !event)
         return failure(
           'That event is no longer on a shown calendar. List the agenda again with list_calendar_events.',
@@ -137,10 +137,10 @@ export function registerCalendarTools(
       },
       annotations: readOnly,
     },
-    ({ query, after, before, limit }) =>
+    async ({ query, after, before, limit }) =>
       text(
         JSON.stringify(
-          store.search({
+          await store.search({
             query: query ?? '',
             ...daySpan({ after, before }),
             limit: limit ?? 20,

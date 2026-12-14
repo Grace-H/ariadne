@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { workspaceServer } from '../mcp.ts';
 import { openWorkspace } from '../workspace.ts';
-import { typicalMs } from '../../../../test-fixtures/timing.ts';
+import { typicalMsAsync } from '../../../../test-fixtures/timing.ts';
 import { calendarFeature } from './rpc.ts';
 
 let database: OpenedDatabase;
@@ -251,7 +251,7 @@ describe('the agenda over MCP', () => {
     expect(await data('get_meeting_alert')).toEqual({ minutes: 1 });
   });
 
-  it('reads a day from a calendar of 20,000 events quickly', () => {
+  it('reads a day from a calendar of 20,000 events quickly', async () => {
     const store = feature.agentTools.calendars.store;
     const events = Array.from({ length: 20_000 }, (_, i) => ({
       ...meeting,
@@ -260,9 +260,13 @@ describe('the agenda over MCP', () => {
       end: new Date(2026, 0, 1 + (i % 700), 10).toISOString(),
     }));
     store.saveFetch(calendarId, { name: 'Work', events });
-    expect(store.agenda('2026-12-11', '2026-12-11', 0, 21).length).toBe(21);
+    expect((await store.agenda('2026-12-11', '2026-12-11', 0, 21)).length).toBe(
+      21,
+    );
     expect(
-      typicalMs(() => store.agenda('2026-12-11', '2026-12-11', 0, 21)),
+      await typicalMsAsync(() =>
+        store.agenda('2026-12-11', '2026-12-11', 0, 21),
+      ),
     ).toBeLessThan(50);
   });
 });

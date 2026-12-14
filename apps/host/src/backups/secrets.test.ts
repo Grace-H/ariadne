@@ -198,7 +198,7 @@ describe('calendar links in backups', () => {
     ]);
     // Its events from the last fetch came along.
     expect(
-      calendars.events('2026-12-01', '2026-12-31').map((e) => e.title),
+      (await calendars.events('2026-12-01', '2026-12-31')).map((e) => e.title),
     ).toEqual(['Design review']);
   });
 

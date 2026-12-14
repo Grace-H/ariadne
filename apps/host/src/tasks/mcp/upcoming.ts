@@ -71,10 +71,10 @@ function eventLine(
 }
 
 /** Each day's events from the shown calendars, in time order. */
-function eventsByDay(
+async function eventsByDay(
   calendars: UpcomingCalendars | undefined,
   days: readonly string[],
-): Map<string, string[]> {
+): Promise<Map<string, string[]>> {
   const byDay = new Map<string, string[]>();
   const first = days[0];
   const last = days.at(-1);
@@ -86,8 +86,7 @@ function eventsByDay(
       .map((c) => [c.id, c.name]),
   );
   // A day more on each side: the computer's zone may be far off UTC.
-  const events = calendars
-    .events(addDays(first, -1), addDays(last, 2))
+  const events = (await calendars.events(addDays(first, -1), addDays(last, 2)))
     .filter((event) => shown.has(event.calendarId))
     .sort((a, b) => a.start.localeCompare(b.start));
   for (const day of days) {
@@ -146,20 +145,17 @@ function laterText(
 
 /** Upcoming as text, as the app's Upcoming view lists it. */
 function upcomingText(
-  {
-    tasks,
-    calendars,
-    projects,
-  }: Pick<UpcomingTools, 'tasks' | 'calendars' | 'projects'>,
+  { tasks, projects }: Pick<UpcomingTools, 'tasks' | 'projects'>,
   project: Project | undefined,
-  today: string = localDay(),
+  today: string,
+  events: Map<string, string[]>,
 ): string {
   const all = tasks.list();
   const shown = inScope(all, project, projects?.() ?? []);
   const groups = upcoming(shown, today);
   const listed = (list: readonly Task[]) => lines(tasks, list, all);
   const days = upcomingDays(today);
-  const events = eventsByDay(calendars, days);
+
   const parts = [
     `Today is ${weekday(today)} ${today}.${project ? ` Only tasks in ${projectName(project)} are listed.` : ''}`,
   ];
@@ -200,8 +196,12 @@ export function registerUpcomingTools(
       inputSchema: { project: ProjectRef.optional() },
       annotations: { readOnlyHint: true },
     },
-    tools.guard(({ project }: { project?: string | undefined }) =>
-      text(upcomingText(tools, tools.scope(project))),
-    ),
+    async ({ project }) => {
+      const today = localDay();
+      const events = await eventsByDay(tools.calendars, upcomingDays(today));
+      return tools.guard(() =>
+        text(upcomingText(tools, tools.scope(project), today, events)),
+      )(undefined);
+    },
   );
 }

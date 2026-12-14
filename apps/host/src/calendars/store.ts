@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
+  calendarSeries,
   calendarEventNotes,
   calendarEvents,
   calendars,
@@ -30,8 +31,9 @@ import {
 import type { WorkspaceDb } from '../db/index.ts';
 import { pages } from '../db/schema.ts';
 import { RpcError } from '../rpc.ts';
+import { CalendarRanges } from './ranges.ts';
 import { searchEvents } from './search.ts';
-import type { ParsedCalendar } from './ics.ts';
+import { movedDay, type ParsedCalendar } from './ics.ts';
 
 const EVENT_FIELDS = {
   id: calendarEvents.id,
@@ -82,11 +84,13 @@ function calendarOf(row: Row): Calendar {
  * fetch. Fetching is `CalendarSync`'s; this keeps what it got.
  */
 export class CalendarStore {
+  readonly ranges: CalendarRanges;
   readonly #db: WorkspaceDb;
   readonly #now: () => Date;
 
   constructor(db: WorkspaceDb, now: () => Date = () => new Date()) {
     this.#db = db;
+    this.ranges = new CalendarRanges(db);
     this.#now = now;
   }
 
@@ -176,6 +180,7 @@ export class CalendarStore {
 
   remove(id: string): void {
     this.#row(id);
+    this.ranges.changed();
     this.#db.delete(calendars).where(eq(calendars.id, id)).run();
   }
 
@@ -191,6 +196,12 @@ export class CalendarStore {
         .where(eq(calendars.id, id))
         .all();
       if (found.length === 0) return;
+      this.ranges.changed();
+      tx.delete(calendarSeries).where(eq(calendarSeries.calendarId, id)).run();
+      if (fetched.repeats)
+        tx.insert(calendarSeries)
+          .values({ calendarId: id, ...fetched.repeats, covered: [] })
+          .run();
       tx.delete(calendarEvents).where(eq(calendarEvents.calendarId, id)).run();
       const rows = fetched.events.map((event) => ({
         ...event,
@@ -227,13 +238,21 @@ export class CalendarStore {
    * `after`. Days and instants both compare as text, so `after` and
    * `before` are days and the caller widens them for time zones.
    */
-  events(after: string, before: string): CalendarEvent[] {
+  async events(after: string, before: string): Promise<CalendarEvent[]> {
+    await this.ranges.load({
+      first: after.slice(0, 10),
+      until: before.slice(0, 10),
+    });
     return this.#events(
       and(lt(calendarEvents.start, before), gt(calendarEvents.end, after)),
     );
   }
 
-  search(params: RpcParams<'calendars.search'>) {
+  async search(params: RpcParams<'calendars.search'>) {
+    await this.ranges.load({
+      ...(params.after && { first: addDays(params.after.slice(0, 10), -1) }),
+      ...(params.before && { until: addDays(params.before.slice(0, 10), 2) }),
+    });
     return searchEvents(this.#db, params, this.#now());
   }
 
@@ -243,7 +262,8 @@ export class CalendarStore {
    * zero-length event right at midnight still belongs to its start day.
    * Limit in SQL before loading descriptions from potentially large feeds.
    */
-  agenda(from: string, to: string, offset: number, limit: number) {
+  async agenda(from: string, to: string, offset: number, limit: number) {
+    await this.ranges.load({ first: addDays(from, -1), until: addDays(to, 2) });
     const until = addDays(to, 1);
     const midnight = (day: string) => new Date(`${day}T00:00:00`).toISOString();
     const first = midnight(from);
@@ -280,6 +300,24 @@ export class CalendarStore {
       }));
   }
 
+  /** A saved meeting link can outlive a refresh or an eviction. */
+  async ensureEvent(calendarId: string, id: string): Promise<void> {
+    const day = /\/(\d{4}-\d{2}-\d{2})(?:T[\d:]+Z?)?(?:#\d+)?$/.exec(id)?.[1];
+    if (!day || !Number.isFinite(Date.parse(day)) || this.event(calendarId, id))
+      return;
+    const row = this.#db
+      .select({ source: calendarSeries.source })
+      .from(calendarSeries)
+      .where(eq(calendarSeries.calendarId, calendarId))
+      .get();
+    if (!row) return;
+    const date = movedDay(row.source, id) ?? day;
+    await this.ranges.load({
+      first: addDays(date, -1),
+      until: addDays(date, 2),
+    });
+  }
+
   /** One event occurrence, or undefined once a fetch dropped it. */
   event(calendarId: string, id: string): CalendarEvent | undefined {
     return this.#events(
@@ -291,7 +329,11 @@ export class CalendarStore {
    * One event occurrence with its description and organiser, or undefined
    * once a fetch dropped it.
    */
-  details(calendarId: string, id: string): CalendarEventDetails | undefined {
+  async details(
+    calendarId: string,
+    id: string,
+  ): Promise<CalendarEventDetails | undefined> {
+    await this.ensureEvent(calendarId, id);
     const event = this.event(calendarId, id);
     if (!event) return undefined;
     const row = this.#db

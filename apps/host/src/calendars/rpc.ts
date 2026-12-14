@@ -4,9 +4,10 @@ import type {
   RpcParams,
 } from '@ariadne/contracts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
-import { DueClock } from '../due-clock.ts';
+import type { DueClock } from '../due-clock.ts';
 import { WebFetcher } from '../web-fetch.ts';
 import { MeetingAlerts } from './alerts.ts';
+import { meetingAlertClock } from './alert-clock.ts';
 import { shiftDay } from './ics.ts';
 import type { CalendarTools } from './mcp.ts';
 import { MeetingNotes } from './meeting-notes.ts';
@@ -47,22 +48,20 @@ export function calendarFeature(
   const changed = () =>
     clients.broadcast({ type: 'event', event: 'calendars.changed', data: {} });
   const notes = new MeetingNotes({ db, store, ...workspace });
-  const sync = new CalendarSync({ store, web, onChange: changed });
+  const sync = new CalendarSync({ store, web, onChange: changed, now });
   const stop = timers
     ? sync.every({ firstMs: FIRST_FETCH_MS, everyMs: FETCH_EVERY_MS })
     : () => undefined;
   const alerts = new MeetingAlerts(db, store);
-  const alertClock = new DueClock({
-    name: 'meeting alerts',
-    isDue: () => alerts.hasDue(now()),
-    due: () =>
-      clients.broadcast({
-        type: 'event',
-        event: 'calendars.alertsDue',
-        data: {},
-      }),
+  let closed = false;
+  const { clock: alertClock, load: loadAlerts } = meetingAlertClock({
+    alerts,
+    store,
+    clients,
+    now,
+    timers,
+    closed: () => closed,
   });
-  if (timers) alertClock.every();
   const alertSetting = () => ({ minutes: alerts.minutes() });
   const setAlertSetting = ({ minutes }: { minutes: MeetingAlertSetting }) => {
     alerts.setMinutes(minutes);
@@ -115,9 +114,10 @@ export function calendarFeature(
       'calendars.events': ({ from, to }) =>
         store.events(shiftDay(from, -1), shiftDay(to, 2)),
       'calendars.search': (params) => store.search(params),
-      'calendars.event': ({ calendarId, eventId }) =>
-        store.details(calendarId, eventId) ?? null,
-      'calendars.meetingNote': ({ calendarId, eventId, timeZone }) => {
+      'calendars.event': async ({ calendarId, eventId }) =>
+        (await store.details(calendarId, eventId)) ?? null,
+      'calendars.meetingNote': async ({ calendarId, eventId, timeZone }) => {
+        await store.ensureEvent(calendarId, eventId);
         const opened = notes.open(calendarId, eventId, timeZone);
         // Windows showing the event offer the note it now has.
         if (opened.created) changed();
@@ -126,7 +126,11 @@ export function calendarFeature(
       'calendars.alertSetting': alertSetting,
       'calendars.setAlertSetting': setAlertSetting,
       'calendars.snoozeAlert': (params) => alerts.snooze(params, now()),
-      'calendars.takeAlerts': () => alerts.take(now()),
+      'calendars.takeAlerts': async () => {
+        const at = now();
+        await loadAlerts(at);
+        return alerts.take(at);
+      },
     },
     agentTools: {
       calendars: {
@@ -139,9 +143,11 @@ export function calendarFeature(
     },
     alerts: alertClock,
     async close() {
+      closed = true;
       alertClock.close();
       stop();
       await sync.close();
+      await store.ranges.close();
     },
   };
 }

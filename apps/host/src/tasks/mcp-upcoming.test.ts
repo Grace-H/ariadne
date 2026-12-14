@@ -68,7 +68,7 @@ beforeEach(async () => {
   events = [];
   store = new CalendarStore(database.db);
   vi.spyOn(store, 'list').mockReturnValue([work, hidden]);
-  vi.spyOn(store, 'events').mockImplementation(() => events);
+  vi.spyOn(store, 'events').mockImplementation(async () => events);
   const server = workspaceServer({
     pages,
     tasks,

@@ -161,7 +161,7 @@ describe('seedWorkspace', () => {
     close();
   });
 
-  it('adds runs, the newest with the most events, and the rest of a year of use', () => {
+  it('adds runs, the newest with the most events, and the rest of a year of use', async () => {
     const { db, close } = seeded();
     const runs = db.$client
       .prepare(
@@ -181,7 +181,7 @@ describe('seedWorkspace', () => {
       SMALL.conversationMessages,
     );
     expect(new MailStore(db).list()).toHaveLength(SMALL.mails);
-    const events = new CalendarStore(db, () => NOW).events(
+    const events = await new CalendarStore(db, () => NOW).events(
       '2026-11-01T00:00:00Z',
       '2027-01-01T00:00:00Z',
     );

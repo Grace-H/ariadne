@@ -117,6 +117,7 @@ export class CalendarSync {
             from: new Date(now - KEEP_BEFORE_MS),
             to: new Date(now + KEEP_AFTER_MS),
           },
+          'defer',
         );
         save = () => this.#store.saveFetch(id, parsed);
       }

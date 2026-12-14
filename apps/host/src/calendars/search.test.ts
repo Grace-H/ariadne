@@ -6,7 +6,7 @@ import { openDatabase } from '../db/index.ts';
 import { migrationsBefore } from '../test-migrations.ts';
 import { CalendarStore } from './store.ts';
 
-it('indexes a saved calendar and groups its occurrences before the first sync', () => {
+it('indexes a saved calendar and groups its occurrences before the first sync', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'calendar-search-'));
   const path = join(dir, 'workspace.sqlite');
   const old = openDatabase(path, {
@@ -43,7 +43,7 @@ it('indexes a saved calendar and groups its occurrences before the first sync', 
         () => new Date('2026-12-12'),
       );
       expect(store.get(id).alertMinutes).toBeUndefined();
-      const hits = store.search({ query: 'studio', limit: 10 });
+      const hits = await store.search({ query: 'studio', limit: 10 });
       expect(hits.map((hit) => hit.id).sort()).toEqual([
         'team/art/2026-12-14',
         'team/design/2026-12-14T09:00:00',

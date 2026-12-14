@@ -5,7 +5,7 @@ import {
   type RpcParams,
   type RpcResult,
 } from '@ariadne/contracts';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { calendarAlerts } from '../db/calendars-schema.ts';
 import { mailAccounts } from '../db/mail-schema.ts';
@@ -111,10 +111,14 @@ async function refetch(
     ]),
     'END:VCALENDAR',
   ].join('\r\n');
-  const parsed = await parseCalendar(text, {
-    from: new Date('2026-12-01T00:00:00Z'),
-    to: new Date('2027-01-01T00:00:00Z'),
-  });
+  const parsed = await parseCalendar(
+    text,
+    {
+      from: new Date('2026-12-01T00:00:00Z'),
+      to: new Date('2027-01-01T00:00:00Z'),
+    },
+    'defer',
+  );
   feature.agentTools.calendars.store.saveFetch(id, parsed);
 }
 
@@ -127,6 +131,15 @@ const review: FeedEvent = {
 };
 
 describe('meeting notifications', () => {
+  it('notifies for a recurring meeting before the calendar opens', async () => {
+    await subscribe([{ ...review, lines: ['RRULE:FREQ=DAILY'] }]);
+    clock = new Date('2026-12-14T13:56:00Z');
+    feature.alerts.check();
+    await vi.waitFor(() => expect(dueEvents()).toBe(1));
+    expect(await take()).toEqual(['Design review']);
+    expect(await take()).toEqual([]);
+  });
+
   it('hands out a meeting five minutes before it starts, once', async () => {
     await subscribe([review]);
     feature.alerts.check();

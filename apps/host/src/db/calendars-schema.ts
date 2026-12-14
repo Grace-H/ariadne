@@ -117,3 +117,14 @@ export const calendarAlerts = sqliteTable(
     primaryKey({ columns: [table.calendarId, table.eventId, table.start] }),
   ],
 );
+
+/** Recurrence rules and exceptions for offline expansion, replaced on sync. */
+export const calendarSeries = sqliteTable('calendar_series', {
+  calendarId: text('calendar_id')
+    .primaryKey()
+    .references(() => calendars.id, { onDelete: 'cascade' }),
+  source: text('source').notNull(),
+  first: text('first').notNull(),
+  until: text('until').notNull(),
+  covered: text('covered', { mode: 'json' }).$type<string[]>().notNull(),
+});

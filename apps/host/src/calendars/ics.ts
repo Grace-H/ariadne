@@ -27,12 +27,15 @@ export interface ParsedCalendar {
   /** The name the feed gives itself, if any. */
   name: string | null;
   events: ParsedEvent[];
+  repeats?: { source: string; first: string; until: string };
 }
 
 /** The stretch of time whose occurrences are kept. */
 export interface Span {
   from: Date;
   to: Date;
+  /** UTC day boundaries already widened by the caller for local times. */
+  days?: boolean;
 }
 
 /** The most occurrences one calendar keeps; the earliest win. */
@@ -66,7 +69,33 @@ export class NotACalendar extends Error {}
 export async function parseCalendar(
   text: string,
   span: Span,
+  mode: 'expand' | 'defer' = 'expand',
 ): Promise<ParsedCalendar> {
+  const root = readCalendar(text);
+  const name = textOf(root.getFirstPropertyValue('x-wr-calname'), 200);
+  const expander = new Expander(span);
+  const recurring: ICAL.Component[] = [];
+  for (const series of seriesOf(root)) {
+    if (mode === 'defer' && series.main.isRecurring()) {
+      recurring.push(series.main.component);
+      for (const change of series.changes) recurring.push(change.component);
+    } else await expander.add(series);
+  }
+  const result: ParsedCalendar = {
+    name: name || null,
+    events: expander.events,
+  };
+  if (recurring.length) {
+    result.repeats = {
+      source: recurrenceSource(root, recurring),
+      first: dayOf(span.from, 0),
+      until: dayOf(new Date(span.to.getTime() - 1), 1),
+    };
+  }
+  return result;
+}
+
+function readCalendar(text: string): ICAL.Component {
   let root: ICAL.Component;
   try {
     const parsed = ICAL.parse(text) as unknown[];
@@ -79,10 +108,61 @@ export async function parseCalendar(
   if (root.name !== 'vcalendar') {
     throw new NotACalendar('The link did not return a calendar.');
   }
-  const name = textOf(root.getFirstPropertyValue('x-wr-calname'), 200);
-  const expander = new Expander(span);
-  for (const series of seriesOf(root)) await expander.add(series);
-  return { name: name || null, events: expander.events };
+  return root;
+}
+
+/** A moved meeting still has its original date in its occurrence ID. */
+export function movedDay(source: string, id: string): string | undefined {
+  for (const { main, changes } of seriesOf(readCalendar(source))) {
+    for (const change of changes) {
+      if (
+        id === `${main.uid}/${change.recurrenceId.toString()}` &&
+        !cancelled(change.component)
+      )
+        return isoOf(
+          change.startDate,
+          tzidOf(change.component, 'dtstart'),
+        ).slice(0, 10);
+    }
+  }
+  return undefined;
+}
+
+// Keep only the components needed offline. In particular the calendar's
+// own properties can contain its private subscription URL.
+function recurrenceSource(
+  root: ICAL.Component,
+  events: ICAL.Component[],
+): string {
+  const fields = new Set([
+    'uid',
+    'dtstart',
+    'dtend',
+    'duration',
+    'rrule',
+    'rdate',
+    'exdate',
+    'recurrence-id',
+    'status',
+    'summary',
+    'location',
+    'attendee',
+    'organizer',
+    'description',
+    'x-alt-desc',
+    ...CALL_FIELDS,
+  ]);
+  const calendar = new ICAL.Component('vcalendar');
+  for (const zone of root.getAllSubcomponents('vtimezone'))
+    calendar.addSubcomponent(new ICAL.Component(zone.jCal));
+  for (const event of events) {
+    event.removeAllSubcomponents();
+    for (const property of [...event.getAllProperties()]) {
+      if (!fields.has(property.name)) event.removeProperty(property);
+    }
+    calendar.addSubcomponent(new ICAL.Component(event.jCal));
+  }
+  return calendar.toString();
 }
 
 /** One event and the occurrences of it the feed moved or changed. */
@@ -148,12 +228,15 @@ class Expander {
   /** Walks a series' rule through the span. Returns the occurrences seen. */
   async #expand(main: ICAL.Event, changes: ICAL.Event[]): Promise<Set<string>> {
     const to = ICAL.Time.fromJSDate(this.#span.to, true);
+    const duration = Math.max(0, main.duration.toSeconds()) * 1000;
     const early = ICAL.Time.fromJSDate(
-      new Date(this.#span.from.getTime() - LOOK_BACK_MS),
+      new Date(
+        this.#span.from.getTime() - Math.min(LOOK_BACK_MS, duration + 86400000),
+      ),
       true,
     );
     const moved = new Set(changes.map((c) => c.recurrenceId.toString()));
-    const iterator = main.iterator();
+    const iterator = iteratorNear(main, early);
     const kept = new Set<string>();
     for (
       let steps = 0;
@@ -186,19 +269,18 @@ class Expander {
   }
 
   /**
-   * Keeps occurrences moved into the span from a time after it, which the
-   * rule stopped before reaching.
+   * Moving an occurrence into the span can put its original time on
+   * either side of the part of the rule we walked.
    */
   #keepMovedIn(
     main: ICAL.Event,
     changes: ICAL.Event[],
     kept: Set<string>,
   ): void {
-    const to = ICAL.Time.fromJSDate(this.#span.to, true);
     for (const change of changes) {
+      if (this.events.length >= MAX_EVENTS) break;
       const was = change.recurrenceId.toString();
       if (kept.has(was) || cancelled(change.component)) continue;
-      if (change.recurrenceId.compare(to) <= 0) continue;
       this.#keep(
         `${main.uid}/${was}`,
         change,
@@ -231,8 +313,16 @@ class Expander {
     // An all-day event lasts at least its day, any other at least an instant.
     if (end < start || (allDay && end === start)) end = nextDay(start, allDay);
     const { from, to } = this.#span;
-    const spanFrom = allDay ? dayOf(from, -1) : from.toISOString();
-    const spanTo = allDay ? dayOf(to, 1) : to.toISOString();
+    const spanFrom = this.#span.days
+      ? dayOf(from, 0)
+      : allDay
+        ? dayOf(from, -1)
+        : from.toISOString();
+    const spanTo = this.#span.days
+      ? dayOf(to, 0)
+      : allDay
+        ? dayOf(to, 1)
+        : to.toISOString();
     if (start >= spanTo || end <= spanFrom) return;
     this.events.push({
       id: this.#unique(id),
@@ -263,6 +353,52 @@ class Expander {
     this.#used.add(unique);
     return unique;
   }
+}
+
+/**
+ * Whether skipping whole intervals keeps a rule's phase: no parts, or only
+ * days of the week on a daily or weekly rule, which filter or add days
+ * inside an interval without depending on how many came before.
+ */
+function skippable(rule: ICAL.Recur): boolean {
+  const parts = Object.keys(rule.parts);
+  if (parts.length === 0) return true;
+  return (
+    parts.length === 1 &&
+    parts[0] === 'BYDAY' &&
+    (rule.freq === 'DAILY' || rule.freq === 'WEEKLY')
+  );
+}
+
+/** Skip whole intervals without shifting the wall clock or the rule's phase.
+ * A COUNT or a BY filter needs the original anchor and iteration count. */
+function iteratorNear(main: ICAL.Event, early: ICAL.Time) {
+  const rules = main.component.getAllProperties('rrule');
+  const rule = rules[0]?.getFirstValue();
+  if (
+    rules.length !== 1 ||
+    !(rule instanceof ICAL.Recur) ||
+    rule.count ||
+    !skippable(rule) ||
+    main.component.hasProperty('rdate')
+  )
+    return main.iterator();
+  const minutes = { WEEKLY: 10080, DAILY: 1440, HOURLY: 60, MINUTELY: 1 };
+  const unit = Object.entries(minutes).find(
+    ([name]) => name === rule.freq,
+  )?.[1];
+  if (!unit) return main.iterator();
+  const interval = unit * rule.interval;
+  if (!Number.isSafeInteger(interval) || interval <= 0) return main.iterator();
+  const start = main.startDate.clone();
+  const elapsed = (early.toUnixTime() - start.toUnixTime()) / 60;
+  // Leave one day for offset changes between the anchor and this range, and
+  // for a weekly rule a whole week, since the week it lands in lacks the
+  // listed days before the new start.
+  const margin = rule.freq === 'WEEKLY' && rule.parts.BYDAY ? 8 * 1440 : 1440;
+  const skip = Math.floor((elapsed - margin) / interval) * interval;
+  if (skip > 0) start.adjust(Math.floor(skip / 1440), 0, skip % 1440, 0);
+  return main.iterator(start);
 }
 
 /** One occurrence of a repeating event (ical.js's `occurrenceDetails`). */
