@@ -80,6 +80,7 @@ describe.skipIf(process.platform === 'win32')('cloud runs', () => {
         instructions: () => givenInstructions('Use British English.'),
       },
     );
+    runs.approveCloudContext(projectId, 'claude', ['instructions']);
     const started = await runs.start({
       projectId,
       prompt: 'Make the jump higher',
@@ -101,6 +102,7 @@ describe.skipIf(process.platform === 'win32')('cloud runs', () => {
         instructions: () => givenInstructions('x'.repeat(9_000)),
       },
     );
+    runs.approveCloudContext(projectId, 'claude', ['instructions']);
     const started = await runs.start({
       projectId,
       prompt: 'Make the jump higher',
@@ -160,6 +162,7 @@ describe.skipIf(process.platform === 'win32')('cloud runs', () => {
       fakeClaude(() => []),
       { claudePath: claude.path, instructions: () => now },
     );
+    runs.approveCloudContext(projectId, 'claude', ['instructions']);
     const { id } = await runs.start({
       projectId,
       prompt: 'Make the jump higher',

@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import type { AgentRun, CloudReadiness, Project } from '@ariadne/contracts';
+import type {
+  AgentRun,
+  CloudContext,
+  CloudReadiness,
+  Project,
+} from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { Picker } from '../picker/picker.ts';
 import type { RunsContext } from './parts/context.ts';
@@ -8,9 +13,20 @@ import { continueCommand } from './parts/continue-here.ts';
 import { cloudHint } from './state/cloud-text.ts';
 
 const PROJECT = '00000000-0000-4000-8000-000000000001';
+const SOURCES: CloudContext['available'] = [
+  {
+    source: 'instructions',
+    label: 'The project’s Instructions',
+    chars: 20,
+    preview: 'Use British English.',
+  },
+];
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function setup(readiness: CloudReadiness, { cloudRuns = false } = {}) {
+function setup(
+  readiness: CloudReadiness,
+  { cloudRuns = false, consent = false } = {},
+) {
   document.body.innerHTML = '';
   let project = {
     id: PROJECT,
@@ -20,6 +36,7 @@ function setup(readiness: CloudReadiness, { cloudRuns = false } = {}) {
     cloudRuns,
   } as unknown as Project;
   let answer = readiness;
+  let approved: CloudContext['approved'] = consent ? [] : null;
   const calls: { method: string; params: unknown }[] = [];
   const call = vi.fn(async (method: string, params?: unknown) => {
     calls.push({ method, params });
@@ -37,6 +54,11 @@ function setup(readiness: CloudReadiness, { cloudRuns = false } = {}) {
       case 'projects.update':
         project = { ...project, ...(params as Partial<Project>) };
         return project;
+      case 'runs.cloudContext':
+        return { available: SOURCES, approved };
+      case 'runs.approveCloudContext':
+        approved = (params as { sources: string[] }).sources as never;
+        return { available: SOURCES, approved };
       case 'runs.start':
         return { id: 'run' } as AgentRun;
       default:
@@ -94,7 +116,15 @@ describe('Where on the new run form', () => {
     await flush();
     const dialog = t.q('.dialog-backdrop');
     expect(dialog.hidden).toBe(false);
-    expect(dialog.textContent).toContain('Your pages, tasks, mail');
+    expect(dialog.textContent).toContain('Your other pages, tasks, mail');
+    expect(dialog.textContent).toContain('The project’s Instructions');
+    expect(dialog.textContent).toContain('Use British English.');
+    // Nothing is ticked until the user ticks it.
+    const tick = dialog.querySelector<HTMLInputElement>(
+      'input[type=checkbox]',
+    )!;
+    expect(tick.checked).toBe(false);
+    tick.checked = true;
     expect(t.calls.some((c) => c.method === 'runs.start')).toBe(false);
 
     [...dialog.querySelectorAll('button')]
@@ -102,6 +132,13 @@ describe('Where on the new run form', () => {
       .click();
     await flush();
     await flush();
+    expect(
+      t.calls.find((c) => c.method === 'runs.approveCloudContext')?.params,
+    ).toEqual({
+      projectId: PROJECT,
+      harness: 'claude',
+      sources: ['instructions'],
+    });
     expect(t.calls.find((c) => c.method === 'projects.update')?.params).toEqual(
       { id: PROJECT, cloudRuns: true },
     );
@@ -163,8 +200,19 @@ describe('Where on the new run form', () => {
     expect(where.closest('label')!.hidden).toBe(true);
   });
 
-  it('starts one cloud run when Start is pressed twice quickly', async () => {
+  it('asks again when the leave was given before sources were approved apart', async () => {
     const t = setup(READY, { cloudRuns: true });
+    await flush();
+    t.q<Picker>('.new-run-where').value = 'cloud';
+    t.q<Picker>('.new-run-where').dispatchEvent(new Event('change'));
+    (t.form.element as HTMLFormElement).requestSubmit();
+    await flush();
+    expect(t.q('.dialog-backdrop').hidden).toBe(false);
+    expect(t.calls.some((c) => c.method === 'runs.start')).toBe(false);
+  });
+
+  it('starts one cloud run when Start is pressed twice quickly', async () => {
+    const t = setup(READY, { cloudRuns: true, consent: true });
     await flush();
     const where = t.q<Picker>('.new-run-where');
     where.value = 'cloud';

@@ -137,6 +137,10 @@ function runHandlers<C>(
     'runs.start': (params) => agentRuns.start(params),
     'runs.cloudReadiness': ({ projectId, folder }) =>
       agentRuns.cloudReadiness(projectId, folder),
+    'runs.cloudContext': ({ projectId, harness }) =>
+      agentRuns.cloudContext(projectId, harness),
+    'runs.approveCloudContext': ({ projectId, harness, sources }) =>
+      agentRuns.approveCloudContext(projectId, harness, sources),
     'runs.pushForCloud': ({ projectId, folder }) =>
       agentRuns.pushForCloud(projectId, folder),
     'runs.reply': ({ id, text }) => agentRuns.reply(id, text),

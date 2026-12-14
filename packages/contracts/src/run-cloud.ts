@@ -52,3 +52,45 @@ export const CloudReadiness = z.discriminatedUnion('state', [
   z.object({ state: z.literal('unavailable'), reason: z.string() }),
 ]);
 export type CloudReadiness = z.infer<typeof CloudReadiness>;
+
+/**
+ * The project's own words a cloud run can be told besides its prompt: its
+ * Instructions page, the user's Memory page (unless the project turned it
+ * off) and the project's Memory page. Each is approved on its own.
+ */
+export const CloudSource = z.enum([
+  'instructions',
+  'personalMemory',
+  'projectMemory',
+]);
+export type CloudSource = z.infer<typeof CloudSource>;
+
+/**
+ * The version of what an approval covers. A consent saved at another
+ * version (or before there were versions) approves no source, so the
+ * project asks again before any is sent.
+ */
+export const CLOUD_CONTEXT_VERSION = 1;
+
+/** One source a cloud run of this project would send, with a preview. */
+export const CloudContextSource = z.object({
+  source: CloudSource,
+  /** What the source is called in the app. */
+  label: z.string(),
+  /** The length of the text that would be sent, in characters. */
+  chars: z.number().int().nonnegative(),
+  /** The start of that text. */
+  preview: z.string(),
+});
+export type CloudContextSource = z.infer<typeof CloudContextSource>;
+
+/**
+ * What a project's cloud runs of one agent would send besides the prompt
+ * (`available`), and which of it the user approved (`approved`; null when
+ * not asked yet at this version).
+ */
+export const CloudContext = z.object({
+  available: z.array(CloudContextSource),
+  approved: z.array(CloudSource).nullable(),
+});
+export type CloudContext = z.infer<typeof CloudContext>;

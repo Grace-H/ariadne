@@ -1,4 +1,5 @@
 import type {
+  CloudSource,
   Told,
   ToldInstructions,
   ToldSharedFolder,
@@ -148,6 +149,32 @@ export interface RunSources {
   instructionsOf: InstructionsOf;
   memoriesOf: MemoriesOf;
   sharedOf: SharedOf;
+  /**
+   * Which sources the user approved for run `row` going to the cloud;
+   * only asked of cloud runs. Without it, none is approved.
+   */
+  approvedOf?: ((row: RunRow) => ReadonlySet<CloudSource>) | undefined;
+}
+
+/**
+ * `sources` as run `row` may use them: a cloud run is told only what its
+ * project approved for the agent's company, whatever else the project has.
+ */
+function allowedSources(sources: RunSources, row: RunRow): RunSources {
+  if (row.where !== 'cloud') return sources;
+  const approved = sources.approvedOf?.(row) ?? new Set<CloudSource>();
+  return {
+    ...sources,
+    instructionsOf: (id) =>
+      approved.has('instructions') ? sources.instructionsOf(id) : undefined,
+    memoriesOf: (id) => {
+      const all = sources.memoriesOf(id);
+      return {
+        personal: approved.has('personalMemory') ? all.personal : undefined,
+        project: approved.has('projectMemory') ? all.project : undefined,
+      };
+    },
+  };
 }
 
 /** What run `row` gets of its project's shared folder, if it has one. */
@@ -190,8 +217,9 @@ function withShared(
  * when it takes them anew, or else, when the instructions changed since it
  * last got them, the new instructions as an update before the message.
  */
-export function tell(start: Start, sources: RunSources, now: Date): Telling {
+export function tell(start: Start, all: RunSources, now: Date): Telling {
   const { row } = start;
+  const sources = allowedSources(all, row);
   const before = readTold(row.told);
   const shared = sharedFor(row, sources.sharedOf);
   return withShared(

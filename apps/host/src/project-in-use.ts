@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Project } from '@ariadne/contracts';
 import type { WorkspaceDb } from './db/index.ts';
+import { cloudConsents } from './db/cloud-consent-schema.ts';
 import { properties, views } from './db/databases-schema.ts';
 import {
   agentNotes,
@@ -50,4 +51,5 @@ export const PROJECT_TABLES = [
   savedPrompts,
   properties,
   views,
+  cloudConsents,
 ] as const;

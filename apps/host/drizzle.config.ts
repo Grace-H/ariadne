@@ -18,6 +18,7 @@ export default defineConfig({
     './src/db/usage-schema.ts',
     './src/db/project-context-schema.ts',
     './src/db/needs-you-schema.ts',
+    './src/db/cloud-consent-schema.ts',
   ],
   out: './drizzle',
 });

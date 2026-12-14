@@ -1,6 +1,6 @@
-import { toldKey, type AgentRun } from '@ariadne/contracts';
+import { toldKey, type AgentRun, type CloudSource } from '@ariadne/contracts';
 import { readTold } from '../../project-context/told-json.ts';
-import type { RunRecords } from '../records/records.ts';
+import type { RunRecords, RunRow } from '../records/records.ts';
 import { RunError } from '../run-error.ts';
 import type { InstructionsOf } from './session-text.ts';
 import type { Sessions } from './session.ts';
@@ -15,6 +15,8 @@ export interface InstructionsSender {
   records: RunRecords;
   sessions: Sessions;
   instructionsOf: InstructionsOf;
+  /** What a cloud run's project approved it to be told. */
+  approvedOf: (row: RunRow) => ReadonlySet<CloudSource>;
   now: () => Date;
   /** Sends a message to a run that is not working here, showing `note`. */
   reply: (id: string, text: string, note: string) => Promise<AgentRun>;
@@ -22,6 +24,9 @@ export interface InstructionsSender {
 
 export const WAITING_TEXT =
   'This run is waiting for your answer. Answer it first, then send the new version.';
+
+const NOT_APPROVED_TEXT =
+  'This project has not approved sending its instructions to the cloud. Approve them under Cloud runs in the project’s settings first.';
 
 export const NOT_WORKING_TEXT =
   'This run is no longer working. Its next reply takes the project’s instructions as they are now.';
@@ -31,12 +36,21 @@ export const NOT_WORKING_TEXT =
  * message (or word that they were removed), and records that it has them.
  */
 export async function sendInstructions(
-  { records, sessions, instructionsOf, now, reply }: InstructionsSender,
+  {
+    records,
+    sessions,
+    instructionsOf,
+    approvedOf,
+    now,
+    reply,
+  }: InstructionsSender,
   id: string,
 ): Promise<AgentRun> {
   const row = records.require(id);
   if (row.projectId === null)
     throw new RunError('This run is in no project, so it has no instructions');
+  if (row.where === 'cloud' && !approvedOf(row).has('instructions'))
+    throw new RunError(NOT_APPROVED_TEXT);
   // Sending now would decline the question it waits on.
   if (row.status === 'waiting') throw new RunError(WAITING_TEXT);
   const update = instructionsUpdate(instructionsOf(row.projectId));

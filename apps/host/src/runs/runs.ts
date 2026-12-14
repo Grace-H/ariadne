@@ -1,6 +1,9 @@
 import {
   cloudAllowed,
   hasCloud,
+  type CloudContext,
+  type CloudHarness as CloudAgent,
+  type CloudSource,
   identityConnection,
   isAddedConnection,
   type AgentRun,
@@ -21,7 +24,7 @@ import {
 } from '../claude-code/claude-code.ts';
 import { RunQueue } from './queue/queue.ts';
 import { newRunRow, type RunMade, type StartRun } from './start-run.ts';
-import { RunRecords, type RunChange } from './records/records.ts';
+import { RunRecords, type RunChange, type RunRow } from './records/records.ts';
 import { WorkingCopies } from './working-copies.ts';
 import { RunReview } from './review/review.ts';
 import { RunError } from './run-error.ts';
@@ -48,7 +51,8 @@ import {
   refuseArchived,
 } from './folders/folders.ts';
 import { Sessions } from './session/session.ts';
-import type { InstructionsOf } from './session/session-text.ts';
+import { NO_MEMORIES, type InstructionsOf } from './session/session-text.ts';
+import { CloudConsents } from './cloud/context-consent.ts';
 import {
   dismissInstructions,
   sendInstructions,
@@ -101,6 +105,7 @@ export class AgentRuns {
   readonly #agentKeys: AgentKeys | undefined;
   readonly #models: ModelLists;
   readonly #instructionsOf: InstructionsOf;
+  readonly #consents: CloudConsents;
   readonly #shared: NonNullable<AgentRunsOptions['sharedFolders']>;
   #closed = false;
 
@@ -138,6 +143,10 @@ export class AgentRuns {
     this.#tasks = tasks;
     this.#now = now;
     this.#instructionsOf = instructions ?? (() => undefined);
+    this.#consents = new CloudConsents(db, {
+      instructionsOf: this.#instructionsOf,
+      memoriesOf: memories ?? NO_MEMORIES,
+    });
     this.#records = new RunRecords({
       db,
       now,
@@ -180,6 +189,7 @@ export class AgentRuns {
       usage,
       instructions: this.#instructionsOf,
       memories,
+      approvedOf: (row) => this.#approvedOf(row),
       sharedOf: (projectId) => sharedFolders.forRun(projectId),
     });
     this.#queue = new RunQueue({
@@ -339,6 +349,27 @@ export class AgentRuns {
     return this.#returns.check();
   }
 
+  /** The sources the run's project approved its agent's cloud runs to be told. */
+  #approvedOf(row: RunRow): ReadonlySet<CloudSource> {
+    if (row.projectId === null || !hasCloud(row.harness)) return new Set();
+    return new Set(this.#consents.approved(row.projectId, row.harness) ?? []);
+  }
+
+  /** What a project's cloud runs of `harness` would send, and what was approved. */
+  cloudContext(projectId: string, harness: CloudAgent): CloudContext {
+    return this.#consents.context(this.#projects.get(projectId).id, harness);
+  }
+
+  /** Approves `sources` for the project's cloud runs of `harness`. */
+  approveCloudContext(
+    projectId: string,
+    harness: CloudAgent,
+    sources: readonly CloudSource[],
+  ): CloudContext {
+    this.#consents.approve(this.#projects.get(projectId).id, harness, sources);
+    return this.cloudContext(projectId, harness);
+  }
+
   /** Whether a run in the project's folder can go to the cloud. */
   async cloudReadiness(
     projectId: string,
@@ -443,6 +474,7 @@ export class AgentRuns {
         records: this.#records,
         sessions: this.#sessions,
         instructionsOf: this.#instructionsOf,
+        approvedOf: (row) => this.#approvedOf(row),
         now: this.#now,
         reply: (run, text, note) => this.reply(run, text, note),
       },

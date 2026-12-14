@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { Told } from './agent-told.ts';
-import { CloudReadiness, RunWhere } from './run-cloud.ts';
+import {
+  CloudContext,
+  CloudReadiness,
+  CloudSource,
+  RunWhere,
+} from './run-cloud.ts';
 import { ConnectionId, RunHarness } from './connection-ids.ts';
 import { IdentityId } from './identities.ts';
 import { ModelId } from './models.ts';
@@ -467,6 +472,23 @@ export const RunMethods = {
   'runs.cloudReadiness': {
     params: z.object({ projectId: ProjectId, folder: FolderPath.optional() }),
     result: CloudReadiness,
+  },
+  /** What a project's cloud runs of `harness` send besides the prompt, and what was approved. */
+  'runs.cloudContext': {
+    params: z.object({
+      projectId: ProjectId,
+      harness: z.enum(['claude', 'codex']),
+    }),
+    result: CloudContext,
+  },
+  /** Approves `sources` (maybe none) for its cloud runs of `harness`, at this version. */
+  'runs.approveCloudContext': {
+    params: z.object({
+      projectId: ProjectId,
+      harness: z.enum(['claude', 'codex']),
+      sources: z.array(CloudSource).max(3),
+    }),
+    result: CloudContext,
   },
   /**
    * Pushes the folder's branch to GitHub as the project's identity, so a

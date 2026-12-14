@@ -43,3 +43,23 @@
   color: var(--text);
   user-select: all;
 }
+
+/* A source in the cloud approval: its tick, and a preview of what is sent. */
+.cloud-leave-source {
+  list-style: none;
+  margin-left: -20px;
+}
+
+.cloud-leave-source .setting-check {
+  margin-bottom: var(--space-1);
+}
+
+.cloud-leave-preview {
+  max-height: 120px;
+  margin: var(--space-1) 0 var(--space-2);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}

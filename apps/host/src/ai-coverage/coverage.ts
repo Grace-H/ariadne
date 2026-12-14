@@ -303,6 +303,10 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'runs.models': SYNC,
   'runs.start': gap('start an agent run'),
   'runs.cloudReadiness': SYNC,
+  'runs.cloudContext': SYNC,
+  'runs.approveCloudContext': userOnly(
+    'approves what a cloud run sends to another company',
+  ),
   'runs.pushForCloud': userOnly('pushes the user’s branch to GitHub'),
   'runs.reply': gap('answer a running agent with a message'),
   'runs.sendInstructions': gap(

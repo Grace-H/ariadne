@@ -19,7 +19,7 @@ import {
   thrownText,
 } from '../records/text.ts';
 import type { Runs } from '../tracker.ts';
-import { tell } from './told.ts';
+import { tell, type RunSources } from './told.ts';
 import {
   type InstructionsOf,
   type MemoriesOf,
@@ -88,9 +88,8 @@ export class Sessions {
   readonly #mcpOf: (row: RunRow) => AgentEndpoint | undefined;
   readonly #shutdownWaitMs: number;
   readonly #usage: UsageStore | undefined;
-  readonly #instructionsOf: InstructionsOf;
-  readonly #memoriesOf: MemoriesOf;
-  readonly #sharedOf: SharedOf;
+  /** What a run is told of its project: see `tell`. */
+  readonly #sources: RunSources;
 
   constructor(options: {
     records: RunRecords;
@@ -124,6 +123,7 @@ export class Sessions {
     memories?: MemoriesOf | undefined;
     /** Each run's project's shared folder, looked up at each start. */
     sharedOf?: SharedOf | undefined;
+    approvedOf?: RunSources['approvedOf'];
   }) {
     this.#records = options.records;
     this.#tracker = options.tracker;
@@ -136,9 +136,12 @@ export class Sessions {
     this.#mcpOf = options.mcpOf ?? (() => undefined);
     this.#shutdownWaitMs = options.shutdownWaitMs ?? SHUTDOWN_WAIT_MS;
     this.#usage = options.usage;
-    this.#instructionsOf = options.instructions ?? (() => undefined);
-    this.#memoriesOf = options.memories ?? NO_MEMORIES;
-    this.#sharedOf = options.sharedOf ?? (() => undefined);
+    this.#sources = {
+      instructionsOf: options.instructions ?? (() => undefined),
+      memoriesOf: options.memories ?? NO_MEMORIES,
+      sharedOf: options.sharedOf ?? (() => undefined),
+      approvedOf: options.approvedOf,
+    };
   }
 
   /** Whether the run's agent is working now. */
@@ -179,11 +182,7 @@ export class Sessions {
         ? undefined
         : tell(
             { row, text, resume: sessionId, harness: live.harness, cwd },
-            {
-              instructionsOf: this.#instructionsOf,
-              memoriesOf: this.#memoriesOf,
-              sharedOf: this.#sharedOf,
-            },
+            this.#sources,
             this.#now(),
           );
     if (telling?.told)

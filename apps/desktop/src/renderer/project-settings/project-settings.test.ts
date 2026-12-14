@@ -392,6 +392,30 @@ describe('Settings › Projects', () => {
     expect(t.host.all()[0]!.codexCloudRuns).toBe(true);
   });
 
+  it('ticks which sources a cloud agent is told, once cloud runs are on', async () => {
+    const game = { ...testProject('Game'), cloudRuns: true };
+    const t = setup([game]);
+    t.part.show?.();
+    await t.settle();
+    await t.settle();
+    const box = t.q<HTMLInputElement>(
+      '[data-focus-key="cloud:claude:instructions"]',
+    );
+    expect(box.checked).toBe(false);
+    expect(t.q('#project-settings-cloud').textContent).toContain(
+      'Nothing but the prompt is sent until you tick a source',
+    );
+    box.click();
+    await t.settle();
+    expect(t.calls('runs.approveCloudContext')).toEqual([
+      { projectId: game.id, harness: 'claude', sources: ['instructions'] },
+    ]);
+    expect(
+      t.q<HTMLInputElement>('[data-focus-key="cloud:claude:instructions"]')
+        .checked,
+    ).toBe(true);
+  });
+
   it('archives and restores, keeping the keyboard on the button', async () => {
     const game = testProject('Game');
     const t = setup([game]);

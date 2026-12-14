@@ -33,6 +33,8 @@ export function testProject(
 export function fakeProjectsHost(initial: Project[] = []) {
   let projects = [...initial];
   const calls: { method: string; params: unknown }[] = [];
+  /** What the cloud runs may be told, as `runs.cloudContext` answers. */
+  let approved: string[] | null = null;
   const change = (id: string, edit: (project: Project) => Project) => {
     projects = projects.map((x) => (x.id === id ? edit(x) : x));
     const changed = projects.find((x) => x.id === id);
@@ -49,6 +51,25 @@ export function fakeProjectsHost(initial: Project[] = []) {
     if (method === 'ai.localServer')
       return { url: 'http://localhost:11434/v1', models: ['qwen3:8b'] };
     if (method === 'runs.models') return { models: [] };
+    if (
+      method === 'runs.cloudContext' ||
+      method === 'runs.approveCloudContext'
+    ) {
+      calls.push({ method, params });
+      const { sources } = params as { sources?: string[] };
+      if (sources) approved = sources;
+      return {
+        available: [
+          {
+            source: 'instructions',
+            label: 'The project’s Instructions',
+            chars: 20,
+            preview: 'Use British English.',
+          },
+        ],
+        approved,
+      };
+    }
     calls.push({ method, params });
     const p = params as Params;
     switch (method) {

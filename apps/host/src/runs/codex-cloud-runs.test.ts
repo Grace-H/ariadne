@@ -76,6 +76,7 @@ describe.skipIf(process.platform === 'win32')('Codex cloud runs', () => {
         instructions: () => givenInstructions('Use British English.'),
       },
     );
+    runs.approveCloudContext(projectId, 'codex', ['instructions']);
     const started = await runs.start(start());
     await until(runs, () => runs.get(started.id).status === 'cloud');
     expect(
