@@ -213,10 +213,12 @@ export class FilterPanel {
     const row = el('div', { className: 'db-filter-row' });
     row.setAttribute('role', 'group');
     const remove = this.#removeButton(place);
-    if (!field) {
+    if (!field || !operatorsFor(field.type).includes(condition.operator)) {
       const gone = el('span', {
         className: 'db-filter-gone',
-        textContent: 'A deleted property (no longer applies)',
+        textContent: field
+          ? `${field.name}: this condition no longer applies`
+          : 'A deleted property (no longer applies)',
       });
       row.append(lead, gone, remove);
       return row;

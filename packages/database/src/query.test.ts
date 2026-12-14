@@ -163,6 +163,58 @@ describe('filters', () => {
       kept('20000000-0000-4000-8000-000000000000', 'is_empty'),
     ).toHaveLength(4);
   });
+
+  describe('with a property deleted since', () => {
+    const gone: FilterCondition = {
+      property: '20000000-0000-4000-8000-000000000000',
+      operator: 'is_empty',
+    };
+    const dune: FilterCondition = {
+      property: 'title',
+      operator: 'is',
+      value: 'Dune',
+    };
+    const run = (filter: DatabaseFilter) =>
+      titles(queryRows(TABLE, { filter }, { now: NOW }));
+
+    it('drops the condition before OR, so it does not broaden', () => {
+      const surviving = run({ join: 'or', items: [dune] });
+      expect(surviving).toEqual(['Dune']);
+      expect(run({ join: 'or', items: [dune, gone] })).toEqual(surviving);
+    });
+
+    it('drops a nested group with nothing active, in OR and AND', () => {
+      const dead = { join: 'and' as const, conditions: [gone] };
+      expect(run({ join: 'or', items: [dune, dead] })).toEqual(['Dune']);
+      expect(run({ join: 'and', items: [dune, dead] })).toEqual(['Dune']);
+    });
+
+    it('matches the same query without the dropped branch', () => {
+      const odes = { ...dune, value: 'odes' };
+      const nested = { join: 'or' as const, conditions: [gone, odes] };
+      expect(run({ join: 'or', items: [dune, nested] })).toEqual(
+        run({
+          join: 'or',
+          items: [dune, { join: 'or', conditions: [odes] }],
+        }),
+      );
+    });
+
+    it('drops a condition whose operator the property no longer has', () => {
+      const badOperator = {
+        property: 'title',
+        operator: 'greater_than',
+        value: 1,
+      } as FilterCondition;
+      expect(run({ join: 'or', items: [dune, badOperator] })).toEqual(['Dune']);
+    });
+
+    it('lets every row through a root with nothing active', () => {
+      expect(
+        run({ join: 'or', items: [gone, { join: 'or', conditions: [gone] }] }),
+      ).toHaveLength(4);
+    });
+  });
 });
 
 describe('filter problems', () => {

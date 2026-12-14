@@ -126,16 +126,19 @@ function dateTest(
   };
 }
 
-/** The test one condition puts each row to. */
+/**
+ * The test one condition puts each row to, or undefined when it can't apply
+ * (a property deleted since the view saved it, or an operator its type no
+ * longer has): such a condition is dropped before AND or OR joins the rest.
+ */
 function conditionTest(
   properties: readonly Property[],
   condition: FilterCondition,
   now: string,
-): Test {
+): Test | undefined {
   const field = fieldOf(properties, condition.property);
-  // A property deleted since the view saved its filter: the rest still apply.
   if (!field || !operatorsFor(field.type).includes(condition.operator)) {
-    return PASS;
+    return undefined;
   }
   const { operator, value } = condition;
   if (operator === 'is_empty') {
@@ -162,8 +165,13 @@ function conditionTest(
   }
 }
 
-function joined(join: FilterJoin, tests: Test[]): Test {
-  if (tests.length === 0) return PASS;
+/** The join of the tests that apply; undefined when none does. */
+function joined(
+  join: FilterJoin,
+  candidates: (Test | undefined)[],
+): Test | undefined {
+  const tests = candidates.filter((test) => test !== undefined);
+  if (tests.length === 0) return undefined;
   return join === 'and'
     ? (row) => tests.every((test) => test(row))
     : (row) => tests.some((test) => test(row));
@@ -172,26 +180,22 @@ function joined(join: FilterJoin, tests: Test[]): Test {
 /**
  * The test `filter` puts each row of a database with `properties` to,
  * with relative days counted from `now`. Conditions it can't apply (a
- * property deleted since) let every row through.
+ * property deleted since) are dropped before AND or OR joins the rest, and a
+ * group with none left is dropped too; a filter with nothing left lets every
+ * row through.
  */
 export function filterTest(
   properties: readonly Property[],
   filter: DatabaseFilter,
   now: string,
 ): Test {
-  // An empty group is a group still being built: it keeps no row out.
-  const items = filter.items.filter(
-    (item) => !('conditions' in item) || item.conditions.length > 0,
+  const items = filter.items.map((item) =>
+    'conditions' in item
+      ? joined(
+          item.join,
+          item.conditions.map((c) => conditionTest(properties, c, now)),
+        )
+      : conditionTest(properties, item, now),
   );
-  return joined(
-    filter.join,
-    items.map((item) =>
-      'conditions' in item
-        ? joined(
-            item.join,
-            item.conditions.map((c) => conditionTest(properties, c, now)),
-          )
-        : conditionTest(properties, item, now),
-    ),
-  );
+  return joined(filter.join, items) ?? PASS;
 }

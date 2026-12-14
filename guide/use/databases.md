@@ -120,6 +120,8 @@ Above the table, each **view** of the database is a tab: the same rows, filtered
 
 **Filter** (or F in the table, or **Filter rows** in Ctrl+K) opens the filters of the view. **Add filter** adds a condition: pick a property (or the title), how to compare, such as **is**, **contains**, **is less than**, **is before** or **is empty**, and a value. Values you type apply as you type. Dates can be compared with today, a week ago, next month and so on, or with an exact day.
 
+A condition whose property was deleted (or whose comparison no longer fits the property) says it no longer applies and is left out, whether the filters are joined with **And** or **Or**; a group with nothing left is left out too, and a filter with nothing left shows every row.
+
 - Several filters are joined with **And** (every condition holds) or **Or** (any one holds): pick it on the second line.
 - **Add filter group** adds conditions joined their own way, such as _Stage is To try_ **and** (_Minutes is less than 30_ **or** _Tried_).
 - The filters in use show as chips under the toolbar; the **×** on a chip removes it and **Clear** removes them all.
