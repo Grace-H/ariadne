@@ -276,7 +276,7 @@ export function setup({ dated = false } = {}) {
         if (value === null) delete own[id];
         else own[id] = value;
       }
-      return { changed: [] };
+      return { changed: (before as { rowId: string }[]).map((r) => r.rowId) };
     },
     'databases.duplicateRows': ({ ids }) => ({
       created: (ids as string[]).map((_id, at) => uuid(200 + at)),

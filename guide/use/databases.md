@@ -84,7 +84,7 @@ Pick rows, then change them all from the bar under the table.
 - The bar says how many rows are picked. **Set property** lists the properties: pick one and change it as you would in a cell, and every picked row gets that value. A checkbox is ticked on all of them, or unticked when all were ticked. A select, status or date shows the value the rows share, if they share one.
 - **Duplicate** copies each picked row right after itself, with its icon, text and values; an ID gets a new number.
 - **Delete** asks for a second press, then moves the rows to the trash.
-- Each change shows **Undo** in the notice and on the bar, and Ctrl+Z in the table takes it back too. Undoing a value leaves any row someone changed since as it is.
+- Each change shows **Undo** in the notice and on the bar, and Ctrl+Z in the table takes it back too. Undoing a value leaves any row someone changed since as it is, and the notice says how many rows that was. When the values to take back are too many to undo (thousands of rows with long values), Ariadne refuses the change and changes none: change fewer rows at a time. (If several picks of one editor add up to too many, the last one goes through and its notice says it can't be undone.)
 - Ctrl+K has **Select row**, **Select every row**, **Clear the row selection**, **Set a property on selected rows**, **Duplicate selected rows**, **Delete selected rows** and **Undo the last change to selected rows**.
 
 A row hidden by a filter or a search leaves the selection. Ctrl+A picks up to 5,000 rows at once.
@@ -211,6 +211,8 @@ Click a property's name (a column's heading in the table), or press Shift+F10 on
 - **Rename**: type the new name at the top and press Enter.
 - **Type** changes what the property holds. Values are carried over where they fit: text becomes options (a multi-select splits it at commas) and options become text, numbers become text and text that reads as a number becomes one, and a select's option is kept by a multi-select. When some values can't be kept, Ariadne says how many first and asks before it goes on; **Undo** brings them back. Created time, Edited time, Created by and Edited by keep their type, and so do a relation, a person, a rollup and a formula: nothing else turns into one, so add a new property instead.
 - **Undo** after a type change puts back the old values only on rows nobody has written to since. A row you or the assistant changed after the change keeps its new value, and the notice says how many rows that was. The assistant's **Undo** of a new property refuses when the property already has values, so it never deletes what you typed, and takes a formula or rollup back to its earlier setting unless you changed it again.
+- A type change or **Delete** that holds more than Undo can carry (thousands of rows with long values) is refused before anything changes, with a note to change fewer rows at a time.
+- Deleting a two-way relation leaves its other side one-way. **Undo** pairs them again and makes both sides agree: a link you added to the other side meanwhile shows on this one, and a link this one had shows on the other, even one you removed from the other side meanwhile.
 - **Format** (for a number) picks plain, with commas, percent, a currency or a progress bar.
 - **Duplicate** adds a copy with every row's value right after it.
 - **Move up** and **Move down** (**Move left** and **Move right** in the table), or Alt+Up and Alt+Down on a row page's value, change the order. You can also drag a property by its name on a row page.

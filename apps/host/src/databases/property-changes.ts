@@ -8,7 +8,6 @@ import {
   isSetByAriadne,
   MAX_DATABASE_PROPERTIES,
   MAX_PROPERTY_CHOICES,
-  MAX_SNAPSHOT_ROWS,
   PropertyName,
   propertyValueProblem,
   rollupSetUp,
@@ -26,8 +25,10 @@ import type { WorkspaceDb } from '../db/index.ts';
 import { now, PageError, type Tx } from '../page-rows.ts';
 import type { DatabaseChange } from './properties.ts';
 import { oneWay, repair, unpair } from './relation-pairs.ts';
+import { reconcile } from './relation-reconcile.ts';
 import { formulaOptions, formulaSetUp, renameInFormulas } from './formulas.ts';
 import { rollupOptions } from './rollups.ts';
+import { requireUndoable } from './undo-limits.ts';
 import { giveIds, propertiesOf, requireProperty } from './row-values.ts';
 import { sameName } from './row-input.ts';
 import { requireValueTable, type ValueTable } from './value-tables.ts';
@@ -131,15 +132,6 @@ function carryBack(
       ? []
       : [{ rowId, value: mapped }];
   });
-}
-
-/** Refuses a change whose Undo couldn't carry every value back. */
-function requireUndoable(values: readonly RowValue[], name: string): void {
-  if (values.length > MAX_SNAPSHOT_ROWS) {
-    throw new PageError(
-      `${name} has values in more than ${MAX_SNAPSHOT_ROWS.toLocaleString('en-US')} rows, too many to undo. Change fewer rows at a time.`,
-    );
-  }
 }
 
 /** Where `property`'s values live: its database's rows or its project's tasks. */
@@ -385,7 +377,10 @@ export class PropertyChangeStore {
     const { snapshot, partner } = this.#db.transaction((tx) => {
       const property = requireProperty(tx, id);
       const snapshot = snapshotOf(tx, property);
-      requireUndoable(snapshot.values, property.name);
+      requireUndoable(snapshot.values, property.name, {
+        method: 'databases.restoreProperty',
+        params: { snapshot },
+      });
       // The other side of a two-way relation stays, linking one way.
       const partner = unpair(tx, property);
       tx.delete(properties).where(eq(properties.id, id)).run();
@@ -492,6 +487,8 @@ export class PropertyChangeStore {
         ...kept,
       ]);
       if (back.type === 'id') giveIds(tx, back.databaseId);
+      // Both sides of a pair show the same links again.
+      if (partner) reconcile(tx, back);
       return { restored: back, partner };
     });
     this.#tell(restored.databaseId, origin);
@@ -555,13 +552,17 @@ function retype(
   requireRetypable(property, target);
   const values = valuesFor(tx, property);
   const before = snapshotOf(tx, property);
-  requireUndoable(before.values, property.name);
   const converted = convertProperty(
     property,
     { type: target, options },
     before.values,
     randomUUID,
   );
+  // Undo sends the snapshot and the values the retype left back together.
+  requireUndoable(before.values, property.name, {
+    method: 'databases.undoRetype',
+    params: { snapshot: before, left: converted.values },
+  });
   values.clear(tx, property.id);
   values.insert(tx, property.id, converted.values);
   return {

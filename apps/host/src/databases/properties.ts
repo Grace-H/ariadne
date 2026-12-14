@@ -50,6 +50,8 @@ import { linkInput } from './link-input.ts';
 import { newRelation } from './relation-pairs.ts';
 import { formulaOptions } from './formulas.ts';
 import { rollupOptions } from './rollups.ts';
+import { requireUndoable } from './undo-limits.ts';
+import { stillAsSet } from './relations.ts';
 import { writeLinks } from './row-links.ts';
 import { databasesAmong } from './store.ts';
 import { readTaskRow, taskDatabaseOf, type TaskRows } from './task-rows.ts';
@@ -75,6 +77,13 @@ export interface DatabaseChange {
    * change to a project's tasks needs no word to them.
    */
   tasksTold?: boolean;
+}
+
+/** What `#write` may be held to: the database the rows belong to, a check on what it wrote. */
+interface WriteLimits {
+  expected?: string;
+  /** Looks at what was written; throws to undo the whole write. */
+  check?: (written: RowsWritten) => void;
 }
 
 /** A status's options when it is added: not started, under way, done. */
@@ -230,7 +239,24 @@ export class RowPropertyStore {
       rowIds.map((rowId) => ({ rowId, values: { [propertyId]: value } })),
       origin,
       'bulk',
-      databaseId,
+      {
+        expected: databaseId,
+        // Undo sends every old value back in one message: refuse before
+        // anything stays written if that would be too big.
+        check: (done) =>
+          requireUndoable(done.changed, 'This change', {
+            method: 'databases.undoSetMany',
+            params: {
+              databaseId,
+              propertyId,
+              value,
+              before: done.changed.map((rowId) => ({
+                rowId,
+                value: done.before.get(rowId)?.[propertyId] ?? null,
+              })),
+            },
+          }),
+      },
     );
     return {
       changed: written.changed,
@@ -262,10 +288,16 @@ export class RowPropertyStore {
         const set = JSON.stringify(
           value === null || isEmptyValue(value) ? null : value,
         );
+        const isLink =
+          propertiesOf(tx, databaseId).find((p) => p.id === propertyId)
+            ?.type === 'relation';
         return before
           .filter(
-            ({ rowId }) =>
-              live.has(rowId) && JSON.stringify(now.get(rowId) ?? null) === set,
+            ({ rowId, value: was }) =>
+              live.has(rowId) &&
+              (isLink
+                ? stillAsSet(now.get(rowId), value, was)
+                : JSON.stringify(now.get(rowId) ?? null) === set),
           )
           .map(({ rowId, value }) => ({
             rowId,
@@ -274,7 +306,7 @@ export class RowPropertyStore {
       },
       origin,
       'bulk',
-      databaseId,
+      { expected: databaseId },
     );
     return written.changed;
   }
@@ -289,7 +321,7 @@ export class RowPropertyStore {
     given: readonly RowChange[] | ((tx: Tx) => readonly RowChange[]),
     origin: unknown,
     mode: 'read' | 'bulk' | 'create',
-    expected?: string,
+    { expected, check }: WriteLimits = {},
   ): { rows: RowProperties[]; written: RowsWritten } {
     const author = authorOf(origin);
     const nothing: RowsWritten = { changed: [], before: new Map() };
@@ -321,6 +353,7 @@ export class RowPropertyStore {
           }
         }
         const written = writeRows(tx, databaseId, changes, author);
+        check?.(written);
         mirrored = writeLinks(tx, { databaseId, changes, written, author });
         const rows =
           mode === 'read'

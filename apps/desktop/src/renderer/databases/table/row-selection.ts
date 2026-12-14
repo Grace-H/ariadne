@@ -1,4 +1,5 @@
 import {
+  fitsInMessage,
   isSetByAriadne,
   MAX_BULK_ROWS,
   type Property,
@@ -384,20 +385,30 @@ export class RowSelection {
         if (!session.before.has(rowId)) session.before.set(rowId, was);
       }
       const { shell } = this.#options;
-      this.#done(`${property.name} set on ${plural(ids.length, 'row')}.`, {
+      const undo = {
+        databaseId,
+        propertyId: property.id,
+        value: session.value,
+        before: [...session.before].map(([rowId, value]) => ({
+          rowId,
+          value,
+        })),
+      };
+      const text = `${property.name} set on ${plural(ids.length, 'row')}.`;
+      if (!fitsInMessage('databases.undoSetMany', undo)) {
+        // Several picks together hold more than one message can carry.
+        this.#undo = undefined;
+        shell.showNotice(`${text} Too many values to undo.`);
+        return;
+      }
+      this.#done(text, {
         name: `Undo setting ${property.name}`,
         run: () =>
-          shell.api
-            .call('databases.undoSetMany', {
-              databaseId,
-              propertyId: property.id,
-              value: session.value,
-              before: [...session.before].map(([rowId, value]) => ({
-                rowId,
-                value,
-              })),
-            })
-            .then(() => undefined),
+          shell.api.call('databases.undoSetMany', undo).then(({ changed }) => {
+            const left = undo.before.length - changed.length;
+            if (left > 0)
+              shell.showNotice(skippedRowsText(changed.length, left));
+          }),
       });
     });
     const picks = (this.#picks = pick.finally(() => {
@@ -452,5 +463,14 @@ export class RowSelection {
 
 /** What the editors call the rows they change: every one selected. */
 const SELECTED = 'selected';
+
+/** What Undo says when rows changed or went since, so it left them as they are. */
+function skippedRowsText(back: number, left: number): string {
+  const rows = plural(left, 'row');
+  const kept = left === 1 ? 'was left as it is' : 'were left as they are';
+  return back === 0
+    ? `Nothing was put back: ${rows} changed or went since and ${kept}.`
+    : `Put back ${plural(back, 'row')}. ${rows} changed or went since and ${kept}.`;
+}
 
 const SAVE_FIRST = 'Could not save the rows; try again in a moment.';

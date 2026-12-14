@@ -3,6 +3,7 @@ import {
   DEFAULT_HOST_PORT,
   type HostEvent,
   HostToken,
+  MAX_MESSAGE_BYTES,
   RPC_SUBPROTOCOL,
   tokenFromSubprotocols,
 } from '@ariadne/contracts';
@@ -38,9 +39,6 @@ import type { RunQuery } from './runs/runs.ts';
 import { Runs } from './runs/tracker.ts';
 import { tokensMatch } from './token.ts';
 import { openWorkspace } from './workspace.ts';
-
-/** Largest message a client may send, in bytes. */
-const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 
 /** How long shutdown waits for clients and in-flight calls before forcing. */
 const SHUTDOWN_GRACE_MS = 1000;

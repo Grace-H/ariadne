@@ -150,6 +150,28 @@ describe('changing the selected rows', () => {
     expect(t.errors).toEqual([]);
   });
 
+  it('says which rows Undo passed over because they changed since', async () => {
+    const t = await selecting();
+    t.handlers['databases.undoSetMany'] = () => ({ changed: [SOUP] });
+    t.all.click();
+    t.barButton('Set property').click();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === 'Minutes')!
+      .click();
+    const field = t.bar.querySelector<HTMLInputElement>('.property-field')!;
+    field.value = '15';
+    t.key(field, 'Enter');
+    await t.settle();
+
+    const cell = t.cell(SOUP, 'title');
+    cell.focus();
+    t.key(cell, 'z', { ctrlKey: true });
+    await t.settle();
+    expect(t.notices.at(-1)?.text).toBe(
+      'Put back 1 row. 1 row changed or went since and was left as it is.',
+    );
+  });
+
   it('ticks a checkbox on every row, or unticks it when all are ticked', async () => {
     const t = await selecting();
     t.all.click();

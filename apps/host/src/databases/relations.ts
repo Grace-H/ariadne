@@ -230,6 +230,27 @@ export function settleLinks(
   return settled;
 }
 
+/**
+ * Whether a relation still reads as `setMany` left it: every link it set
+ * is there, and any other link is one the row had before, kept unseen
+ * because its target is in the trash (see `settleLinks`).
+ */
+export function stillAsSet(
+  now: PropertyValue | undefined,
+  set: PropertyValue | null,
+  before: PropertyValue | null,
+): boolean {
+  const ids = (v: PropertyValue | null | undefined) =>
+    Array.isArray(v) ? v : [];
+  const here = new Set(ids(now));
+  const had = new Set(ids(before));
+  const wanted = new Set(ids(set));
+  return (
+    [...wanted].every((id) => here.has(id)) &&
+    [...here].every((id) => wanted.has(id) || had.has(id))
+  );
+}
+
 type Edits = Map<string, { add: string[]; drop: string[] }>;
 
 /** Rows linked and unlinked by `writes`, by the partner that mirrors them. */
