@@ -1,6 +1,7 @@
-import type {
-  BrowserState,
-  BrowserTab,
+import {
+  PAGE_CRASHED,
+  type BrowserState,
+  type BrowserTab,
 } from '../../browser-tabs/browser-state.ts';
 import type { CertificateProblem } from '../../browser-tabs/certificate-error.ts';
 import type { BrowserProfiles } from '../../browser-tabs/profiles.ts';
@@ -32,6 +33,7 @@ export type MessageAction = 'new-tab' | 'reload' | 'back' | 'close-tab';
 export interface PageMessage {
   /** A heading above the words, for a page that warns. */
   title?: string;
+  crashed?: boolean;
   text: string;
   /** Chromium's own name for the error, in small type under the words. */
   detail?: string;
@@ -64,6 +66,9 @@ export function pageMessage(
       ...(tab.error ? { detail: tab.error } : {}),
       action: tab.canGoBack ? 'back' : 'close-tab',
     };
+  }
+  if (tab.error === PAGE_CRASHED) {
+    return { text: PAGE_CRASHED, crashed: true, action: 'reload' };
   }
   if (tab.error) {
     return { text: `This page didn't load: ${tab.error}.`, action: 'reload' };

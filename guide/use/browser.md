@@ -20,6 +20,7 @@ Links from other apps always open in Ariadne, even when **Open web links in** se
 
 - Type an address, or search words for a DuckDuckGo search, in the address bar and press Enter.
 - **←**, **→** and **↻** go back, forward and reload; **+** opens a new tab. Hover a button to see its shortcut.
+- If a page crashes, its tab shows **!** and the page says **This page stopped working**. Click **Reload** or press **Ctrl+R** (⌘R on a Mac) to open the page again.
 - Your mouse's back and forward buttons, and **Alt+←** and **Alt+→**, go back and forward through the tab's pages. At its first page, back takes you to the place you were before the Browser, as it does [anywhere in Ariadne](/start/first-start#go-back-and-forward). On a Mac, the mouse buttons work only outside the web page itself (on the tab bar or the address bar); ⌘[ and ⌘] work everywhere.
 - **Ctrl+T** opens a tab, **Ctrl+W** closes it and **Ctrl+L** goes to the address bar. Links that open a new window open a new tab.
 - **Ctrl+Shift+T** reopens the tab you closed last, in its profile and place, with its back and forward pages. Press it again for the one before; Ariadne keeps the last 20 you closed in each window until you quit.

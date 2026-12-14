@@ -108,9 +108,15 @@ describe('TabPage', () => {
     const { contents, said } = setUp();
     contents.emit('render-process-gone', {}, { reason: 'crashed' });
     expect(said).toEqual([
-      { loading: false, audible: false, error: 'The page stopped (crashed)' },
+      { loading: false, audible: false, error: 'This page stopped working' },
       'settled',
     ]);
+  });
+
+  it("keeps Chromium's reason when a page process exits cleanly", () => {
+    const { contents, said } = setUp();
+    contents.emit('render-process-gone', {}, { reason: 'clean-exit' });
+    expect(said[0]).toMatchObject({ error: 'The page stopped (clean-exit)' });
   });
 
   it('tells new pages, then their titles, cut to 500 characters', () => {

@@ -98,6 +98,21 @@ button.browser-tab-sound:hover {
   width: var(--control-height);
 }
 
+/* The slash sets the empty alt text: the tab's description already says it crashed. */
+.browser-tab.crashed .browser-tab-title::before {
+  content: '!' / '';
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.browser-tab.crashed:not(.pinned) .browser-tab-title::before {
+  margin-right: var(--space-1);
+}
+
+.browser-tab.crashed.pinned .browser-tab-label {
+  display: none;
+}
+
 /* A sleeping tab's page was freed; its name is quieter until it shows. */
 .browser-tab.asleep .browser-tab-label {
   color: var(--text-2);

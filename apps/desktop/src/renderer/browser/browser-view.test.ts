@@ -600,6 +600,54 @@ describe('browser view', () => {
     expect(bounds()).toEqual({ x: 240, y: 80, width: 800, height: 600 });
   });
 
+  it.each([false, true])(
+    'marks a crashed tab until reload (pinned %s)',
+    async (pinned) => {
+      const page = tab('tab-1', { url: 'https://a.example/', pinned });
+      const error = 'This page stopped working';
+      const ui = setUp({ version: 1, tabs: [page], activeId: page.id });
+      ui.view.show();
+      await flush();
+      ui.push({ version: 2, tabs: [{ ...page, error }], activeId: page.id });
+      const message = ui.root.querySelector<HTMLElement>('.browser-message')!;
+      const item = ui.root.querySelector('.browser-tab')!;
+      expect(message.hidden).toBe(false);
+      expect(message.getAttribute('role')).toBe('alert');
+      expect(message.querySelector('p')?.textContent).toBe(error);
+      expect(item.classList.contains('crashed')).toBe(true);
+      expect(
+        item.querySelector('[role="tab"]')?.getAttribute('aria-description'),
+      ).toContain(error);
+      const reload = message.querySelector('button')!;
+      expect(reload.textContent).toBe('Reload');
+      reload.click();
+      expect(ui.acts()).toEqual([{ type: 'reload', id: page.id }]);
+      ui.push({ version: 3, tabs: [page], activeId: page.id });
+      expect(message.hidden).toBe(true);
+      expect(message.hasAttribute('role')).toBe(false);
+      expect(item.classList.contains('crashed')).toBe(false);
+    },
+  );
+
+  it('marks a crashed tab in the background in the strip only', async () => {
+    const front = tab('tab-1', { url: 'https://a.example/' });
+    const back = tab('tab-2', { url: 'https://b.example/' });
+    const ui = setUp({ version: 1, tabs: [front, back], activeId: front.id });
+    ui.view.show();
+    await flush();
+    ui.push({
+      version: 2,
+      tabs: [front, { ...back, error: 'This page stopped working' }],
+      activeId: front.id,
+    });
+    const items = ui.root.querySelectorAll('.browser-tab');
+    expect(items[1]!.classList.contains('crashed')).toBe(true);
+    expect(items[0]!.classList.contains('crashed')).toBe(false);
+    expect(ui.root.querySelector<HTMLElement>('.browser-message')!.hidden).toBe(
+      true,
+    );
+  });
+
   it('says why a page did not load and offers to reload it', async () => {
     const ui = setUp({
       version: 1,

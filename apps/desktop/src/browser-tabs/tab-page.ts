@@ -7,7 +7,12 @@ import type {
 } from 'electron';
 import { MAX_CLIP_MARKDOWN } from '@ariadne/contracts';
 import { webUrl } from './address.ts';
-import type { BrowserTab, ClipMode, PageClip } from './browser-state.ts';
+import {
+  PAGE_CRASHED,
+  type BrowserTab,
+  type ClipMode,
+  type PageClip,
+} from './browser-state.ts';
 import { certificateError } from './certificate-error.ts';
 import { clipScript, parseClipText } from './clip-reader.ts';
 import { printPage } from './tab-print.ts';
@@ -340,7 +345,11 @@ export class TabPage {
       events.update({
         loading: false,
         audible: false,
-        error: `The page stopped (${details.reason})`,
+        // A clean exit is no crash: keep Chromium's reason in the words.
+        error:
+          details.reason === 'clean-exit'
+            ? `The page stopped (${details.reason})`
+            : PAGE_CRASHED,
         certificate: undefined,
       });
       events.settled();

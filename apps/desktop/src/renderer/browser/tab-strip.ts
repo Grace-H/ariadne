@@ -1,6 +1,7 @@
-import type {
-  BrowserState,
-  BrowserTab,
+import {
+  PAGE_CRASHED,
+  type BrowserState,
+  type BrowserTab,
 } from '../../browser-tabs/browser-state.ts';
 import { attachTabDrag } from './tab-drag.ts';
 import { pinnedMark, tabLabel } from './tab-display.ts';
@@ -263,6 +264,9 @@ function drawItem(
   entry.pinned = tab.pinned;
   entry.item.classList.toggle('pinned', tab.pinned);
   entry.item.classList.toggle('asleep', tab.asleep);
+  const crashed = tab.error === PAGE_CRASHED;
+  const crash = crashed && PAGE_CRASHED;
+  entry.item.classList.toggle('crashed', crashed);
   entry.close.hidden = tab.pinned;
   if (tab.byAgent !== entry.agent.isConnected) {
     if (tab.byAgent) entry.tab.prepend(entry.agent);
@@ -278,6 +282,7 @@ function drawItem(
   entry.tab.title = [
     tab.byAgent ? `Opened by an agent: ${label}` : label,
     tab.pinned && 'Pinned',
+    crash,
     sound,
     tab.asleep && ASLEEP,
     profile && `${profile} profile`,
@@ -288,7 +293,9 @@ function drawItem(
   entry.tab.setAttribute('aria-current', String(active));
   entry.tab.tabIndex = active ? 0 : -1;
   entry.tab.setAttribute('aria-busy', String(tab.loading));
-  const described = [sound, tab.asleep && ASLEEP].filter(Boolean).join('. ');
+  const described = [crash, sound, tab.asleep && ASLEEP]
+    .filter(Boolean)
+    .join('. ');
   if (described) entry.tab.setAttribute('aria-description', described);
   else entry.tab.removeAttribute('aria-description');
   entry.close.setAttribute('aria-label', `Close tab, ${label}`);

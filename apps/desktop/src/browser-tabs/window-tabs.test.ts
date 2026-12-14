@@ -64,6 +64,22 @@ describe('WindowTabs', () => {
     expect(view.visible).toBe(true);
   });
 
+  it('hides a crashed page until the window reloads it with Ctrl+R', () => {
+    const t = setUp();
+    t.tabs.act({ type: 'layout', shown: true, bounds: BOUNDS });
+    t.tabs.act({ type: 'open', text: 'example.com' });
+    const view = t.views[0]!;
+    view.webContents.emit('render-process-gone', {}, { reason: 'killed' });
+    expect(view.visible).toBe(false);
+    expect(t.state().tabs[0]?.error).toBe('This page stopped working');
+    expect(t.key(t.windowContents, 'r', t.command)).toBe(true);
+    expect(view.webContents.calls).toContain('reload');
+    view.webContents.emit('did-start-loading');
+    view.webContents.emit('did-stop-loading');
+    expect(view.visible).toBe(true);
+    expect(t.state().tabs[0]?.error).toBeUndefined();
+  });
+
   it('follows the page and steps its history', () => {
     const t = setUp();
     t.tabs.act({ type: 'open', text: 'example.com' });

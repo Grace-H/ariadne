@@ -29,6 +29,9 @@ export function siteOf(url: string): string | undefined {
   }
 }
 
+/** A renderer exit, distinct from Chromium's network error codes. */
+export const PAGE_CRASHED = 'This page stopped working';
+
 /** One web tab as the window shows it. */
 export interface BrowserTab {
   id: string;

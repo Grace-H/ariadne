@@ -289,17 +289,22 @@ export function showMessage(
   tab: BrowserTab | undefined,
 ): void {
   const shown = pageMessage(tab);
+  const { title, text, detail, action, crashed } = shown ?? {};
   dom.message.hidden = !shown;
-  dom.message.classList.toggle('warning', !!shown?.title);
-  dom.messageTitle.hidden = !shown?.title;
-  dom.messageTitle.textContent = shown?.title ?? '';
-  dom.messageText.textContent = shown?.text ?? '';
-  dom.messageDetail.hidden = !shown?.detail;
-  dom.messageDetail.textContent = shown?.detail ?? '';
-  dom.messageAction.hidden = !shown?.action;
-  dom.messageAction.textContent = shown?.action
-    ? ACTION_LABELS[shown.action]
-    : '';
+  dom.message.classList.toggle('empty-state', !!crashed);
+  // A crash is announced: the page's own view took the focus with it.
+  if (crashed) dom.message.setAttribute('role', 'alert');
+  else dom.message.removeAttribute('role');
+  dom.message.classList.toggle('warning', !!title);
+  dom.messageTitle.hidden = !title;
+  dom.messageTitle.textContent = title ?? '';
+  dom.messageText.textContent = text ?? '';
+  dom.messageDetail.hidden = !detail;
+  dom.messageDetail.textContent = detail ?? '';
+  dom.messageAction.hidden = !action;
+  dom.messageAction.textContent = action ? ACTION_LABELS[action] : '';
+  dom.messageAction.title =
+    action === 'reload' ? `Reload (${KEYS.reload})` : '';
 }
 
 const ACTION_LABELS: Record<MessageAction, string> = {
