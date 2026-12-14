@@ -49,6 +49,7 @@ export interface Restored extends Session {
 
 /** Where a window's tabs are kept between starts. */
 export interface SessionStore {
+  readonly unclean: boolean;
   load(): unknown;
   /** Writes `text`, a `Session` as JSON. */
   save(text: string): void;
@@ -186,6 +187,8 @@ export function restoredFields({
 export class TabSession {
   readonly #store: SessionStore | undefined;
   readonly #read: () => Session;
+  #pending: SessionTab[] = [];
+  #shown: SessionTab | undefined;
   #kept = '';
   #timer: NodeJS.Timeout | undefined;
 
@@ -206,29 +209,65 @@ export class TabSession {
     const saved = parseSession(store.load());
     const continued = store.onStart() === 'continue';
     const shown = saved.tabs[saved.active];
-    const tabs = saved.tabs.filter(
-      (tab) => (continued || tab.pinned) && store.known(tab.profile),
-    );
+    const known = saved.tabs.filter((tab) => store.known(tab.profile));
+    const tabs = continued ? known : known.filter((tab) => tab.pinned);
+    if (!continued && store.unclean) {
+      this.#pending = known.filter((tab) => !tab.pinned);
+      if (shown && this.#pending.includes(shown)) this.#shown = shown;
+    }
     return {
       tabs,
       active: shown ? tabs.indexOf(shown) : -1,
-      newTab: !continued && tabs.length > 0,
+      newTab: !continued && (tabs.length > 0 || this.canRestore),
     };
+  }
+
+  get canRestore(): boolean {
+    return this.#pending.length > 0;
+  }
+
+  dropProfile(profile: string): boolean {
+    const before = this.#pending.length;
+    this.#pending = this.#pending.filter((tab) => tab.profile !== profile);
+    if (this.#shown?.profile === profile) this.#shown = undefined;
+    return this.#pending.length !== before;
+  }
+
+  /** Claim the offer once, leaving it available if the window is too full. */
+  recover(room: number): Restored | undefined {
+    if (!this.canRestore) return undefined;
+    if (room < this.#pending.length) {
+      throw new Error(
+        'Close some tabs first to make room for the restored tabs.',
+      );
+    }
+    const tabs = this.#pending;
+    this.#pending = [];
+    const active = this.#shown ? tabs.indexOf(this.#shown) : -1;
+    this.#shown = undefined;
+    return { tabs, active, newTab: false };
   }
 
   /** The tabs changed: saves them a moment later. */
   changed(): void {
     if (!this.#store || this.#timer) return;
-    this.#timer = setTimeout(() => this.save(), SESSION_SAVE_DELAY_MS);
+    this.#timer = setTimeout(() => this.save(true), SESSION_SAVE_DELAY_MS);
     // A pending save never keeps the app (or a test) running.
     this.#timer.unref();
   }
 
   /** Saves the tabs now, when they changed since the last save. */
-  save(): void {
+  save(keepOffer = false): void {
     this.stop();
     if (!this.#store) return;
-    const session = this.#read();
+    let session = this.#read();
+    // A second crash while the notice is up must not erase the offer.
+    // On a normal close only the tabs actually open go into the file.
+    if (keepOffer && this.canRestore) {
+      const tabs = [...session.tabs, ...this.#pending].slice(0, MAX_TABS);
+      const active = this.#shown ? tabs.indexOf(this.#shown) : -1;
+      session = { tabs, active: active < 0 ? session.active : active };
+    }
     const text = JSON.stringify(session);
     if (text === this.#kept) return;
     this.#kept = text;

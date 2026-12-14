@@ -10,7 +10,7 @@ Under **Links from other apps**, the sites you send to a profile. A link you cli
 
 Under **Links**, **Open web links in** chooses where a web link you click in a page, a task, a mail message, a PDF, the assistant, an agent run or Help opens. **Ariadne’s browser**, the default, opens it in a new [browser](/use/browser) tab and shows the Browser. **Your default browser** sends it to your computer's browser instead. Signing in to a mail account or an AI tool always opens your default browser, whatever you pick.
 
-Under **Tabs at start**, **On start** chooses what the browser shows when Ariadne starts again. **Continue where you left off**, the default, brings back every tab you had open, after a restart, an update or a crash too, in its profile and place and with its back and forward pages. **Open a new tab** brings back only your [pinned tabs](/use/browser#reorder-and-pin-tabs) and opens a new tab after them.
+Under **Tabs at start**, **On start** chooses what the browser shows when Ariadne starts again. **Continue where you left off**, the default, brings back every tab you had open, after a restart, an update or a crash too, in its profile and place and with its back and forward pages. **Open a new tab** brings back only your [pinned tabs](/use/browser#reorder-and-pin-tabs) and opens a new tab after them. After a crash, the new tab offers **Restore tabs** to bring back the rest.
 
 Under **Downloads**, the folder [downloaded files](/use/browser#downloads) go to: your system's Downloads folder until you pick another. **Change folder…** picks another, such as one on a NAS; **Use the Downloads folder** goes back.
 

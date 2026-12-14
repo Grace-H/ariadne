@@ -74,7 +74,7 @@ When you start Ariadne again, after you quit it, after an update or after a cras
 
 - Only your pinned tabs load right away. The others come back [asleep](#sleeping-tabs): their names are grey until you click them, and then the page loads where you left it.
 - Agents' tabs don't come back, and neither do tabs in a profile you removed.
-- To start with a clean row instead, pick **Open a new tab** under **On start** in [Settings › Browser](/settings/apps#browser). Then only your pinned tabs come back, with a new tab after them.
+- To start with a clean row instead, pick **Open a new tab** under **On start** in [Settings › Browser](/settings/apps#browser). Then only your pinned tabs come back, with a new tab after them. If Ariadne didn’t close properly, choose **Restore tabs** on the new tab to bring back your other tabs. The offer stays until you restore them, or until you quit Ariadne normally. You can also press **Tab** until **Restore tabs** is selected, then **Enter**.
 
 ## Sleeping tabs
 

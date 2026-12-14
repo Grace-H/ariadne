@@ -91,6 +91,7 @@ export interface BrowserState {
   selected?: string[];
   /** Tabs the user closed that can open again, the newest first; none if left out. */
   closed?: ClosedTabEntry[];
+  canRestore?: boolean;
 }
 
 /** A closed tab as a new tab lists it: the page it showed when it closed. */
@@ -190,6 +191,7 @@ export const MAX_ADDRESS_LENGTH = 2048;
 export const MAX_FIND_LENGTH = 500;
 
 const TAB_ACTIONS = [
+  'restore-tabs',
   'back',
   'forward',
   'reload',

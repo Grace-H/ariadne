@@ -90,7 +90,9 @@ function setUp(answer: () => Promise<unknown> = () => Promise.resolve(SITES)) {
   const opened: [string, boolean][] = [];
   const reopened: string[] = [];
   const focusAddress = vi.fn();
+  const restore = vi.fn();
   const view = createNewTabPage({
+    restore,
     page,
     api: {
       call: call as never,
@@ -120,6 +122,7 @@ function setUp(answer: () => Promise<unknown> = () => Promise.resolve(SITES)) {
     page,
     root,
     view,
+    restore,
     call,
     calls,
     tiles,
@@ -137,6 +140,24 @@ afterEach(() => {
 });
 
 describe('createNewTabPage', () => {
+  it('offers keyboard recovery only while a new tab has a saved session', async () => {
+    const t = setUp();
+    t.view.render(blank(), [], true, true);
+    await flush();
+    const notice = t.root.querySelector<HTMLElement>('.new-tab-recovery')!;
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain("Ariadne didn't close properly");
+    const restore = notice.querySelector('button')!;
+    expect(restore.textContent).toBe('Restore tabs');
+    restore.focus();
+    expect(document.activeElement).toBe(restore);
+    restore.click();
+    expect(t.restore).toHaveBeenCalledWith('tab-1');
+    t.view.render(blank(), [], true, false);
+    expect(notice.hidden).toBe(true);
+    expect(t.focusAddress).toHaveBeenCalled();
+  });
+
   it('shows top sites, bookmarks and closed tabs on a new tab only', async () => {
     const t = setUp();
     await flush();
@@ -347,7 +368,7 @@ describe('createNewTabPage', () => {
       'Tabs you close show here, to open again.',
     ]);
     const restore = [...t.root.querySelectorAll('button')].find((b) =>
-      b.textContent.startsWith('Restore'),
+      b.textContent.includes('removed sites'),
     )!;
     expect(restore.textContent).toBe('Restore 2 removed sites');
     restore.click();

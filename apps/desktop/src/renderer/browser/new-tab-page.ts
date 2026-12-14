@@ -27,6 +27,7 @@ export interface NewTabPageOptions {
   open(url: string, newTab: boolean): void;
   /** Opens closed tab `id` again in place of the new tab. */
   reopen(id: string): void;
+  restore(id: string): void;
   /** Opens the Bookmarks list in the address bar. */
   openBookmarks(): void;
   /** Where the keyboard goes when nothing on the page is left to take it. */
@@ -44,6 +45,7 @@ export interface NewTabPage {
     tab: BrowserTab | undefined,
     closed: readonly ClosedTabEntry[],
     visible: boolean,
+    canRestore?: boolean,
   ): void;
   /** Loads again, if it shows: this window changed bookmarks elsewhere. */
   reload(): void;
@@ -84,10 +86,11 @@ export function createNewTabPage(options: NewTabPageOptions): NewTabPage {
     onNotice: options.onNotice,
     onError,
   });
-  const parts = createParts(options, load);
+  const parts = createParts(options, load, () => shown?.tab);
   const root = el(
     'div',
     { className: 'new-tab', hidden: true },
+    parts.recovery,
     parts.problemBox,
     tiles.element,
     el('div', { className: 'new-tab-columns' }, parts.marks, parts.closed),
@@ -155,9 +158,10 @@ export function createNewTabPage(options: NewTabPageOptions): NewTabPage {
 
   return {
     reload: load,
-    render(tab, nextClosed, visible) {
+    render(tab, nextClosed, visible, canRestore) {
       const showing = visible && showsNewTabPage(tab) ? tab : undefined;
       root.hidden = !showing;
+      parts.showRecovery(!!canRestore, !!showing);
       if (!showing) {
         shown = undefined;
         loads.drop();
@@ -207,7 +211,24 @@ function iconOfOrigin(sites: NewTabSites | undefined, origin: string) {
 }
 
 /** The Bookmarks and Recently closed sections, and what went wrong loading. */
-function createParts(options: NewTabPageOptions, retry: () => void) {
+function createParts(
+  options: NewTabPageOptions,
+  retry: () => void,
+  shownTab: () => string | undefined,
+) {
+  const recovery = el(
+    'div',
+    { className: 'new-tab-recovery', hidden: true, role: 'status' },
+    el('span', { textContent: "Ariadne didn't close properly" }),
+    button(
+      'Restore tabs',
+      () => {
+        const id = shownTab();
+        if (id) options.restore(id);
+      },
+      { className: 'primary' },
+    ),
+  );
   const marks = section('Bookmarks', 'new-tab-bookmarks');
   marks.head.append(
     button('All bookmarks', () => options.openBookmarks(), {
@@ -225,6 +246,13 @@ function createParts(options: NewTabPageOptions, retry: () => void) {
   return {
     marks: marks.element,
     closed: closed.element,
+    recovery,
+    /** The notice shows while tabs can come back; its button hands the keyboard on when it goes. */
+    showRecovery(canRestore: boolean, onPage: boolean): void {
+      if (onPage && !canRestore && recovery.contains(document.activeElement))
+        options.focusAddress();
+      recovery.hidden = !canRestore;
+    },
     problemBox,
     showProblem(error: unknown): void {
       problemBox.hidden = error === undefined;

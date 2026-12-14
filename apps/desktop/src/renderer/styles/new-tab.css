@@ -54,7 +54,17 @@
   font-size: var(--text-sm);
 }
 
-/* What went wrong loading, with Try again. */
+/* Recovery and loading notices above the tiles. */
+.new-tab-recovery {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.new-tab-recovery,
 .new-tab-problem-box {
   display: flex;
   align-items: center;

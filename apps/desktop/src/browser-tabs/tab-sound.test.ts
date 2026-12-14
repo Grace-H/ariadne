@@ -151,6 +151,7 @@ describe('Site sound', () => {
     const restored = setUp(
       undefined,
       {
+        unclean: false,
         onStart: () => 'continue',
         load: () => ({
           tabs: [true, false].map((pinned) => ({

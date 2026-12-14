@@ -52,12 +52,14 @@ function memoryStore(
   saved: unknown,
   onStart: OnStart = 'continue',
   known: (profile: string) => boolean = () => true,
+  unclean = false,
 ) {
   const saves = vi.fn((text: string) => {
     store.saved = JSON.parse(text) as unknown;
   });
   const store: SessionStore & { saved: unknown; saves: typeof saves } = {
     saved,
+    unclean,
     saves,
     onStart: () => onStart,
     load: () => store.saved,
@@ -297,8 +299,8 @@ describe('TabSession', () => {
 
 describe('Restoring a window’s tabs', () => {
   /** A window whose tabs were saved: a pinned mail tab and two news pages. */
-  function restart(onStart: OnStart = 'continue') {
-    const store = memoryStore(undefined, onStart);
+  function restart(onStart: OnStart = 'continue', unclean = false) {
+    const store = memoryStore(undefined, onStart, undefined, unclean);
     const before = setUp(undefined, store);
     before.tabs.act({ type: 'layout', shown: true, bounds: BOUNDS });
     before.tabs.act({ type: 'open', text: 'mail.example', profile: 'p-work' });
@@ -411,8 +413,91 @@ describe('Restoring a window’s tabs', () => {
     expect(store.saves).toHaveBeenCalledTimes(1);
   });
 
+  it('restores the missing tabs once, even after an autosave, without duplicating pins', () => {
+    const { after, store } = restart('new-tab', true);
+    expect(after.tabs.state().canRestore).toBe(true);
+    const id = after.tabs.state().activeId!;
+    after.tabs.act({ type: 'layout', shown: true, bounds: BOUNDS });
+    vi.advanceTimersByTime(SESSION_SAVE_DELAY_MS);
+    expect(parseSession(store.saved).tabs).toHaveLength(3);
+    after.tabs.act({ type: 'restore-tabs', id });
+    after.tabs.act({ type: 'restore-tabs', id });
+    const state = after.tabs.state();
+    expect(state.canRestore).toBe(false);
+    expect(state.tabs.map((tab) => tab.url)).toEqual([
+      'https://mail.example/',
+      'https://news.example/today',
+      'https://blog.example/',
+    ]);
+    expect(state.activeId).toBe(state.tabs[1]!.id);
+    expect(state.tabs[1]).toMatchObject({
+      profile: 'personal',
+      canGoBack: true,
+    });
+    expect(state.tabs[2]!.asleep).toBe(true);
+  });
+
+  it('keeps the offer when the window has no room for the tabs', () => {
+    const { after } = restart('new-tab', true);
+    for (let i = 0; i < 48; i++) after.tabs.act({ type: 'open' });
+    const full = after.tabs.state();
+    const blank = full.tabs.find((tab) => !tab.url && tab.id === full.activeId);
+    expect(blank).toBeDefined();
+    expect(() =>
+      after.tabs.act({ type: 'restore-tabs', id: blank!.id }),
+    ).toThrow(/Close some tabs/);
+    expect(after.tabs.state().canRestore).toBe(true);
+    expect(after.tabs.state().tabs).toHaveLength(full.tabs.length);
+  });
+
+  it('offers a new tab without pins and forgets a deleted profile before recovery', () => {
+    const saved = {
+      tabs: [
+        { profile: 'p-work', url: 'https://work.example/', pinned: false },
+      ],
+    };
+    const store = memoryStore(saved, 'new-tab', undefined, true);
+    const { tabs } = setUp(undefined, store);
+    expect(tabs.state().tabs).toMatchObject([{ url: '' }]);
+    expect(tabs.state().canRestore).toBe(true);
+    const version = tabs.state().version;
+    tabs.closeProfile('p-work');
+    expect(tabs.state().version).toBeGreaterThan(version);
+    expect(tabs.state().canRestore).toBe(false);
+    tabs.keepSession();
+    expect(parseSession(store.saved).tabs).toEqual([]);
+  });
+
+  it('keeps new work and the offer when a restore request names a tab that navigated', () => {
+    const { after } = restart('new-tab', true);
+    const id = after.tabs.state().activeId!;
+    after.tabs.act({ type: 'navigate', id, text: 'fresh.example' });
+    after.tabs.act({ type: 'restore-tabs', id });
+    expect(after.tabs.state().canRestore).toBe(true);
+    after.tabs.act({ type: 'open' });
+    after.tabs.act({ type: 'restore-tabs', id: after.tabs.state().activeId! });
+    expect(after.tabs.state().tabs.map((t) => t.url)).toEqual([
+      'https://mail.example/',
+      'https://fresh.example/',
+      'https://news.example/today',
+      'https://blog.example/',
+    ]);
+  });
+
+  it('never offers an empty recovery or tabs that already came back', () => {
+    expect(restart('continue', true).after.tabs.state().canRestore).toBe(false);
+    const store = memoryStore(
+      { tabs: [{ profile: 'personal', url: 'https://pin.example/' }] },
+      'new-tab',
+      undefined,
+      true,
+    );
+    expect(setUp(undefined, store).tabs.state().canRestore).toBe(false);
+  });
+
   it('opens a new tab after the pinned ones when the user chose a new tab', () => {
     const { after } = restart('new-tab');
+    expect(after.tabs.state().canRestore).toBe(false);
     const { tabs, activeId } = after.tabs.state();
     expect(tabs.map((each) => [each.url, each.pinned])).toEqual([
       ['https://mail.example/', true],

@@ -304,6 +304,11 @@ export class TabList {
     return this.#tabs.find((tab) => tab.id === this.#activeId)?.profile;
   }
 
+  /** A profile removal can change the recovery offer without closing a tab. */
+  returnsChanged(): void {
+    this.#version++;
+  }
+
   state(): BrowserState {
     return {
       version: this.#version,

@@ -180,12 +180,17 @@ export class WindowTabs {
       wake: (tab, history) => this.#pageFor(tab).restore(history),
       now: () => (options.now ?? Date.now)(),
     });
+    const historyOf = (id: string): TabHistory | undefined => {
+      const page = this.#pages.get(id);
+      return page?.alive ? page.history() : this.#sleep.history(id);
+    };
     this.#session = new TabSession(options.session, () =>
-      sessionOf(this.#list.state(), (id) => this.#historyOf(id)),
+      sessionOf(this.#list.state(), historyOf),
     );
     this.#returns = new TabReturns({
+      session: this.#session,
       list: this.#list,
-      historyOf: (id) => this.#historyOf(id),
+      historyOf,
       load: (tab, history) => this.#pageFor(tab).restore(history),
       sleep: (id, history) => this.#sleep.restored(id, history),
       close: (id) => this.#close(id),
@@ -194,19 +199,13 @@ export class WindowTabs {
     this.#returns.restore(this.#session.load());
   }
 
-  /** What a tab's page has of its history, or what it sleeps on. */
-  #historyOf(id: string): TabHistory | undefined {
-    const page = this.#pages.get(id);
-    return page?.alive ? page.history() : this.#sleep.history(id);
-  }
-
   /** Saves the tabs for the next start now: the window is closing. */
   keepSession(): void {
     if (!this.#isDisposed()) this.#session.save();
   }
 
   state(): BrowserState {
-    return { ...this.#list.state(), closed: this.#returns.closed() };
+    return this.#returns.state();
   }
 
   act(action: BrowserAction): void {
@@ -338,8 +337,7 @@ export class WindowTabs {
   closeProfile(profile: string): void {
     const { tabs } = this.#list.state();
     const ids = tabs.filter((t) => t.profile === profile).map((t) => t.id);
-    this.#returns.dropProfile(profile);
-    if (ids.length === 0) return;
+    if (!this.#returns.dropProfile(profile) && ids.length === 0) return;
     for (const id of ids) this.#close(id);
     this.#sync();
   }
@@ -418,7 +416,8 @@ export class WindowTabs {
   }
 
   #onTab(type: Exclude<TabActionType, 'close'> | 'print', id: string): void {
-    if (type === 'select' || type === 'show') {
+    if (type === 'restore-tabs') this.#returns.recover(id);
+    else if (type === 'select' || type === 'show') {
       if (this.#list.select(id) && type === 'show') this.#focusShown();
     } else if (type === 'mute' || type === 'unmute') {
       this.#list.mute(id, type === 'mute');

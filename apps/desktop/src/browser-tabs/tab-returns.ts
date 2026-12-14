@@ -1,17 +1,22 @@
 import type {
   BrowserAction,
   BrowserTab,
-  ClosedTabEntry,
+  BrowserState,
   TabActionType,
 } from './browser-state.ts';
 import { ClosedTabs, type TabHistory } from './closed-tabs.ts';
 import { ASLEEP } from './tab-sleep.ts';
-import type { TabList } from './tab-list.ts';
-import { restoredFields, type Restored } from './tab-session.ts';
+import { MAX_TABS, type TabList } from './tab-list.ts';
+import {
+  restoredFields,
+  type Restored,
+  type TabSession,
+} from './tab-session.ts';
 
 /** What bringing tabs back needs of their window (`WindowTabs`). */
 export interface ReturningTabs {
   list: TabList;
+  session: TabSession;
   /** What a tab's page has of its history, or what it sleeps on. */
   historyOf: (id: string) => TabHistory | undefined;
   /** Gives a tab a page that loads `history`, Back and Forward included. */
@@ -29,6 +34,7 @@ export interface ReturningTabs {
  */
 export class TabReturns {
   readonly #tabs: ReturningTabs;
+  #activePin: string | undefined;
   /** Tabs the user closed, to reopen with Ctrl+Shift+T. */
   readonly #closed = new ClosedTabs();
 
@@ -82,14 +88,38 @@ export class TabReturns {
     if (inPlace) this.#tabs.close(inPlace.id);
   }
 
-  /** The closed tabs that can open again, the newest first. */
-  closed(): ClosedTabEntry[] {
-    return this.#closed.list();
+  /** Replace only the empty tab that offered recovery. Pinned tabs
+   * already came back when the window opened. */
+  recover(id: string): void {
+    const { list, close, focusOnShow, session } = this.#tabs;
+    const blank = list.get(id);
+    if (!blank || blank.url || id !== list.activeId) return;
+    const saved = session.recover(
+      MAX_TABS - list.size + (blank.pinned ? 0 : 1),
+    );
+    if (!saved) return;
+    if (!blank.pinned) close(id);
+    const ids = this.restore(saved);
+    const pin = this.#activePin ? list.get(this.#activePin) : undefined;
+    const shown = ids[saved.active] ?? pin?.id ?? ids[0];
+    if (shown && list.select(shown)) focusOnShow(shown);
   }
 
-  /** Forgets the closed tabs of a profile that is being deleted. */
-  dropProfile(profile: string): void {
+  /** Include the tabs that can come back with the open ones. */
+  state(): BrowserState {
+    return {
+      ...this.#tabs.list.state(),
+      closed: this.#closed.list(),
+      canRestore: this.#tabs.session.canRestore,
+    };
+  }
+
+  /** Forget the profile's closed and recoverable tabs. */
+  dropProfile(profile: string): boolean {
     this.#closed.dropProfile(profile);
+    if (!this.#tabs.session.dropProfile(profile)) return false;
+    this.#tabs.list.returnsChanged();
+    return true;
   }
 
   /**
@@ -97,7 +127,7 @@ export class TabReturns {
    * pinned tabs load, as they never sleep, and the others sleep on their
    * history until they show.
    */
-  restore({ tabs, active, newTab }: Restored): void {
+  restore({ tabs, active, newTab }: Restored) {
     const { list } = this.#tabs;
     const ids = tabs.map((saved) => {
       const { profile, pinned, history } = saved;
@@ -113,7 +143,10 @@ export class TabReturns {
       return tab.id;
     });
     const shown = ids[active];
-    if (newTab) list.open({});
-    else if (shown) list.select(shown);
+    if (newTab) {
+      this.#activePin = shown;
+      list.open({});
+    } else if (shown) list.select(shown);
+    return ids;
   }
 }

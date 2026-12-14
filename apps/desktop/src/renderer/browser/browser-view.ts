@@ -272,6 +272,7 @@ function createNewTab(
           : { type: 'open', text: url },
       );
     },
+    restore: (id) => view.act({ type: 'restore-tabs', id }),
     reopen: (closed) => {
       const id = view.active()?.id;
       view.act(
@@ -402,7 +403,7 @@ function createSites(
       permissionBar.render(tab);
       signInBar.render(tab, state.tabs);
       siteMenu.render(tab);
-      newTab.render(tab, state.closed ?? [], visible);
+      newTab.render(tab, state.closed ?? [], visible, state.canRestore);
     },
   };
 }

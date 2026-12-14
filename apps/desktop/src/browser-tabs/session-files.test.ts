@@ -4,7 +4,20 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let dataDir = '';
-vi.mock('electron', () => ({ app: { getPath: () => dataDir } }));
+let quit: () => void;
+vi.mock('electron', () => ({
+  app: {
+    getPath: () => dataDir,
+  },
+}));
+vi.spyOn(process, 'once').mockImplementation(((
+  event: string,
+  callback: () => void,
+) => {
+  // Only the marker's listener: a quit and `app.exit` both end in `exit`.
+  if (event === 'exit') quit = callback;
+  return process;
+}) as never);
 
 const { setUpTabSession } = await import('./session-files.ts');
 const { GET_ON_START_CHANNEL, ON_START_CHANNEL, SET_ON_START_CHANNEL } =
@@ -32,6 +45,16 @@ function setUp(dir = mkdtempSync(join(tmpdir(), 'tab-session-'))) {
 afterEach(() => rmSync(dataDir, { recursive: true, force: true }));
 
 describe('the tabs’ files', () => {
+  it('offers recovery once after a kill, never on first start or after quit', () => {
+    const first = setUp();
+    expect(first.store().unclean).toBe(false);
+    const restarted = setUp(dataDir);
+    expect(restarted.store().unclean).toBe(true);
+    expect(restarted.store().unclean).toBe(false);
+    quit();
+    expect(setUp(dataDir).store().unclean).toBe(false);
+  });
+
   it('keeps the tabs, and reads the pinned tabs of older builds until then', () => {
     const t = setUp();
     expect(t.store().load()).toBeUndefined();

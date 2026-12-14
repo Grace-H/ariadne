@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { AppWindows } from '../app-windows.ts';
@@ -45,9 +45,29 @@ export function setUpTabSession(
     if (!saved)
       throw new Error('Could not save this choice for the next start.');
   });
+  // Only the first window can claim the previous run's session. A quit can
+  // be cancelled in before-quit, and `app.exit` (an update restarting the
+  // app) skips every quit event but not the process's own `exit`.
+  const marker = join(folder(), 'browser-running');
+  let crashed = existsSync(marker);
+  try {
+    writeTextFile(marker, 'running');
+    process.once('exit', () => {
+      try {
+        rmSync(marker, { force: true });
+      } catch (error) {
+        console.warn('Could not mark a clean browser quit', error);
+      }
+    });
+  } catch (error) {
+    console.warn('Could not mark the browser as running', error);
+  }
   return () => {
+    const unclean = crashed;
+    crashed = false;
     const file = join(folder(), 'browser-tabs.json');
     return {
+      unclean,
       // Older builds kept only the pinned tabs, in a file of their own,
       // read until this build saved its first tabs.
       load: () =>
