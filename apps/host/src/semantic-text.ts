@@ -8,8 +8,11 @@ import { MATCH_END, MATCH_START, type MeaningHit } from '@ariadne/contracts';
 /** Most words in one passage. The local model reads about 128 tokens. */
 const CHUNK_WORDS = 60;
 
-/** Most passages kept for one page, about 6,000 words. */
+/** Most passages kept for one item, about 6,000 words. */
 const MAX_CHUNKS = 100;
+
+/** Starts the stored text of a passage that comes from a task comment. */
+const COMMENT_TAG = 'Comment: ';
 
 /** Longest snippet returned with a hit. */
 const SNIPPET_CHARS = 160;
@@ -22,8 +25,27 @@ const SNIPPET_CHARS = 160;
 export function chunkText(
   title: string,
   text: string,
+  discussion = '',
 ): { embed: string; text: string }[] {
   const pieces: string[] = [];
+  appendPassages(pieces, text);
+  const described = pieces.length;
+  // A comment can match independently of the description. Both share the cap.
+  if (discussion && pieces.length < MAX_CHUNKS)
+    appendPassages(pieces, discussion);
+  const heading = title.replace(/\s+/g, ' ').trim();
+  if (pieces.length === 0) {
+    return heading ? [{ embed: heading, text: '' }] : [];
+  }
+  // A passage from a comment says so in its stored text (the hit's snippet),
+  // so the user can tell why the task matched. The model reads it untagged.
+  return pieces.map((piece, i) => ({
+    embed: heading ? `${heading}\n${piece}` : piece,
+    text: i < described ? piece : `${COMMENT_TAG}${piece}`,
+  }));
+}
+
+function appendPassages(pieces: string[], text: string): void {
   let current: string[] = [];
   const flush = () => {
     if (current.length > 0) pieces.push(current.join(' '));
@@ -36,19 +58,11 @@ export function chunkText(
     for (let i = 0; i < words.length; i += CHUNK_WORDS) {
       const part = words.slice(i, i + CHUNK_WORDS);
       if (current.length + part.length > CHUNK_WORDS) flush();
+      if (pieces.length >= MAX_CHUNKS) return;
       current.push(...part);
     }
-    if (pieces.length >= MAX_CHUNKS) break;
   }
   flush();
-  const heading = title.replace(/\s+/g, ' ').trim();
-  if (pieces.length === 0) {
-    return heading ? [{ embed: heading, text: '' }] : [];
-  }
-  return pieces.slice(0, MAX_CHUNKS).map((piece) => ({
-    embed: heading ? `${heading}\n${piece}` : piece,
-    text: piece,
-  }));
 }
 
 /** A hit's passage, short and without match markers. */

@@ -3,8 +3,7 @@
  * the items' text and documents, and the stored passages and vectors.
  */
 import type Database from 'better-sqlite3';
-import * as Y from 'yjs';
-import { pageText } from './search.ts';
+import { stateText } from './search.ts';
 
 type Sqlite = Database.Database;
 export type Kind = 'page' | 'task';
@@ -21,7 +20,7 @@ export function markRead(sqlite: Sqlite, kind: Kind, id: string): void {
 }
 
 /** The item's stored document, empty when it has none. */
-export function storedState(sqlite: Sqlite, kind: Kind, id: string): Buffer {
+function storedState(sqlite: Sqlite, kind: Kind, id: string): Buffer {
   const row = sqlite
     .prepare(
       kind === 'page'
@@ -84,12 +83,29 @@ export function removeItem(sqlite: Sqlite, kind: Kind, id: string): void {
     .run(kind, id);
 }
 
+/** Bound both the number of Yjs documents decoded and the text they add. */
+function taskDiscussion(sqlite: Sqlite, id: string): string {
+  const comments = sqlite.prepare<[string], { state: Buffer }>(
+    `SELECT state FROM task_comments WHERE task_id = ? AND state IS NOT NULL
+     ORDER BY entry_id DESC LIMIT 100`,
+  );
+  let text = '';
+  for (const row of comments.iterate(id)) {
+    const words = stateText(row.state);
+    if (words) text += (text ? '\n' : '') + words;
+    if (text.length >= 32_000) return text.slice(0, 32_000);
+  }
+  return text;
+}
+
 /** The item's title, plain text and document, or undefined when gone. */
 export function readItem(
   sqlite: Sqlite,
   kind: Kind,
   id: string,
-): { title: string; text: string; state: Buffer } | undefined {
+):
+  | { title: string; text: string; discussion: string; changed: () => boolean }
+  | undefined {
   const row = sqlite
     .prepare(
       kind === 'page'
@@ -100,12 +116,16 @@ export function readItem(
     )
     .get(id) as { title: string; state: Buffer | null } | undefined;
   if (!row) return undefined;
-  if (!row.state) return { title: row.title, text: '', state: EMPTY };
-  const doc = new Y.Doc();
-  try {
-    Y.applyUpdate(doc, new Uint8Array(row.state));
-    return { title: row.title, text: pageText(doc), state: row.state };
-  } finally {
-    doc.destroy();
-  }
+  const state = row.state ?? EMPTY;
+  const discussion = kind === 'task' ? taskDiscussion(sqlite, id) : '';
+  return {
+    title: row.title,
+    text: row.state ? stateText(row.state) : '',
+    discussion,
+    changed: () =>
+      // Read from the table again, not counted from this connection's writes,
+      // so a write through any connection is seen.
+      !state.equals(storedState(sqlite, kind, id)) ||
+      (kind === 'task' && discussion !== taskDiscussion(sqlite, id)),
+  };
 }

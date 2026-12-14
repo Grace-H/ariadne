@@ -61,6 +61,14 @@ class TopicEmbedder implements Embedder {
   }
 }
 
+function comment(text: string): Uint8Array {
+  const doc = new Y.Doc();
+  const paragraph = new Y.XmlElement('paragraph');
+  paragraph.insert(0, [new Y.XmlText(text)]);
+  doc.getXmlFragment('content').push([paragraph]);
+  return Y.encodeStateAsUpdate(doc);
+}
+
 function setText(pages: PageStore, id: string, ...texts: string[]): void {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, pages.load(id));
@@ -150,6 +158,66 @@ describe('SemanticIndex', () => {
 
     const [hit] = await index.search('taxes');
     expect(hit).toMatchObject({ kind: 'task', id: task.id, key: task.key });
+  });
+
+  it('finds a task by meaning as its comments change', async () => {
+    const task = tasks.create('Notes');
+    start();
+    await index.idle();
+
+    const added = tasks.comments.add(
+      task.id,
+      comment('Wave generation'),
+      undefined,
+    );
+    const id = added.comment!.id;
+    await index.idle();
+    expect(await index.search('enemy spawning')).toMatchObject([
+      { kind: 'task', id: task.id, snippet: 'Comment: Wave generation' },
+    ]);
+
+    const edited = comment('Milk and bread');
+    tasks.comments.edit(id, edited, undefined);
+    await index.idle();
+    expect(await index.search('enemy spawning')).toEqual([]);
+    expect((await index.search('groceries'))[0]?.id).toBe(task.id);
+
+    tasks.comments.delete(id, undefined);
+    await index.idle();
+    expect(await index.search('groceries')).toEqual([]);
+    await index.close();
+
+    tasks.comments.restore(id, edited, undefined);
+    start();
+    await index.idle();
+    expect((await index.search('groceries'))[0]?.id).toBe(task.id);
+  });
+
+  it('bounds comment text and keeps the newest discussion first', async () => {
+    const task = tasks.create('Notes');
+    tasks.comments.add(task.id, comment('x'.repeat(50_000)), undefined);
+    tasks.comments.add(task.id, comment('Wave generation'), undefined);
+    start();
+    await index.idle();
+    const inputs = embedder.calls
+      .flat()
+      .filter((text) => text.startsWith('Notes'));
+    expect(inputs).toEqual(['Notes\nWave generation ' + 'x'.repeat(31_984)]);
+  });
+
+  it('catches a comment added during embedding on the next start', async () => {
+    const task = tasks.create('Notes');
+    index = new SemanticIndex(opened.db, embedder, { startMs: 0 });
+    embedder.during = () => {
+      if (embedder.calls.length < 2) return;
+      embedder.during = undefined;
+      tasks.comments.add(task.id, comment('Wave generation'), undefined);
+    };
+    await index.idle();
+    await index.close();
+    start();
+    await index.idle();
+    expect((await index.search('enemy spawning'))[0]?.id).toBe(task.id);
   });
 
   it('follows edits, renames and deletions', async () => {

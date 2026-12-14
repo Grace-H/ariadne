@@ -11,7 +11,6 @@ import {
   markRead,
   readItem,
   removeItem,
-  storedState,
   storedVectors,
 } from './semantic-rows.ts';
 import { chunkText, snippet } from './semantic-text.ts';
@@ -478,6 +477,7 @@ export class SemanticIndex {
     }
     const hash = createHash('sha256')
       .update(`${source.title}\n${source.text}`)
+      .update(source.discussion ? '\0' + source.discussion : '')
       .digest('hex');
     const stored = sqlite
       .prepare(
@@ -488,7 +488,7 @@ export class SemanticIndex {
       markRead(sqlite, kind, id);
       return;
     }
-    const chunks = chunkText(source.title, source.text);
+    const chunks = chunkText(source.title, source.text, source.discussion);
     // Passages that did not change keep their vectors, so a one-word edit
     // embeds one passage, not the whole page. Every passage starts with the
     // title, so a new title embeds them all.
@@ -517,6 +517,7 @@ export class SemanticIndex {
         removeItem(sqlite, kind, id);
         return;
       }
+      const stale = source.changed();
       removeItem(sqlite, kind, id);
       const addChunk = sqlite.prepare(
         'INSERT INTO semantic_chunks (kind, item_id, text) VALUES (?, ?, ?)',
@@ -534,7 +535,6 @@ export class SemanticIndex {
         );
       });
       // Written while the model ran: the next start reads it again too.
-      const stale = !source.state.equals(storedState(sqlite, kind, id));
       sqlite
         .prepare(
           `INSERT INTO semantic_items (kind, item_id, title, hash, stale)

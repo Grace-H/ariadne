@@ -22,6 +22,13 @@ describe('chunkText', () => {
     expect(chunkText('', `${forty}\n${forty}`)).toHaveLength(2);
   });
 
+  it('shares the passage cap between the description and discussion', () => {
+    const chunks = chunkText('Notes', 'Milk', 'waves '.repeat(6_000));
+    expect(chunks).toHaveLength(100);
+    expect(chunks[0]?.text).toBe('Milk');
+    expect(chunks[1]?.embed).toMatch(/^Notes\nwaves/);
+  });
+
   it('indexes a page with only a title by its title', () => {
     expect(chunkText('Tax return', '')).toEqual([
       { embed: 'Tax return', text: '' },
