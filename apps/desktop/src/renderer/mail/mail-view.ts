@@ -30,6 +30,7 @@ import {
   listenForMailKeys,
   type MailAct,
 } from './message-moves.ts';
+import { listenForFrameKeys } from './frame-keys.ts';
 import { listenForMoveKeys, type MoveKeysOptions } from './move-keys.ts';
 import { listenForReplyKeys } from './reply-keys.ts';
 import { mailScreen, statusProblem, statusWord } from './status-line.ts';
@@ -320,6 +321,7 @@ function listenForKeys(
   openId: () => number | undefined,
 ): void {
   listenForMailKeys(layout.columns, act, openId);
+  listenForFrameKeys(layout.columns);
   listenForReplyKeys(
     layout.columns,
     (kind, id) => layout.reader.answer(kind, id),

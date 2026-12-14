@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 import { mailLinkUrl } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { mailNavigation, mailPage, mailPolicy } from './frame.ts';
@@ -7,9 +9,48 @@ describe('mailPolicy', () => {
     const policy = mailPolicy(false);
     expect(policy).toContain("default-src 'none'");
     expect(policy).toContain('img-src data:;');
-    expect(policy).not.toContain('script-src');
-    expect(policy).toMatch(/sandbox$/);
     expect(mailPolicy(true)).toContain('img-src data: https: http:;');
+  });
+
+  const page = mailPage({ html: '<p>Hello</p>', text: '' });
+  const start = page.indexOf('<script>') + '<script>'.length;
+  const script = page.slice(start, page.indexOf('</script>', start));
+
+  it('allows only the fixed key listener in the sandbox', () => {
+    const policy = mailPolicy(false);
+    const hash = createHash('sha256').update(script).digest('base64');
+    expect(policy).toContain(`script-src 'sha256-${hash}';`);
+    expect(policy).toMatch(/sandbox allow-scripts$/);
+  });
+
+  it('forwards only trusted mail shortcuts outside fields', () => {
+    const sent: string[] = [];
+    const window: { onkeydown(event: object): void } = {
+      onkeydown: () => undefined,
+    };
+    const parent = { postMessage: (key: string) => sent.push(key) };
+    runInNewContext(script, { window, parent });
+    const press = (key: string, fields: object = {}) =>
+      window.onkeydown({
+        key,
+        isTrusted: true,
+        target: { closest: () => null },
+        preventDefault: () => undefined,
+        ...fields,
+      });
+    press('j', {
+      target: { closest: (selector: string) => selector.includes('input') },
+    });
+    press('k', { target: { isContentEditable: true } });
+    press('Escape', { isTrusted: false });
+    press('j', { repeat: true });
+    press('k', { ctrlKey: true });
+    press('Enter');
+    press('j');
+    press('K');
+    press('Escape');
+    press('u', { metaKey: true });
+    expect(sent).toEqual(['j', 'k', 'Escape', 'Ctrl+u']);
   });
 });
 
@@ -57,7 +98,9 @@ describe('mailPage', () => {
     expect(page).toContain(
       '&#60;script&#62;alert(1)&#60;/script&#62; &#38; &#34;x&#34;',
     );
-    expect(page).not.toContain('<script>');
+    // The one script is the fixed key listener, never the message's.
+    expect(page.match(/<script/g)).toHaveLength(1);
+    expect(page).not.toContain('<script>alert');
   });
 
   it('puts sanitised HTML in a light page', () => {

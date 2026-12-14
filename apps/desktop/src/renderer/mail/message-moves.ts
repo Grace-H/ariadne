@@ -1,3 +1,4 @@
+import { listenForMailKeydown } from './frame-keys.ts';
 import type {
   MailFolderInfo,
   MailMoved,
@@ -49,7 +50,7 @@ export function listenForMailKeys(
   act: (act: MailAct, id: number) => void,
   openId: () => number | undefined,
 ): void {
-  area.addEventListener('keydown', (event) => {
+  listenForMailKeydown(area, (event) => {
     const kind = mailKeyAct(event);
     // A held key would move one message after another.
     if (!kind || event.repeat) return;

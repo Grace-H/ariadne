@@ -153,7 +153,7 @@ Mail works without the mouse. The keys do nothing while you type in a field, so 
 | U       | Mark unread                                                                                                                                    |
 | Ctrl+U  | Unsubscribe from the conversation's mailing list                                                                                               |
 
-A held J or K runs along the list; in an open conversation it opens one conversation per press. In a reply or a new mail, only Esc counts, and only on its buttons. After a click inside an HTML message, click beside it to use the keys again. Press **Ctrl+/** for every key in the app.
+A held J or K runs along the list; in an open conversation it opens one conversation per press. In a reply or a new mail, only Esc counts, and only on its buttons. Mail shortcuts keep working after you click inside a formatted message, unless you’re typing in a field; Ctrl+K and Ctrl+/ still need a click outside the message. Press **Ctrl+/** for every key in the app.
 
 ## The assistant and agents
 

@@ -420,7 +420,7 @@ describe('Mail view', () => {
     app.gets.get(4)?.(message(4, { html: '<p>Hi</p>', remoteImages: true }));
     await flush();
     const frame = app.root.querySelector('iframe') as HTMLIFrameElement;
-    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
     expect(frame.getAttribute('src')).toBe('ariadne-mail://message/4');
     const show = [...app.root.querySelectorAll('button')].find(
       (b) => b.textContent === 'Show images',
@@ -580,6 +580,49 @@ describe('Mail keys', () => {
     await flush();
     return app;
   }
+
+  it('takes mail keys only from the focused message and keeps them local', async () => {
+    const app = await inbox();
+    rows(app.root)[0]?.click();
+    const globalKey = vi.fn();
+    document.addEventListener('keydown', globalKey);
+    async function read(id: number) {
+      await flush();
+      app.gets.get(id)?.(message(id, { html: '<p>Hello</p>' }));
+      await flush();
+      const frame = app.root.querySelector('iframe')!;
+      // happy-dom does not load the app's custom scheme.
+      const source = window.frames;
+      Object.defineProperty(frame, 'contentWindow', { value: source });
+      frame.focus();
+      return (data: unknown, origin = 'null', sender: Window | null = source) =>
+        window.dispatchEvent(
+          new MessageEvent('message', { data, origin, source: sender }),
+        );
+    }
+    try {
+      const first = await read(3);
+      first('j', 'https://example.com');
+      first('j', 'null', null);
+      first({ key: 'j' });
+      first('Enter');
+      await flush();
+      expect(subject(app.root)).toBe('Third');
+      first('j');
+      const second = await read(2);
+      expect(subject(app.root)).toBe('Second');
+      second('k');
+      const again = await read(3);
+      expect(subject(app.root)).toBe('Third');
+      again('Escape');
+      expect(focusedRow()).toBe('3');
+      again('j');
+      expect(focusedRow()).toBe('3');
+      expect(globalKey).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', globalKey);
+    }
+  });
 
   it('moves with J and K, opens with Enter or O and goes back with Escape', async () => {
     const app = await inbox();

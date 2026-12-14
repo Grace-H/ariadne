@@ -1,3 +1,4 @@
+import { listenForMailKeydown } from './frame-keys.ts';
 import type { MailReplyKind } from '@ariadne/contracts';
 import { isTextField } from '../dom.ts';
 import { didAction } from '../tips/actions.ts';
@@ -32,7 +33,7 @@ export function listenForReplyKeys(
   answer: (kind: MailReplyKind, id: number | undefined) => void,
   openId: () => number | undefined,
 ): void {
-  area.addEventListener('keydown', (event) => {
+  listenForMailKeydown(area, (event) => {
     const kind = replyKeyKind(event);
     if (!kind || event.repeat || event.shiftKey) return;
     const target = event.target as HTMLElement;

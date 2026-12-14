@@ -49,8 +49,8 @@ const LINE_PX = 21;
 const FRAME_PAD_PX = 32;
 
 /**
- * How tall a message's frame starts, from its text: the frame runs no
- * scripts and is another origin, so its page can't be measured. Short
+ * How tall a message's frame starts, from its text: the frame is
+ * another origin, so its page can't be measured. Short
  * replies get a short frame; long and formatted mail is capped and
  * scrolls inside, and the user can drag the frame taller.
  */
@@ -73,8 +73,8 @@ function frameFor(message: MailMessage, images: boolean): HTMLIFrameElement {
     src: mailUrl(message.id, images),
     title: `Message from ${senderName(message)}: ${subjectLine(message.subject)}`,
   });
-  // No scripts, forms, popups or same origin: the frame can only show.
-  frame.setAttribute('sandbox', '');
+  // The frame's CSP allows only the app's key listener.
+  frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.style.height = `${frameHeight(message)}px`;
   return frame;

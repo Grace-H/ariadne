@@ -1,3 +1,4 @@
+import { listenForMailKeydown } from './frame-keys.ts';
 import { isTextField } from '../dom.ts';
 import { didAction } from '../tips/actions.ts';
 
@@ -100,7 +101,7 @@ function stepFrom(
  */
 export function listenForMoveKeys(options: MoveKeysOptions): void {
   const { area } = options;
-  area.addEventListener('keydown', (event) => {
+  listenForMailKeydown(area, (event) => {
     const kind = moveKeyOf(event);
     if (!kind) return;
     const target = event.target as HTMLElement;
