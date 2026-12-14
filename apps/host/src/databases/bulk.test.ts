@@ -1,6 +1,10 @@
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
-import { paragraph } from '../page-edit.ts';
+import { pages as pageTable } from '../db/schema.ts';
+import { AGENT_ORIGIN } from '../origins.ts';
+import { PAGE_CONTENT_FIELD } from '@ariadne/contracts';
+import { editPage, paragraph } from '../page-edit.ts';
 import { PageStore } from '../pages.ts';
 import { stateText } from '../search.ts';
 import { Databases } from './databases.ts';
@@ -29,11 +33,114 @@ beforeEach(() => {
     changes.push({ databaseId, rows }),
   );
 });
-afterEach(() => database.close());
+afterEach(() => {
+  pages.flushHistory();
+  database.close();
+});
 
 const titles = () => databases.table(recipes).rows.map((row) => row.title);
 const valuesOf = (propertyId: string) =>
   databases.table(recipes).rows.map((row) => row.values[propertyId] ?? null);
+
+describe('adding rows together', () => {
+  it('announces the committed rows once and keeps their authors and independent documents', () => {
+    const minutes = databases.rows.addProperty(recipes, {
+      name: 'Minutes',
+      type: 'number',
+    });
+    const heard: string[][] = [];
+    pages.onChange((change) => {
+      if (change.kind === 'tree' && change.origin === AGENT_ORIGIN)
+        heard.push(titles());
+    });
+    const added = databases.addRows(
+      recipes,
+      [
+        { title: 'Tea', values: { Minutes: 5 }, blocks: [paragraph('Steep.')] },
+        { title: 'Coffee', values: { Minutes: 3 }, blocks: [] },
+      ],
+      AGENT_ORIGIN,
+    );
+    expect(heard).toEqual([
+      ['Soup', 'Bread', 'Salad', 'Cake', 'Tea', 'Coffee'],
+    ]);
+    expect(databases.table(recipes).rows.slice(-2)).toMatchObject([
+      {
+        id: added[0],
+        createdBy: 'agent',
+        editedBy: 'agent',
+        values: { [minutes.id]: 5 },
+      },
+      {
+        id: added[1],
+        createdBy: 'agent',
+        editedBy: 'agent',
+        values: { [minutes.id]: 3 },
+      },
+    ]);
+    expect(stateText(pages.load(added[0]!))).toBe('Steep.');
+    expect(stateText(pages.load(added[1]!))).toBe('');
+    expect(pages.search('Coffee').map((hit) => hit.id)).toEqual([added[1]]);
+    // An edit by someone else still saves the initial values as a version.
+    databases.rows.setValue(added[1]!, minutes.id, 4);
+    expect(pages.history(added[1]!)).toMatchObject([{ author: 'agent' }]);
+  });
+
+  it('leaves no pages, search hits or events when a later row fails', () => {
+    databases.rows.addProperty(recipes, { name: 'Minutes', type: 'number' });
+    changes = [];
+    const heard: string[] = [];
+    pages.onChange((change) => heard.push(change.kind));
+    expect(() =>
+      databases.addRows(
+        recipes,
+        [
+          { title: 'Tea', values: { Minutes: 5 }, blocks: [] },
+          { title: 'Coffee', values: { Minutes: 'many' }, blocks: [] },
+        ],
+        AGENT_ORIGIN,
+      ),
+    ).toThrow('Minutes takes a number');
+    expect(titles()).toEqual(['Soup', 'Bread', 'Salad', 'Cake']);
+    expect(pages.search('Tea')).toEqual([]);
+    expect(heard).toEqual([]);
+    expect(changes).toEqual([]);
+  });
+
+  it('saves a version of a new row for any later edit, by the same author or not', () => {
+    const minutes = databases.rows.addProperty(recipes, {
+      name: 'Minutes',
+      type: 'number',
+    });
+    const [tea, coffee] = databases.addRows(
+      recipes,
+      [
+        { title: 'Tea', values: { Minutes: 5 }, blocks: [] },
+        {
+          title: 'Coffee',
+          values: { Minutes: 3 },
+          blocks: [paragraph('Hot.')],
+        },
+      ],
+      AGENT_ORIGIN,
+    ) as [string, string];
+    // The same author carries on: its first values and text are one version.
+    databases.rows.setValue(tea, minutes.id, 6, AGENT_ORIGIN);
+    expect(pages.history(tea)).toEqual([]);
+    pages.flushHistory();
+    expect(pages.history(tea)).toMatchObject([{ author: 'agent' }]);
+    // Text given with the row is part of it, and a person's edit keeps it.
+    editPage(
+      pages,
+      coffee,
+      (doc) =>
+        doc.getXmlFragment(PAGE_CONTENT_FIELD).insert(1, [paragraph('!')]),
+      undefined,
+    );
+    expect(pages.history(coffee)).toMatchObject([{ author: 'agent' }]);
+    expect(stateText(pages.load(coffee))).toBe('Hot.\n!');
+  });
+});
 
 describe('setting a value on many rows', () => {
   it('changes them in one go, says which changed and what they held', () => {
@@ -196,6 +303,22 @@ describe('duplicating rows', () => {
     expect(pages.list().find((p) => p.id === created[1])?.icon).toBe('🥗');
     expect(stateText(pages.load(created[2]!))).toBe('Boil water.');
     expect(changes.at(-1)).toEqual({ databaseId: recipes, rows: [created[0]] });
+  });
+});
+
+describe('duplicating rows in a crowded list', () => {
+  it('moves the copy next to its original when no position is left between', () => {
+    // Positions one apart leave no room between rows.
+    rows.forEach((id, at) =>
+      database.db
+        .update(pageTable)
+        .set({ position: at })
+        .where(eq(pageTable.id, id))
+        .run(),
+    );
+    const [copy] = databases.duplicateRows(recipes, [rows[0]!], undefined);
+    expect(titles()).toEqual(['Soup', 'Soup', 'Bread', 'Salad', 'Cake']);
+    expect(databases.table(recipes).rows[1]?.id).toBe(copy);
   });
 });
 

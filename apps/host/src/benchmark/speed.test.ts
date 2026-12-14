@@ -29,12 +29,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { queryRows } from '@ariadne/database';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { median, typicalMsAsync } from '../../../../test-fixtures/timing.ts';
+import {
+  median,
+  typicalMs,
+  typicalMsAsync,
+} from '../../../../test-fixtures/timing.ts';
 import { openDatabase } from '../db/index.ts';
 import type { Embedder } from '../embeddings.ts';
 import { startHost, type RunningHost } from '../server.ts';
 import { connectClient } from '../test-client.ts';
 import { createHostToken } from '../token.ts';
+import type { Databases } from '../databases/databases.ts';
 import { openWorkspace } from '../workspace.ts';
 import { BIG_DATABASE } from './parts/database.ts';
 import { codeNameAt } from './parts/folders.ts';
@@ -64,6 +69,10 @@ const LIMIT_MS = {
   change: 150,
   /** A value set on `BULK_ROWS` rows of the big database at once (#998). */
   bulkChange: 1_000,
+  /** 5,000 title-only rows (#1160). */
+  addRows: 1_000,
+  /** The same with values per row, and copies of rows with values: a CI runner measured 1.03 to 1.07 s against 1 s. */
+  addRowsWithValues: 1_500,
 };
 
 /** Rows one bulk edit changes, as the full benchmark's does. */
@@ -694,6 +703,101 @@ describe('host speed in a large workspace', () => {
       ['pages.move', { id, parentId, index, projectId }],
     ]);
     for (const change of changes) expectSmallChange(change, event);
+  });
+
+  describe('bulk rows', () => {
+    const ROWS = 5_000;
+    /** A fresh database per round, so each starts with the same tree and pays for the commit and the change listeners. */
+    const fresh = (
+      name: string,
+      onTestFinished: (close: () => void) => void,
+      fill?: (databases: Databases, id: string) => void,
+    ) =>
+      Array.from({ length: CHANGE_TIMES + 1 }, (_, round) => {
+        const opened = openDatabase(join(root, `${name}-${round}.sqlite`));
+        onTestFinished(() => opened.close());
+        const { pages, databases } = openWorkspace(opened.db, {});
+        const { id } = pages.create(null, 'Items');
+        pages.setDatabase(id, true);
+        fill?.(databases, id);
+        return { databases, id };
+      });
+
+    it(
+      `adds ${ROWS} database rows in under a second`,
+      ({ onTestFinished }) => {
+        const rows = Array.from({ length: ROWS }, (_, i) => ({
+          title: `Item ${i + 1}`,
+          values: {},
+          blocks: [],
+        }));
+        const rounds = fresh('rows', onTestFinished);
+        const ms = typicalMs(() => {
+          const { databases, id } = rounds.shift()!;
+          expect(databases.addRows(id, rows, undefined)).toHaveLength(ROWS);
+        }, CHANGE_TIMES);
+        expect(ms).toBeLessThan(LIMIT_MS.addRows);
+      },
+      BULK_TIMEOUT_MS,
+    );
+
+    it(
+      `adds ${ROWS} rows with a number and a choice each in under 1.5 seconds`,
+      ({ onTestFinished }) => {
+        const rows = Array.from({ length: ROWS }, (_, i) => ({
+          title: `Item ${i + 1}`,
+          values: { Minutes: i, Kind: i % 2 === 0 ? 'Soup' : 'Cake' },
+          blocks: [],
+        }));
+        const rounds = fresh('values', onTestFinished, (databases, id) => {
+          databases.rows.addProperty(id, { name: 'Minutes', type: 'number' });
+          databases.rows.addProperty(id, { name: 'Kind', type: 'select' });
+        });
+        const ms = typicalMs(() => {
+          const { databases, id } = rounds.shift()!;
+          expect(databases.addRows(id, rows, undefined)).toHaveLength(ROWS);
+        }, CHANGE_TIMES);
+        expect(ms).toBeLessThan(LIMIT_MS.addRowsWithValues);
+      },
+      BULK_TIMEOUT_MS,
+    );
+
+    it(
+      `duplicates ${ROWS} rows and a whole database with them in under 1.5 seconds each`,
+      ({ onTestFinished }) => {
+        const rows = Array.from({ length: ROWS }, (_, i) => ({
+          title: `Item ${i + 1}`,
+          values: { Minutes: i },
+          blocks: [],
+        }));
+        const filled = (name: string) =>
+          fresh(name, onTestFinished, (databases, id) => {
+            databases.rows.addProperty(id, {
+              name: 'Minutes',
+              type: 'number',
+            });
+            databases.addRows(id, rows, undefined);
+          }).map((round) => ({
+            ...round,
+            ids: round.databases.table(round.id).rows.map((row) => row.id),
+          }));
+        const ofRows = filled('copy-rows');
+        const ofWhole = filled('copy-whole');
+        const rowsMs = typicalMs(() => {
+          const { databases, id, ids } = ofRows.shift()!;
+          expect(databases.duplicateRows(id, ids, undefined)).toHaveLength(
+            ROWS,
+          );
+        }, CHANGE_TIMES);
+        const wholeMs = typicalMs(() => {
+          const { databases, id } = ofWhole.shift()!;
+          databases.duplicate(id, true, undefined);
+        }, CHANGE_TIMES);
+        expect(rowsMs).toBeLessThan(LIMIT_MS.addRowsWithValues);
+        expect(wholeMs).toBeLessThan(LIMIT_MS.addRowsWithValues);
+      },
+      BULK_TIMEOUT_MS,
+    );
   });
 
   it('reads a big database and filters, sorts and searches it', async () => {

@@ -179,6 +179,27 @@ describe('duplicating a database', () => {
     ]);
   });
 
+  it('keeps icons, template marks and text on its copies, and gives empty rows no text', () => {
+    fillBooks();
+    pages.setIcon(rows.Dune!, '📖');
+    editPage(pages, rows.Dune!, (doc) =>
+      doc.getXmlFragment(PAGE_CONTENT_FIELD).insert(0, [paragraph('Sand.')]),
+    );
+
+    const copy = databases.duplicate(books, true, undefined);
+
+    const made = pages.list().filter((page) => page.parentId === copy.id);
+    const dune = made.find((page) => page.title === 'Dune');
+    expect(dune?.icon).toBe('📖');
+    expect(stateText(pages.load(dune!.id))).toBe('Sand.');
+    const emma = made.find((page) => page.title === 'Emma');
+    expect(emma?.icon).toBe('');
+    expect(stateText(pages.load(emma!.id))).toBe('');
+    const novel = made.find((page) => page.title === 'Novel');
+    expect(novel?.isTemplate).toBe(true);
+    expect(made.filter((page) => page.isTemplate)).toHaveLength(1);
+  });
+
   it('drops links to rows it left behind', () => {
     fillBooks();
     const sequel = byName(books).get('Sequel')!;
