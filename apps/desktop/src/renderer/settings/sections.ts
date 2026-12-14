@@ -1,3 +1,4 @@
+import { tasksSection } from '../tasks/tasks-section.ts';
 import { assistantSection } from '../ai-settings.ts';
 import { backgroundSection } from '../background/background-section.ts';
 import { backupsSection } from '../backup-panel.ts';
@@ -37,6 +38,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   identitiesSection,
   agentsSection,
   usageSection,
+  tasksSection,
   browserSection,
   mailSection,
   calendarsSection,

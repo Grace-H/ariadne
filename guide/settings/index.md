@@ -8,7 +8,7 @@ Every setting lives in **Settings**: click **Settings** (the gear) at the bottom
 | ---------------------------- | ---------------------------------------------------------------------------------- |
 | [General](/settings/general) | Appearance, Background, Notifications, Quick capture, Keyboard shortcuts, Projects |
 | [AI](/settings/ai)           | Assistant and subscriptions, Identities, Agents, Usage                             |
-| [Apps](/settings/apps)       | Browser, Mail, Calendars                                                           |
+| [Apps](/settings/apps)       | [Tasks](/settings/tasks), Browser, Mail, Calendars                                 |
 | [Data](/settings/data)       | Backups                                                                            |
 | [Ariadne](/settings/ariadne) | Help, Tips, What's new, Diagnostics, Updates                                       |
 

@@ -139,6 +139,8 @@ export function createTaskChips(
   // And one find bar (Ctrl+F) for both.
   const pageFind = createPageFind(isMac());
 
+  // The lists omit archived tasks, but existing links still resolve.
+  let allTasks: readonly Task[] = [];
   let tasksById = new Map<string, Task>();
   let tasksByKey = new Map<string, Task>();
   /** The open task description's editor, whose chips also need redrawing. */
@@ -162,8 +164,9 @@ export function createTaskChips(
    * changed, it updates the lookups for those alone.
    */
   function setTasks(list: readonly Task[], rows?: ListRows<Task>): void {
+    allTasks = list;
     shell.tasksReady = true;
-    shell.taskList = list;
+    shell.taskList = list.filter((task) => !task.archived);
     if (rows) {
       for (const id of rows.removed) {
         const task = tasksById.get(id);
@@ -202,7 +205,7 @@ export function createTaskChips(
       if (!shell.connected) return;
       if (taken.reload) run(loadTasks());
       else if (shell.tasksReady)
-        setTasks(withRows(shell.taskList, taken.rows, boardOrder), taken.rows);
+        setTasks(withRows(allTasks, taken.rows, boardOrder), taken.rows);
     },
     { order: boardOrder },
   );
@@ -214,7 +217,7 @@ export function createTaskChips(
     const asked = taskLists.ask();
     loading = asked;
     const list = await taskChanges
-      .load(() => api.call('tasks.list'))
+      .load(() => api.call('tasks.list', { includeArchived: true }))
       .finally(() => {
         if (loading === asked) loading = undefined;
       });
@@ -229,7 +232,8 @@ export function createTaskChips(
    */
   function takeTick(list: readonly Task[]): void {
     const reload = loading !== undefined;
-    takeTasks(list);
+    const archived = allTasks.filter((task) => task.archived);
+    takeTasks(archived.length ? [...list, ...archived].sort(boardOrder) : list);
     if (reload) run(loadTasks());
   }
 
@@ -263,7 +267,7 @@ export function createTaskChips(
   /** Adds a task the host just made, so its chip shows it at once. */
   function addTask(task: Task): void {
     taskLists.drop();
-    setTasks([...shell.taskList.filter((t) => t.id !== task.id), task]);
+    setTasks([...allTasks.filter((t) => t.id !== task.id), task]);
   }
 
   /** Puts a chip for the chosen task where `/task query` was typed. */

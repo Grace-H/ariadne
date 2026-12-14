@@ -1,10 +1,18 @@
 import type { Task } from '@ariadne/contracts';
-import { inArray, or } from 'drizzle-orm';
+import { inArray, ne, or } from 'drizzle-orm';
 import { taskBlocks, tasks } from '../../db/schema.ts';
 import { blockersOf } from './blocks.ts';
 import { valuesOf } from './field-values.ts';
 import { labelsOf } from './queries.ts';
 import { boardOrder, toTask, type TaskRow, type Tx } from './rows.ts';
+
+export function listTasks(tx: Tx, includeArchived: boolean): Task[] {
+  const active = includeArchived
+    ? undefined
+    : ne(tasks.archiveState, 'archived');
+  const rows = tx.select().from(tasks).where(active).all().sort(boardOrder);
+  return loadTasks(tx, rows, true);
+}
 
 /**
  * Tasks from their rows, with their labels, custom field values and

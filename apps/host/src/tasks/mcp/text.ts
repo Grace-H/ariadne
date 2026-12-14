@@ -134,7 +134,7 @@ export function line(
   all: readonly Task[],
 ): string {
   const fields = fieldsText(task, names, all);
-  return `- ${task.key} [${task.status}${task.kind === 'epic' ? ', epic' : ''}] ${
+  return `- ${task.key} [${task.status}${task.archived ? ', archived' : ''}${task.kind === 'epic' ? ', epic' : ''}] ${
     task.title || 'Untitled'
   }${fields ? ` {${fields}}` : ''} (id: ${task.id})`;
 }
@@ -146,7 +146,7 @@ export function line(
 export function lines(
   tasks: TaskStore,
   shown: readonly Task[],
-  all: readonly Task[] = tasks.list(),
+  all: readonly Task[] = tasks.all(),
 ): string {
   const names = taskNames(tasks, shown);
   return shown.map((task) => line(task, names, all)).join('\n');

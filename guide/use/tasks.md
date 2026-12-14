@@ -185,3 +185,7 @@ Use **Undo** under the assistant's reply to take back a change. The assistant ca
 ## Agent runs on a task
 
 Under **Agent runs** in an open task, **Start run…** starts an agent with the task's title and description as its prompt. See [Agent runs](/use/agent-runs). A task made from a run's plan lists that run there too, marked **Its plan made this task** (see [Turn a plan into tasks](/use/agent-runs#turn-a-plan-into-tasks)).
+
+## Archived tasks
+
+Done tasks leave your lists after a month by default. Search with Ctrl+K and open one to **Restore archived task**; the assistant can find and restore them too. Change the timing in [Settings › Tasks](/settings/tasks).

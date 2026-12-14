@@ -182,6 +182,11 @@ export const tasks = sqliteTable(
     }),
     /** When it last moved to Done; null while it is not done. */
     doneAt: text('done_at'),
+    archiveState: text('archive_state', {
+      enum: ['active', 'archived', 'restored'],
+    })
+      .notNull()
+      .default('active'),
     /** The project it belongs to. Subtasks share their parent's. */
     projectId: text('project_id').references(() => projects.id, {
       onDelete: 'set null',

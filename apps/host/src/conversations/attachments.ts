@@ -108,7 +108,7 @@ function attachOne(
       return { attachment: { kind: 'page', id: page.id, title }, content };
     }
     case 'task': {
-      const task = tasks.list().find((t) => t.id === input.id);
+      const task = tasks.all().find((t) => t.id === input.id);
       if (!task) throw gone('task');
       const read = readTask({ tasks, pages }, task.id).content[0];
       return {

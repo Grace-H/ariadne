@@ -53,7 +53,7 @@ export class BulkTaskChanges {
     change: BulkTaskChange,
     origin?: unknown,
   ): BulkResult {
-    const before = this.#tasks.list();
+    const before = this.#tasks.all();
     const targets = this.#targets(before, ids);
     // A parent brings its subtasks into a project; a subtask moved first
     // would leave a parent still in the old one.
@@ -74,7 +74,7 @@ export class BulkTaskChanges {
         }
       }),
     );
-    const after = this.#tasks.list();
+    const after = this.#tasks.all();
     const was = new Map(before.map((t) => [t.id, t]));
     const changed = after.filter((t) => !sameValue(was.get(t.id), t));
     const changes = taskDiffs(before, after, new Set(ids));
@@ -106,7 +106,7 @@ export class BulkTaskChanges {
 
   /** Moves every task in `ids`, and the tasks inside them, to the trash. */
   delete(ids: readonly string[], origin?: unknown): Trashed {
-    const targets = this.#targets(this.#tasks.list(), ids);
+    const targets = this.#targets(this.#tasks.all(), ids);
     return this.#tasks.trash.put(
       targets.map((task) => task.id),
       origin,

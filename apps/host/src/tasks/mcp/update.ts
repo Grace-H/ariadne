@@ -29,6 +29,10 @@ import {
 /** What `update_task` takes. */
 export const UpdateInput = {
   task: TaskRef,
+  unarchive: z
+    .literal(true)
+    .optional()
+    .describe('Restore an archived task to Done'),
   title: Title.optional(),
   status: TaskStatus.optional(),
   index: z.number().int().nonnegative().optional(),
@@ -78,6 +82,9 @@ export function updateTask(
     ...setFields(tasks, task, args, origin),
     ...rename(tasks, task, args.title, origin),
     ...move(tasks, task, args, origin),
+    ...(args.unarchive && tasks.archive.restore(task.id, origin)
+      ? ['restored from archive']
+      : []),
   ]);
   if (done.length === 0) return text(`${task.key} is unchanged.`);
   return text(`${task.key} ${done.join(' and ')}.`);
@@ -108,10 +115,10 @@ function setFields(
   };
   if (Object.values(fields).every((value) => value === undefined)) return [];
   const before = fieldsText(task, taskNames(tasks, [task]));
-  const linksBefore = blocksText(task, tasks.list());
+  const linksBefore = blocksText(task, tasks.all());
   const updated = tasks.setFields(task.id, fields, origin);
   const after = fieldsText(updated, taskNames(tasks, [updated]));
-  const linksAfter = blocksText(updated, tasks.list());
+  const linksAfter = blocksText(updated, tasks.all());
   const done: string[] = [];
   if (after !== before) {
     done.push(
@@ -127,7 +134,7 @@ function setFields(
     done.push(`is now ${updated.kind === 'epic' ? 'an epic' : 'a task'}`);
   }
   if (updated.parentId !== task.parentId) {
-    const all = tasks.list();
+    const all = tasks.all();
     const key = (id: string | null) =>
       all.find((t) => t.id === id)?.key ?? 'its parent';
     done.push(
@@ -165,7 +172,7 @@ function move(
   const finishing = subtasks === 'done' && open.length > 0;
   const stays = target === task.status && index === undefined;
   if (stays && !finishing) return [];
-  const known = new Set(tasks.list().map((t) => t.id));
+  const known = new Set(tasks.all().map((t) => t.id));
   const moved = tasks.move(
     task.id,
     { status: target, index, subtasks },

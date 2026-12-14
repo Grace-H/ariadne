@@ -133,11 +133,15 @@ function write(
   // It is done from this moment, unless it already was.
   const doneAt =
     status !== 'done' ? null : task.status === 'done' ? task.doneAt : updatedAt;
-  tx.update(tasks)
-    .set({ status, position, doneAt, updatedAt })
-    .where(eq(tasks.id, task.id))
-    .run();
-  changed.set(task.id, { ...task, status, position, doneAt, updatedAt });
+  const fields = {
+    status,
+    position,
+    doneAt,
+    updatedAt,
+    archiveState: status === 'done' ? task.archiveState : ('active' as const),
+  };
+  tx.update(tasks).set(fields).where(eq(tasks.id, task.id)).run();
+  changed.set(task.id, { ...task, ...fields });
 }
 
 /**

@@ -14,7 +14,7 @@ export function storedMarkdown(
   state: Uint8Array,
   stores: {
     pages: Pick<PageStore, 'list'>;
-    tasks: Pick<TaskStore, 'list' | 'labels'>;
+    tasks: Pick<TaskStore, 'all' | 'labels'>;
     conversationTitle?: TitleOf | undefined;
     mailSubject?: TitleOf | undefined;
   },
@@ -25,7 +25,7 @@ export function storedMarkdown(
     const titles = new Map(
       stores.pages.list().map((page) => [page.id, page.title]),
     );
-    const tasks = new Map(stores.tasks.list().map((task) => [task.id, task]));
+    const tasks = new Map(stores.tasks.all().map((task) => [task.id, task]));
     return toMarkdown(doc, {
       titleOf: (id) => titles.get(id),
       taskOf: (id) => tasks.get(id),

@@ -143,6 +143,8 @@ export const Task = z.object({
   parentId: TaskId.nullable(),
   /** When it last moved to Done, or null while it is not done. */
   doneAt: z.iso.datetime().nullable(),
+  /** True once the task was archived. It still opens and is found in search. */
+  archived: z.literal(true).optional(),
   /** The project it belongs to, or null. Subtasks share their parent's. */
   projectId: ProjectId.nullable(),
   /** The sprint it is pulled into, or null while it waits in the backlog. */
@@ -168,12 +170,9 @@ export const Task = z.object({
 export type Task = z.infer<typeof Task>;
 
 export const TaskMethods = {
-  /** Every task, ordered by status then position. */
+  /** Tasks in board order. Include archived rows for links and search hits. */
   'tasks.list': {
-    params: z
-      .undefined()
-      .or(z.null())
-      .transform(() => undefined),
+    params: z.object({ includeArchived: z.boolean() }).nullish(),
     result: z.array(Task),
   },
   /**

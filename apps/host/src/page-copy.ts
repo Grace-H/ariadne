@@ -114,7 +114,7 @@ export function pageCopies(db: WorkspaceDb, pages: PageStore) {
         const copied = new Map(
           copy.tasks.map((task) => [task.id, task.updatedAt]),
         );
-        const live = tasks.list();
+        const live = tasks.all();
         // Keep tasks edited, used elsewhere or given subtasks since the copy.
         const parents = new Set(live.map((task) => task.parentId));
         const safe = live.filter(

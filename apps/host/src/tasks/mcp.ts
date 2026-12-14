@@ -385,9 +385,9 @@ export function readTask(
   ref: string,
 ): ToolResult {
   const task = tasks.find(ref);
-  const all = tasks.list();
+  const all = tasks.all();
   const byId = new Map(all.map((t) => [t.id, t]));
-  const inside = childrenOf(all, task.id);
+  const inside = childrenOf(all, task.id).filter((child) => !child.archived);
   const names = taskNames(tasks, [task, ...inside]);
   const children = inside.map((t) => line(t, names, all));
   const body = tasks.readDescription(task.id, (doc) =>
@@ -403,7 +403,7 @@ export function readTask(
   return text(
     `# ${task.key} ${task.title || 'Untitled'}\n\n${
       task.kind === 'epic' ? 'Epic, status' : 'Status'
-    }: ${STATUS_LABEL[task.status]}${
+    }: ${STATUS_LABEL[task.status]}${task.archived ? ' (archived)' : ''}${
       fields ? `, ${fields}` : ''
     } (id: ${task.id})${
       task.fromRun ? `\n\nMade from the plan of agent run ${task.fromRun}.` : ''
@@ -456,7 +456,7 @@ function createTask(
       origin,
     );
   }
-  const details = fieldsText(task, taskNames(tasks, [task]), tasks.list());
+  const details = fieldsText(task, taskNames(tasks, [task]), tasks.all());
   return text(
     `Created ${task.kind === 'epic' ? 'epic ' : ''}${task.key} “${task.title}”${
       project ? ` in ${projectName(project)},` : ''

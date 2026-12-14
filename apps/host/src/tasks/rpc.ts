@@ -1,4 +1,8 @@
-import type { HostEvent, RpcMethodName } from '@ariadne/contracts';
+import type {
+  HostEvent,
+  RpcMethodName,
+  TaskArchiveMethods,
+} from '@ariadne/contracts';
 import { CodeLinks } from '../code-links.ts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { isAutomated } from '../origins.ts';
@@ -80,22 +84,38 @@ export function taskFeature(
       }),
   });
   if (timers) reminders.every();
+  const stopArchiving = timers ? tasks.archive.start(now) : () => {};
   const stopPurging = timers ? tasks.trash.purgeHourly() : () => {};
   const stopCatchUp = timers
     ? catchUpInBackground(db)
     : () => Promise.resolve();
   return {
     reminders,
-    handlers: taskHandlers({
-      tasks,
-      bulk: new BulkTaskChanges({ db, tasks }),
-      time,
-      pages,
-      codeLinks: new CodeLinks({ tasks, projects }),
-      now,
-    }),
+    handlers: {
+      ...taskHandlers({
+        tasks,
+        bulk: new BulkTaskChanges({ db, tasks }),
+        time,
+        pages,
+        codeLinks: new CodeLinks({ tasks, projects }),
+        now,
+      }),
+      'tasks.archiveAfter': () => tasks.archive.after(),
+      'tasks.unarchive': ({ id }, connection) =>
+        tasks.archive.restore(id, connection),
+      'tasks.setArchiveAfter': ({ after }) => {
+        tasks.archive.setAfter(after, now());
+        clients.broadcast({
+          type: 'event',
+          event: 'tasks.archiveAfterChanged',
+          data: { after },
+        });
+        return after;
+      },
+    },
     close: () => {
       reminders.close();
+      stopArchiving();
       stopPurging();
       return stopCatchUp();
     },
@@ -121,9 +141,10 @@ function taskHandlers<C>({
   pages: Pick<PageStore, 'list' | 'taskMentions'>;
   codeLinks: Pick<CodeLinks, 'forTask'>;
   now: () => Date;
-}): Pick<RpcHandlers<C>, TaskMethod> {
+}): Pick<RpcHandlers<C>, Exclude<TaskMethod, keyof typeof TaskArchiveMethods>> {
   return {
-    'tasks.list': () => tasks.list(),
+    'tasks.list': (options) =>
+      options?.includeArchived ? tasks.all() : tasks.list(),
     'tasks.search': ({ query, ...scope }) => tasks.search(query, scope),
     'tasks.create': ({ title, ...task }, connection) =>
       tasks.add(title, task, connection),

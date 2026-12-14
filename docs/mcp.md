@@ -99,7 +99,7 @@ Pass `project` as a name, id or full path inside a linked folder to see just tha
 | `read_task`             | A task with its description as Markdown                                                                                                                              |
 | `read_task_activity`    | What happened to a task, newest first: who changed which field, and when                                                                                             |
 | `create_task`           | A new task, optionally with a status and Markdown description                                                                                                        |
-| `update_task`           | A new title, or a move to another status or position                                                                                                                 |
+| `update_task`           | A new title, a move to another status or position, or `unarchive` to restore an archived task to Done                                                                |
 | `delete_task`           | A task and its subtasks moved to the trash, restorable for 30 days                                                                                                   |
 | `list_labels`           | Task labels with colours and ids                                                                                                                                     |
 | `create_label`          | A new label, or the existing label of that name                                                                                                                      |

@@ -34,6 +34,29 @@ async function search(args: Record<string, unknown>): Promise<string> {
 }
 
 describe('search_tasks', () => {
+  it('finds an archived task and restores it through update_task', async () => {
+    const done = tasks.create('Orchid', 'done');
+    tasks.archive.run(new Date('2099-01-01T00:00:00Z'));
+    expect(await search({ query: 'Orchid' })).toContain('[done, archived]');
+    await client.callTool({
+      name: 'update_task',
+      arguments: { task: done.key, unarchive: true },
+    });
+    expect(tasks.list()).toEqual([done]);
+  });
+
+  it('comments on an archived task and names it in the comment', async () => {
+    const done = tasks.create('Orchid', 'done');
+    tasks.archive.run(new Date('2099-01-01T00:00:00Z'));
+    const result = (await client.callTool({
+      name: 'add_task_comment',
+      arguments: { task: done.key, body: 'Still **relevant**' },
+    })) as { isError?: boolean; content: { text: string }[] };
+    expect(result.isError).toBeFalsy();
+    expect(result.content[0]?.text).toContain('Commented on');
+    expect(tasks.find(done.key).archived).toBe(true);
+  });
+
   it('finds what the search palette finds, without loading every task', async () => {
     const epic = tasks.add('Boat epic', { kind: 'epic' });
     const hull = tasks.add('Paint the hull', { parentId: epic.id });

@@ -197,9 +197,10 @@ export function findTask(
  * the host numbers them.
  */
 export function scoped(context: TasksContext): Task[] {
+  const active = context.tasks.filter((task) => !task.archived);
   return context.project === undefined
-    ? [...outsideArchived(context.tasks, context.archivedProjects())]
-    : context.tasks.filter((task) => task.projectId === context.project);
+    ? [...outsideArchived(active, context.archivedProjects())]
+    : active.filter((task) => task.projectId === context.project);
 }
 
 /** The tasks the filters let through, plus pinned ones, in list order. */
@@ -398,7 +399,7 @@ export async function listAll(
   do {
     before = context.changes.last();
     const [tasks, labels, sprints, fields, properties] = await Promise.all([
-      follower.load(() => api.call('tasks.list')),
+      follower.load(() => api.call('tasks.list', { includeArchived: true })),
       api.call('taskLabels.list'),
       api.call('sprints.list'),
       api.call('customFields.list'),

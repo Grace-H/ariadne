@@ -49,6 +49,7 @@ const TaskRowShape = z.object({
   dueDate: z.string().nullable(),
   kind: TaskKind,
   parentId: z.string().nullable(),
+  archiveState: z.enum(['active', 'archived', 'restored']).default('active'),
   doneAt: z.string().nullable(),
   projectId: z.string().nullable(),
   sprintId: z.string().nullable(),

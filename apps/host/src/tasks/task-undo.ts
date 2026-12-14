@@ -274,7 +274,7 @@ export function restoreTasks(
   { db, tasks }: { db: WorkspaceDb; tasks: TaskStore },
   { changes, copies, origin }: TaskRestore,
 ): void {
-  const ids = new Set(tasks.list().map((t) => t.id));
+  const ids = new Set(tasks.all().map((t) => t.id));
   const exists = (id: string) => ids.has(id);
   tasks.hold(() =>
     db.transaction(() => {

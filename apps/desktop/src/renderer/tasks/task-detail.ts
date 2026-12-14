@@ -6,6 +6,7 @@ import {
   type Task,
   type TaskStatus,
 } from '@ariadne/contracts';
+import { restoreTaskButton } from './parts/task-archive.ts';
 import type { LabelPicker } from '../label-picker.ts';
 import { openLinksOnClick } from '../link-clicks.ts';
 import { createRunLinks } from '../runs/run-links.ts';
@@ -264,8 +265,10 @@ export function createTaskDetail({
       ...context.tasks.filter((t) => t.blockedBy.includes(id)).map((t) => t.id),
     ],
   });
+  const restore = restoreTaskButton(context, detailTitle);
   detail.append(
     head,
+    restore,
     detailTitle,
     detailFields,
     properties.element,
@@ -448,6 +451,7 @@ export function createTaskDetail({
     if (!context.openId) return;
     const task = context.tasks.find((t) => t.id === context.openId);
     if (!task) return;
+    restore.hidden = !task.archived;
     detailKey.textContent = task.key;
     detailTitle.setAttribute('aria-label', `${task.key} title`);
     detailStatus.setAttribute('aria-label', `${task.key} status`);
@@ -512,10 +516,7 @@ export function createTaskDetail({
     blocks.render(task);
   }
 
-  /**
-   * Whether a run can start from the task: it needs a project with a linked
-   * folder, since Claude Code works in one. Says why not when it can't.
-   */
+  /** Explain when the task lacks a project folder for a run. */
   function renderRunStart(task: Task): void {
     const project = context.projects().find((p) => p.id === task.projectId);
     const archived = context
@@ -537,12 +538,14 @@ export function createTaskDetail({
 
   /** The tasks inside the open one, their progress and the field to add more. */
   function renderSubtasks(task: Task): void {
-    const { tasks } = context;
+    // Archived tasks stay out of the list but still count toward progress.
+    const tasks = context.tasks;
     // In the order they were added, so a ticked one stays under the pointer.
     const number = (t: Task) => Number(t.key.slice(2));
-    const children = childrenOf(tasks, task.id).sort(
-      (a, b) => number(a) - number(b),
-    );
+    const children = childrenOf(
+      tasks.filter((child) => !child.archived),
+      task.id,
+    ).sort((a, b) => number(a) - number(b));
     const { done, total } = progressOf(tasks, task.id);
     const holds = canHoldTasks(tasks, task);
     subtasks.hidden = total === 0 && !holds;

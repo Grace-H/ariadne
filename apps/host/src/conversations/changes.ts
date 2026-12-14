@@ -348,11 +348,11 @@ const WATCHERS: Record<string, Watcher | undefined> = {
   remove_from_today: (stores, args) =>
     todayChange(stores, args, 'Took out of Today'),
   update_task: ({ tasks }, args) => {
-    const before = tasks.list();
+    const before = tasks.all();
     const target = findTask(tasks, field(args, 'task'));
     return () => {
       if (!target) return undefined;
-      const after = tasks.list();
+      const after = tasks.all();
       const changed = taskDiffs(before, after, new Set([target.id]));
       if (changed.length === 0) return undefined;
       const had = new Set(before.map((t) => t.id));
@@ -384,7 +384,7 @@ function todayChange(
   args: unknown,
   summary: string,
 ): () => NewChange | undefined {
-  const before = tasks.list();
+  const before = tasks.all();
   const refs = (args as { tasks?: unknown } | null)?.tasks;
   const named = (Array.isArray(refs) ? refs : [])
     .map((ref) => findTask(tasks, typeof ref === 'string' ? ref : undefined))
@@ -394,7 +394,7 @@ function todayChange(
     if (!first) return undefined;
     const changed = taskDiffs(
       before,
-      tasks.list(),
+      tasks.all(),
       new Set(named.map((t) => t.id)),
     );
     if (changed.length === 0) return undefined;

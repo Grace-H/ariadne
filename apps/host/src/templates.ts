@@ -244,7 +244,7 @@ export function taskCopies(
   const copies = new Map<string, Task>();
   let known: Map<string, Task> | undefined;
   function copyTask(id: string) {
-    known ??= new Map(tasks.list().map((task) => [task.id, task]));
+    known ??= new Map(tasks.all().map((task) => [task.id, task]));
     const original = known.get(id);
     if (!original) return undefined;
     if (copies.size >= MAX_TEMPLATE_TASKS)

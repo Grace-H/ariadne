@@ -53,6 +53,7 @@ export const SIDEBAR: SidebarGroup[] = [
     items: [
       { text: 'General', link: '/settings/general' },
       { text: 'AI', link: '/settings/ai' },
+      { text: 'Tasks', link: '/settings/tasks' },
       { text: 'Apps', link: '/settings/apps' },
       { text: 'Data', link: '/settings/data' },
       { text: 'Ariadne', link: '/settings/ariadne' },

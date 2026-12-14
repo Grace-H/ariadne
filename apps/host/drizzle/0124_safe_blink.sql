@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `archive_state` text DEFAULT 'active' NOT NULL;

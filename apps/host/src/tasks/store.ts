@@ -36,6 +36,7 @@ import { TimeEntryStore } from './time.ts';
 import { SavedViewStore } from './saved-views.ts';
 import { SprintStore } from './sprints.ts';
 import { CustomFieldStore } from './custom-fields.ts';
+import { TaskArchive } from './archive.ts';
 import { TaskTrash } from './trash.ts';
 import { TaskActivityLog } from './activity/log.ts';
 import { TaskComments } from './comments.ts';
@@ -54,7 +55,7 @@ import {
   mergeDescription,
   withDoc,
 } from './store/description.ts';
-import { loadAround, loadTasks } from './store/load.ts';
+import { loadAround, loadTasks, listTasks } from './store/load.ts';
 import { openRepeating, repeatFinished } from './store/repeat.ts';
 import {
   hasDueReminders,
@@ -72,7 +73,6 @@ import {
   takeNumber,
 } from './store/queries.ts';
 import {
-  boardOrder,
   byName,
   now,
   plainChanges,
@@ -117,6 +117,7 @@ export class TaskStore {
   readonly comments: TaskComments;
   /** The tasks chosen for Today, in the user's order. */
   readonly today: TodayList;
+  readonly archive: TaskArchive;
   #search: TaskSearch;
   /** Which tasks each list change touched, for `tasks.changed`. */
   readonly changes: ListChanges<Task>;
@@ -132,6 +133,7 @@ export class TaskStore {
     this.fields = new CustomFieldStore(db, changed, this.activity);
     this.trash = new TaskTrash(db, changed, this.activity);
     this.comments = new TaskComments(db, changed, this.activity);
+    this.archive = new TaskArchive(db, changed);
     this.today = new TodayList(db, changed);
     this.#search = new TaskSearch(db);
   }
@@ -145,12 +147,7 @@ export class TaskStore {
   /** Changes held back by `hold`, sent once its work commits. */
   #held: TaskChange[] | undefined;
 
-  /**
-   * Runs `work` and sends the changes it makes only once it returns, so
-   * listeners never hear of changes an outer transaction rolls back. Repeated
-   * list changes are sent once. Its changes to a task make one activity
-   * entry.
-   */
+  /** Publish one list change and one activity entry per task after work succeeds. */
   hold<T>(work: () => T): T {
     if (this.#held) return work();
     return this.activity.action(() => this.#holdEvents(work));
@@ -196,10 +193,14 @@ export class TaskStore {
     }
   }
 
-  /** Every task in board order (by status, then position), or those passing `filter`. */
+  /** All tasks including the archive, for saved links and board positions. */
+  all(): Task[] {
+    return listTasks(this.#db, true);
+  }
+
+  /** Unarchived tasks in board order. */
   list(filter?: TaskFilter): Task[] {
-    const rows = this.#db.select().from(tasks).all().sort(boardOrder);
-    const all = loadTasks(this.#db, rows, true);
+    const all = listTasks(this.#db, false);
     return filter ? filterTasks(all, filter) : all;
   }
 
@@ -241,7 +242,7 @@ export class TaskStore {
 
   /** The tasks inside task `id`, at any depth, that are not done. */
   openInside(id: string): Task[] {
-    return descendantsOf(this.list(), id).filter((t) => t.status !== 'done');
+    return descendantsOf(this.all(), id).filter((t) => t.status !== 'done');
   }
 
   /**
@@ -408,6 +409,7 @@ export class TaskStore {
         dueDate: null,
         kind,
         parentId,
+        archiveState: 'active',
         doneAt: status === 'done' ? now() : null,
         projectId: project,
         sprintId: inheritedSprint(tx, parentId) ?? null,
@@ -576,10 +578,7 @@ export class TaskStore {
     return loadTasks(tx, [row])[0] ?? toTask(row);
   }
 
-  /**
-   * Takes every task out of a project that is being deleted, inside the
-   * caller's transaction.
-   */
+  /** Detach tasks in the transaction deleting their project. */
   releaseProject(projectId: string, tx: Tx, origin?: unknown): void {
     const inProject = eq(tasks.projectId, projectId);
     const ids = tx.select({ id: tasks.id }).from(tasks).where(inProject).all();

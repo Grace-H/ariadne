@@ -9,6 +9,27 @@ import { setup, task } from './tasks-test-setup.ts';
 afterEach(() => vi.useRealTimers());
 
 describe('tasks view', () => {
+  it('opens archived search hits without listing them and restores to Done', async () => {
+    const done = task('Orchid', 'done', 0);
+    const t = setup([{ ...done, archived: true }]);
+    await t.view.show();
+    expect(t.rows('done')).toEqual([]);
+    await t.view.show(done.id);
+    const restore = Array.from(t.root.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Restore archived task',
+    )!;
+    expect(restore.hidden).toBe(false);
+    restore.click();
+    await t.settle();
+    expect(t.calls).toContainEqual({
+      method: 'tasks.unarchive',
+      params: { id: done.id },
+    });
+    expect(restore.hidden).toBe(true);
+    await t.view.show();
+    expect(t.rows('done')).toEqual(['Orchid']);
+  });
+
   it('shows tasks by status and adds one with Enter', async () => {
     const t = setup([
       task('Sketch level 1', 'todo', 0),

@@ -69,7 +69,7 @@ export function commentReader(
 ): (comment: TaskComment) => string {
   let byId: Map<string, Task> | undefined;
   const taskOf = (id: string) => {
-    byId ??= new Map(tasks.list().map((task) => [task.id, task]));
+    byId ??= new Map(tasks.all().map((task) => [task.id, task]));
     return byId.get(id);
   };
   const labels = labelNames(tasks);

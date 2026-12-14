@@ -81,6 +81,7 @@ export function toTask(
     labels: [...labels],
     kind: row.kind,
     parentId: row.parentId,
+    ...(row.archiveState === 'archived' && { archived: true as const }),
     doneAt: row.doneAt,
     projectId: row.projectId,
     sprintId: row.sprintId,

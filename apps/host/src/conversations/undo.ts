@@ -157,7 +157,7 @@ function undoTask(
   const { tasks } = stores;
   switch (undo.kind) {
     case 'task-created':
-      if (tasks.list().some((t) => t.id === id)) tasks.delete(id, USER_ORIGIN);
+      if (tasks.all().some((t) => t.id === id)) tasks.delete(id, USER_ORIGIN);
       return;
     case 'task-planned':
       undoPlanning(tasks, undo.change);

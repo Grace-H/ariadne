@@ -132,6 +132,14 @@ export function setup(
         remindAt?: string | null;
       };
       switch (method) {
+        case 'tasks.unarchive': {
+          const restored = tasks.find((t) => t.id === p.id);
+          if (!restored?.archived) return false;
+          tasks = tasks.map((task) =>
+            task === restored ? { ...task, archived: undefined } : task,
+          );
+          return true;
+        }
         case 'tasks.list':
           return tasks;
         case 'taskLabels.list':

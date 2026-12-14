@@ -100,6 +100,9 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'files.deleteForever': FOR_GOOD,
 
   // Tasks
+  'tasks.archiveAfter': SETTING,
+  'tasks.setArchiveAfter': SETTING,
+  'tasks.unarchive': tools('update_task'),
   'tasks.search': tools('search_tasks'),
   'tasks.list': tools('list_tasks'),
   'tasks.create': tools('create_task'),
