@@ -103,9 +103,10 @@ export const ProjectActivityMethods = {
   /**
    * A project's activity, newest first: the latest `limit` entries, those
    * from `since` on, or those after `before` to load older ones. Page
-   * changes are grouped by the day in `utcOffsetMinutes` (the user's time
-   * zone now, east of UTC positive; one offset for the whole call, so
-   * days before a daylight saving change are an hour off).
+   * changes are grouped by each edit's day in the IANA `timeZone`, so a day
+   * is its true length across daylight saving changes. Older clients send
+   * only `utcOffsetMinutes` (east of UTC positive, one fixed offset); with
+   * neither, days are UTC.
    */
   'projects.activity': {
     params: z.object({
@@ -113,7 +114,9 @@ export const ProjectActivityMethods = {
       since: z.iso.datetime().optional(),
       before: ActivityCursor.optional(),
       limit: z.number().int().min(1).max(MAX_PROJECT_ACTIVITY_PAGE).optional(),
-      utcOffsetMinutes: z.number().int().min(-840).max(840).default(0),
+      timeZone: z.string().min(1).max(100).optional(),
+      // Older clients only send the current offset east of UTC.
+      utcOffsetMinutes: z.number().int().min(-840).max(840).optional(),
     }),
     result: z.object({
       entries: z.array(ProjectActivityEntry),
