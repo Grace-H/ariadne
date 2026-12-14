@@ -8,6 +8,7 @@ import {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as Y from 'yjs';
 import { z } from 'zod';
+import type { Settings } from './settings/store.ts';
 import type { AgentKeys } from './agent-keys.ts';
 import { ActorOrigin, AGENT_ORIGIN } from './origins.ts';
 import { fromMarkdown, MarkdownError } from './markdown/parse.ts';
@@ -20,10 +21,7 @@ import type { BrowserSites } from './browser/history-rpc.ts';
 import type { BrowserTabs } from './browser/bridge.ts';
 import { registerCalendarTools, type CalendarTools } from './calendars/mcp.ts';
 import type { ReadResources } from './resources/rpc.ts';
-import {
-  registerDiagnosticsTools,
-  registerResourceTool,
-} from './diagnostics/mcp.ts';
+import { registerAboutAriadne } from './about-mcp.ts';
 import type { DiagnosticsLog } from './diagnostics/log.ts';
 import { registerBrowserTools, type BrowserTools } from './browser/mcp.ts';
 import { registerCommentTools } from './mcp-comments.ts';
@@ -89,7 +87,7 @@ import type { TaskStore } from './tasks/store.ts';
 import type { UserOnlyPages } from './project-context/user-only-pages.ts';
 import { startMcpHttp, type RunningMcp } from './mcp-http.ts';
 import { DaySpanInput } from './search-scope.ts';
-import { registerUsageTools, type UsageReader } from './usage/mcp.ts';
+import type { UsageReader } from './usage/mcp.ts';
 
 export type { RunningMcp } from './mcp-http.ts';
 
@@ -100,6 +98,7 @@ export const DEFAULT_MCP_PORT = 47701;
 type TitleLookup = (id: string) => string | undefined;
 
 export interface McpOptions {
+  settings?: Settings | undefined;
   pages: PageStore;
   templates?: TemplateService;
   daily?: DailyNotes;
@@ -195,6 +194,7 @@ export function startMcp({
 // ── Tools ──────────────────────────────────────────────────────────────────
 
 export interface WorkspaceTools extends BrowserTools {
+  settings?: Settings | undefined;
   pages: PageStore;
   templates?: TemplateService;
   daily?: DailyNotes;
@@ -254,6 +254,7 @@ export interface WorkspaceTools extends BrowserTools {
 
 /** The tools an agent gets. Writes go through the stores like the app's own. */
 export function workspaceServer({
+  settings,
   pages,
   templates,
   daily,
@@ -523,7 +524,13 @@ export function workspaceServer({
   );
   if (artifacts) registerArtifactTools(server, artifacts);
   if (backlinks) registerBacklinkTools(server, backlinks);
-  registerAboutAriadne(server, { diagnostics, resources, usage, projects });
+  registerAboutAriadne(server, {
+    diagnostics,
+    resources,
+    usage,
+    projects,
+    settings,
+  });
   if (mail) registerMailTools(server, mail, actor);
   registerRememberTool(server, { memory, actor, guard });
   registerWorkTools(server, { ...work, projects });
@@ -572,21 +579,6 @@ function registerWorkTools(
       moves: conversationMoves,
       projects,
     });
-}
-
-/** Tools about Ariadne itself: diagnostics, resource use and AI usage. */
-function registerAboutAriadne(
-  server: McpServer,
-  {
-    diagnostics,
-    resources,
-    usage,
-    projects,
-  }: Pick<WorkspaceTools, 'diagnostics' | 'resources' | 'usage' | 'projects'>,
-): void {
-  if (diagnostics) registerDiagnosticsTools(server, diagnostics);
-  if (resources) registerResourceTool(server, resources);
-  if (usage) registerUsageTools(server, usage, projects);
 }
 
 function isBadRequest(error: unknown): boolean {

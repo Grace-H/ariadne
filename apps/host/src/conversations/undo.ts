@@ -8,7 +8,9 @@ import type { MailAgent } from '../mail/agent.ts';
 import { removeThread, type CommentStore } from '../comments.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { ActorOrigin, AGENT_ORIGIN, USER_ORIGIN } from '../origins.ts';
+import { undoSetting } from './setting-changes.ts';
 import { isProjectUndo, undoProject } from './project-changes.ts';
+import type { Settings } from '../settings/store.ts';
 import type { ProjectStore } from '../projects.ts';
 import type { PageStore } from '../pages.ts';
 import { RpcError } from '../rpc.ts';
@@ -33,6 +35,7 @@ export interface UndoStores {
   browserSites?: BrowserSites | undefined;
   db: WorkspaceDb;
   pages: PageStore;
+  settings?: Settings | undefined;
   projects?: ProjectStore | undefined;
   /** Databases, for the chat's changes to rows and properties. */
   databases?: Databases | undefined;
@@ -89,6 +92,8 @@ export function undoChange(
 ): void | Promise<void> {
   try {
     const { undo } = change;
+    if (undo.kind === 'setting-changed')
+      return undoSetting(stores.settings, undo);
     if (undo.kind === 'bookmark-removed' || undo.kind === 'top-site-hidden') {
       const sites = stores.browserSites;
       if (!sites)
@@ -128,6 +133,7 @@ function undoOne(
     Undo,
     | DatabaseUndo
     | SharedFileUndo
+    | { kind: 'setting-changed' }
     | { kind: 'bookmark-removed' | 'top-site-hidden' }
   >,
 ): void | Promise<void> {

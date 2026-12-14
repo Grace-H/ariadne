@@ -9,6 +9,7 @@ export interface ToolCall {
 
 /** What a write tool changes, which caps how many one reply may make. */
 export type WriteKind =
+  | 'setting'
   | 'project'
   | 'page'
   | 'task'
@@ -48,6 +49,7 @@ export const TOOLS = {
     'needs_you',
     'list_calendar_events',
     'read_calendar_event',
+    'get_settings',
     'get_meeting_alert',
     'list_comments',
     'list_projects',
@@ -80,6 +82,7 @@ export const TOOLS = {
   /** Saves nothing: the user chooses under the reply (see `memory-tool.ts`). */
   suggest: [SUGGEST_MEMORY],
   write: {
+    change_setting: 'setting',
     remove_bookmark: 'site',
     hide_top_site: 'site',
     create_project: 'project',
@@ -143,6 +146,7 @@ export const TOOLS = {
    * Ctrl+Z; tasks, artifacts and comments do not, so fewer of them.
    */
   maxWrites: {
+    setting: 6,
     project: 3,
     page: 10,
     task: 5,
@@ -175,7 +179,7 @@ export const TOOLS = {
 
 /** Said to the model for any tool outside the assistant's own. */
 export const NOT_ALLOWED =
-  'The chat may only read the workspace, browser history and mail, remove bookmarks, hide top sites, create and change projects, pages, tasks and artifacts, comment on pages and tasks, add, rename and make folders in shared files, and archive, delete, mark read or unread, snooze and draft mail.';
+  'The chat may only read the workspace, browser history and mail, change appearance and meeting alerts, remove bookmarks, hide top sites, create and change projects, pages, tasks and artifacts, comment on pages and tasks, add, rename and make folders in shared files, and archive, delete, mark read or unread, snooze and draft mail.';
 
 /**
  * What one reply may still do: read freely, suggest facts, and change
@@ -185,6 +189,7 @@ export const NOT_ALLOWED =
 export class ToolGate {
   readonly #memoryPageIds: readonly string[];
   readonly #writes = {
+    setting: 0,
     project: 0,
     page: 0,
     task: 0,
@@ -283,6 +288,7 @@ const STEPS: Record<string, string | undefined> = {
   read_task: 'Reading a task',
   read_task_activity: 'Reading a task',
   add_task_comment: 'Commenting on a task',
+  get_settings: 'Reading settings',
   list_projects: 'Looking at projects',
   read_project_activity: 'Reading project activity',
   find_project: 'Looking at projects',
@@ -338,6 +344,7 @@ const QUOTED_STEPS: Record<string, [string, string] | undefined> = {
   search_project_files: ['Searching files for', 'query'],
   search_events: ['Searching events for', 'query'],
   search_mail: ['Searching mail for', 'query'],
+  change_setting: ['Changing setting', 'setting'],
   create_project: ['Creating project', 'name'],
   update_project: ['Changing project', 'project'],
   move_project: ['Moving project', 'project'],

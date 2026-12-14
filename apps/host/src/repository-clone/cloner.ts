@@ -258,16 +258,17 @@ export class RepositoryCloner {
       this.#link(clone);
       clone.state = 'done';
     } catch (error) {
+      // Clean up before the clone shows as ended, so what a reader sees
+      // then is final: no staging folder is left beside the destination.
+      const left =
+        working.staging === undefined ? null : await cleanUp(working.staging);
       clone.state = working.cancelled ? 'cancelled' : 'failed';
       if (!working.cancelled)
         clone.problem =
           error instanceof CloneFailure
             ? error.problem
             : { kind: 'failed', message: `The clone failed: ${String(error)}` };
-      if (working.staging !== undefined) {
-        const left = await cleanUp(working.staging);
-        if (left !== null) clone.problem = left;
-      }
+      if (left !== null) clone.problem = left;
     } finally {
       clone.endedAt = new Date().toISOString();
       this.#working.delete(clone.id);

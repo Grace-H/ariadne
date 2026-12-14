@@ -124,6 +124,11 @@ export const ConversationTitle = z
  */
 export const ConversationRef = z.discriminatedUnion('kind', [
   z.object({
+    kind: z.literal('settings'),
+    id: z.enum(['appearance', 'notifications']),
+    title: z.string().max(600),
+  }),
+  z.object({
     kind: z.literal('project'),
     id: ProjectId,
     title: z.string().max(600),
@@ -145,6 +150,7 @@ export type ConversationRef = z.infer<typeof ConversationRef>;
 
 /** What kind of change a reply made, which says how undo takes it back. */
 export const ReplyChangeKind = z.enum([
+  'setting-changed',
   'project-created',
   'project-updated',
   'project-moved',

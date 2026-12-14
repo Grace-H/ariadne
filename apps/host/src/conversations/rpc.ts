@@ -1,3 +1,4 @@
+import type { Settings } from '../settings/store.ts';
 import type { HostEvent, RpcMethodName } from '@ariadne/contracts';
 import { AiService } from '../ai/ai.ts';
 import { claudeAccess } from '../claude-code/claude-complete.ts';
@@ -33,6 +34,7 @@ type ConversationMethod = Extract<
 
 /** The tools of other features the chat gets, when the host has them. */
 interface ConversationTools {
+  settings?: Settings;
   browserSites?: BrowserSites;
   needsYou?: NeedsYou['waiting'];
   projectFiles?: ProjectTextSearch;
@@ -81,6 +83,7 @@ export function conversationFeature(
   });
   const conversations: Conversations = new Conversations({
     db,
+    settings: tools.settings,
     projects,
     pages,
     databases,
