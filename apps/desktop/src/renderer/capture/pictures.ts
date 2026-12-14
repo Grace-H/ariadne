@@ -6,7 +6,10 @@ import { prepareImage } from '../images.ts';
 /** A pasted picture: its stored id once the host has it. */
 export interface Picture {
   id?: string;
-  readonly stored: Promise<string | undefined>;
+  /** The upload ended without the host holding the picture. */
+  failed?: boolean;
+  readonly file: File;
+  stored: Promise<string | undefined>;
 }
 
 export interface PicturesOptions {
@@ -64,15 +67,23 @@ export function createPictures(options: PicturesOptions) {
     }
   }
 
-  function add(file: File): void {
-    const picture: Picture = { stored: store(file) };
-    pictures.push(picture);
-    void picture.stored.then((id) => {
-      if (!pictures.includes(picture)) return;
+  /** Uploads the picture; a failed one stays, to retry or remove. */
+  function upload(picture: Picture): void {
+    picture.failed = false;
+    const stored = store(picture.file);
+    picture.stored = stored;
+    void stored.then((id) => {
+      if (!pictures.includes(picture) || picture.stored !== stored) return;
       if (id) picture.id = id;
-      else pictures = pictures.filter((each) => each !== picture);
+      else picture.failed = true;
       options.onChange();
     });
+  }
+
+  function add(file: File): void {
+    const picture: Picture = { file, stored: Promise.resolve(undefined) };
+    pictures.push(picture);
+    upload(picture);
   }
 
   return {
@@ -91,20 +102,24 @@ export function createPictures(options: PicturesOptions) {
       options.onChange();
       return true;
     },
+    /** Uploads a failed picture again. */
+    retry(picture: Picture): void {
+      if (!picture.failed || !pictures.includes(picture)) return;
+      upload(picture);
+      options.onChange();
+    },
     remove(picture: Picture): void {
       pictures = pictures.filter((each) => each !== picture);
       options.onChange();
     },
     /**
-     * The stored pictures' ids, once every upload has ended. Throws when
-     * one could not be stored, so the note never goes without it unseen.
+     * The stored pictures' ids, once every upload has ended. Throws while
+     * one stays failed, so the note never goes without it unseen.
      */
     async read(): Promise<string[]> {
       const stored = await Promise.all(pictures.map((each) => each.stored));
       if (stored.includes(undefined))
-        throw new Error(
-          'A picture was not added. Paste it again or remove it.',
-        );
+        throw new Error('A picture was not added. Retry it or remove it.');
       return stored.filter((id): id is string => id !== undefined);
     },
     clear(): void {

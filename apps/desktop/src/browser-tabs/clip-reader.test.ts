@@ -132,6 +132,48 @@ describe('readClip, article', () => {
     expect(article()).toBe('1. One\n- Dot\n2. Two');
   });
 
+  describe('a table row wider than 20 cells', () => {
+    const wide = (count: number) => {
+      const cells = Array.from(
+        { length: count },
+        (_, i) => `<td>${i === count - 1 ? 'LAST' : i}</td>`,
+      ).join('');
+      page(`<article><table><tr>${cells}</tr></table></article>`);
+    };
+
+    it('keeps 20 columns whole', () => {
+      wide(20);
+      const clip = readClip('article', CLIP_LIMITS);
+      expect(clip.markdown).toContain('LAST');
+      expect(clip.truncated).toBe(false);
+    });
+
+    it('marks the clip truncated when a nonempty 21st cell is left out', () => {
+      wide(21);
+      const clip = readClip('article', CLIP_LIMITS);
+      expect(clip.markdown).not.toContain('LAST');
+      expect(clip.truncated).toBe(true);
+    });
+
+    it('offers the full selection in capture mode', () => {
+      wide(21);
+      const range = document.createRange();
+      range.selectNodeContents(document.body);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      const clip = readClip('capture', CLIP_LIMITS);
+      expect(clip.truncated).toBe(true);
+      expect(clip.fullSelection).toContain('LAST');
+    });
+
+    it('ignores empty cells past the 20th', () => {
+      page(
+        `<article><table><tr>${'<td>x</td>'.repeat(20)}<td> </td></tr></table></article>`,
+      );
+      expect(readClip('article', CLIP_LIMITS).truncated).toBe(false);
+    });
+  });
+
   it('counts table cells and list items as the host does', () => {
     const cells = Array.from({ length: 10 }, (_, i) => `<td>${i}</td>`).join(
       '',

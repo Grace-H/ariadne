@@ -126,6 +126,54 @@ function selectionNotice(
   return notice;
 }
 
+type Pictures = ReturnType<typeof createPictures>;
+type Then = (action: () => void) => () => void;
+
+/** A failed picture: what happened, then Retry and Remove. */
+function failedChip(
+  picture: Picture,
+  index: number,
+  pictures: Pictures,
+  then: Then,
+): HTMLElement {
+  const retry = button(
+    'Retry',
+    then(() => pictures.retry(picture)),
+    {
+      className: 'capture-chip',
+      title: `Upload picture ${index + 1} again`,
+    },
+  );
+  const remove = chip(
+    'Picture not added',
+    `Picture ${index + 1} was not added. Remove it`,
+    then(() => pictures.remove(picture)),
+  );
+  remove.classList.add('failed');
+  const group = el('span', { className: 'capture-failed' }, remove, retry);
+  return group;
+}
+
+function pictureChip(
+  picture: Picture,
+  index: number,
+  pictures: Pictures,
+  then: Then,
+): HTMLElement {
+  if (picture.failed) return failedChip(picture, index, pictures, then);
+  const thumb = picture.id
+    ? el('img', { src: fileUrl(picture.id), alt: '' })
+    : undefined;
+  const remove = chip(
+    picture.id ? 'Picture' : 'Adding picture…',
+    `Remove picture ${index + 1}`,
+    then(() => pictures.remove(picture)),
+    thumb,
+  );
+  if (!picture.id) remove.setAttribute('aria-busy', 'true');
+  return remove;
+}
+
 /**
  * What a captured note carries beside its text, as chips under the box:
  * the place it goes, pasted pictures, and the web page that was in front.
@@ -154,25 +202,11 @@ export function createNoteExtras(options: NoteExtrasOptions): NoteExtras {
   };
   const toggleWebPage = () => (webPageAdded = !webPageAdded);
 
-  function pictureChip(picture: Picture, index: number): HTMLButtonElement {
-    const thumb = picture.id
-      ? el('img', { src: fileUrl(picture.id), alt: '' })
-      : undefined;
-    const remove = chip(
-      picture.id ? 'Picture' : 'Adding picture…',
-      `Remove picture ${index + 1}`,
-      then(() => pictures.remove(picture)),
-      thumb,
-    );
-    if (!picture.id) remove.setAttribute('aria-busy', 'true');
-    return remove;
-  }
-
   /** Draws the chips again only when what they say changed, never under a press. */
   function draw(): void {
     const key = JSON.stringify([
       target,
-      pictures.all.map((picture) => picture.id ?? ''),
+      pictures.all.map((picture) => picture.id ?? (picture.failed ? '!' : '')),
       offered,
       webPageAdded,
     ]);
@@ -184,7 +218,11 @@ export function createNoteExtras(options: NoteExtrasOptions): NoteExtras {
       const toInbox = then(() => (target = undefined));
       chips.push(chip(name, `${name}. Send to Inbox instead`, toInbox));
     }
-    chips.push(...pictures.all.map(pictureChip));
+    chips.push(
+      ...pictures.all.map((picture, index) =>
+        pictureChip(picture, index, pictures, then),
+      ),
+    );
     if (offered)
       chips.push(webPageChip(offered, webPageAdded, then(toggleWebPage)));
     if (offered && notice) chips.push(notice);

@@ -70,7 +70,7 @@ As a **Task**, words like `tomorrow`, `14:00`, `#Cave Game` and `!high` set its 
 
 A note goes to the end of your **Inbox** page unless you pick another place. Ariadne remembers the last place you picked, both here and in the capture box on Home, and the box says where the next note goes (**Add a note to “Launch plan”**).
 
-- Type `>` and part of a page's title: a list of matching pages opens under the box, each with the page or project it sits in. **↓** and **↑** move, **Enter** or **Tab** picks one, **Escape** closes the list and keeps what you typed. Picking a database adds the note as a new row, titled with its first line. When that line is longer than a title can be (500 characters) or had extra spaces, the title is a shortened copy and the full line stays in the row's page.
+- Type `>` and part of a page's title: a list of matching pages opens under the box, each with the page or project it sits in. **↓** and **↑** move, **Enter** or **Tab** picks one, **Escape** closes the list and keeps what you typed. While the pages are still loading, when none match, or when they could not load, **Enter** and **Tab** do nothing, so the words after `>` are never saved as the note by mistake. Picking a database adds the note as a new row, titled with its first line. When that line is longer than a title can be (500 characters) or had extra spaces, the title is a shortened copy and the full line stays in the row's page.
 - Type `#` and a project's name to send the note to that project's own **Inbox** page, which Ariadne makes in the project the first time.
 - The place shows as a chip under the box, **To “Launch plan”**. Press it to send notes to the Inbox again.
 
@@ -79,10 +79,10 @@ A `>` before a space, as in `5 > 3`, stays text.
 ### Links, pictures and web pages
 
 - A note that is only a web address, such as `https://example.com`, becomes a link card with the page's title and picture.
-- Paste a copied picture (**Ctrl+V**) to add it to the note; it shows as a chip with a small preview, and the text can stay empty. A note holds up to 10 pictures. If a picture can't be added, the note isn't saved until you paste it again or remove its chip.
+- Paste a copied picture (**Ctrl+V**) to add it to the note; it shows as a chip with a small preview, and the text can stay empty. A note holds up to 10 pictures. If a picture can't be added, its chip stays, in red, with **Retry** and a **×** to remove it; the note isn't saved until you retry or remove it.
 - When Ariadne's browser is in front as you open quick capture, the box offers that web page as a dashed chip. Press it, or **Ctrl+L**, to add the page as a link card; text you selected on the page comes along under it. The note can be just the page.
 
-If the selection is too long for one clip, the box tells you how much fits as soon as it offers the page, before you save. **Enter** keeps just that part in the note. Choose **Save as a page** to keep all the selected text as plain text, one paragraph for each run of text between blank lines, on a new page named after the web page, along with your note and the link card. If even a page can’t hold the selection, the box asks you to select a smaller part. Saving as a page leaves your usual note destination unchanged.
+If the selection is too long for one clip, or a table in it has more than 20 columns (the extra columns can't be clipped), the box tells you how much fits as soon as it offers the page, before you save. **Enter** keeps just that part in the note. Choose **Save as a page** to keep all the selected text as plain text, one paragraph for each run of text between blank lines, on a new page named after the web page, along with your note and the link card. If even a page can’t hold the selection, the box asks you to select a smaller part. Saving as a page leaves your usual note destination unchanged.
 
 ![Quick capture showing how many words fit and the Save as a page button](/shots/quick-capture.png)
 

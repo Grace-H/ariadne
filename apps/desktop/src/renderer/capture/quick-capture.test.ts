@@ -341,6 +341,73 @@ describe('quick capture pictures that fail', () => {
     expect(t.input.value).toBe('Whiteboard');
     expect(t.api.closeCapture).not.toHaveBeenCalled();
   });
+
+  it('keeps a failed picture with Retry and Remove, and retries it', async () => {
+    const t = setup();
+    let failing = true;
+    t.api.call.mockImplementation(async (method: string) => {
+      if (method === 'files.upload') {
+        if (failing) throw new Error('Disk full');
+        return { id: PICTURE } as never;
+      }
+      if (method === 'projects.list' || method === 'pages.list')
+        return [] as never;
+      t.calls.push({ method, params: undefined });
+      return {} as never;
+    });
+    const file = new File([new Uint8Array([1])], 'a.png', {
+      type: 'image/png',
+    });
+    const paste = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { files: [file], getData: () => '' },
+    });
+    t.type('Whiteboard');
+    t.input.dispatchEvent(paste);
+    const chip = () =>
+      document.querySelector<HTMLButtonElement>('.capture-chip.failed');
+    await vi.waitFor(() => expect(chip()).not.toBeNull());
+    // Settled, the failure still blocks the save and the chip stays.
+    await t.submit();
+    expect(t.calls).toEqual([]);
+    expect(t.error.textContent).toContain('A picture was not added');
+    expect(chip()).not.toBeNull();
+    failing = false;
+    const retry = [
+      ...document.querySelectorAll<HTMLButtonElement>('.capture-chip'),
+    ].find((each) => each.textContent === 'Retry')!;
+    retry.click();
+    await vi.waitFor(() => expect(chip()).toBeNull());
+    await t.submit();
+    expect(t.calls.map((call) => call.method)).toEqual(['capture.note']);
+  });
+
+  it('lets a failed picture be removed so the note saves', async () => {
+    const t = setup();
+    t.api.call.mockImplementation(async (method: string) => {
+      if (method === 'files.upload') throw new Error('Disk full');
+      if (method === 'projects.list' || method === 'pages.list')
+        return [] as never;
+      t.calls.push({ method, params: undefined });
+      return {} as never;
+    });
+    const file = new File([new Uint8Array([1])], 'a.png', {
+      type: 'image/png',
+    });
+    const paste = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { files: [file], getData: () => '' },
+    });
+    t.type('Whiteboard');
+    t.input.dispatchEvent(paste);
+    await vi.waitFor(() =>
+      expect(document.querySelector('.capture-chip.failed')).not.toBeNull(),
+    );
+    document.querySelector<HTMLButtonElement>('.capture-chip.failed')!.click();
+    expect(document.querySelector('.capture-chip.failed')).toBeNull();
+    await t.submit();
+    expect(t.calls.map((call) => call.method)).toEqual(['capture.note']);
+  });
 });
 
 describe('quick capture targets', () => {
@@ -388,6 +455,28 @@ describe('quick capture targets', () => {
     expect(document.activeElement).toBe(t.input);
   });
 
+  it('takes Enter and Tab while the pages load, then picks the choice', async () => {
+    const t = await shown();
+    let finish: (pages: typeof PAGES) => void = () => {};
+    t.api.call.mockImplementation(async (method: string) => {
+      if (method === 'pages.list')
+        return new Promise<typeof PAGES>((r) => (finish = r)) as never;
+      t.calls.push({ method, params: undefined });
+      return {} as never;
+    });
+    typeAtEnd(t, '>lau');
+    await vi.waitFor(() => expect(picker().textContent).toBe('Loading pages…'));
+    expect(t.key('Enter')).toBe(false);
+    expect(t.key('Tab')).toBe(false);
+    expect(t.input.value).toBe('>lau');
+    expect(t.calls).toEqual([]);
+    finish(PAGES);
+    await vi.waitFor(() => expect(rows()).toEqual(['Launch plan']));
+    t.key('Enter');
+    expect(t.input.value).toBe('');
+    expect(t.input.placeholder).toBe('Add a note to “Launch plan”');
+  });
+
   it('closes the list on Escape without closing the window', async () => {
     const t = await shown();
     typeAtEnd(t, '>No');
@@ -404,12 +493,16 @@ describe('quick capture targets', () => {
     expect(picker().hidden).toBe(true);
   });
 
-  it('says when no page matches, and Enter then saves the text', async () => {
+  it('says when no page matches, and Escape then saves the text', async () => {
     const t = await shown();
     typeAtEnd(t, '>zebra');
     await vi.waitFor(() =>
       expect(picker().textContent).toBe('No page matches “zebra”.'),
     );
+    expect(t.key('Enter')).toBe(false);
+    expect(t.key('Tab')).toBe(false);
+    expect(t.calls).toEqual([]);
+    t.key('Escape');
     await t.submit();
     expect(t.calls).toHaveLength(1);
   });

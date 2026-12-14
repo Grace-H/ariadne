@@ -82,6 +82,17 @@ button.capture-chip > img {
   margin-left: calc(-1 * var(--space-1));
 }
 
+/* A picture that could not be stored: Remove, then Retry beside it. */
+.capture-failed {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+button.capture-chip.failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 button.capture-chip[aria-busy='true'] {
   color: var(--text-2);
 }

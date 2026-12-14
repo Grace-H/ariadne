@@ -315,8 +315,11 @@ function clipTable(table: Element, writer: ClipWriter): boolean {
   for (const row of table.querySelectorAll('tr')) {
     if (row.closest('table') !== table) continue;
     if (!clipVisit(writer)) break;
-    const cells = [...row.children]
-      .filter((cell) => cell.matches('td, th'))
+    const all = [...row.children].filter((cell) => cell.matches('td, th'));
+    // Columns past the 20th are left out; say so when they held anything.
+    if (all.slice(20).some((cell) => clipText(cell.textContent).trim()))
+      writer.truncated = true;
+    const cells = all
       .slice(0, 20)
       .map((cell) => clipText(cell.textContent).trim() || ' ');
     if (cells.length === 0) continue;

@@ -126,8 +126,8 @@ function listFor(input: HTMLInputElement): HTMLUListElement {
 
 /**
  * The list `>` opens in a capture box: the pages whose titles hold the
- * words typed after it. Arrows move, Enter or Tab picks, Escape closes it
- * and leaves the words as typed. The box keeps the keyboard throughout.
+ * words typed after it. Arrows move, Enter or Tab picks (and does nothing while pages load or
+ * none match), Escape closes it and leaves the words as typed. The box keeps the keyboard throughout.
  */
 export function createPagePicker(options: PagePickerOptions): PagePicker {
   const { input } = options;
@@ -228,8 +228,10 @@ export function createPagePicker(options: PagePickerOptions): PagePicker {
       }
       case 'Enter':
       case 'Tab':
-        if (!choice || event.shiftKey) return false;
-        pick(choice);
+        if (event.shiftKey) return false;
+        // While pages load, or none match, the key must not fall through:
+        // Enter would save the `>` words as text, Tab would make a task.
+        if (choice) pick(choice);
         return true;
       case 'Escape':
         dismissed = words()?.start;
