@@ -10,6 +10,7 @@ import {
   watchOpenTabs,
   withTabHits,
 } from './browser/tab-hits.ts';
+import { activeTab } from './browser/tab-display.ts';
 import { tabSoundCommands } from './browser/tab-sound.ts';
 import {
   anyProject,
@@ -105,6 +106,18 @@ export function createSearchPalette(
   const act = (action: Parameters<typeof api.browserAction>[0]) =>
     void api.browserAction(action).catch(shell.showError);
   commands.addSource(() => tabSoundCommands(openTabs(), act));
+  commands.addSource(() => {
+    const tab = activeTab(openTabs());
+    if (currentView() !== 'browser' || !tab?.url || tab.error) return [];
+    return [
+      {
+        id: `browser.picture-in-picture:${tab.id}`,
+        title: 'Picture in picture',
+        keywords: ['pip', 'video', 'floating'],
+        run: () => act({ type: 'picture-in-picture', id: tab.id }),
+      },
+    ];
+  });
   const input = $<HTMLInputElement>('#palette-input');
   const filters = createFilterBar({
     input,

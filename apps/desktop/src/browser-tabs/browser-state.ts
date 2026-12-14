@@ -198,6 +198,7 @@ const TAB_ACTIONS = [
   'select',
   /** Selects a tab and gives its page the keyboard, as search does. */
   'show',
+  'picture-in-picture',
   'toggle-tab',
   'select-range',
   'mute',

@@ -101,6 +101,7 @@ function setUp(initial: BrowserState, answers: Answers = {}) {
       focusAddress = listener;
       return () => undefined;
     },
+    onBrowserNotice: () => () => undefined,
     onBrowserFind: (listener: () => void) => {
       openFind = listener;
       return () => undefined;

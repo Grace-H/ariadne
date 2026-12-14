@@ -62,6 +62,12 @@ A new tab shows your **Top sites**, your newest **Bookmarks** and the tabs you *
 
 ![Three tabs from the same site show crossed-out speakers while the News tab is unaffected](/shots/browser-tab-sound.png)
 
+## Picture in picture
+
+To keep watching while you work, press **Ctrl+K** and choose **Picture in picture**, or right-click the current tab and choose **Picture in picture**. Ariadne opens the playing video in a floating window. If several videos are playing, it picks the largest. If all are paused, it picks the largest available video.
+
+To bring the video back, go to the tab that opened it and choose **Picture in picture** again. Ariadne tells you if it finds no video; it only looks in the page itself, not in videos embedded from other sites in a frame. Some sites block picture in picture.
+
 ## Tabs after a restart
 
 When you start Ariadne again, after you quit it, after an update or after a crash, the Browser has every tab you left open: in the same order and profile, on the page you were reading, with its back and forward pages. The tab you were on shows again, unless it was a new tab or an agent's tab.

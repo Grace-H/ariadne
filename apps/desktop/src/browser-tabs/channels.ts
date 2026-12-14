@@ -22,6 +22,8 @@ export const BROWSER_STATE_CHANNEL = 'ariadne:browser-state';
 export const BROWSER_ACTION_CHANNEL = 'ariadne:browser-action';
 /** Main asks a window to put the cursor in its address bar (Ctrl+L, Ctrl+T). */
 export const BROWSER_FOCUS_ADDRESS_CHANNEL = 'ariadne:browser-focus-address';
+/** Main shows a window a short notice (picture in picture found no video). */
+export const BROWSER_NOTICE_CHANNEL = 'ariadne:browser-notice';
 /** Main asks a window to open its find bar (Ctrl+F in a page or the window). */
 export const BROWSER_FIND_CHANNEL = 'ariadne:browser-find';
 /** A window reads a clip (`ClipRequest`) from one of its tabs' pages. */
@@ -73,6 +75,7 @@ export interface BrowserApi {
   browserAction(action: BrowserAction): Promise<void>;
   /** Called when a key pressed in a web page asks for the address bar. */
   onBrowserFocusAddress(listener: () => void): () => void;
+  onBrowserNotice(listener: (message: string) => void): () => void;
   /** Called when Ctrl+F asks for the find bar. */
   onBrowserFind(listener: () => void): () => void;
   /** Reads the text selected in a tab's page, or its article, to clip it. */
@@ -125,6 +128,8 @@ export function browserApi(ipc: RendererIpc): BrowserApi {
       ipc.invoke(BROWSER_ACTION_CHANNEL, action) as Promise<void>,
     onBrowserFocusAddress: (listener) =>
       listen(ipc, BROWSER_FOCUS_ADDRESS_CHANNEL, () => listener()),
+    onBrowserNotice: (listener) =>
+      listen(ipc, BROWSER_NOTICE_CHANNEL, listener),
     onBrowserFind: (listener) =>
       listen(ipc, BROWSER_FIND_CHANNEL, () => listener()),
     readClip: (request) =>

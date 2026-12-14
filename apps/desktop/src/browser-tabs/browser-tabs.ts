@@ -22,6 +22,7 @@ import {
   BROWSER_ACTION_CHANNEL,
   BROWSER_CLIP_CHANNEL,
   BROWSER_FIND_CHANNEL,
+  BROWSER_NOTICE_CHANNEL,
   BROWSER_FOCUS_ADDRESS_CHANNEL,
   BROWSER_STATE_CHANNEL,
   DOWNLOAD_ACTION_CHANNEL,
@@ -165,8 +166,7 @@ export function setUpBrowserTabs(
         extensions.show(state);
         contents.send(BROWSER_STATE_CHANNEL, state);
       },
-      focusAddress: () => contents.send(BROWSER_FOCUS_ADDRESS_CHANNEL),
-      openFind: () => contents.send(BROWSER_FIND_CHANNEL),
+      ...browserMessages(contents),
       stepWindow: (step) => stepWindow(window, step),
       showMenu: (template, at) =>
         Menu.buildFromTemplate(template).popup({ window, ...at }),
@@ -220,6 +220,14 @@ export function setUpBrowserTabs(
     openLink,
     openOutsideLinks: outsideLinkOpener(windows, tabsOfWindow, profiles),
     frontPage: (window) => frontPage(tabs.get(window)),
+  };
+}
+
+function browserMessages(contents: WebContents) {
+  return {
+    focusAddress: () => contents.send(BROWSER_FOCUS_ADDRESS_CHANNEL),
+    notice: (message: string) => contents.send(BROWSER_NOTICE_CHANNEL, message),
+    openFind: () => contents.send(BROWSER_FIND_CHANNEL),
   };
 }
 

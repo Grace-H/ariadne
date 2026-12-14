@@ -49,6 +49,7 @@ export interface WindowTabsOptions {
   send(state: BrowserState): void;
   /** Asks the window to put the cursor in its address bar. */
   focusAddress(): void;
+  notice(message: string): void;
   /** Asks the window to open its find bar (Ctrl+F). */
   openFind(): void;
   /**
@@ -56,10 +57,7 @@ export interface WindowTabsOptions {
    * tab): the window steps through the places it showed instead.
    */
   stepWindow(step: 'back' | 'forward'): void;
-  /**
-   * Shows a right-click menu over the window: at the pointer, or at `at`
-   * (window coordinates) when the menu key opened it.
-   */
+  /** A right-click menu over the window: at the pointer, or at `at`. */
   showMenu(
     template: MenuItemConstructorOptions[],
     at?: { x: number; y: number },
@@ -163,6 +161,7 @@ export class WindowTabs {
     this.#menus = new TabMenus({
       showMenu: (template, at) => options.showMenu(template, at),
       copyText: (text) => options.copyText(text),
+      notice: (message) => options.notice(message),
       list: this.#list,
       page: (id) => this.#pages.get(id),
       shown: () => (this.#shown ? { bounds: this.#bounds } : undefined),
@@ -425,7 +424,8 @@ export class WindowTabs {
       this.#list.mute(id, type === 'mute');
     } else if (type === 'toggle-tab' || type === 'select-range') {
       this.#list.pick(id, type === 'select-range');
-    } else if (type !== 'print') this.#pages.get(id)?.go(type);
+    } else if (type === 'picture-in-picture') this.#menus.pictureInPicture(id);
+    else if (type !== 'print') this.#pages.get(id)?.go(type);
     else this.#pageOf(id)?.run({ type });
   }
 

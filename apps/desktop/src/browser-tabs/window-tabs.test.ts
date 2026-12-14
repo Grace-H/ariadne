@@ -329,6 +329,7 @@ describe('WindowTabs', () => {
       'Unpin tab',
       'Mute tab',
       'Mute site',
+      'Picture in picture',
       undefined,
       'Close tab',
     ]);
@@ -358,6 +359,7 @@ describe('WindowTabs', () => {
     expect(t.menus[0]!.template.map((each) => each.label)).toEqual([
       'Mute tab',
       'Mute site',
+      'Picture in picture',
       undefined,
       'Close tab',
     ]);

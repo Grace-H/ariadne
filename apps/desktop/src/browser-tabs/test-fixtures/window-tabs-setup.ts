@@ -32,6 +32,7 @@ export function setUp(
   let state: BrowserState | undefined;
   let time = 0;
   const focusAddress = vi.fn();
+  const notice = vi.fn();
   const openFind = vi.fn();
   const stepWindow = vi.fn();
   const pages: [string, string, boolean][] = [];
@@ -52,6 +53,7 @@ export function setUp(
     },
     send: (next) => (state = next),
     focusAddress,
+    notice,
     openFind,
     stepWindow,
     showMenu: (template, at) => menus.push({ template, at }),
@@ -88,6 +90,7 @@ export function setUp(
     children,
     windowContents,
     focusAddress,
+    notice,
     openFind,
     stepWindow,
     zoom,

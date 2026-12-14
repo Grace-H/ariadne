@@ -1,6 +1,7 @@
 import type { ContextMenuParams, MenuItemConstructorOptions } from 'electron';
 import { siteOf, type BrowserTab, type ViewBounds } from './browser-state.ts';
 import { menuTemplate, pageMenu, type PageMenuAction } from './context-menu.ts';
+import { pictureInPicture } from './picture-in-picture.ts';
 import type { TabList } from './tab-list.ts';
 import type { TabPage } from './tab-page.ts';
 
@@ -16,6 +17,7 @@ export interface MenuTabs {
     template: MenuItemConstructorOptions[],
     at?: { x: number; y: number },
   ): void;
+  notice(message: string): void;
   copyText(text: string): void;
   savePdf(page: TabPage): void;
   /** Opens `url` in a new tab after tab `opener`. */
@@ -50,6 +52,24 @@ export class TabMenus {
     );
   }
 
+  pictureInPicture(id: string): void {
+    const { list } = this.#tabs;
+    const page = this.#tabs.page(id);
+    const url = list.get(id)?.url;
+    if (!this.#tabs.shown() || list.activeId !== id || !page?.alive || !url)
+      return;
+    void pictureInPicture(page.contents).then((message) => {
+      if (
+        message &&
+        page.alive &&
+        this.#tabs.shown() &&
+        list.activeId === id &&
+        list.get(id)?.url === url
+      )
+        this.#tabs.notice(message);
+    });
+  }
+
   /** Shows a tab's right-click menu: pin, mute or close it. */
   tab(id: string, at?: { x: number; y: number }): void {
     const tab = this.#tabs.list.get(id);
@@ -59,6 +79,10 @@ export class TabMenus {
     const template = tabMenu(
       tab,
       (action) => {
+        if (action === 'picture-in-picture') {
+          if (list.get(id)?.url === tab.url) this.pictureInPicture(id);
+          return;
+        }
         if (action === 'close') this.#tabs.closeByUser(id);
         else if (action === 'mute' || action === 'unmute') {
           for (const picked of selected)
@@ -71,6 +95,7 @@ export class TabMenus {
         this.#tabs.sync();
       },
       selected,
+      list.activeId === id,
     );
     this.#tabs.showMenu(template, at);
   }
@@ -94,7 +119,14 @@ export class TabMenus {
 
 /** What a tab's right-click menu does. */
 export type TabMenuAction =
-  'pin' | 'unpin' | 'mute' | 'unmute' | 'mute-site' | 'unmute-site' | 'close';
+  | 'pin'
+  | 'unpin'
+  | 'mute'
+  | 'unmute'
+  | 'mute-site'
+  | 'unmute-site'
+  | 'picture-in-picture'
+  | 'close';
 
 /**
  * Only the tab mute acts on the selection. Pin, site and close refer to
@@ -104,6 +136,7 @@ export function tabMenu(
   tab: BrowserTab,
   run: (action: TabMenuAction) => void,
   selected: BrowserTab[] = [tab],
+  active = true,
 ): MenuItemConstructorOptions[] {
   const items: MenuItemConstructorOptions[] = [];
   if (tab.pinned) items.push({ label: 'Unpin tab', click: () => run('unpin') });
@@ -123,6 +156,11 @@ export function tabMenu(
         : { label: 'Mute site', click: () => run('mute-site') },
     );
   }
+  if (active && tab.url && !tab.error)
+    items.push({
+      label: 'Picture in picture',
+      click: () => run('picture-in-picture'),
+    });
   items.push({ type: 'separator' });
   items.push({ label: 'Close tab', click: () => run('close') });
   return items;

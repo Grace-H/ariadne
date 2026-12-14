@@ -40,6 +40,7 @@ describe('Tab sound', () => {
       'Pin tab',
       'Mute tab',
       'Mute site',
+      'Picture in picture',
       undefined,
       'Close tab',
     ]);

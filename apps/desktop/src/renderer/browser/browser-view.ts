@@ -39,6 +39,7 @@ export interface BrowserViewOptions {
     | 'onBrowserState'
     | 'browserAction'
     | 'onBrowserFocusAddress'
+    | 'onBrowserNotice'
     | 'onBrowserFind'
     | 'readClip'
     | 'getBrowserProfiles'
@@ -174,6 +175,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     sendLayout();
   }
 
+  api.onBrowserNotice(options.onNotice);
   api.onBrowserState((next) => {
     state = newerState(state, next);
     render();

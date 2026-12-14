@@ -218,6 +218,28 @@ describe('search palette', () => {
     expect(t.showView).toHaveBeenCalledWith('browser');
   });
 
+  it('toggles picture in picture for the shown web tab', async () => {
+    const t = setUp();
+    document.body.appendChild(document.createElement('main')).dataset.view =
+      'browser';
+    t.browser.push({
+      version: 2,
+      activeId: 'b',
+      tabs: [
+        openTab('a', { url: 'https://a.example/' }),
+        openTab('b', { url: 'https://b.example/' }),
+      ],
+    });
+    await t.type('>picture in picture');
+    expect(t.rows()[0]).toBe('Picture in picture');
+    t.enter();
+    await vi.runAllTimersAsync();
+    expect(t.browserAction).toHaveBeenCalledWith({
+      type: 'picture-in-picture',
+      id: 'b',
+    });
+  });
+
   it('finds open tabs by title or address, marked Tab, first among web results, and shows one', async () => {
     const t = setUp();
     t.answers['pages.search'] = [];
