@@ -1,4 +1,7 @@
 import {
+  isSetByAriadne,
+  PropertyValue,
+  type RowValues,
   TaskId,
   TaskKind,
   TaskPriority,
@@ -10,6 +13,7 @@ import {
 } from '@ariadne/contracts';
 import { z } from 'zod';
 import type { WorkspaceDb } from '../db/index.ts';
+import { taskPropertiesOf } from './store/field-values.ts';
 import type { TaskFields, TaskStore } from './store.ts';
 
 /** The task fields a change can be taken back on, as stored on a task. */
@@ -26,9 +30,17 @@ const TrackedFields = z.object({
   blockedBy: z.array(TaskId),
   repeat: TaskRepeat.nullable(),
   today: TaskToday.nullable(),
+  /**
+   * Only the properties a change touched, by property id, null for none:
+   * a relation's other side is a task's change of its own.
+   */
+  fieldValues: z.record(z.string(), PropertyValue.nullable()),
 });
 export type TrackedFields = z.infer<typeof TrackedFields>;
-const TRACKED = TrackedFields.keyof().options;
+/** Fields compared whole; `fieldValues` compares property by property. */
+const TRACKED = TrackedFields.keyof().options.filter(
+  (key) => key !== 'fieldValues',
+);
 
 /**
  * One task a change touched: the fields it changed, as they were before and
@@ -78,6 +90,11 @@ export function taskDiffs(
       setField(change.before, key, old);
       setField(change.after, key, task);
     }
+    const values = changedValues(old.fieldValues, task.fieldValues);
+    if (values) {
+      change.before.fieldValues = values.before;
+      change.after.fieldValues = values.after;
+    }
     if ('position' in change.before)
       change.index = (places ??= placesIn(before)).get(old.id);
     const shiftedOnly =
@@ -96,6 +113,59 @@ export function taskDiffs(
     const [sb, pb] = place(b);
     return String(sa).localeCompare(String(sb)) || Number(pa) - Number(pb);
   });
+}
+
+type PropertyChanges = Record<string, PropertyValue | null>;
+
+/** The properties whose values differ, before and after (null for none). */
+function changedValues(
+  before: RowValues,
+  after: RowValues,
+): { before: PropertyChanges; after: PropertyChanges } | undefined {
+  const changed = {
+    before: {} as PropertyChanges,
+    after: {} as PropertyChanges,
+  };
+  for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (sameValue(before[id], after[id])) continue;
+    changed.before[id] = before[id] ?? null;
+    changed.after[id] = after[id] ?? null;
+  }
+  return Object.keys(changed.before).length > 0 ? changed : undefined;
+}
+
+/**
+ * The property values of `before` that still hold what the change set, kept
+ * to properties its project still has and Ariadne does not fill in (a
+ * property deleted since stays gone). Each property is judged on its own.
+ */
+function restoredValues(
+  db: WorkspaceDb,
+  { before, after, now, still }: ValuesRestore,
+): Pick<TaskFields, 'fieldValues'> {
+  // Back in its old project first, or its values have no home.
+  const settled = !('projectId' in before) || still('projectId');
+  const project = still('projectId') ? before.projectId : now.projectId;
+  if (!before.fieldValues || !settled || !project) return {};
+  const allowed = new Set(
+    taskPropertiesOf(db, project)
+      .filter((p) => !isSetByAriadne(p.type))
+      .map((p) => p.id),
+  );
+  const fieldValues = Object.fromEntries(
+    Object.entries(before.fieldValues).filter(
+      ([id]) =>
+        allowed.has(id) &&
+        sameValue(now.fieldValues[id] ?? null, after.fieldValues?.[id] ?? null),
+    ),
+  );
+  return Object.keys(fieldValues).length > 0 ? { fieldValues } : {};
+}
+
+/** What `restoredValues` needs to know about one task. */
+interface ValuesRestore extends Pick<TaskDiff, 'before' | 'after'> {
+  now: Task;
+  still: (key: keyof TaskDiff['before']) => boolean;
 }
 
 /** Each task's place among the others in its status. */
@@ -196,7 +266,7 @@ export interface TaskRestore {
 
 /**
  * Puts back each field a change made that still holds what the change set,
- * all or nothing, in the order the changes give; a task deleted since stays
+ * as one transaction (it fails or applies whole), in the order the changes give; a task deleted since stays
  * gone. The copies finished repeating tasks left go first, unless they
  * changed since they were made.
  */
@@ -226,7 +296,10 @@ export function restoreTasks(
           key === 'blockedBy'
             ? relinked.has(id)
             : key in before && sameValue(now[key], after[key]);
-        const fields = restoredFields(before, still, exists);
+        const fields = {
+          ...restoredFields(before, still, exists),
+          ...restoredValues(db, { before, after, now, still }),
+        };
         if (Object.keys(fields).length > 0) tasks.setFields(id, fields, origin);
         restoreOwn(tasks, { id, before, still, origin });
         if (still('today') && before.today !== undefined)

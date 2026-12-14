@@ -499,6 +499,7 @@ const FIELD_WORDS: [keyof TrackedFields, string][] = [
   ['parentId', 'parent'],
   ['blockedBy', 'blockers'],
   ['repeat', 'repeat'],
+  ['fieldValues', 'properties'],
 ];
 
 /** The changed fields in words, such as `status and priority`. */
