@@ -5,14 +5,6 @@ name: Check
 # minutes, and on a private repository every minute counts against the plan,
 # so the What's new check, the check and the slow suites share one job. The
 # Windows installer is built once a night (windows-build.yml).
-#
-# Same-repository pull requests run on the machine the CI_RUNNER variable
-# names: the self-hosted runner while it is online, ubuntu-latest otherwise
-# (the runner watchdog keeps the variable current; .github/runner/README.md).
-# Pull requests from forks always run on GitHub's machines. This guard alone
-# does not keep a fork off the runner, since a fork's pull request runs its
-# own copy of this file: the repository setting that holds every fork's run
-# until Thomas approves it does.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -27,9 +19,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    name: Check
+    name: Check (ubuntu-latest)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,9 +33,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          # The self-hosted runner keeps its own pnpm store between jobs, and
-          # never saves a cache that GitHub's machines would restore.
-          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+          cache: pnpm
       - id: install
         run: pnpm install --frozen-lockfile
       - run: pnpm check
