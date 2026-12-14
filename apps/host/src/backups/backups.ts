@@ -30,6 +30,8 @@ import {
 } from './encryption.ts';
 import { checkFolder, folderProblem, readProblem } from './backup-folder.ts';
 import { finishStaging, scratchFolder } from './compact.ts';
+import { lastRestore, noteRestoreName } from './restore-holds.ts';
+import { RestoreState } from './restore-state.ts';
 import { removeSecrets } from './secrets.ts';
 import {
   addSharedFiles,
@@ -60,6 +62,8 @@ export interface BackupsOptions {
    * without it a restore leaves shared files out.
    */
   placeSharedFolder?: RestoreOptions['place'] | undefined;
+  /** Held from a restore's call until it fails or the host restarts on it. */
+  restoreState?: RestoreState;
 }
 
 /**
@@ -79,8 +83,10 @@ export class Backups {
   #running: Promise<void> | undefined;
   /** A check whether a backup is due, then any backup it starts. */
   #checking: Promise<void> | undefined;
-  /** Restores being checked and copied next to the workspace. */
-  #restoring = 0;
+  /** Held by a restore being staged, or staged and waiting for the restart. */
+  readonly #restore: RestoreState;
+  /** A restore is being checked and copied next to the workspace. */
+  #staging = false;
   #closed = false;
   #problem: string | null = null;
   /** The passphrase for new backups, in memory only (see `ENCRYPT_KEY`). */
@@ -95,6 +101,7 @@ export class Backups {
     this.#now = options.now ?? (() => new Date());
     this.#cost = options.cost;
     this.#place = options.placeSharedFolder;
+    this.#restore = options.restoreState ?? new RestoreState();
   }
 
   /** The workspace file, or undefined for one in memory. */
@@ -109,7 +116,7 @@ export class Backups {
    * meanwhile.
    */
   working(): boolean {
-    return this.#inFlight() !== undefined || this.#restoring > 0;
+    return this.#inFlight() !== undefined || this.#staging;
   }
 
   folder(): string | null {
@@ -155,6 +162,7 @@ export class Backups {
       running: this.#running !== undefined,
       setAsideFolder: databasePath ? setAsideFolder(databasePath) : null,
       setAside,
+      lastRestore: lastRestore(this.#db),
     };
     if (folder === null) return { ...base, backups: [], problem: null };
     try {
@@ -298,7 +306,9 @@ export class Backups {
 
   /**
    * Checks a backup and puts a copy where the next host start swaps it in.
-   * Returns the folder the current data will be kept in.
+   * Returns the folder the current data will be kept in. Takes the restore
+   * state before anything else, so a second restore is refused, and keeps
+   * it once staged: the host restarts on the copy next.
    */
   async restore(
     name: BackupName,
@@ -318,35 +328,44 @@ export class Backups {
         'Agents are working in the workspace. Restore once they finish.',
       );
     }
-    this.#restoring += 1;
+    if (!this.#restore.begin()) {
+      throw new RpcError(
+        'bad_request',
+        'A restore is already under way. Ariadne restarts on it once it is ready.',
+      );
+    }
+    this.#staging = true;
     try {
       await this.#idle();
       await this.#stage(
-        join(folder, name),
+        { folder, name },
         stagedRestorePath(databasePath),
         passphrase,
         setAsideFilesFolder(databasePath, this.#now()),
       );
+    } catch (error) {
+      this.#restore.end();
+      throw error;
     } finally {
-      this.#restoring -= 1;
+      this.#staging = false;
     }
     return { setAside: setAsideFolder(databasePath) };
   }
 
   /**
-   * Checks the backup at `from` and copies it to `staged`, decrypting it
+   * Checks backup `name` in `folder` and copies it to `staged`, decrypting it
    * with `passphrase` or the host's own when it is encrypted, and puts the
    * shared files it holds back (files they replace go to `keepIn`).
    */
   async #stage(
-    from: string,
+    { folder, name }: { folder: string; name: BackupName },
     staged: string,
     passphrase: string | undefined,
     keepIn: string,
   ): Promise<void> {
     const partial = `${staged}.partial`;
     try {
-      await this.#readBackup(from, partial, passphrase);
+      await this.#readBackup(join(folder, name), partial, passphrase);
       checkBackup(partial, this.#migrationCount());
       await finishStaging(partial, {
         place: this.#place,
@@ -360,6 +379,7 @@ export class Backups {
             restored ? JSON.stringify(restored) : null,
           ),
       });
+      noteRestoreName(partial, name);
       await rename(partial, staged);
     } catch (error) {
       await rm(partial, { force: true });

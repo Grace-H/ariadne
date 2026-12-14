@@ -11,7 +11,12 @@ import {
 } from './backup-channels.ts';
 import { BackupPassphraseKeeper } from './backup-passphrase.ts';
 import type { HostClient } from './host-client.ts';
-import { restoreAndReload, whenHostRestarted } from './host-restart.ts';
+import {
+  hostStartedAt,
+  restoreAndReload,
+  whenHostRestarted,
+} from './host-restart.ts';
+import type { RestoreFence } from './restore-fence.ts';
 import { SecretFile } from './mail/secret-file.ts';
 
 /** A passphrase typed to open one encrypted backup; checked by the host. */
@@ -19,6 +24,13 @@ const EnteredPassphrase = z.string().min(1).max(1024).optional();
 
 /** How long a restore waits for the host to come back before reloading anyway. */
 const RESTART_WAIT_MS = 60_000;
+
+/**
+ * How long main waits for the host to stage a backup: decrypting a large one
+ * and putting back its shared files can take minutes, well past the usual
+ * call deadline (#1393).
+ */
+const RESTORE_CALL_MS = 30 * 60_000;
 
 /**
  * The main side of backups: the folder dialog, showing the copies from
@@ -30,9 +42,12 @@ const RESTART_WAIT_MS = 60_000;
 export function handleBackups({
   windows,
   client,
+  fence,
 }: {
   windows: AppWindows;
   client: HostClient;
+  /** Held while a restore is under way (`RestoreFence`). */
+  fence: RestoreFence;
 }): void {
   const passphrase = new BackupPassphraseKeeper({
     host: client,
@@ -62,16 +77,29 @@ export function handleBackups({
     const typed = EnteredPassphrase.parse(entered);
     await restoreAndReload(BackupName.parse(name), {
       flushAll: () => windows.flushAll(),
-      restore: async (backup) => {
-        const result = await client.call('backups.restore', {
-          name: backup,
-          passphrase: typed,
-        });
-        // Before the restart, so the restarted host gets it at connect.
-        passphrase.keepAfterRestore(typed);
-        return result;
+      fence: (on) => fence.set(on),
+      startedAt: () => hostStartedAt(client),
+      restore: (backup) =>
+        client.call(
+          'backups.restore',
+          { name: backup, passphrase: typed },
+          { timeoutMs: RESTORE_CALL_MS },
+        ),
+      whenRestarted: (before) =>
+        whenHostRestarted(client, RESTART_WAIT_MS, before),
+      restored: async (backup, since) => {
+        const { lastRestore } = await client.call('backups.status');
+        return (
+          lastRestore?.name === backup &&
+          Date.parse(lastRestore.at) >= since.getTime()
+        );
       },
-      whenRestarted: () => whenHostRestarted(client, RESTART_WAIT_MS),
+      done: (restarted) => {
+        // Before the restart, so the restarted host gets it at connect;
+        // after it, handed over at once.
+        passphrase.keepAfterRestore(typed);
+        if (restarted) void passphrase.handOver();
+      },
       reloadAll: () => {
         for (const contents of windows.contents()) contents.reload();
       },

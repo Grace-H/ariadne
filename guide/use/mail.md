@@ -98,6 +98,8 @@ If you’ve started another reply, **Edit** and **Cancel** leave it alone and pu
 
 When you disconnect, scheduled mail waits. Reconnect the same account and it resumes, including mail that’s now due. The match is on the server, port and user name exactly as typed, so a different capitalisation counts as another account and keeps the mail on hold. Mail that was already stuck on a failure from an older version needs **Send now** or **Edit** once. With a different account, it stays on hold until you reconnect the original account or choose **Send now**, **Edit** or **Cancel**. You can run **Go to Scheduled** from Ctrl+K.
 
+After you restore a backup, scheduled mail that was due, or that went out or was cancelled after the backup was made, waits under **Scheduled** as not sent until you choose **Send now**, **Edit** or **Cancel**: see [Mail and schedules after a restore](/use/backups#mail-and-schedules-after-a-restore).
+
 ![A reply waiting under Scheduled, with Send now, Edit and Cancel](/shots/mail-scheduled.png)
 
 ## Triage

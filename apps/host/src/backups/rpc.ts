@@ -13,6 +13,7 @@ export function backupFeature({
   tracker,
   clients,
   restart,
+  restoreState,
   workspace,
 }: HostContext): HostFeature<Extract<RpcMethodName, `backups.${string}`>> & {
   backups: Backups;
@@ -20,6 +21,7 @@ export function backupFeature({
   const backups = new Backups({
     db,
     busy: () => tracker.active,
+    restoreState,
     placeSharedFolder: (path, name, taken) =>
       workspace.sharedFolders.restorePlace(path, name, taken),
     onChange: () =>
@@ -45,7 +47,15 @@ export function backupFeature({
       'backups.restore': async ({ name, passphrase }) => {
         const result = await backups.restore(name, passphrase);
         // After this answer has gone out: the next start swaps the backup in.
-        setImmediate(restart);
+        // Should the restart fail, schedules and new restores go on.
+        setImmediate(() => {
+          try {
+            restart();
+          } catch (error) {
+            console.error('[backups] could not restart after a restore', error);
+            restoreState.end();
+          }
+        });
         return result;
       },
     },

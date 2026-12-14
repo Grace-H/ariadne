@@ -125,10 +125,14 @@ export class HostClient {
     this.#setState({ status: 'stopped' });
   }
 
-  /** Calls a host method. Rejects if not connected or on an error answer. */
+  /**
+   * Calls a host method. Rejects if not connected, on an error answer (a
+   * `HostAnswerError`) or after `timeoutMs` (`callTimeoutMs` unless given).
+   */
   call<M extends RpcMethodName>(
     method: M,
     params?: RpcInput<M>,
+    { timeoutMs }: { timeoutMs?: number } = {},
   ): Promise<RpcResult<M>> {
     const socket = this.#socket;
     if (socket?.readyState !== WebSocket.OPEN) {
@@ -139,7 +143,7 @@ export class HostClient {
       const timer = setTimeout(() => {
         this.#pending.delete(id);
         reject(new CallTimeoutError(`${method} timed out`));
-      }, this.#options.callTimeoutMs);
+      }, timeoutMs ?? this.#options.callTimeoutMs);
       this.#pending.set(id, { resolve, reject, timer });
       socket.send(JSON.stringify({ id, method, params }));
     }).then(
@@ -266,7 +270,9 @@ export class HostClient {
     clearTimeout(call.timer);
     if ('error' in parsed.data) {
       call.reject(
-        new Error(`${parsed.data.error.code}: ${parsed.data.error.message}`),
+        new HostAnswerError(
+          `${parsed.data.error.code}: ${parsed.data.error.message}`,
+        ),
       );
     } else {
       call.resolve(parsed.data.result);
@@ -306,6 +312,13 @@ export class HostClient {
 
 /** A call the host did not answer in time. */
 class CallTimeoutError extends Error {}
+
+/**
+ * The host's own error answer to a call: it got the call and refused it, so
+ * nothing happened. Other failures (a timeout, a closed connection) leave
+ * the outcome unknown.
+ */
+export class HostAnswerError extends Error {}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

@@ -8,6 +8,7 @@ import {
   createBackupPanel,
   createRestoreDialog,
   lastBackupText,
+  lastRestoreText,
   setAsideText,
 } from './backup-panel.ts';
 
@@ -38,6 +39,7 @@ function status(overrides: Partial<BackupStatus> = {}): BackupStatus {
     setAside: { count: 0, bytes: 0 },
     encryption: 'off',
     sharedFiles: { on: true, last: null, restored: null },
+    lastRestore: null,
     ...overrides,
   };
 }
@@ -127,6 +129,44 @@ describe('lastBackupText', () => {
     expect(backupAttention(status({ encryption: 'locked' }))).toBe(
       'Backups need the passphrase.',
     );
+  });
+});
+
+describe('lastRestoreText', () => {
+  const now = new Date(2026, 11, 12, 15, 0);
+  const at = new Date(2026, 11, 12, 13, 0).toISOString();
+
+  it('says nothing for a workspace never restored', () => {
+    expect(lastRestoreText(status(), now)).toBe('');
+  });
+
+  it('names the backup and what waits for the user, and where', () => {
+    const text = lastRestoreText(
+      status({
+        lastRestore: {
+          name: 'ariadne-2026-12-10.sqlite',
+          at,
+          heldMail: 2,
+          heldSchedules: 1,
+        },
+      }),
+      now,
+    );
+    expect(text).toMatch(/^Restored from ariadne-2026-12-10\.sqlite Today/);
+    expect(text).toContain(
+      'It held 2 scheduled mails in Mail › Scheduled and 1 schedule in Schedules',
+    );
+  });
+
+  it('leaves the holds out when nothing was due', () => {
+    expect(
+      lastRestoreText(
+        status({
+          lastRestore: { name: null, at, heldMail: 0, heldSchedules: 0 },
+        }),
+        now,
+      ),
+    ).toMatch(/^Restored Today[^.]*\.$/);
   });
 });
 

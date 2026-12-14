@@ -1,4 +1,5 @@
 import type { RpcMethodName } from '@ariadne/contracts';
+import type { RestoreState } from '../backups/restore-state.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import type { Clients, HostFeature } from '../host-feature.ts';
 import type { MailDrafts } from './drafts.ts';
@@ -30,7 +31,10 @@ export function mailLater({
   outbox,
   drafts,
   clients,
+  restoreState,
 }: {
+  /** Held while a backup restore owns the workspace: nothing is sent. */
+  restoreState?: Pick<RestoreState, 'active'>;
   db: WorkspaceDb;
   mail: Mail;
   outbox: MailOutbox;
@@ -55,6 +59,7 @@ export function mailLater({
     schedule,
     syncedAt: () => mail.syncedAt(),
     changed: () => mail.notify(),
+    held: () => restoreState?.active ?? false,
   });
   clock.every();
   return {

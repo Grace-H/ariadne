@@ -23,9 +23,11 @@ export function scheduleFeature(
     db,
     workspace,
     clients,
-  }: Pick<HostContext, 'db' | 'clients'> & {
-    workspace: Pick<Workspace, 'projects'>;
-  },
+    restoreState,
+  }: Pick<HostContext, 'db' | 'clients'> &
+    Partial<Pick<HostContext, 'restoreState'>> & {
+      workspace: { projects: Pick<Workspace['projects'], 'get'> };
+    },
   agentRuns: Pick<AgentRuns, 'start'>,
   { now = () => new Date(), timers = true }: ScheduleFeatureOptions = {},
 ): HostFeature<ScheduleMethod> & { scheduler: Scheduler } {
@@ -36,6 +38,7 @@ export function scheduleFeature(
     store,
     now,
     changed,
+    held: () => restoreState?.active ?? false,
     start: (schedule) =>
       agentRuns.start({
         projectId: schedule.projectId,

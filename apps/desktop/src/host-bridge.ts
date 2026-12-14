@@ -13,6 +13,7 @@ import {
 } from './host-channels.ts';
 import { mayCall } from './ipc.ts';
 import { PageWatch } from './page-watch.ts';
+import { RESTORING_TEXT, type RestoreFence } from './restore-fence.ts';
 import { RunWatch } from './run-watch.ts';
 
 const WatchedIds = PageId.array().max(1000);
@@ -22,6 +23,8 @@ interface Bridge {
   windows: AppWindows;
   capture: CaptureWindow;
   client: HostClient;
+  /** Refuses the windows' calls while a backup restore is under way. */
+  restoreFence: RestoreFence;
 }
 
 export interface HostBridge {
@@ -35,7 +38,7 @@ export interface HostBridge {
  * concern. Windows never talk to the host directly.
  */
 export function bridgeHost(bridge: Bridge): HostBridge {
-  const { windows, capture, client } = bridge;
+  const { windows, capture, client, restoreFence } = bridge;
   ipcMain.handle(GET_HOST_STATE_CHANNEL, (event) => {
     if (
       !windows.isOwnFrame(event.senderFrame) &&
@@ -91,6 +94,7 @@ export function bridgeHost(bridge: Bridge): HostBridge {
           ? 'capture'
           : 'other';
       if (!mayCall(frame, method)) throw new Error('Not allowed');
+      if (!restoreFence.allows(method)) throw new Error(RESTORING_TEXT);
       // The host validates params against the contracts.
       const result = await client.call(method, params as never);
       // Windows share one connection, so the host does not tell the others.

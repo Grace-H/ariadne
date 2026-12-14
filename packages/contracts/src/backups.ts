@@ -97,6 +97,21 @@ export const SharedFilesRestored = z.object({
 });
 export type SharedFilesRestored = z.infer<typeof SharedFilesRestored>;
 
+/**
+ * The restore the workspace came from (#1390): which backup, when, and how
+ * much of the work it brought back waits for the user, held so it does not
+ * go out or start again: scheduled mail in Mail, schedules in Schedules.
+ */
+export const LastRestore = z.object({
+  /** The backup's file name; null when it was not noted. */
+  name: z.string().nullable(),
+  /** When the restored workspace was swapped in. */
+  at: z.iso.datetime(),
+  heldMail: z.number().int().nonnegative(),
+  heldSchedules: z.number().int().nonnegative(),
+});
+export type LastRestore = z.infer<typeof LastRestore>;
+
 /** Where backups go, what is there and how the last attempt went. */
 export const BackupStatus = z.object({
   /** The folder the user chose; null until they choose one. */
@@ -128,6 +143,9 @@ export const BackupStatus = z.object({
     })
     // An older host still running leaves it out.
     .default({ on: true, last: null, restored: null }),
+  /** The restore this workspace came from; null when there was none. */
+  // An older host still running leaves it out.
+  lastRestore: LastRestore.nullable().default(null),
 });
 export type BackupStatus = z.infer<typeof BackupStatus>;
 
@@ -168,7 +186,9 @@ export const BackupMethods = {
    * is moved next to the current data first). The current data is
    * moved to `setAside` and the host restarts; clients reconnect and reload.
    * An encrypted backup opens with `passphrase`, or else with the one the
-   * host has.
+   * host has. Refused while another restore is under way. A client that
+   * loses the answer finds the outcome in `lastRestore` of `backups.status`
+   * once the host is back.
    */
   'backups.restore': {
     params: z.object({

@@ -17,6 +17,7 @@ import { setUpDiagnostics } from './diagnostics/setup.ts';
 import { setUpResources } from './resources/setup.ts';
 import { handleHelp } from './help/setup.ts';
 import { bridgeHost } from './host-bridge.ts';
+import { RestoreFence } from './restore-fence.ts';
 import { HostClient } from './host-client.ts';
 import { createHostLauncher } from './host-start.ts';
 import { handleMail } from './mail/setup.ts';
@@ -60,7 +61,8 @@ function run(): void {
   // First, so what the other parts log reaches Settings > Diagnostics.
   setUpDiagnostics({ windows, client });
   setUpResources({ windows, client });
-  const bridge = bridgeHost({ windows, capture, client });
+  const restoreFence = new RestoreFence();
+  const bridge = bridgeHost({ windows, capture, client, restoreFence });
   const pause = setUpNoticePause(windows);
   const notifier = setUpRunNotices({
     windows,
@@ -81,7 +83,7 @@ function run(): void {
         ),
   });
   handleDesktopActions({ windows, client });
-  handleBackups({ windows, client });
+  handleBackups({ windows, client, fence: restoreFence });
   handleFiles({ windows, client });
   handleCsv(windows);
   handleHelp(windows);

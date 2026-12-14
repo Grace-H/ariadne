@@ -15,7 +15,10 @@ import {
   applyStagedRestore,
   forgetSetAsideKeys,
   pruneSetAside,
+  setAsideFolder,
 } from './backups/restore.ts';
+import { holdRestoredWork } from './backups/restore-holds.ts';
+import { RestoreState } from './backups/restore-state.ts';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { DiagnosticsLog } from './diagnostics/log.ts';
 import { startPhases, timeHandlers } from './diagnostics/slow.ts';
@@ -109,7 +112,8 @@ export interface RunningHost {
 /**
  * Applies a staged restore, deletes all but the newest copies restores set
  * aside, opens and migrates the database, then forgets any
- * API keys left in data set aside by a restore.
+ * API keys left in data set aside by a restore and holds the scheduled work
+ * a restore brought back.
  */
 function openHostDatabase(options: HostOptions): OpenedDatabase {
   const onDisk = options.databasePath !== ':memory:';
@@ -125,7 +129,11 @@ function openHostDatabase(options: HostOptions): OpenedDatabase {
       ? {}
       : { migrationsFolder: options.migrationsFolder },
   );
-  if (onDisk) forgetSetAsideKeys(options.databasePath);
+  if (onDisk) {
+    forgetSetAsideKeys(options.databasePath);
+    // Before anything can send mail or start a scheduled run.
+    holdRestoredWork(database.db, setAsideFolder(options.databasePath));
+  }
   return database;
 }
 
@@ -200,6 +208,7 @@ export async function startHost(options: HostOptions): Promise<RunningHost> {
       : {},
     dataFolder,
     restart: options.onRestart ?? (() => undefined),
+    restoreState: new RestoreState(),
     diagnostics,
     folderReadDelayMs: options.folderReadDelayMs,
   });

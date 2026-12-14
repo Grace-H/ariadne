@@ -5,6 +5,7 @@ import type { ModelFactory } from './ai/ai.ts';
 import type { WorkspaceDb } from './db/index.ts';
 import type { DiagnosticsLog } from './diagnostics/log.ts';
 import type { McpOptions } from './mcp.ts';
+import type { RestoreState } from './backups/restore-state.ts';
 import type { RpcHandlers } from './rpc.ts';
 import type { AskClaudeModels } from './claude-code/claude-models.ts';
 import type { RunQuery } from './runs/runs.ts';
@@ -58,6 +59,8 @@ export interface HostContext {
   dataFolder: string | undefined;
   /** Stops the host so the app starts it again, as after a restore. */
   restart: () => void;
+  /** Held while a backup restore owns the workspace: schedules wait. */
+  restoreState: RestoreState;
   /** What went wrong, for the Diagnostics section and agents. */
   diagnostics: DiagnosticsLog;
   /** How long after the host starts linked folders are first read; the default when left out. */

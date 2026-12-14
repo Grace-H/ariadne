@@ -39,6 +39,17 @@ If this computer loses the passphrase, Ariadne still knows that backups are encr
 1. In **Settings › Data › Backups**, pick a backup in the list and choose **Restore…**, then **Restore**. Encrypted backups say "(encrypted)" in the list.
 2. The window reloads after a moment with the workspace as it was in that backup.
 
+While the restore runs, which can take a few minutes for a large backup with many shared files, Ariadne's windows can't save changes: anything typed then would be lost with the data being replaced, so they say so instead. Only one restore runs at a time: another one is refused until it is done. If the app loses track of the restore (it took very long, or the connection dropped as Ariadne restarted), it checks with the restarted workspace and reloads the windows if the restore went through, or says it did not finish.
+
+### Mail and schedules after a restore
+
+A backup brings back scheduled mail and [schedules](/use/agent-runs#schedules) as they were when it was made, so some of them may already have gone out or run since. So that nothing happens twice by itself, a restore holds:
+
+- scheduled mail that was due by the time of the restore, and scheduled mail that was sent or cancelled after the backup was made (all of it when the workspace being replaced had none scheduled). It stays under **Scheduled** in [Mail](/use/mail#send-later) as not sent, saying a backup was restored. Look in **Sent**, then choose **Send now**, **Edit** or **Cancel**.
+- schedules whose time had come by the time of the restore. They are paused, saying why. **Resume** starts the next run at its next time.
+
+Scheduled mail and schedules that were not due yet keep their time. Afterwards, the Backups section says which backup was restored, when, and how many mails and schedules it held.
+
 An encrypted backup opens with the passphrase on this computer. When this computer has none, or the backup was made with an older one, the dialog asks for **Passphrase of this backup**. A wrong passphrase is refused and nothing changes. On a computer that had no passphrase, the one you typed is kept, so the restored workspace goes on making encrypted backups. If this computer cannot keep it (no secure storage, or saving failed), the restored workspace still counts as encrypted: Backups says it is locked, makes no plain backups, and asks you to **Enter passphrase…** or **Stop encrypting**. Restoring an encrypted backup never turns encryption off by itself; only **Stop encrypting** does.
 
 Shared files in the backup go back into each project's shared folder. A file that is there now and differs from the backup is moved aside first, into a `files-<date>` folder in `before-restore` (see below), so nothing you changed since is lost; files the backup does not have stay where they are. A shared folder whose place is not on this computer, after a restore on a new one, is made again in `Documents/Ariadne`. After the restart the Backups section says how many shared files came back.

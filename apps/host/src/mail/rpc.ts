@@ -83,6 +83,7 @@ export function mailFeature({
   clients,
   aiModel,
   claude,
+  restoreState,
 }: HostContext): HostFeature<MailMethod> & { agentTools: { mail: MailAgent } } {
   const changed = () =>
     clients.broadcast({
@@ -113,7 +114,7 @@ export function mailFeature({
     drafts,
   });
   const unsubscriber = mailUnsubscriber(db, mail, clients);
-  const later = mailLater({ db, mail, outbox, drafts, clients });
+  const later = mailLater({ db, mail, outbox, drafts, clients, restoreState });
   const assistant = mailAssistant(
     { db, workspace, aiModel, claude },
     mail,

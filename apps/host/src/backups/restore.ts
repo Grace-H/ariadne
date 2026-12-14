@@ -13,6 +13,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { forgetKeysIn } from '../db/forget-keys.ts';
 import { RpcError } from '../rpc.ts';
+import { markRestore } from './restore-holds.ts';
 import { keepSecrets } from './secrets.ts';
 import {
   SHARED_FILES_KEY,
@@ -55,9 +56,11 @@ export function setAsideFilesFolder(databasePath: string, now: Date): string {
 /**
  * Swaps a staged backup in for the workspace file, keeping the current file
  * (with its WAL, if a crash left one) in `before-restore`, and the calendar
- * links it has (`keepSecrets`). Call after binding the port and before
- * opening the database. Returns where the old data went, or undefined when
- * no restore was staged.
+ * links it has (`keepSecrets`), and marks it restored, so the next open
+ * holds the work it brings back (`markRestore`). Call after binding the
+ * port and before opening the database. Returns where the old data went,
+ * or undefined when no restore was staged. A copy that cannot be marked is
+ * thrown away rather than swapped in: it could send mail again.
  */
 export function applyStagedRestore(
   databasePath: string,
@@ -72,7 +75,15 @@ export function applyStagedRestore(
   const folder = setAsideFolder(databasePath);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const kept = join(folder, `workspace-${fileStamp(now)}.sqlite`);
-  if (existsSync(databasePath)) renameSync(databasePath, kept);
+  const replacing = existsSync(databasePath);
+  try {
+    markRestore(staged, now, replacing ? basename(kept) : null);
+  } catch (error) {
+    console.error('[backups] the restored copy could not be marked', error);
+    rmSync(staged, { force: true });
+    return undefined;
+  }
+  if (replacing) renameSync(databasePath, kept);
   // SQLite finds a WAL by the database's name: move it along under the new one.
   for (const suffix of WAL_SUFFIXES) {
     if (existsSync(databasePath + suffix)) {

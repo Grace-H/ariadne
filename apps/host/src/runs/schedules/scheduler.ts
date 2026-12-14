@@ -17,6 +17,7 @@ export class Scheduler {
   readonly #start: (schedule: RunSchedule) => Promise<AgentRun>;
   readonly #now: () => Date;
   readonly #changed: () => void;
+  readonly #held: () => boolean;
   /** The check under way; `close` waits for it. */
   #checking: Promise<void> | undefined;
   #timers: NodeJS.Timeout[] = [];
@@ -29,11 +30,17 @@ export class Scheduler {
     now: () => Date;
     /** A schedule started a run, or failed to. */
     changed: () => void;
+    /**
+     * True while a backup restore owns the workspace: nothing starts, and
+     * the restored workspace decides at its start (`holdRestoredWork`).
+     */
+    held?: () => boolean;
   }) {
     this.#store = options.store;
     this.#start = options.start;
     this.#now = options.now;
     this.#changed = options.changed;
+    this.#held = options.held ?? (() => false);
   }
 
   /** Checks a moment after start, then every few seconds, until `close`. */
@@ -53,7 +60,7 @@ export class Scheduler {
 
   /** Starts every due schedule's run once. A check under way is shared. */
   check(): Promise<void> {
-    if (this.#closed) return Promise.resolve();
+    if (this.#closed || this.#held()) return Promise.resolve();
     this.#checking ??= this.#startDue().finally(() => {
       this.#checking = undefined;
     });
@@ -71,7 +78,7 @@ export class Scheduler {
   async #startDue(): Promise<void> {
     const now = this.#now();
     for (const { id } of this.#store.due(now)) {
-      if (this.#closed) return;
+      if (this.#closed || this.#held()) return;
       // Read again: the user may have changed it while an earlier run started.
       const fresh = this.#store.advance(id, now);
       if (!fresh) continue;

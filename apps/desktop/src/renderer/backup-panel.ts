@@ -195,7 +195,7 @@ export function createBackupPanel({
         onChoose: (name) => (chosen = name),
         onRestore: (backup) => dialog.open(backup, { setAside, encryption }),
       }),
-      ...setAsideRow(status, showCopies, busy),
+      ...afterRestoreRows(status, showCopies, busy),
       error,
     ];
   }
@@ -217,21 +217,55 @@ function folderLines(folder: string, status: BackupStatus): HTMLElement[] {
   ];
 }
 
-/** The copies from before a restore and Show copies; nothing when there are none. */
-function setAsideRow(
+/**
+ * When the workspace was restored and what the restore held for the user
+ * (#1390): mail and schedules that were due, so they do not go out or start
+ * again by themselves. '' when it was never restored.
+ */
+export function lastRestoreText(
+  { lastRestore }: BackupStatus,
+  now = new Date(),
+): string {
+  if (lastRestore === null) return '';
+  const from = lastRestore.name === null ? '' : ` from ${lastRestore.name}`;
+  const held = [
+    lastRestore.heldMail > 0 &&
+      `${count(lastRestore.heldMail, 'scheduled mail')} in Mail › Scheduled`,
+    lastRestore.heldSchedules > 0 &&
+      `${count(lastRestore.heldSchedules, 'schedule')} in Schedules`,
+  ].filter((part) => part !== false);
+  const restored = `Restored${from} ${versionTime(lastRestore.at, now)}.`;
+  if (held.length === 0) return restored;
+  return `${restored} It held ${held.join(' and ')} for you to look at, so nothing goes out twice.`;
+}
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * The copies from before a restore with Show copies, and what the last
+ * restore held; nothing for a workspace never restored.
+ */
+function afterRestoreRows(
   status: BackupStatus,
   onShow: () => void,
   busy: boolean,
 ): HTMLElement[] {
   const text = setAsideText(status);
-  if (!text) return [];
+  const restored = lastRestoreText(status);
   return [
-    el(
-      'div',
-      { className: 'backup-set-aside' },
-      el('p', { textContent: text }),
-      action('show-copies', 'Show copies', onShow, busy),
-    ),
+    ...(text
+      ? [
+          el(
+            'div',
+            { className: 'backup-set-aside' },
+            el('p', { textContent: text }),
+            action('show-copies', 'Show copies', onShow, busy),
+          ),
+        ]
+      : []),
+    ...(restored ? [el('p', { textContent: restored })] : []),
   ];
 }
 

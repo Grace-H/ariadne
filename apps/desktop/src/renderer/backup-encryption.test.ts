@@ -17,6 +17,7 @@ function status(overrides: Partial<BackupStatus> = {}): BackupStatus {
     setAside: { count: 0, bytes: 0 },
     encryption: 'off',
     sharedFiles: { on: true, last: null, restored: null },
+    lastRestore: null,
     ...overrides,
   };
 }

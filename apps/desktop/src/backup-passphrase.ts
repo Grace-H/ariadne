@@ -80,6 +80,11 @@ export class BackupPassphraseKeeper {
     }
   }
 
+  /** Hands the stored passphrase to the host now, as at a connect. */
+  handOver(): Promise<unknown> {
+    return this.#unlock();
+  }
+
   #unlock(): Promise<unknown> {
     return this.#serial(async () => {
       const passphrase = this.#secrets.get();

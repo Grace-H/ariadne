@@ -64,12 +64,12 @@ function columnsOf(input: ScheduleInput) {
  */
 export class ScheduleStore {
   readonly #db: WorkspaceDb;
-  readonly #projects: ProjectStore;
+  readonly #projects: Pick<ProjectStore, 'get'>;
   readonly #now: () => Date;
 
   constructor(options: {
     db: WorkspaceDb;
-    projects: ProjectStore;
+    projects: Pick<ProjectStore, 'get'>;
     now: () => Date;
   }) {
     this.#db = options.db;

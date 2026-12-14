@@ -20,6 +20,7 @@ export class MailLaterClock {
   readonly #changed: () => void;
   #timers: NodeJS.Timeout[] = [];
   readonly #syncedAt: () => string | null | undefined;
+  readonly #held: () => boolean;
   /** The mail check the snoozes were last settled after. */
   #settled: { after: string | null | undefined } | undefined;
 
@@ -30,11 +31,17 @@ export class MailLaterClock {
     syncedAt: () => string | null | undefined;
     /** The inbox changed: snoozed mail came back. */
     changed: () => void;
+    /**
+     * True while a backup restore owns the workspace: scheduled mail waits,
+     * and the restored workspace decides at its start (`holdRestoredWork`).
+     */
+    held?: (() => boolean) | undefined;
   }) {
     this.#syncedAt = options.syncedAt;
     this.#snoozes = options.snoozes;
     this.#schedule = options.schedule;
     this.#changed = options.changed;
+    this.#held = options.held ?? (() => false);
   }
 
   /** Checks a moment after start, then every few seconds, until `close`. */
@@ -61,7 +68,7 @@ export class MailLaterClock {
       if (this.#snoozes.any()) changed = this.#snoozes.settle() || changed;
     }
     if (changed) this.#changed();
-    await this.#schedule.sendDue();
+    if (!this.#held()) await this.#schedule.sendDue();
   }
 
   close(): void {

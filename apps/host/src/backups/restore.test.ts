@@ -1,5 +1,6 @@
 import { KEPT_SET_ASIDE } from '@ariadne/contracts';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -10,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markRestore } from './restore-holds.ts';
 import {
   applyStagedRestore,
   pruneSetAside,
@@ -18,6 +20,10 @@ import {
   setAsideUsage,
   stagedRestorePath,
 } from './restore.ts';
+
+// These stand-in files are not workspaces, so the mark goes nowhere
+// (restore-holds.test.ts checks it on real ones).
+vi.mock('./restore-holds.ts', () => ({ markRestore: vi.fn() }));
 
 let dir: string;
 let databasePath: string;
@@ -35,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(markRestore).mockReset();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -150,5 +157,24 @@ describe('copies from before a restore', () => {
       'files-2026-12-10T07-03-00',
       'files-2026-12-10T07-04-00',
     ]);
+  });
+
+  it('throws a restored copy away instead of swapping it in unmarked', () => {
+    vi.mocked(markRestore).mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(restoreAt(1, 'workspace 1')).toBeUndefined();
+    expect(readFileSync(databasePath, 'utf8')).toBe('workspace 0');
+    expect(existsSync(stagedRestorePath(databasePath))).toBe(false);
+  });
+
+  it('marks the copy with the name of the one the replaced workspace went to', () => {
+    restoreAt(1, 'workspace 1');
+    expect(markRestore).toHaveBeenCalledWith(
+      stagedRestorePath(databasePath),
+      new Date(Date.UTC(2026, 11, 10, 7, 1)),
+      'workspace-2026-12-10T07-01-00.sqlite',
+    );
   });
 });

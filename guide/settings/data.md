@@ -10,6 +10,7 @@ Daily copies of your workspace and your projects' shared files in a folder you c
 - **Encrypt backups…** encrypts new backups with a passphrase you choose. Once on, **Change passphrase…** sets a new one and **Stop encrypting** (press twice) turns it off. Without the passphrase no encrypted backup can be restored: see [Encrypt backups with a passphrase](/use/backups#encrypt-backups-with-a-passphrase).
 - **Backup to restore** lists the backups kept (the newest seven). Pick one and choose **Restore…** to put your workspace back as it was then.
 - After a restore, a line says how many copies from before a restore are kept (the last three) and how much space they take. **Show copies** opens their folder.
+- After a restore, a line says which backup was restored, when, and how many scheduled mails and schedules it held for you to look at so they don't go out twice: see [Mail and schedules after a restore](/use/backups#mail-and-schedules-after-a-restore).
 
 See [Backups and restore](/use/backups) for the details, and [Where your data lives](/reference/data) for what is stored where.
 
