@@ -7,6 +7,7 @@ import type { AiService } from '../ai/ai.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import type { Memory } from '../memory.ts';
 import { RpcError } from '../rpc.ts';
+import { meaningFilter } from '../search-scope.ts';
 import type { MeaningSearch } from '../semantic.ts';
 import {
   cleanDraft,
@@ -142,7 +143,11 @@ export class MailAssistant {
     if (!this.#options.semantic) return [];
     const query = `${message.subject}\n${message.text.slice(0, 1_000)}`;
     try {
-      const hits = await this.#options.semantic.search(query, DRAFT_NOTES);
+      const hits = await this.#options.semantic.search(
+        query,
+        DRAFT_NOTES,
+        meaningFilter(this.#options.db, {}),
+      );
       return hits.map((hit) => ({ title: hit.title, passage: hit.snippet }));
     } catch {
       // Search by meaning is a help, not a need: draft without it.

@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ProjectRef, projectName } from './mcp-projects.ts';
 import type { PageStore } from './pages.ts';
+import type { ProjectStore } from './projects.ts';
 import { DaySpanInput } from './search-scope.ts';
 import type { MeaningFilter, MeaningSearch } from './semantic.ts';
 import { meaningHitsText } from './semantic-text.ts';
@@ -23,12 +24,16 @@ export function registerMeaningTool(
     pages,
     tasks,
     scope,
+    projects,
   }: {
     semantic: MeaningSearch;
     pages: Pick<PageStore, 'list'>;
     tasks: Pick<TaskStore, 'list'>;
     /** The project an agent named, or undefined for the whole workspace. */
     scope: (ref: string | undefined) => Project | undefined;
+    /** Tells which projects are archived: only an explicit project finds their items. */
+    /** Without it no project is archived (the host has no projects). */
+    projects: Pick<ProjectStore, 'list'> | undefined;
   },
 ): void {
   server.registerTool(
@@ -55,9 +60,18 @@ export function registerMeaningTool(
       }
       const span = daySpan({ after, before });
       let keep: MeaningFilter | undefined;
-      if (project || hasSpan(span)) {
+      const hidden = new Set(
+        project
+          ? []
+          : (projects?.list() ?? [])
+              .filter((item) => item.archivedAt !== null)
+              .map((item) => item.id),
+      );
+      if (project || hasSpan(span) || hidden.size > 0) {
         const kept = (item: { projectId: string | null; updatedAt: string }) =>
-          (!project || item.projectId === project.id) &&
+          (project
+            ? item.projectId === project.id
+            : item.projectId === null || !hidden.has(item.projectId)) &&
           inSpan(item.updatedAt, span);
         const inside = new Set([
           ...pages

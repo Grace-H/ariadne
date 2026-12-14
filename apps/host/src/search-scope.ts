@@ -1,5 +1,7 @@
-import { storedSpan, type SearchSpan } from '@ariadne/contracts';
+import { hasSpan, storedSpan, type SearchSpan } from '@ariadne/contracts';
 import { z } from 'zod';
+import type { WorkspaceDb } from './db/index.ts';
+import type { MeaningFilter } from './semantic.ts';
 
 /** Where a search over pages or tasks looks, and how many it may return. */
 export interface SearchScope extends SearchSpan {
@@ -51,3 +53,47 @@ export const DaySpanInput = {
     .optional()
     .describe('Only what last changed before this day (YYYY-MM-DD).'),
 };
+
+/** What a search by meaning keeps to. */
+export interface MeaningScope extends Omit<SearchScope, 'limit'> {
+  kind?: 'page' | 'task' | undefined;
+}
+
+/**
+ * Which pages and tasks a search by meaning may return under `scope`, or
+ * undefined when it keeps them all. Pages in the trash, and without a
+ * project in scope those of archived projects, are never kept.
+ */
+export function meaningFilter(
+  db: WorkspaceDb,
+  { kind, ...scope }: MeaningScope,
+): MeaningFilter | undefined {
+  if (
+    kind === undefined &&
+    scope.projectId === undefined &&
+    !hasSpan(scope) &&
+    !anyArchived(db)
+  )
+    return undefined;
+  const terms = scopeTerms(scope, {
+    project: 'project_id',
+    changed: 'updated_at',
+  });
+  const sqlite = db.$client;
+  const found = {
+    page: sqlite.prepare(`SELECT 1 FROM live_pages WHERE id = ? ${terms.sql}`),
+    task: sqlite.prepare(`SELECT 1 FROM tasks WHERE id = ? ${terms.sql}`),
+  };
+  return (itemKind, id) =>
+    (kind === undefined || kind === itemKind) &&
+    found[itemKind].get(id, ...terms.args) !== undefined;
+}
+
+/** Whether any project is archived, so a search must leave some out. */
+function anyArchived(db: WorkspaceDb): boolean {
+  return (
+    db.$client
+      .prepare('SELECT 1 FROM projects WHERE archived_at IS NOT NULL LIMIT 1')
+      .get() !== undefined
+  );
+}

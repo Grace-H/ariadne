@@ -2,6 +2,9 @@ import type { AiChoice, MailSummary } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Completion } from '../ai/ai.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
+import { PageStore } from '../pages.ts';
+import { ProjectStore } from '../projects.ts';
+import { TaskStore } from '../tasks/store.ts';
 import { RpcError } from '../rpc.ts';
 import { MailAssistant } from './assistant.ts';
 import type { Mail, OpenedMessage } from './mail.ts';
@@ -199,6 +202,44 @@ describe('writeDraft', () => {
     expect(prompts[0]?.prompt).toContain('Body of Lunch?');
     expect(prompts[0]?.prompt).toContain('Free after 12');
     expect(prompts[0]?.instructions).toContain('Sign off with Cheers.');
+  });
+
+  it('leaves the notes of archived projects out of the draft', async () => {
+    const pageStore = new PageStore(database.db);
+    const projectStore = new ProjectStore(
+      database.db,
+      pageStore,
+      new TaskStore(database.db),
+    );
+    const live = pageStore.create(null, 'Live plan');
+    const old = projectStore.create('Old');
+    const shelved = pageStore.create(null, 'Shelved plan', undefined, old.id);
+    projectStore.update(old.id, { archived: true });
+    const prompts: Completion[] = [];
+    await assistant(
+      (completion) => {
+        prompts.push(completion);
+        return 'Subject: Re\nOk.';
+      },
+      {
+        semantic: {
+          search: (_query, _limit, keep) =>
+            Promise.resolve(
+              [live, shelved]
+                .filter((page) => !keep || keep('page', page.id))
+                .map((page) => ({
+                  kind: 'page' as const,
+                  id: page.id,
+                  title: page.title,
+                  snippet: page.title,
+                  score: 1,
+                })),
+            ),
+        },
+      },
+    ).writeDraft(byId('Lunch?').id, AI);
+    expect(prompts[0]?.prompt).toContain('Live plan');
+    expect(prompts[0]?.prompt).not.toContain('Shelved plan');
   });
 
   it('writes one draft at a time per message', async () => {

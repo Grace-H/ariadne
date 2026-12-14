@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { PageStore } from './pages.ts';
 import { ProjectError, ProjectStore } from './projects.ts';
-import { meaningFilter } from './search-rpc.ts';
+import { meaningFilter } from './search-scope.ts';
 import { TaskSearch } from './tasks/search.ts';
 import { TaskStore } from './tasks/store.ts';
 

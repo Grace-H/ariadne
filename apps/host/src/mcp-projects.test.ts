@@ -362,6 +362,21 @@ describe('MCP project tools', () => {
     expect(lastFilter).toBeUndefined();
   });
 
+  it('leaves archived projects out of search by meaning unless named', async () => {
+    const { tide } = twoGames();
+    projects.update(tide.id, { archived: true });
+    const all = (await call('search_by_meaning', { query: 'anything' })).text;
+    expect(all).toContain('Orbit design');
+    expect(all).toContain('Shopping list');
+    expect(all).not.toContain('Tide design');
+    expect(all).not.toContain('Draw tide waves');
+    const named = (
+      await call('search_by_meaning', { query: 'anything', project: 'Tide' })
+    ).text;
+    expect(named).toContain('Tide design');
+    expect(named).toContain('Draw tide waves');
+  });
+
   it('creates pages and tasks in the project', async () => {
     const { orbit, tide, orbitFolder } = twoGames();
     const page = await call('create_page', {

@@ -386,7 +386,8 @@ export function workspaceServer({
     ),
   );
 
-  if (semantic) registerMeaningTool(server, { semantic, pages, tasks, scope });
+  if (semantic)
+    registerMeaningTool(server, { semantic, pages, tasks, scope, projects });
 
   server.registerTool(
     'page_links',

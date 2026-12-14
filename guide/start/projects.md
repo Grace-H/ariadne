@@ -76,7 +76,7 @@ To move a page into a project, open it and pick the project in the menu above it
 
 When a project is done, archive it instead of deleting it. Right-click its tile and choose **Archive project**, or choose **Archive project** under **Archive or delete** in its settings. With the project chosen, **Archive project** in Ctrl+K does the same. A notice offers **Undo** for a few seconds.
 
-An archived project leaves the rail, the project menus, **All projects**, Home, the daily note and search. Nothing is deleted: its pages, tasks, folders and settings stay as they were. Agents can't start runs in it until you bring it back.
+An archived project leaves the rail, the project menus, **All projects**, Home, the daily note and search, including agents' search by meaning and the notes mail drafts draw on. Nothing is deleted: its pages, tasks, folders and settings stay as they were. Agents can't start runs in it until you bring it back.
 
 To read it, open Projects (**+**) and find it under **Archived projects**: **Open** shows its pages and tasks, with _(archived)_ after its name at the top of the sidebar. **Restore** puts it back in the rail where it was, and **Delete project** (press it twice) deletes it; its pages and tasks stay, in no project. Deleting removes the project’s [run working copies](/settings/ai#working-copies), including uncommitted changes in them. Your linked folders and Git branches stay. Its settings can still be changed: pick it in [Settings › General › Projects](/settings/general#projects), where **Restore project** brings it back too. **Restore project** followed by its name in Ctrl+K works too.
 
