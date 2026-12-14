@@ -37,13 +37,21 @@ export class FileStore {
   }
 
   /**
-   * Whether the same bytes as this file were stored again less than `ms`
-   * ago (a picture pasted once more): a page is likely about to use it,
-   * though its edit has not reached the host yet.
+   * Whether this file was stored less than `ms` ago, as new bytes (pass the
+   * file's `createdAt`, which survives a restart) or as the same bytes again
+   * (a picture pasted once more): a page is likely about to use it, though
+   * its edit has not reached the host yet.
    */
-  storedWithin(id: string, ms: number): boolean {
-    const at = this.#storedAt.get(id);
-    return at !== undefined && this.#now() - at < ms;
+  storedWithin(id: string, ms: number, createdAt: string): boolean {
+    const now = this.#now();
+    const again = this.#storedAt.get(id);
+    if (again !== undefined) {
+      if (now - again < ms) return true;
+      // Expired: forget it, so the map stays small.
+      this.#storedAt.delete(id);
+    }
+    const created = Date.parse(createdAt);
+    return Number.isFinite(created) && now - created < ms;
   }
 
   /** Stores an image and returns its id. The bytes must be that type. */
@@ -83,6 +91,7 @@ export class FileStore {
           size: bytes.length,
           sha256,
           data: Buffer.from(bytes),
+          createdAt: new Date(this.#now()).toISOString(),
         })
         .run();
       return { id, type, size: bytes.length };

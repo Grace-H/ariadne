@@ -15,6 +15,7 @@ import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { editPage } from '../page-edit.ts';
 import { openWorkspace, type Workspace } from '../workspace.ts';
 import { FileArchive } from './archive.ts';
+import { FileStore } from './store.ts';
 
 const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -138,6 +139,47 @@ describe('File archive', () => {
     expect(archived()).toEqual([]);
     expect(archive.deleteForever([pasted]).deleted).toEqual([]);
     expect(workspace.files.info(pasted)).toBeDefined();
+  });
+
+  it('protects first uploads and re-uploads until the lease runs out', () => {
+    let clock = Date.parse('2026-12-14T10:00:00Z');
+    const timed = new FileStore(database.db, () => clock);
+    const leased = new FileArchive({
+      db: database.db,
+      files: timed,
+      backingUp: () => false,
+      forgetStalePreviews: () => {},
+    });
+    const first = timed.store(png('first')).id;
+    // Another client cleans up before the page has saved its reference.
+    expect(leased.list()).toEqual([]);
+    expect(leased.deleteForever([first]).deleted).toEqual([]);
+    // Well after the lease, the same bytes pasted again are protected anew.
+    clock += 11 * 60_000;
+    expect(leased.list().map((file) => file.id)).toEqual([first]);
+    expect(timed.store(png('first')).id).toBe(first);
+    expect(leased.list()).toEqual([]);
+    expect(leased.deleteForever([first]).deleted).toEqual([]);
+    clock += 11 * 60_000;
+    expect(leased.deleteForever([first]).deleted).toEqual([first]);
+  });
+
+  it('keeps a first upload once a page saves its reference', () => {
+    let clock = Date.parse('2026-12-14T10:00:00Z');
+    const timed = new FileStore(database.db, () => clock);
+    const leased = new FileArchive({
+      db: database.db,
+      files: timed,
+      backingUp: () => false,
+      forgetStalePreviews: () => {},
+    });
+    const first = timed.store(png('saved')).id;
+    const page = pageWith(first);
+    clock += 11 * 60_000;
+    expect(leased.list()).toEqual([]);
+    expect(leased.deleteForever([first]).deleted).toEqual([]);
+    expect(workspace.files.info(first)).toBeDefined();
+    expect(page).toBeDefined();
   });
 
   it('keeps a file in a page in the trash, until the trash is emptied', () => {

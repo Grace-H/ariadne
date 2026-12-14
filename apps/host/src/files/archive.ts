@@ -9,9 +9,10 @@ import { referencedFiles } from './references.ts';
 import type { FileStore } from './store.ts';
 
 /**
- * How long a file whose bytes were just stored again stays out of the
- * archive: pasting the same picture once more gives back its old, maybe
- * archived, id, and the page edit that uses it may still be on its way.
+ * How long a file that was just stored, as new bytes or as the same bytes
+ * again, stays out of the archive: the page edit that uses it may still be
+ * on its way, and pasting the same picture once more gives back its old,
+ * maybe archived, id.
  */
 const JUST_STORED_MS = 10 * 60_000;
 
@@ -63,7 +64,9 @@ export class FileArchive {
         new Set(rows.map((row) => row.id)),
       );
       return rows
-        .filter((row) => !used.has(row.id) && !this.#justStored(row.id))
+        .filter(
+          (row) => !used.has(row.id) && !this.#justStored(row.id, row.addedAt),
+        )
         .map((row) => ({ ...row, type: StoredFileType.parse(row.type) }));
     });
   }
@@ -87,20 +90,20 @@ export class FileArchive {
     const sqlite = this.#db.$client;
     const deleted = withSecureDelete(sqlite, () =>
       this.#db.transaction((tx) => {
-        const wanted = new Set(
+        const wanted = new Map(
           tx
-            .select({ id: files.id })
+            .select({ id: files.id, createdAt: files.createdAt })
             .from(files)
             .where(inArray(files.id, [...ids]))
             .all()
-            .map((row) => row.id),
+            .map((row) => [row.id, row.createdAt] as const),
         );
         // Checked again here, in the same transaction as the delete: a page
         // may have taken a file back since the archive was listed.
-        const used = referencedFiles(sqlite, wanted);
-        const gone = [...wanted].filter(
-          (id) => !used.has(id) && !this.#justStored(id),
-        );
+        const used = referencedFiles(sqlite, new Set(wanted.keys()));
+        const gone = [...wanted]
+          .filter(([id, at]) => !used.has(id) && !this.#justStored(id, at))
+          .map(([id]) => id);
         if (gone.length > 0)
           tx.delete(files).where(inArray(files.id, gone)).run();
         return gone;
@@ -110,8 +113,8 @@ export class FileArchive {
     return { deleted, compacted };
   }
 
-  #justStored(id: string): boolean {
-    return this.#files.storedWithin(id, JUST_STORED_MS);
+  #justStored(id: string, createdAt: string): boolean {
+    return this.#files.storedWithin(id, JUST_STORED_MS, createdAt);
   }
 }
 

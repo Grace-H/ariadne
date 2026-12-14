@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { sniffImageType, MAX_UPLOAD_BYTES } from '@ariadne/contracts';
+import { files } from '../db/schema.ts';
 import { FileStore } from './store.ts';
 
 const PNG = Uint8Array.from([
@@ -127,11 +128,31 @@ describe('FileStore', () => {
     let clock = 1_000;
     const timed = new FileStore(database.db, () => clock);
     const { id } = timed.store(PNG);
-    expect(timed.storedWithin(id, 60_000)).toBe(false);
+    const at = new Date(clock).toISOString();
+    // A first upload is protected too, from the time it was created.
+    expect(timed.storedWithin(id, 60_000, at)).toBe(true);
+    clock += 60_000;
+    expect(timed.storedWithin(id, 60_000, at)).toBe(false);
     // The same bytes again keep the id, and count as just stored.
     expect(timed.store(PNG).id).toBe(id);
-    expect(timed.storedWithin(id, 60_000)).toBe(true);
+    expect(timed.storedWithin(id, 60_000, at)).toBe(true);
     clock += 60_000;
-    expect(timed.storedWithin(id, 60_000)).toBe(false);
+    expect(timed.storedWithin(id, 60_000, at)).toBe(false);
+  });
+
+  it('keeps protecting a first upload after a host restart', () => {
+    const clock = 5_000_000;
+    const { id } = new FileStore(database.db, () => clock).store(PNG);
+    const restarted = new FileStore(database.db, () => clock + 30_000);
+    const row = database.db.select().from(files).all()[0];
+    expect(row).toBeDefined();
+    expect(restarted.storedWithin(id, 60_000, row!.createdAt)).toBe(true);
+    expect(
+      new FileStore(database.db, () => clock + 61_000).storedWithin(
+        id,
+        60_000,
+        row!.createdAt,
+      ),
+    ).toBe(false);
   });
 });

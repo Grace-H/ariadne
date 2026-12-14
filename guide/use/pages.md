@@ -188,4 +188,4 @@ Open it with **File archive** under the Trash at the bottom of the sidebar, or *
 - **Open** opens the file with its app.
 - To put a file back, type **/archived** in a page and pick it.
 - **Delete forever** removes a file for good, and **Delete all forever** every file listed; both ask once more. The file is erased from your workspace, which gets smaller. Backups made before still hold it until they are replaced, after seven days, and a copy you opened with **Open** stays in the app's own folder until Ariadne next starts. While a backup is running, Delete forever says so and deletes nothing: try again once the backup has finished.
-- A file you pasted again a few minutes ago doesn't show up, in case a page is about to use it. Undo in a page can't bring back a picture whose file you deleted for good.
+- A file you just added or pasted again, in the last few minutes, doesn't show up, in case a page is about to use it. Undo in a page can't bring back a picture whose file you deleted for good.
