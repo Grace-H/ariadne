@@ -358,4 +358,57 @@ describe('virtual list stamps', () => {
     expect(list.row('b')?.textContent).toBe('Beef stew');
     list.dispose();
   });
+
+  describe('update with reused rows', () => {
+    function make() {
+      const container = document.createElement('ul');
+      document.body.append(container);
+      const list = createVirtualList<string>({
+        container,
+        key: (item) => item,
+        render: (item, index) => {
+          const row = document.createElement('li');
+          row.dataset.key = item;
+          row.tabIndex = 0;
+          row.setAttribute('aria-posinset', String(index + 1));
+          return row;
+        },
+        spacer: () => document.createElement('li'),
+        rowHeight: 20,
+        stamp: () => 'same',
+      });
+      const order = () =>
+        [...container.children].map((row) => (row as HTMLElement).dataset.key);
+      const posinsets = () =>
+        [...container.children].map((row) => row.getAttribute('aria-posinset'));
+      return { list, container, order, posinsets };
+    }
+
+    it('follows a reversed order, a prepend and a removal', () => {
+      const { list, order, posinsets } = make();
+      list.update(['A', 'B', 'C']);
+      const rows = ['A', 'B', 'C'].map((key) => list.row(key));
+      list.update(['C', 'B', 'A']);
+      expect(order()).toEqual(['C', 'B', 'A']);
+      expect(list.row('A')).toBe(rows[0]);
+      list.update(['X', 'C', 'B', 'A']);
+      expect(order()).toEqual(['X', 'C', 'B', 'A']);
+      list.update(['X', 'B', 'A']);
+      expect(order()).toEqual(['X', 'B', 'A']);
+      expect(posinsets()).toEqual(['1', '2', '3']);
+      list.update(['B', 'X', 'D', 'A']);
+      expect(order()).toEqual(['B', 'X', 'D', 'A']);
+      expect(posinsets()).toEqual(['1', '2', '3', '4']);
+      list.dispose();
+    });
+
+    it('keeps keyboard focus on a row that moves', () => {
+      const { list } = make();
+      list.update(['A', 'B', 'C']);
+      list.row('A')!.focus();
+      list.update(['C', 'B', 'A']);
+      expect(document.activeElement).toBe(list.row('A'));
+      list.dispose();
+    });
+  });
 });

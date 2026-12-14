@@ -59,6 +59,16 @@ export function markPosition<R extends HTMLElement>(
   return row;
 }
 
+/** A reused row may stand elsewhere now: tell readers where, if it says. */
+function refreshPosition(row: HTMLElement, index: number, size: number): void {
+  if (row.getAttribute('aria-posinset') === null) return;
+  if (row.getAttribute('aria-posinset') !== String(index + 1)) {
+    markPosition(row, index, size);
+  } else if (row.getAttribute('aria-setsize') !== String(size)) {
+    markPosition(row, index, size);
+  }
+}
+
 /**
  * A list that draws only the rows on screen, plus a margin, once it is
  * longer than `DRAW_ALL_UP_TO`: spacers stand in for the rest, so the
@@ -146,7 +156,8 @@ export function createVirtualList<T>(
       const stamp = options.stamp?.(item) ?? '';
       const old = fresh ? undefined : drawn.get(key);
       let row = old && stampOf.get(old) === stamp ? old : undefined;
-      row ??= options.render(item, segment.index);
+      if (row) refreshPosition(row, segment.index, items.length);
+      else row = options.render(item, segment.index);
       next.set(key, row);
       stampOf.set(row, stamp);
       return row;
@@ -248,13 +259,19 @@ function putInPlace(container: HTMLElement, nodes: readonly Element[]): void {
   for (const child of old) {
     if (child instanceof HTMLElement) child.style.overflowAnchor = 'none';
   }
+  // Walk the new order with a cursor on the next child in place; a kept
+  // row that is not where the cursor stands is moved before it (the rows
+  // ahead of a displaced one may move instead of it). A moved row that had
+  // focus loses it, so give it back.
+  const active = document.activeElement;
   let cursor = container.firstElementChild;
   for (const node of nodes) {
-    if (node.parentElement === container) {
-      // A row kept from before: the new ones up to it are in.
-      while (cursor && cursor !== node) cursor = cursor.nextElementSibling;
-      cursor = node.nextElementSibling;
-    } else container.insertBefore(node, cursor);
+    while (cursor && !keep.has(cursor)) cursor = cursor.nextElementSibling;
+    if (node === cursor) cursor = cursor.nextElementSibling;
+    else container.insertBefore(node, cursor);
+  }
+  if (active instanceof HTMLElement && document.activeElement !== active) {
+    if (container.contains(active)) active.focus({ preventScroll: true });
   }
   for (const child of old) child.remove();
 }
