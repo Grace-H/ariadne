@@ -3,6 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { listPeople } from '../databases/people.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { workspaceServer } from '../mcp.ts';
 import { openWorkspace } from '../workspace.ts';
@@ -165,6 +166,45 @@ describe('the agenda over MCP', () => {
     expect((await call('read_calendar_event', ref)).error).toBe(true);
     store.remove(calendarId);
     expect((await call('read_calendar_event', ref)).error).toBe(true);
+  });
+
+  it('keeps events of hidden calendars out of search_events and shows them again', async () => {
+    const store = feature.agentTools.calendars.store;
+    const other = store.add('https://example.com/second-feed.ics').id;
+    store.saveFetch(other, {
+      name: 'Home',
+      events: [{ ...meeting, id: 'home', title: 'Design dinner' }],
+    });
+    const ids = async (limit?: number) =>
+      (
+        (await data('search_events', { query: 'design', limit })) as {
+          id: string;
+        }[]
+      ).map((hit) => hit.id);
+    expect((await ids()).sort()).toEqual(['home', 'review']);
+    store.update(calendarId, { shown: false });
+    // The hidden match must not take the only slot either.
+    expect(await ids(1)).toEqual(['home']);
+    expect(await ids()).toEqual(['home']);
+    expect(await data('list_calendar_events', day)).toMatchObject({
+      events: [{ event_id: 'home' }],
+    });
+    // The desktop search keeps showing every linked calendar.
+    expect(
+      (await store.search({ query: 'design', limit: 10 })).map((h) => h.id),
+    ).toContain('review');
+    store.update(calendarId, { shown: true });
+    expect((await ids()).sort()).toEqual(['home', 'review']);
+  });
+
+  it('lists no attendees of hidden calendars as people', () => {
+    const store = feature.agentTools.calendars.store;
+    const names = () => listPeople(database.db, 'bob').map((p) => p.name);
+    expect(names()).toEqual(['bob@example.com']);
+    store.update(calendarId, { shown: false });
+    expect(names()).toEqual([]);
+    store.update(calendarId, { shown: true });
+    expect(names()).toEqual(['bob@example.com']);
   });
 
   it('keeps hostile text inside a capped data field in both tools', async () => {

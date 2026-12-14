@@ -5,7 +5,7 @@ import {
   personParts,
   type Person,
 } from '@ariadne/contracts';
-import { desc, sql } from 'drizzle-orm';
+import { and, desc, sql } from 'drizzle-orm';
 import { calendarEvents } from '../db/calendars-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { identities } from '../db/identities-schema.ts';
@@ -79,7 +79,10 @@ function fromMail(db: WorkspaceDb, word: string | undefined): Person[] {
 
 /** People invited to calendar events, newest first, that hold the first word. */
 function fromCalendar(db: WorkspaceDb, word: string | undefined): Person[] {
-  const where = word ? sql`j.value LIKE ${like(word)} ESCAPE '\\'` : undefined;
+  const shown = sql`${calendarEvents.calendarId} IN (SELECT id FROM calendars WHERE shown = 1)`;
+  const where = word
+    ? and(shown, sql`j.value LIKE ${like(word)} ESCAPE '\\'`)
+    : shown;
   return db
     .select({ entry: sql<string>`j.value` })
     .from(sql`${calendarEvents}, json_each(${calendarEvents.attendees}) AS j`)

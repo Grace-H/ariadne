@@ -248,12 +248,15 @@ export class CalendarStore {
     );
   }
 
-  async search(params: RpcParams<'calendars.search'>) {
+  async search(
+    params: RpcParams<'calendars.search'>,
+    options: { shownOnly?: boolean } = {},
+  ) {
     await this.ranges.load({
       ...(params.after && { first: addDays(params.after.slice(0, 10), -1) }),
       ...(params.before && { until: addDays(params.before.slice(0, 10), 2) }),
     });
-    return searchEvents(this.#db, params, this.#now());
+    return searchEvents(this.#db, params, this.#now(), options);
   }
 
   /**

@@ -17,13 +17,16 @@ const SCAN_PER_HIT = 50;
 
 /**
  * Filter occurrences before choosing one per series: a rescheduled meeting
- * may have a different room, title or day. A meeting still in progress
+ * may have a different room, title or day. `shownOnly` drops events of hidden
+ * calendars before ranking and the scan cap, so they never use a result slot;
+ * assistants and agents pass it, the desktop search does not. A meeting still in progress
  * counts as upcoming. If a series has ended, show its most recent match.
  */
 export function searchEvents(
   db: WorkspaceDb,
   { query, limit, ...span }: RpcParams<'calendars.search'>,
   now: Date,
+  { shownOnly = false }: { shownOnly?: boolean } = {},
 ): EventSearchHit[] {
   const match = matchQuery(query);
   if (!match && query.trim()) return [];
@@ -40,6 +43,7 @@ export function searchEvents(
         end <= CASE WHEN all_day THEN ? ELSE ? END AS past
       FROM calendar_events
       WHERE ${match ? 'rowid IN (SELECT rowid FROM calendar_event_search WHERE calendar_event_search MATCH ?)' : '1'}
+        ${shownOnly ? 'AND calendar_id IN (SELECT id FROM calendars WHERE shown = 1)' : ''}
     )
     SELECT calendarId, id, seriesId, title, location, start, end, allDay, callUrl
     FROM matches WHERE 1 = 1 ${scope.sql}

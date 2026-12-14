@@ -21,7 +21,7 @@ The details update while you read them when Ariadne fetches changes from your ca
 
 The Agenda shows **Join** next to the meeting under way, or the next one, when it has a call. From anywhere, press **Ctrl+K** and choose **Join the meeting under way or next**: Ariadne opens the call of the meeting that is on now, or else the next one today.
 
-The [assistant](/use/assistant) and [agents](/use/agent-runs) can read your agenda for a range of dates and look up a meeting's organiser, guests, location, description and call link. They see only calendars you show. Try asking “Who's coming to tomorrow's review and where are we meeting?”
+The [assistant](/use/assistant) and [agents](/use/agent-runs) can read your agenda for a range of dates and look up a meeting's organiser, guests, location, description and call link, or search your events. They see only calendars you show. Try asking “Who's coming to tomorrow's review and where are we meeting?”
 
 ## Before a meeting
 
