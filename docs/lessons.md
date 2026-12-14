@@ -7,6 +7,7 @@ What we learned from reviews, CI failures and reverts. Before starting work, rea
 - The repo needs Node 24 (`engines` and `.node-version`); pnpm refuses to install on older Node. If the machine has an older default, use a local Node 24 binary on `PATH` rather than bypassing `engines`.
 - pnpm skips Electron's install script, so a fresh clone has no Electron binary. Before an end-to-end run, run `node install.js` inside the resolved `electron` package folder. Playwright for those runs lives in the machine's global modules (`NODE_PATH=/opt/node22/lib/node_modules`). (PR for #339 build)
 - `better-sqlite3` ships prebuilt binaries for Linux, macOS and Windows, so no native build step is needed for Node. Electron will need its own rebuild.
+- Ariadne's own agent runs on Thomas's computer pushed 57 commits to open pull request branches on 2026-12-12 with his personal outlook.be address as author and committer: the default identity commits with the computer's Git email, and the repository is public. Every commit pushed to this repository, from the cloud or from a local run, must use a no-reply address: for Thomas, `7115622+thomasmuys@users.noreply.github.com` (as an identity's Git author, or the computer's `user.email`). Before pushing, check `git log origin/main.. --format='%ae %ce'` shows no personal address. The branches were rewritten with `--force-with-lease` before any merged; old commit IDs stay cached on GitHub until a Support purge. (Security check 2026-12-14)
 
 ## Host, processes and data
 
