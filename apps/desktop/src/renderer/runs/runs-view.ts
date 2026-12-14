@@ -82,6 +82,8 @@ export interface RunsView {
   projectsChanged(): void;
   /** Puts the keyboard in the Find runs box of the view shown. */
   focusFind(): void;
+  /** Clears the filters and words; false when none were set. */
+  clearFilters(): boolean;
   setConnected(connected: boolean): void;
   /** After a reconnect: loads what happened while away. */
   catchUp(): Promise<void>;
@@ -423,6 +425,7 @@ export function createRunsView(options: RunsViewOptions): RunsView {
       leave(context, panes);
     },
     focusFind: () => runList.filtering.focus(),
+    clearFilters: () => runList.filtering.clearAll(),
     get visible() {
       return context.visible;
     },

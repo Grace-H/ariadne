@@ -40,6 +40,31 @@ export interface AgentRuns {
   startFor(task: Task): void;
 }
 
+/** Ctrl+K commands for the list's Find runs box and its filters. */
+function addFindCommands(
+  shell: Shell,
+  runs: { show(): void },
+  view: { focusFind(): void; clearFilters(): boolean },
+): void {
+  shell.commands.add({
+    id: 'runs.find',
+    title: 'Find agent runs',
+    keywords: ['search', 'filter', 'runs', 'agents'],
+    enabled: () => shell.connected,
+    run: () => {
+      runs.show();
+      view.focusFind();
+    },
+  });
+  shell.commands.add({
+    id: 'runs.clearFilters',
+    title: 'Clear run filters',
+    keywords: ['filters', 'show all', 'runs', 'hidden'],
+    enabled: () => shell.connected,
+    run: () => (runs.show(), view.clearFilters()),
+  });
+}
+
 /**
  * Agent runs in the window: the view in the page's place, the count of runs
  * waiting for the user on its sidebar row, and runs opened from a
@@ -82,16 +107,7 @@ export function createAgentRuns(options: AgentRunsOptions): AgentRuns {
   );
   const { view } = runs;
   const show = (target?: RunsTarget) => runs.show(target);
-  shell.commands.add({
-    id: 'runs.find',
-    title: 'Find agent runs',
-    keywords: ['search', 'filter', 'runs', 'agents'],
-    enabled: () => shell.connected,
-    run: () => {
-      runs.show();
-      view.focusFind();
-    },
-  });
+  addFindCommands(shell, runs, view);
   shell.commands.add({
     id: 'runs.makeTasks',
     title: 'Make tasks from the run’s plan',

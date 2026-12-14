@@ -4,7 +4,7 @@ import { el } from '../../dom.ts';
 import { createEmptyState } from '../../empty-state.ts';
 import { inUse, isFiltered, toRunFilter } from '../state/run-filters.ts';
 import type { RunsContext } from './context.ts';
-import { createRunFilterBar } from './run-filter-bar.ts';
+import { createRunFilterBar, type RunFilterBar } from './run-filter-bar.ts';
 import { createRunWordSearch } from './run-word-search.ts';
 
 /** The runs a list shows under its filters and words. */
@@ -14,6 +14,8 @@ interface FilteredRuns {
   total: number;
   /** Whether a filter or words narrow the list. */
   narrowed: boolean;
+  /** Clearing filters would bring back the open run. */
+  hiddenSelection: boolean;
   /** The words typed have no answer yet: nothing is shown meanwhile. */
   searching: boolean;
 }
@@ -31,6 +33,8 @@ export interface RunListFiltering {
   /** Says how many runs the filters and words let through. */
   describe(runs: FilteredRuns): void;
   focus(): void;
+  /** Clears the filters and words, and says whether any were set. */
+  clearAll(): boolean;
   /** A run changed: while words are typed, they are searched again. */
   runChanged(): void;
   /** A list arrived: the choices follow, and the words are searched again. */
@@ -48,6 +52,7 @@ export interface RunListFiltering {
 export function createRunListFiltering(
   context: RunsContext,
   render: () => void,
+  focusSelected: () => void,
 ): RunListFiltering {
   const bar = createRunFilterBar({
     projects: context.projects,
@@ -58,14 +63,7 @@ export function createRunListFiltering(
       searchSoon();
     },
   });
-  const summary = el('p', { className: 'filter-summary runs-filter-summary' });
-  summary.setAttribute('aria-live', 'polite');
-  const element = el(
-    'div',
-    { className: 'runs-side-head' },
-    bar.element,
-    summary,
-  );
+  const { element, describe } = createListHeader(bar, focusSelected);
   const filterNow = () =>
     toRunFilter(bar.query.filters, {
       now: new Date(),
@@ -111,27 +109,40 @@ export function createRunListFiltering(
       const searching = words !== '' && !found && !search.failed();
       const narrowed =
         words !== '' || isFiltered(inUse(bar.query.filters, selected));
-      const shown = searching
-        ? []
-        : pool.filter(
-            (run) => runPasses(run, filter) && (!found || found.has(run.id)),
-          );
-      return { shown, total: known.length, narrowed, searching };
+      const passes = (run: AgentRun) =>
+        runPasses(run, filter) && (!found || found.has(run.id));
+      const shown = searching ? [] : pool.filter(passes);
+      const open = context.selected && context.list.get(context.selected);
+      const hiddenSelection =
+        narrowed &&
+        !searching &&
+        !search.failed() &&
+        isHidden(open, known, passes);
+      return {
+        shown,
+        total: known.length,
+        narrowed,
+        searching,
+        hiddenSelection,
+      };
     },
-    emptyState({ shown, total, narrowed, searching }) {
+    emptyState({ shown, total, narrowed, searching, hiddenSelection }) {
       if (!narrowed) return undefined;
       if (search.failed()) return states.failed;
       if (searching) return states.searching;
-      return shown.length === 0 && total > 0 ? states.noMatch : undefined;
+      if (shown.length || !total) return undefined;
+      return hiddenSelection ? states.noMatchText : states.noMatch;
     },
-    describe({ shown, total, narrowed, searching }) {
-      summary.textContent = !narrowed
-        ? ''
-        : searching
-          ? 'Searching…'
-          : `Showing ${shown.length} of ${total} ${total === 1 ? 'run' : 'runs'}`;
-    },
+    describe,
     focus: () => bar.focus(),
+    clearAll() {
+      const set =
+        bar.query.words.trim() !== '' ||
+        isFiltered(inUse(bar.query.filters, context.selectedProject()));
+      if (set) bar.clear();
+      bar.focus();
+      return set;
+    },
     runChanged() {
       if (bar.query.words.trim()) searchSoon();
     },
@@ -148,10 +159,68 @@ export function createRunListFiltering(
   };
 }
 
+/** Whether the open run is among `known` but `passes` leaves it out. */
+function isHidden(
+  open: AgentRun | undefined | '' | false,
+  known: readonly AgentRun[],
+  passes: (run: AgentRun) => boolean,
+): boolean {
+  return !!open && known.includes(open) && !passes(open);
+}
+
+function createListHeader(bar: RunFilterBar, focusSelected: () => void) {
+  const summary = el('p', { className: 'filter-summary runs-filter-summary' });
+  summary.setAttribute('aria-live', 'polite');
+  const element = el(
+    'div',
+    { className: 'runs-side-head' },
+    bar.element,
+    summary,
+  );
+  const clear = el('button', {
+    type: 'button',
+    className: 'small',
+    textContent: 'Clear filters',
+  });
+  clear.addEventListener('click', () => {
+    bar.clear();
+    focusSelected();
+  });
+  return {
+    element,
+    describe({
+      shown,
+      total,
+      narrowed,
+      searching,
+      hiddenSelection,
+    }: FilteredRuns) {
+      const count = !narrowed
+        ? ''
+        : searching
+          ? 'Searching…'
+          : `Showing ${shown.length} of ${total} ${total === 1 ? 'run' : 'runs'}`;
+      if (hiddenSelection) {
+        summary.textContent = count + '. This run is hidden by your filters.';
+        if (!clear.parentElement) element.append(clear);
+      } else {
+        summary.textContent = count;
+        if (document.activeElement === clear) bar.focus();
+        clear.remove();
+      }
+    },
+  };
+}
+
 /** What stands in for runs the filters left out, or a failed search. */
 function emptyStates({ clear, retry }: { clear(): void; retry(): void }) {
+  const text = 'No runs match these filters.';
+  const noMatchText = el('p', {
+    className: 'hint runs-empty',
+    textContent: text,
+  });
   const noMatch = createEmptyState({
-    text: 'No runs match these filters.',
+    text,
     action: { label: 'Clear filters', run: clear },
     compact: true,
   });
@@ -164,5 +233,10 @@ function emptyStates({ clear, retry }: { clear(): void; retry(): void }) {
     className: 'hint runs-empty',
     textContent: 'Searching…',
   });
-  return { noMatch: noMatch.element, failed: failed.element, searching };
+  return {
+    noMatchText,
+    noMatch: noMatch.element,
+    failed: failed.element,
+    searching,
+  };
 }
