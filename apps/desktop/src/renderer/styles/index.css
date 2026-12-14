@@ -4,6 +4,7 @@
  * sheet here.
  */
 @import url('base.css');
+@import url('menu-shortcut.css');
 @import url('picker-icons.css');
 @import url('motion.css');
 @import url('title-bar.css');

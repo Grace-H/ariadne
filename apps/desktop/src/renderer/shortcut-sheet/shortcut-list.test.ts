@@ -48,6 +48,20 @@ describe('shortcutGroups', () => {
     ).toEqual([['Mod-n']]);
   });
 
+  it('lists the keys Upcoming listens for', () => {
+    const groups = shortcutGroups({
+      commands: [],
+      mac: false,
+      capture: undefined,
+    });
+    const upcoming = group(groups, 'Upcoming');
+    expect(upcoming.map((entry) => entry.keys)).toContainEqual(['Mod-t']);
+    expect(upcoming.map((entry) => entry.keys)).toContainEqual([
+      'Alt-ArrowLeft',
+      'Alt-ArrowRight',
+    ]);
+  });
+
   it('shows the quick capture hotkey, and says when it is off or taken', () => {
     const capture = (status: 'on' | 'taken' | 'off') =>
       group(

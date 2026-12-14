@@ -7,6 +7,7 @@ import type {
 } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NoticeAction } from '../notice.ts';
+import { withChanged } from '../tasks/task-moves.ts';
 import { task } from '../tasks/tasks-test-setup.ts';
 import { createUpcomingView, type UpcomingView } from './upcoming-view.ts';
 
@@ -86,6 +87,28 @@ function setup({
         found && { ...found, description: 'Notes', organizer: '' },
       );
     }
+    if (method === 'tasks.create') {
+      const { title, dueDate, projectId } = params as {
+        title: string;
+        dueDate: string;
+        projectId: string | null;
+      };
+      return Promise.resolve(due(title, dueDate, { projectId }));
+    }
+    if (method === 'tasks.changeMany') {
+      const { ids, change } = params as {
+        ids: string[];
+        change: { on: boolean; day: string };
+      };
+      const changed = list
+        .filter((t) => ids.includes(t.id))
+        .map((t) => ({
+          ...t,
+          today: change.on ? { day: change.day, position: 0 } : null,
+        }));
+      return Promise.resolve({ changed, undo: 'restore' });
+    }
+    if (method === 'tasks.undoMany') return Promise.resolve();
     if (method === 'tasks.setFields') {
       const { id, dueDate } = params as { id: string; dueDate: string };
       return Promise.resolve({ ...list.find((t) => t.id === id)!, dueDate });
@@ -101,7 +124,7 @@ function setup({
   const openTask = vi.fn();
   const addCalendar = vi.fn();
   const take = (changed: readonly Task[]) => {
-    list = list.map((t) => changed.find((c) => c.id === t.id) ?? t);
+    list = withChanged(list, changed);
   };
   const view = createUpcomingView({
     root,
@@ -153,7 +176,157 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+function press(target: Element, key: string, extra: KeyboardEventInit = {}) {
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...extra,
+    }),
+  );
+}
+
 describe('Upcoming view', () => {
+  it('adds to the chosen day and project, even through a refresh', async () => {
+    const page = setup({ project: game.id });
+    page.view.show();
+    await flush();
+    const buttons =
+      page.root.querySelectorAll<HTMLButtonElement>('.upcoming-add');
+    expect(buttons).toHaveLength(7);
+    buttons[1]!.click();
+    const field = page.root.querySelector('input')!;
+    expect(document.activeElement).toBe(field);
+    field.value = '  Demo  ';
+    page.setTasks([due('Other', '2026-12-11', { projectId: game.id })]);
+    page.view.render();
+    expect(document.activeElement).toBe(field);
+    press(field, 'Enter');
+    press(field, 'Enter');
+    await flush();
+    expect(
+      page.call.mock.calls.filter(([name]) => name === 'tasks.create'),
+    ).toEqual([
+      [
+        'tasks.create',
+        { title: 'Demo', dueDate: '2026-12-12', projectId: game.id },
+      ],
+    ]);
+    expect(page.row('Demo').dataset.dropDay).toBe('2026-12-12');
+    expect(document.activeElement).toBe(
+      page.root.querySelectorAll('.upcoming-add')[1],
+    );
+  });
+
+  it('ignores blank titles, keeps failed drafts for retry', async () => {
+    const page = setup();
+    page.view.show();
+    await flush();
+    const add = page.root.querySelector<HTMLButtonElement>('.upcoming-add')!;
+    add.click();
+    const field = page.root.querySelector('input')!;
+    field.value = ' ';
+    press(field, 'Enter');
+    expect(page.call).not.toHaveBeenCalledWith(
+      'tasks.create',
+      expect.anything(),
+    );
+    page.call.mockRejectedValueOnce(new Error('Offline'));
+    field.value = 'Try again';
+    press(field, 'Enter');
+    await flush();
+    expect(page.root.textContent).toContain('Offline');
+    expect(field.value).toBe('Try again');
+    press(field, 'Enter');
+    await flush();
+    expect(page.row('Try again').dataset.dropDay).toBe('2026-12-11');
+    expect(page.tasks()[0]?.projectId).toBeNull();
+  });
+
+  it('cancels a draft with Escape and returns to the day', async () => {
+    const page = setup();
+    page.view.show();
+    await flush();
+    const add = page.root.querySelector<HTMLButtonElement>('.upcoming-add')!;
+    add.click();
+    const field = page.root.querySelector('input')!;
+    field.value = 'Draft';
+    press(field, 'Escape');
+    expect(document.activeElement).toBe(add);
+    expect(page.tasks()).toEqual([]);
+  });
+
+  it('plans with the row menu and Ctrl+T without changing the due date', async () => {
+    const page = setup({ tasks: [due('Demo', '2027-01-06')] });
+    page.view.show();
+    await flush();
+    const row = page.row('Demo');
+    const more = row.querySelector<HTMLButtonElement>('.upcoming-more')!;
+    more.click();
+    page.setTasks([...page.tasks(), due('New task', '2026-12-11')]);
+    page.view.render();
+    expect(document.activeElement?.textContent).toContain('Add to Today');
+    press(document.activeElement!, 'Enter');
+    await flush();
+    expect(page.tasks()[0]?.today?.day).toBe('2026-12-11');
+    expect(page.row('New task')).toBeDefined();
+    expect(document.activeElement).toBe(
+      page.row('Demo').querySelector('.upcoming-more'),
+    );
+    const open = page
+      .row('Demo')
+      .querySelector<HTMLButtonElement>('.upcoming-open')!;
+    open.focus();
+    press(open, 't', { ctrlKey: true });
+    await flush();
+    expect(page.tasks()[0]?.today).toBeNull();
+    press(open, 't', { ctrlKey: true });
+    await flush();
+    expect(page.tasks()[0]?.today?.day).toBe('2026-12-11');
+    expect(page.tasks()[0]?.dueDate).toBe('2027-01-06');
+    page.notices.at(-1)!.action!.run();
+    expect(page.call).toHaveBeenLastCalledWith('tasks.undoMany', {
+      undo: 'restore',
+    });
+  });
+
+  it('shows the key beside a menu choice, not in its name', async () => {
+    const page = setup({ tasks: [due('Demo', '2027-01-06')] });
+    page.view.show();
+    await flush();
+    page
+      .row('Demo')
+      .querySelector<HTMLButtonElement>('.upcoming-more')!
+      .click();
+    const item = document.querySelector('.upcoming-menu .menu-item')!;
+    expect(item.firstChild?.textContent).toBe('Add to Today');
+    expect(item.querySelector('.menu-shortcut')?.textContent).toBe('Ctrl+T');
+  });
+
+  it('plans the task with focus last when the palette asks, and not another one', async () => {
+    const page = setup({ tasks: [due('Demo', '2027-01-06')] });
+    page.view.show();
+    await flush();
+    expect(page.view.canPlan()).toBe(false);
+    page.row('Demo').querySelector<HTMLElement>('.upcoming-open')!.focus();
+    expect(page.view.canPlan()).toBe(true);
+    // The palette is a modal: it takes focus and the view keeps the task.
+    const modal = document.createElement('div');
+    modal.setAttribute('aria-modal', 'true');
+    const field = document.createElement('input');
+    modal.append(field);
+    document.body.append(modal);
+    field.focus();
+    expect(page.view.canPlan()).toBe(true);
+    page.view.plan();
+    await flush();
+    expect(page.tasks()[0]?.today?.day).toBe('2026-12-11');
+    document.body.focus();
+    (document.activeElement as HTMLElement | null)?.blur();
+    modal.remove();
+  });
+
   it('lists overdue tasks, the next seven days with events and tasks, then later by week', async () => {
     const page = setup({
       tasks: [
@@ -339,7 +512,7 @@ describe('Upcoming view', () => {
     expect(page.root.querySelector<HTMLElement>('.hint')?.hidden).toBe(true);
     expect(page.texts('.empty-state:not([hidden]) .empty-state-text')).toEqual([
       'Add a calendar to see your meetings here beside your tasks.',
-      'Nothing is due in the next seven days. Give a task a due date to see it here.',
+      'Nothing is due in the next seven days. Use + beside a day to add a task.',
     ]);
     page.root
       .querySelector<HTMLButtonElement>('.empty-state:not([hidden]) button')!
@@ -356,7 +529,7 @@ describe('Upcoming view', () => {
     await flush();
     expect(page.texts('.empty-state:not([hidden]) .empty-state-text')).toEqual([
       'Your calendars could not be loaded.',
-      'Nothing is due in the next seven days. Give a task a due date to see it here.',
+      'Nothing is due in the next seven days. Use + beside a day to add a task.',
     ]);
     page.root
       .querySelector<HTMLButtonElement>('.empty-state:not([hidden]) button')!

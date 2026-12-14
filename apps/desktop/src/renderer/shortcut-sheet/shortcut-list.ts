@@ -65,6 +65,7 @@ export function shortcutGroups({
     { title: 'Database views', entries: DATABASE_VIEWS },
     { title: 'Database row properties', entries: ROW_PROPERTIES },
     { title: 'Tasks', entries: TASKS },
+    { title: 'Upcoming', entries: UPCOMING },
     { title: 'Calendar', entries: CALENDAR },
     { title: 'Mail', entries: MAIL },
     {
@@ -318,6 +319,15 @@ const ROW_PROPERTIES: readonly ShortcutEntry[] = [
   press('Take the value off', 'Delete'),
   press('Open the property’s menu: rename, type, move, delete', 'Shift-F10'),
   press('Move the property up or down', 'Alt-ArrowUp', 'Alt-ArrowDown'),
+];
+
+const UPCOMING: readonly ShortcutEntry[] = [
+  press('Move the task a day', 'Alt-ArrowLeft', 'Alt-ArrowRight'),
+  press('Move the task a week', 'Alt-ArrowUp', 'Alt-ArrowDown'),
+  press('Add the task to Today, or remove it', 'Mod-t'),
+  press('Open the task’s actions menu', 'Shift-F10'),
+  press('Save the new task, from a day’s + button', 'Enter'),
+  press('Cancel the new task', 'Escape'),
 ];
 
 const TASKS: readonly ShortcutEntry[] = [

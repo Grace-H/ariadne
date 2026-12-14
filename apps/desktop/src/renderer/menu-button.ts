@@ -9,6 +9,8 @@ export interface MenuChoice {
   separator?: boolean;
   /** For a menu of options with one chosen: whether this one is. */
   checked?: boolean;
+  /** The key that does the same, as the platform writes it (`Ctrl+T`). */
+  shortcut?: string;
 }
 
 export interface MenuButtonOptions<C extends MenuChoice> {
@@ -369,5 +371,13 @@ function itemElement(choice: MenuChoice): HTMLElement {
   }
   item.tabIndex = -1;
   item.textContent = choice.label;
+  if (choice.shortcut) {
+    // The label alone names the item; the key is a hint beside it.
+    const hint = document.createElement('span');
+    hint.className = 'menu-shortcut';
+    hint.textContent = choice.shortcut;
+    hint.setAttribute('aria-hidden', 'true');
+    item.append(hint);
+  }
   return item;
 }

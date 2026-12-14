@@ -107,7 +107,9 @@ export function addWindowCommands(
       id: 'tasks.today',
       title: 'Add the task to Today, or remove it',
       keywords: ['plan', 'day', 'today', 'remove', 'ctrl+t'],
-      enabled: () => enabled() && today.ready(),
+      // Upcoming has its own (`upcoming.today`) for the task it holds.
+      enabled: () =>
+        enabled() && today.ready() && mainArea.dataset.view !== 'upcoming',
       run: () => today.toggle(),
     },
     {

@@ -1,6 +1,10 @@
+import { keyLabel } from '../commands/registry.ts';
+import { isMac } from '../shell.ts';
 import { outsideArchived } from '../archived-projects.ts';
 import type { MainViewPlugin } from '../main-view.ts';
 import { createUpcomingView } from './upcoming-view.ts';
+
+const OPEN_KEY = 'shift+d';
 
 /** The Upcoming view in the main window, with its sidebar row after Today. */
 export const upcomingView: MainViewPlugin = {
@@ -8,6 +12,8 @@ export const upcomingView: MainViewPlugin = {
     name: 'upcoming',
     label: 'Upcoming',
     icon: 'upcoming',
+    key: OPEN_KEY,
+    shortcut: keyLabel(OPEN_KEY, isMac()),
     title: 'See the next seven days of tasks and events, then what comes later',
     after: 'open-today',
     region: 'Upcoming',
@@ -15,8 +21,8 @@ export const upcomingView: MainViewPlugin = {
     needsHost: true,
     keywords: ['next', 'week', 'seven days', 'due', 'soon', 'coming', 'plan'],
   },
-  mount: (root, shell) =>
-    createUpcomingView({
+  mount(root, shell) {
+    const view = createUpcomingView({
       root,
       api: shell.api,
       tasks: () => outsideArchived(shell.taskList, shell.archivedProjects),
@@ -31,5 +37,14 @@ export const upcomingView: MainViewPlugin = {
       addCalendar: () => shell.commands.run('settings.calendars'),
       showNotice: shell.showNotice,
       onError: (error) => shell.showError(error),
-    }),
+    });
+    shell.commands.add({
+      id: 'upcoming.today',
+      title: 'Add the task to Today, or remove it',
+      keywords: ['plan', 'day', 'today', 'remove', 'upcoming'],
+      enabled: () => shell.connected && view.canPlan(),
+      run: () => view.plan(),
+    });
+    return view;
+  },
 };

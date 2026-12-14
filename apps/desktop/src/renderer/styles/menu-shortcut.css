@@ -1,0 +1,12 @@
+/* A menu item's key, set apart at the end of its row. */
+.menu-item:has(.menu-shortcut) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.menu-shortcut {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
