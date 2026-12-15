@@ -167,7 +167,7 @@ Select text and choose **Comment** (or press **Ctrl+Alt+M**), write, and press *
 
 ## History
 
-**History** in the header lists earlier versions, including the one from before each change an agent or the assistant made. **Compare with now** shows what changed, and **Restore this version** puts it back. Ctrl+Z undoes a restore.
+**History** in the header lists the last 100 versions, including the one from before each change an agent or the assistant made. **Compare with now** shows what changed, and **Restore this version** puts it back. You can restore even the oldest version listed. Ariadne saves your latest edits first, so you can get them back from History. Ctrl+Z undoes a restore.
 
 In a database's row, each version keeps the row's [properties](/use/databases#properties) too: they show above the text, **Compare with now** lists them before its lines, and **Restore this version** puts them back with the text. Changing a property counts as an edit, so it gets a version like typing does. Ctrl+Z takes back the text of a restore; to take back its properties, restore the version saved just before it. Created time, Edited time, Created by, Edited by and ID are not part of a version: they say what happened, so a restore leaves them as they are.
 

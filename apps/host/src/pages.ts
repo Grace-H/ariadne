@@ -483,13 +483,14 @@ export class PageStore {
     origin?: unknown,
   ): { update: Uint8Array; updatedAt: string } {
     requireLive(this.#db, id);
+    // Saving pending edits in #change can prune the selected version.
+    const version = this.#history.get(id, versionId);
+    if (!version) throw new PageError('Version not found');
     let changed = new Map<string, string[]>();
     const restored = this.#change(
       id,
       origin,
       (doc, tx) => {
-        const version = this.#history.get(id, versionId, tx);
-        if (!version) throw new PageError('Version not found');
         const before = Y.encodeStateVector(doc);
         putBackContent(doc, new Uint8Array(version.state));
         if (version.properties) {
@@ -549,9 +550,7 @@ export class PageStore {
       const doc = new Y.Doc();
       try {
         Y.applyUpdate(doc, new Uint8Array(stored.state));
-        // A version of the page as it was, when someone else changes it now.
-        // A restore replaces everything, so it keeps whatever is pending,
-        // the same person's edits too.
+        // A restore replaces everything, so it keeps pending edits, even the same person's.
         const before = this.#history.before(tx, id, doc, author, restore);
         const { update, restoredFrom } = edit(doc, tx);
         const updatedAt = now();

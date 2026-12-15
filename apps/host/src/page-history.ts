@@ -93,12 +93,8 @@ export class PageHistory {
   }
 
   /** One version of a page, or undefined if the page has no such version. */
-  get(
-    pageId: string,
-    versionId: number,
-    tx: Pick<WorkspaceDb, 'select'> = this.#db,
-  ): VersionRow | undefined {
-    return tx
+  get(pageId: string, versionId: number): VersionRow | undefined {
+    return this.#db
       .select()
       .from(pageVersions)
       .where(

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { AGENT_ORIGIN } from '../origins.ts';
+import { MAX_VERSIONS } from '../page-history.ts';
 import { PageStore } from '../pages.ts';
+import { stateText } from '../search.ts';
 import { Databases } from './databases.ts';
 import type { DatabaseChange } from './properties.ts';
 import { rowVersion } from './row-versions.ts';
@@ -91,6 +93,30 @@ describe('a row’s history', () => {
     expect(rowVersion(database.db, soup, before?.id ?? 0)?.values).toEqual({
       [stage.id]: stage.done,
     });
+  });
+
+  it('restores the oldest version even when saving a pending edit prunes it', () => {
+    write(soup, 'Boil water');
+    for (let i = 0; i < MAX_VERSIONS; i++) {
+      databases.rows.setValue(soup, note, `Draft ${i}`);
+      pages.flushHistory();
+    }
+    write(soup, 'Add salt');
+    databases.rows.setValue(soup, note, 'Ready');
+    const history = pages.history(soup);
+    expect(history).toHaveLength(MAX_VERSIONS);
+    const oldest = history.at(-1)!;
+    pages.restore(soup, oldest.id);
+
+    expect(stateText(pages.load(soup))).toBe('Boil water');
+    expect(databases.rows.row(soup)?.values[note]).toBe('Draft 0');
+    const versions = pages.history(soup);
+    expect(versions).toHaveLength(MAX_VERSIONS);
+    expect(versions[0]?.restoredFrom).toBe(oldest.createdAt);
+
+    pages.restore(soup, versions[1]!.id);
+    expect(stateText(pages.load(soup))).toBe('Boil water\nAdd salt');
+    expect(databases.rows.row(soup)?.values[note]).toBe('Ready');
   });
 
   it('saves a version when only the values changed since the last', () => {
