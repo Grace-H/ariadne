@@ -279,6 +279,7 @@ describe('reply box', () => {
       cc: [],
       bcc: ['me2@example.com'],
       text: '',
+      operationId: expect.any(String),
     });
     await flush();
     expect(app.status()).toBe('Forwarded to zed@example.com and 2 more.');
@@ -613,6 +614,14 @@ describe('reply box', () => {
     expect(app.text()?.value).toBe('See you Friday.');
     expect(app.input('to')?.readOnly).toBe(false);
     expect(app.closed).not.toHaveBeenCalled();
+    // Pressing Send again names the same send, so a retry of a mail whose
+    // answer was lost never goes out twice.
+    send(app);
+    const [first, second] = vi
+      .mocked(app.calls.send)
+      .mock.calls.map(([asked]) => asked.operationId);
+    expect(first).toEqual(expect.any(String));
+    expect(second).toBe(first);
   });
 
   it('discards on a second press, dropping the draft', () => {

@@ -852,7 +852,6 @@ describe('New mail', () => {
     press(app.root, 'Send');
     press(app.root, 'Send now?');
     await flush();
-    // Kept as a draft first, which goes once sent.
     expect(app.call).toHaveBeenCalledWith('mail.sendNew', {
       to: ['Ann Lee <ann@example.com>'],
       cc: ['Bo Park <bo@example.com>'],
@@ -860,6 +859,7 @@ describe('New mail', () => {
       subject: 'Friday',
       text: 'Lunch on Friday?',
       draftId: DRAFT_ID,
+      operationId: expect.any(String),
     });
     await flush();
     expect(compose?.hidden).toBe(true);
@@ -900,6 +900,7 @@ describe('New mail', () => {
       subject: '',
       text: 'Hello',
       draftId: DRAFT_ID,
+      operationId: expect.any(String),
     });
     await flush();
     expect(app.root.textContent).toContain('The server said no.');
@@ -1141,6 +1142,7 @@ describe('Drafts', () => {
       subject: 'Plans for Friday',
       text: 'Shall we meet at noon?',
       draftId: DRAFT_ID,
+      operationId: expect.any(String),
     });
     // Unchanged, so not kept again before it went.
     expect(app.call).not.toHaveBeenCalledWith(

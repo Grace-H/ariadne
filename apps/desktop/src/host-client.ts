@@ -47,6 +47,8 @@ export interface HostClientOptions {
   maxRetryMs?: number;
   /** How long a call waits for its answer. */
   callTimeoutMs?: number;
+  /** How long a send of mail waits: longer than the SMTP server may take. */
+  sendTimeoutMs?: number;
   /** How often to ping the host; a missed pong drops the connection. */
   heartbeatMs?: number;
   /**
@@ -62,6 +64,7 @@ interface PendingCall {
   resolve: (result: unknown) => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout;
+  method: RpcMethodName;
 }
 
 /**
@@ -88,6 +91,7 @@ export class HostClient {
       initialRetryMs: 250,
       maxRetryMs: 5000,
       callTimeoutMs: 10_000,
+      sendTimeoutMs: SEND_TIMEOUT_MS,
       heartbeatMs: 20_000,
       ...options,
     };
@@ -140,11 +144,17 @@ export class HostClient {
     }
     const id = String(this.#nextId++);
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.#pending.delete(id);
-        reject(new CallTimeoutError(`${method} timed out`));
-      }, timeoutMs ?? this.#options.callTimeoutMs);
-      this.#pending.set(id, { resolve, reject, timer });
+      const timer = setTimeout(
+        () => {
+          this.#pending.delete(id);
+          reject(new CallTimeoutError(timeoutMessage(method)));
+        },
+        timeoutMs ??
+          (SENDS.has(method)
+            ? this.#options.sendTimeoutMs
+            : this.#options.callTimeoutMs),
+      );
+      this.#pending.set(id, { resolve, reject, timer, method });
       socket.send(JSON.stringify({ id, method, params }));
     }).then(
       (result) => RpcMethods[method].result.parse(result) as RpcResult<M>,
@@ -299,7 +309,8 @@ export class HostClient {
   #failPending(error: Error): void {
     for (const call of this.#pending.values()) {
       clearTimeout(call.timer);
-      call.reject(error);
+      // A send that was on its way may have gone out: say so.
+      call.reject(SENDS.has(call.method) ? new Error(UNKNOWN_SENT) : error);
     }
     this.#pending.clear();
   }
@@ -308,6 +319,25 @@ export class HostClient {
     this.#state = state;
     for (const listener of this.#listeners) listener(state);
   }
+}
+
+/**
+ * Calls that wait longer than the rest: a send goes through the account's
+ * SMTP server, which may take 20 s to connect, 15 for its greeting and
+ * 60 on the socket (`mail/smtp.ts`), so 120 s outlasts it.
+ */
+const SENDS = new Set<RpcMethodName>([
+  'mail.send',
+  'mail.sendNew',
+  'mail.sendScheduled',
+]);
+const UNKNOWN_SENT =
+  'The mail may still be going out, so it is not known if it was sent. Check Sent before you send it again.';
+const SEND_TIMEOUT_MS = 120_000;
+
+/** What a timeout says: a send may still have gone out, so say that. */
+function timeoutMessage(method: RpcMethodName): string {
+  return SENDS.has(method) ? UNKNOWN_SENT : `${method} timed out`;
 }
 
 /** A call the host did not answer in time. */

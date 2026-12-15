@@ -391,3 +391,79 @@ describe('new mail', () => {
     expect(smtp.received).toEqual([]);
   });
 });
+
+describe('a send asked again', () => {
+  const OPERATION = '7f0f6a52-3c1e-4f43-9d52-6a2f0b3e8d11';
+
+  /** An outbox whose SMTP hand-over takes `ms` and is counted. */
+  function slowOutbox(ms: number, fail = false) {
+    const handovers: number[] = [];
+    const slow = new MailOutbox({
+      db: database.db,
+      mail,
+      send: async (options) => {
+        handovers.push(handovers.length + 1);
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        if (fail) throw new Error('refused');
+        return sendWithSmtp(options);
+      },
+      files: () => Promise.resolve([]),
+    });
+    return { slow, handovers };
+  }
+
+  const mailNew = {
+    to: ['ann@example.com'],
+    ...nobody,
+    subject: 'Hi',
+    text: 'Once',
+    operationId: OPERATION,
+  };
+
+  it('hands a new mail over once when the same send is asked again while it goes out and after', async () => {
+    await mail.connect(login());
+    const { slow, handovers } = slowOutbox(60);
+    const first = slow.sendNew(mailNew);
+    const during = slow.sendNew(mailNew);
+    const firstAnswer = await first;
+    expect(await during).toEqual(firstAnswer);
+    // After the answer was lost: the retry gets the first result.
+    expect(await slow.sendNew(mailNew)).toEqual(firstAnswer);
+    expect(handovers).toHaveLength(1);
+    expect(smtp.received).toHaveLength(1);
+  });
+
+  it('hands a reply over once when asked again', async () => {
+    const id = await idOf('Lunch?');
+    const { slow, handovers } = slowOutbox(60);
+    const reply = {
+      id,
+      kind: 'reply' as const,
+      to: ['ann@example.com'],
+      ...nobody,
+      text: 'Once',
+      operationId: OPERATION,
+    };
+    const first = slow.send(reply);
+    const during = slow.send(reply);
+    const answer = await first;
+    expect(await during).toEqual(answer);
+    expect(await slow.send(reply)).toEqual(answer);
+    expect(handovers).toHaveLength(1);
+    expect(smtp.received).toHaveLength(1);
+  });
+
+  it('tries again after a send that failed, and sends an edited mail as a new one', async () => {
+    await mail.connect(login());
+    const failing = slowOutbox(1, true);
+    await expect(failing.slow.sendNew(mailNew)).rejects.toThrow('refused');
+    await expect(failing.slow.sendNew(mailNew)).rejects.toThrow('refused');
+    expect(failing.handovers).toHaveLength(2);
+
+    const { slow, handovers } = slowOutbox(1);
+    await slow.sendNew(mailNew);
+    await slow.sendNew({ ...mailNew, text: 'Edited' });
+    expect(handovers).toHaveLength(2);
+    expect(smtp.received).toHaveLength(2);
+  });
+});

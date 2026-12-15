@@ -306,6 +306,7 @@ export const MailNew = MailRecipients.extend({
   forwarding: z.boolean().optional(),
   /** The kept draft it was written in, which goes once the mail is sent. */
   draftId: z.uuid().optional(),
+  operationId: z.uuid().optional(), // one press of Send, never sent twice
 }).superRefine((mail, context) => {
   checkRecipients(mail, context);
   if (!(mail.forwarding && mail.draftId) && !mail.text.trim())
@@ -331,6 +332,7 @@ export const MailReplySend = MailRecipients.extend({
   id: MailMessageId,
   kind: MailReplyKind,
   text: MailReplyText,
+  operationId: z.uuid().optional(), // one press of Send, never sent twice
 }).superRefine((send, context) => {
   checkRecipients(send, context);
   if (send.kind !== 'forward' && !send.text.trim())

@@ -84,6 +84,10 @@ If it doesn't go through, the notice says why, such as the site refusing or the 
 
 ![Unsubscribed from a newsletter, with Archive them in the notice under the list](/shots/mail-unsubscribe.png)
 
+## When a send is slow
+
+A slow mail server can take a minute or more to take a mail. Ariadne waits up to two minutes, and the form stays locked and says **Sending…** until it knows. If it gives up waiting, or the connection to the host drops, the form says it is not known if the mail was sent and tells you to check **Sent**. Pressing **Send** again without changing anything then does not send a second copy, as long as Ariadne has not restarted: if the first one went out, you get its result and the form closes; if it failed, the mail goes out now. Change the words first and it counts as a new mail.
+
 ## Send later
 
 **Send later**, beside **Send** on a reply, a forward or a new mail, offers the same times as Snooze. The mail waits under **Scheduled**, under **Inbox** in the folder list, and goes out at that time. Each row there says whom it goes to and when, with:

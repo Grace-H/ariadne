@@ -15,6 +15,7 @@ import type { MailDrafts } from './drafts.ts';
 import type { Mail, OpenedMessage } from './mail.ts';
 import { onceEach, recipientField, replyRecipients } from './recipients.ts';
 import type { OutgoingFile, SendMail } from './smtp.ts';
+import { SendOnce } from './send-once.ts';
 import { MailStore, type StoredMessage } from './store.ts';
 
 /** Fetches every file a message carries, for a forward. */
@@ -70,6 +71,8 @@ export class MailOutbox {
   readonly #sending = new Set<number>();
   /** A new mail is going out. */
   #sendingNew = false;
+  /** Sends by operation id: a retry never hands the mail over twice. */
+  readonly #once = new SendOnce();
 
   constructor(options: MailOutboxOptions) {
     this.#db = options.db;
@@ -114,6 +117,17 @@ export class MailOutbox {
   async send(
     asked: MailReplySend,
     { keepDraft = true, sent }: { keepDraft?: boolean; sent?: () => void } = {},
+  ): Promise<MailReply> {
+    const { operationId, ...mail } = asked;
+    return this.#once.run(operationId, [mail, keepDraft], () =>
+      this.#sendOnce(asked, keepDraft, sent),
+    );
+  }
+
+  async #sendOnce(
+    asked: MailReplySend,
+    keepDraft: boolean,
+    sent: (() => void) | undefined,
   ): Promise<MailReply> {
     const { id } = asked;
     if (this.#sending.has(id))
@@ -214,8 +228,18 @@ export class MailOutbox {
    * busy: its schedule makes sure it goes once.
    */
   async sendNew(
-    { subject, text, draftId, forwarding, ...fields }: MailNew,
+    asked: MailNew,
     { scheduled }: { scheduled?: string } = {},
+  ): Promise<{ sentAt: string }> {
+    const { operationId, ...mail } = asked;
+    return this.#once.run(operationId, mail, () =>
+      this.#sendNewOnce(asked, scheduled),
+    );
+  }
+
+  async #sendNewOnce(
+    { subject, text, draftId, forwarding, ...fields }: MailNew,
+    scheduled: string | undefined,
   ) {
     const account = this.#mail.sender();
     if (this.#isForward(draftId, scheduled) !== Boolean(forwarding))
@@ -250,7 +274,11 @@ export class MailOutbox {
     } finally {
       if (!scheduled) this.#sendingNew = false;
     }
-    if (draftId !== undefined) this.#drafts?.delete(draftId);
+    try {
+      if (draftId !== undefined) this.#drafts?.delete(draftId);
+    } catch {
+      // The mail is out: a draft left behind must not let a retry send it again.
+    }
     return { sentAt: new Date().toISOString() };
   }
 

@@ -178,6 +178,81 @@ describe('HostClient', { timeout: 20_000 }, () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(client.state.status).toBe('reconnecting');
   });
+  it('waits for a slow send past the usual deadline, and says the outcome is unknown when it gives up', async () => {
+    const health = {
+      status: 'ok',
+      protocolVersion: 1,
+      hostVersion: '0.0.0',
+      startedAt: '2026-12-08T20:00:00Z',
+    };
+    const sent = { sentAt: '2026-12-15T10:00:00.000Z' };
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise((resolve) => server.once('listening', resolve));
+    server.on('error', () => undefined);
+    server.on('connection', (socket) => {
+      socket.on('error', () => undefined);
+      socket.on('message', (data) => {
+        const { id, method } = JSON.parse(data.toString()) as {
+          id: string;
+          method: string;
+        };
+        const answer = () =>
+          socket.send(
+            JSON.stringify({
+              type: 'response',
+              id,
+              result: method === 'health' ? health : sent,
+            }),
+          );
+        // The host sends slowly: after the usual deadline, within the send's.
+        if (method === 'mail.sendNew') setTimeout(answer, 400);
+        else answer();
+      });
+    });
+    const { port } = server.address() as AddressInfo;
+    const mail = {
+      to: ['ann@example.com'],
+      cc: [],
+      bcc: [],
+      subject: 'Hi',
+      text: 'Hello',
+    };
+    try {
+      client = new HostClient({
+        endpoint: async () => ({
+          url: `ws://127.0.0.1:${port}`,
+          token: createHostToken(),
+        }),
+        callTimeoutMs: 150,
+        sendTimeoutMs: 3000,
+      });
+      client.start();
+      await waitFor(client, 'connected');
+      await expect(client.call('mail.sendNew', mail)).resolves.toEqual(sent);
+      const short = new HostClient({
+        endpoint: async () => ({
+          url: `ws://127.0.0.1:${port}`,
+          token: createHostToken(),
+        }),
+        callTimeoutMs: 3000,
+        sendTimeoutMs: 100,
+      });
+      try {
+        short.start();
+        await waitFor(short, 'connected');
+        await expect(short.call('mail.sendNew', mail)).rejects.toThrow(
+          /not known if it was sent/,
+        );
+      } finally {
+        short.stop();
+      }
+    } finally {
+      client?.stop();
+      for (const socket of server.clients) socket.terminate();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
   it("passes on events the host pushes about other clients' changes", async () => {
     const token = createHostToken();
     host = await startHost({ databasePath: ':memory:', token, port: 0 });

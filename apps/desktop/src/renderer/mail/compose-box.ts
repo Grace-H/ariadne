@@ -66,6 +66,8 @@ interface Fields {
   forward: HTMLDetailsElement;
   /** A mail is on its way: the fields are read-only until it lands. */
   sending: boolean;
+  /** Names this mail's send, so pressing Send again after a timeout sends nothing twice. */
+  operationId: string;
   initial: string;
   say(words: string): void;
   /** Keeps what is typed as a draft in the workspace. */
@@ -113,6 +115,7 @@ function clear(fields: Fields): void {
   fields.subject.value = '';
   fields.text.value = '';
   fields.initial = '';
+  fields.operationId = crypto.randomUUID();
   fields.say('');
   fields.forward.hidden = true;
   fields.forward.replaceChildren();
@@ -203,7 +206,8 @@ function sendButton(
     onConfirm: () =>
       goOut(fields, send, {
         saying: 'Sending…',
-        out: (draft) => actions.sendNew(draft),
+        out: (draft) =>
+          actions.sendNew({ ...draft, operationId: fields.operationId }),
         done: (draft) =>
           actions.composed([...draft.to, ...draft.cc, ...draft.bcc]),
       }),
@@ -301,6 +305,7 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
     }),
     forward: el('details', { hidden: true, className: 'mail-forward-preview' }),
     sending: false,
+    operationId: crypto.randomUUID(),
     initial: '',
     say: (words) => sayInStatus(status, words),
     keeper: createDraftKeeper({

@@ -111,6 +111,8 @@ interface Parts {
   goingOut: boolean;
   /** The message is no longer shown: late answers change nothing. */
   gone: boolean;
+  /** Names this form's send, so pressing Send again after a timeout sends nothing twice. */
+  operationId: string;
   /**
    * The fields came from the host for the kind shown: a saved draft, or
    * an answer to `mail.reply`. Until then a start asks for them.
@@ -339,7 +341,7 @@ function sendButton(parts: Parts): HTMLButtonElement {
       const forward = asked.kind === 'forward';
       options.say(forward ? 'Forwarding…' : 'Sending…');
       options.actions
-        .send(asked)
+        .send({ ...asked, operationId: parts.operationId })
         .then((next) => {
           // Said even when the user moved on meanwhile: it went out.
           const who = recipientsPhrase(allRecipients(asked));
@@ -518,6 +520,7 @@ export function createReplyBox(
     saver: replySaver(() => parts, reply),
     goingOut: false,
     gone: false,
+    operationId: crypto.randomUUID(),
     fetched: reply.draft !== null,
     waiting: undefined,
   };
