@@ -1,7 +1,10 @@
 import type {
   DatabaseRow,
+  Property,
   PropertyValue,
+  RowAuthor,
   RowProperties,
+  RowValues,
 } from '@ariadne/contracts';
 import { eq, inArray } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
@@ -86,15 +89,12 @@ export function readTaskRow(tx: Reader, id: string): RowProperties | null {
   };
 }
 
-/**
- * Tasks `ids` as rows of their projects' tasks, by id, with links shown and
- * rollups, formulas, IDs and authors worked out (#1166): what agents read.
- * Tasks in no project are left out.
- */
-export function shownTaskRows(
+/** Reads tasks `ids` as rows of their projects' tasks, a project at a time. */
+function forEachProject(
   tx: Reader,
   ids: readonly string[],
-): Map<string, DatabaseRow> {
+  visit: (properties: Property[], rows: DatabaseRow[]) => void,
+): void {
   const byProject = new Map<string, string[]>();
   for (const slice of sliced(ids)) {
     for (const task of tx
@@ -109,14 +109,68 @@ export function shownTaskRows(
       ]);
     }
   }
-  const shown = new Map<string, DatabaseRow>();
   for (const [projectId, own] of byProject) {
     const properties = propertiesOf(tx, projectId);
     if (properties.length === 0) continue;
     const rows = taskRowsAmong(tx, projectId, properties, own);
     showLinks(tx, properties, rows);
     showComputed(tx, properties, rows);
-    for (const row of rows) shown.set(row.id, row);
+    visit(properties, rows);
   }
+}
+
+/**
+ * Tasks `ids` as rows of their projects' tasks, by id, with links shown and
+ * rollups, formulas, IDs and authors worked out (#1166): what agents read.
+ * Tasks in no project are left out.
+ */
+export function shownTaskRows(
+  tx: Reader,
+  ids: readonly string[],
+): Map<string, DatabaseRow> {
+  const shown = new Map<string, DatabaseRow>();
+  forEachProject(tx, ids, (_, rows) => {
+    for (const row of rows) shown.set(row.id, row);
+  });
   return shown;
+}
+
+/** What the host works out for a task: the values and authors it doesn't store. */
+export interface WorkedOut {
+  id: string;
+  /** Rollups, formulas and IDs, by property id. */
+  values: RowValues;
+  createdBy: RowAuthor;
+  editedBy: RowAuthor;
+}
+
+const WORKED_OUT: ReadonlySet<string> = new Set(['rollup', 'formula', 'id']);
+
+/**
+ * Only what tasks `ids` don't store: their rollups, formulas, IDs and
+ * authors, by task, for the Tasks table (#1185). Tasks in no project, or in
+ * one without properties, are left out.
+ */
+export function workedOutTaskValues(
+  tx: Reader,
+  ids: readonly string[],
+): WorkedOut[] {
+  const found: WorkedOut[] = [];
+  forEachProject(tx, ids, (properties, rows) => {
+    const computed = properties.filter((p) => WORKED_OUT.has(p.type));
+    for (const row of rows) {
+      const values: RowValues = {};
+      for (const { id } of computed) {
+        const value = row.values[id];
+        if (value !== undefined) values[id] = value;
+      }
+      found.push({
+        id: row.id,
+        values,
+        createdBy: row.createdBy,
+        editedBy: row.editedBy,
+      });
+    }
+  });
+  return found;
 }

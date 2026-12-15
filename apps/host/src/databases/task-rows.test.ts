@@ -1,7 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MAX_WORKED_OUT_TASKS } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { typicalMs } from '../../../../test-fixtures/timing.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { ProjectStore } from '../projects.ts';
@@ -189,6 +191,63 @@ describe('tasks as a database', () => {
     expect(changes).toContainEqual({ databaseId: game, rows: [task.id] });
     expect(databases.rows.row(task.id)?.values[sum.id]).toBe(8);
   });
+
+  it('answers only what tasks do not store, for the table (#1185)', () => {
+    const task = addTask('Port');
+    const other = addTask('Ship');
+    const loose = addTask('Loose', null);
+    const points = databases.rows.addProperty(game, {
+      name: 'Points',
+      type: 'number',
+    });
+    const double = databases.rows.addProperty(game, {
+      name: 'Double',
+      type: 'formula',
+      formula: 'prop("Points") * 2',
+    });
+    const id = databases.rows.addProperty(game, { name: 'Number', type: 'id' });
+    databases.rows.addProperty(game, { name: 'Made by', type: 'createdBy' });
+    databases.rows.addProperty(game, { name: 'Edited by', type: 'editedBy' });
+    databases.rows.setValue(task.id, points.id, 3);
+    databases.rows.setValue(other.id, points.id, 5, AGENT_ORIGIN);
+
+    const worked = tasks.fields.workedOut([task.id, other.id, loose.id]);
+    const byId = new Map(worked.map((row) => [row.id, row]));
+    // The stored Points stays out; a task in no project has nothing.
+    expect(byId.get(task.id)).toEqual({
+      id: task.id,
+      values: { [double.id]: 6, [id.id]: Number(task.key.slice(2)) },
+      createdBy: 'user',
+      editedBy: 'user',
+    });
+    expect(byId.get(other.id)?.editedBy).toBe('agent');
+    expect(byId.get(other.id)?.values[double.id]).toBe(10);
+    expect(byId.has(loose.id)).toBe(false);
+    // The same values the open task shows.
+    expect(databases.rows.row(task.id)?.values[double.id]).toBe(6);
+  });
+
+  it('works out the rows of a big table in time, whatever its size (#1185)', () => {
+    const points = databases.rows.addProperty(game, {
+      name: 'Points',
+      type: 'number',
+    });
+    databases.rows.addProperty(game, {
+      name: 'Double',
+      type: 'formula',
+      formula: 'prop("Points") * 2',
+    });
+    databases.rows.addProperty(game, { name: 'Number', type: 'id' });
+    databases.rows.addProperty(game, { name: 'Made by', type: 'createdBy' });
+    const ids = Array.from({ length: MAX_WORKED_OUT_TASKS }, (_, at) => {
+      const task = addTask(`Task ${at}`);
+      if (at % 2 === 0) databases.rows.setValue(task.id, points.id, at);
+      return task.id;
+    });
+    expect(tasks.fields.workedOut(ids)).toHaveLength(ids.length);
+    // One call for the rows the table shows, never one per row.
+    expect(typicalMs(() => tasks.fields.workedOut(ids), 3)).toBeLessThan(500);
+  }, 60_000);
 
   it('links tasks and a database’s rows both ways (#1166)', () => {
     const task = addTask('Port');

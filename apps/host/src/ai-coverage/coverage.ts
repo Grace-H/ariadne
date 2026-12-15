@@ -146,6 +146,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'sprints.delete': tools('delete_sprint'),
   'customFields.list': tools('list_task_fields'),
   'tasks.properties': tools('list_task_fields'),
+  'tasks.workedOut': tools('list_tasks'),
   'customFields.create': tools('create_task_field'),
   'customFields.update': tools('update_task_field'),
   'customFields.delete': tools('delete_task_field'),

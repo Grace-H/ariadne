@@ -20,7 +20,7 @@ import type { TaskActivityLog } from './activity/log.ts';
 import { withField } from './activity/reach.ts';
 import { linkInput, linkWords } from '../databases/link-input.ts';
 import { propertiesOf } from '../databases/property-reads.ts';
-import { shownTaskRows } from '../databases/task-rows.ts';
+import { shownTaskRows, workedOutTaskValues } from '../databases/task-rows.ts';
 import {
   inputValue,
   missingChoices,
@@ -109,6 +109,14 @@ export class CustomFieldStore {
    */
   shown(ids: readonly string[]): Map<string, DatabaseRow> {
     return this.#db.transaction((tx) => shownTaskRows(tx, ids));
+  }
+
+  /**
+   * What tasks `ids` don't store, worked out: rollups, formulas, IDs and
+   * authors, for the Tasks table (#1185).
+   */
+  workedOut(ids: readonly string[]) {
+    return this.#db.transaction((tx) => workedOutTaskValues(tx, ids));
   }
 
   /** Names for the links among `values`: tasks' and pages' titles, people. */

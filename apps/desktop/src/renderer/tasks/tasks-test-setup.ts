@@ -8,12 +8,14 @@ import {
   type CustomField,
   type HostEvent,
   type PageRef,
+  type Property,
   type PropertyValue,
   type SavedView,
   type Sprint,
   type Task,
   type TaskLabel,
   type TaskStatus,
+  type WorkedOutTask,
 } from '@ariadne/contracts';
 import { toBase64 } from '@ariadne/editor';
 import { vi } from 'vitest';
@@ -69,6 +71,9 @@ export function setup(
   let labels: TaskLabel[] = [];
   let sprints: Sprint[] = [];
   let fields: CustomField[] = [];
+  /** Properties the host works out, and what it works out for tasks. */
+  let workedProperties: Property[] = [];
+  let worked: WorkedOutTask[] = [];
   let savedViews: SavedView[] = [];
   const calls: { method: string; params: unknown }[] = [];
   /** The tasks before each change `tasks.undoMany` can take back. */
@@ -147,7 +152,11 @@ export function setup(
         case 'sprints.list':
           return sprints;
         case 'tasks.properties':
-          return fieldProperties(fields);
+          return [...fieldProperties(fields), ...workedProperties];
+        case 'tasks.workedOut': {
+          const ids = (params as { ids: string[] }).ids;
+          return { rows: worked.filter((row) => ids.includes(row.id)) };
+        }
         case 'customFields.list':
         case 'customFields.create':
         case 'customFields.update':
@@ -431,6 +440,10 @@ export function setup(
     setLabels: (list: TaskLabel[]) => (labels = list),
     setSprints: (list: Sprint[]) => (sprints = list),
     setFields: (list: CustomField[]) => (fields = list),
+    setWorkedOut: (properties: Property[], values: WorkedOutTask[]) => {
+      workedProperties = properties;
+      worked = values;
+    },
     setSavedViews: (list: SavedView[]) => (savedViews = list),
     setCalendars: (list: Calendar[], events: CalendarEvent[]) => {
       calendars = list;

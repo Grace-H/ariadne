@@ -11,6 +11,7 @@ import {
   type Sprint,
   type Task,
   type TaskLabel,
+  type WorkedOutTask,
 } from '@ariadne/contracts';
 import { queryRows } from '@ariadne/database';
 import { PRIORITY_LABELS } from './task-fields.ts';
@@ -354,6 +355,21 @@ function withPending(row: DatabaseRow, pending: PendingValues): DatabaseRow {
   return { ...row, values };
 }
 
+/** `row` with what the host worked out laid over its values and authors. */
+function withWorkedOut(
+  row: DatabaseRow,
+  worked: ReadonlyMap<string, WorkedOutTask>,
+): DatabaseRow {
+  const found = worked.get(row.id);
+  if (!found) return row;
+  return {
+    ...row,
+    values: { ...row.values, ...found.values },
+    createdBy: found.createdBy,
+    editedBy: found.editedBy,
+  };
+}
+
 /**
  * Every column the table can show for `context`: the built-in ones, then
  * the task properties of the project shown (every project's for all tasks).
@@ -375,16 +391,18 @@ export function tableProperties(context: TasksContext): Property[] {
 /**
  * The table's columns and rows for `context`: the tasks the filters let
  * through, in board order (status, then place) unless the table sorts
- * them, with values still on their way laid over.
+ * them, with what the host worked out and values still on their way laid
+ * over.
  */
 export function tableContent(
   context: TasksContext,
   pending: PendingValues = new Map(),
+  worked: ReadonlyMap<string, WorkedOutTask> = new Map(),
 ): TableContent {
   const properties = tableProperties(context);
   const shown = visible(context).sort(boardOrder);
   const rows = taskRows(shown, context.tasks).map((row) =>
-    withPending(row, pending),
+    withPending(withWorkedOut(row, worked), pending),
   );
   return {
     properties,

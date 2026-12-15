@@ -40,6 +40,11 @@ import { blockedMark } from '../parts/task-blocks.ts';
 import { repeatMark } from '../parts/task-repeat.ts';
 import type { TableSettings } from '../table-settings.ts';
 import { findTask, scoped, type TasksContext } from '../tasks-context.ts';
+import {
+  createWorkedOut,
+  needsWorkedOut,
+  type WorkedOut,
+} from './worked-out.ts';
 
 const OFFLINE = 'Changes wait until Ariadne is back.';
 
@@ -94,12 +99,22 @@ export class TaskTable {
   #byId = new Map<string, Task>();
   #columnsById = new Map<string, Property>();
   #connected = true;
+  #worked: WorkedOut;
   /** A redraw waited for an editor or menu. */
   #held = false;
 
   constructor(options: TaskTableOptions) {
     this.#options = options;
     this.#context = options.context;
+    this.#worked = createWorkedOut(options.context);
+    // Rollups may read rows of databases: those changing is news too.
+    options.context.api.onHostEvent((event) => {
+      if (event.event !== 'databases.changed') return;
+      this.#worked.stale();
+      if (!this.element.hidden && needsWorkedOut(this.#shownProperties())) {
+        options.context.render();
+      }
+    });
     this.#grid = new TableGrid(
       this.element,
       {
@@ -130,13 +145,14 @@ export class TaskTable {
     this.element.hidden = !shown;
     if (!shown) {
       this.#closeAll();
+      this.#worked.close();
       return;
     }
     this.#held =
       this.#editors.open || this.#columns.isOpen || !!this.#titleEdit;
     if (this.#held) return;
     const context = this.#context;
-    this.#content = tableContent(context, this.#pending);
+    this.#content = tableContent(context, this.#pending, this.#worked.values);
     // Rows draw as they scroll in: look tasks and columns up by id.
     this.#byId = new Map(context.tasks.map((task) => [task.id, task]));
     this.#columnsById = new Map(this.#content.properties.map((p) => [p.id, p]));
@@ -160,6 +176,12 @@ export class TaskTable {
     });
     // Properties belong to a project: All tasks has none to add to.
     this.#grid.addButton.hidden = context.project === undefined;
+    if (needsWorkedOut(this.#shownProperties())) {
+      this.#worked.sync(
+        this.#content.rows.map((row) => row.id),
+        this.#connected,
+      );
+    }
   }
 
   /** Scrolls to task `id`'s row; false when the table doesn't show it. */

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { CustomField, Task } from '@ariadne/contracts';
+import type { CustomField, Property, Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { TABLE_KEY } from '../table-settings.ts';
 import { LAYOUT_KEY } from '../tasks-context.ts';
@@ -374,6 +374,62 @@ describe('task table', () => {
     expect(
       t.calls.find((c) => c.method === 'databases.changeProperty'),
     ).toMatchObject({ params: { propertyId: ENGINE.id, name: 'Game engine' } });
+  });
+
+  it('shows what the host works out, asked for once for every row, and again when tasks change (#1185)', async () => {
+    const one = { ...task('One', 'todo', 0), projectId: PROJECT };
+    const two = { ...task('Two', 'todo', 1), projectId: PROJECT };
+    const property = (id: string, name: string, type: Property['type']) => ({
+      id,
+      databaseId: PROJECT,
+      name,
+      type,
+      options: {},
+    });
+    const double = property('f-double', 'Double', 'formula');
+    const made = property('f-made', 'Made by', 'createdBy');
+    const t = tableSetup([one, two]);
+    const worked = (value: number) =>
+      [one, two].map((row) => ({
+        id: row.id,
+        values: { [double.id]: value },
+        createdBy: row === one ? ('agent' as const) : ('user' as const),
+        editedBy: 'user' as const,
+      }));
+    t.setWorkedOut([double, made], worked(6));
+    await t.view.show();
+    await t.settle();
+    expect(label(t, one.id, double.id)).toBe('Double: 6');
+    expect(label(t, one.id, made.id)).toContain('agent');
+    const asks = () => t.calls.filter((c) => c.method === 'tasks.workedOut');
+    // One ask for both rows, not one per row.
+    expect(asks()).toHaveLength(1);
+    expect(asks()[0]?.params).toEqual({ ids: [one.id, two.id] });
+
+    // Another window changed an input: they are asked for again.
+    t.setWorkedOut([double, made], worked(10));
+    t.emit({
+      type: 'event',
+      event: 'tasks.changed',
+      data: {
+        version: 1,
+        trash: false,
+        rows: { changed: [{ ...one, title: 'Renamed' }], removed: [] },
+      },
+    });
+    await new Promise((done) => setTimeout(done, 250));
+    await t.settle();
+    expect(asks()).toHaveLength(2);
+
+    // A database changing is news too: a rollup may read its rows.
+    t.emit({
+      type: 'event',
+      event: 'databases.changed',
+      data: { databaseId: PROJECT, rows: null },
+    });
+    await t.settle();
+    expect(asks()).toHaveLength(3);
+    expect(label(t, one.id, double.id)).toBe('Double: 10');
   });
 
   it("draws another project's properties next to each other as one blank cell", async () => {

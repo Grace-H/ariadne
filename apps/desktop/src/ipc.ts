@@ -128,6 +128,7 @@ export const RENDERER_METHODS = [
   'sprints.delete',
   'customFields.list',
   'tasks.properties',
+  'tasks.workedOut',
   'customFields.create',
   'customFields.update',
   'customFields.delete',

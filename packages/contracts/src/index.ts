@@ -96,6 +96,7 @@ import { TaskBulkMethods } from './task-bulk.ts';
 import { TaskCommentMethods } from './task-comments.ts';
 import { TaskTodayMethods } from './task-today.ts';
 import { TaskArchiveMethods, TaskArchiveEvents } from './task-archive.ts';
+import { TaskWorkedOutMethods } from './task-worked-out.ts';
 import { TaskTrashMethods } from './task-trash.ts';
 import { TaskEvents, TaskMethods } from './tasks.ts';
 import { TimeEvents, TimeMethods } from './time.ts';
@@ -201,6 +202,11 @@ export * from './schedules.ts';
 export * from './shortcuts.ts';
 export * from './sprints.ts';
 export * from './tasks.ts';
+export {
+  MAX_WORKED_OUT_TASKS,
+  WorkedOutTask,
+  type TaskWorkedOutMethods,
+} from './task-worked-out.ts';
 export { ArchiveAfter, type TaskArchiveMethods } from './task-archive.ts';
 export * from './task-activity.ts';
 export * from './task-activity-text.ts';
@@ -457,6 +463,7 @@ export const RpcMethods = {
   ...SearchMethods,
   ...TaskMethods,
   ...TaskArchiveMethods,
+  ...TaskWorkedOutMethods,
   ...TaskBulkMethods,
   ...TaskTodayMethods,
   ...TaskActivityMethods,

@@ -2,6 +2,7 @@ import type {
   HostEvent,
   RpcMethodName,
   TaskArchiveMethods,
+  TaskWorkedOutMethods,
 } from '@ariadne/contracts';
 import { CodeLinks } from '../code-links.ts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
@@ -22,6 +23,12 @@ type TaskMethod = Extract<
   | `sprints.${string}`
   | `customFields.${string}`
   | `timeEntries.${string}`
+>;
+
+/** The methods the task store answers; `taskFeature` wires the rest. */
+type TaskStoreMethod = Exclude<
+  TaskMethod,
+  keyof typeof TaskArchiveMethods | keyof typeof TaskWorkedOutMethods
 >;
 
 export interface TaskFeatureOptions {
@@ -100,6 +107,7 @@ export function taskFeature(
         codeLinks: new CodeLinks({ tasks, projects }),
         now,
       }),
+      'tasks.workedOut': ({ ids }) => ({ rows: tasks.fields.workedOut(ids) }),
       'tasks.archiveAfter': () => tasks.archive.after(),
       'tasks.unarchive': ({ id }, connection) =>
         tasks.archive.restore(id, connection),
@@ -141,7 +149,7 @@ function taskHandlers<C>({
   pages: Pick<PageStore, 'list' | 'taskMentions'>;
   codeLinks: Pick<CodeLinks, 'forTask'>;
   now: () => Date;
-}): Pick<RpcHandlers<C>, Exclude<TaskMethod, keyof typeof TaskArchiveMethods>> {
+}): Pick<RpcHandlers<C>, TaskStoreMethod> {
   return {
     'tasks.list': (options) =>
       options?.includeArchived ? tasks.all() : tasks.list(),
