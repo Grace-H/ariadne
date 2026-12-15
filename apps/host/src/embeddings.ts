@@ -48,38 +48,53 @@ export class LocalEmbedder implements Embedder {
   #cacheDir: string;
   #loading:
     Promise<FeatureExtractor & { dispose(): Promise<void> }> | undefined;
-  /** Calls into the model that have not returned yet. */
+  /**
+   * Calls to embed() that have not returned yet, registered before their
+   * first await so a shutdown always sees them, loading or extracting.
+   */
   #inFlight = new Set<Promise<unknown>>();
+  #disposed = false;
 
   constructor({ cacheDir }: { cacheDir: string }) {
     this.#cacheDir = cacheDir;
   }
 
-  async embed(texts: readonly string[]): Promise<Float32Array[]> {
-    if (texts.length === 0) return [];
-    const extract = await this.#model();
-    const running = extract([...texts], { pooling: 'mean', normalize: true });
+  // Not `async`: the call must be registered before its first await.
+  embed(texts: readonly string[]): Promise<Float32Array[]> {
+    if (this.#disposed) return Promise.reject(new Error('Model is closed'));
+    if (texts.length === 0) return Promise.resolve([]);
+    const running = this.#run(texts);
     this.#inFlight.add(running);
-    let output: Awaited<typeof running>;
-    try {
-      output = await running;
-    } finally {
-      this.#inFlight.delete(running);
-    }
+    const done = () => this.#inFlight.delete(running);
+    running.then(done, done);
+    return running;
+  }
+
+  async #run(texts: readonly string[]): Promise<Float32Array[]> {
+    const extract = await this.#model();
+    const output = await extract([...texts], {
+      pooling: 'mean',
+      normalize: true,
+    });
     const size = output.dims.at(-1) ?? this.dimensions;
     return texts.map((_, i) => output.data.slice(i * size, (i + 1) * size));
   }
 
   dispose(): Promise<void> {
+    if (this.#disposed) return Promise.resolve();
+    this.#disposed = true;
     const loading = this.#loading;
     this.#loading = undefined;
-    // Freed once it has arrived and every run on it has returned, never
-    // during a run (that would crash onnxruntime), and without waiting here.
+    // Freed once it has arrived and every call has returned, never during a
+    // call (that would crash onnxruntime), and without waiting here: a quit
+    // must not wait for a model download. No new call is admitted, so the
+    // set only shrinks.
     if (loading) {
-      const running = [...this.#inFlight];
       void loading.then(
         async (model) => {
-          await Promise.allSettled(running);
+          while (this.#inFlight.size > 0) {
+            await Promise.allSettled([...this.#inFlight]);
+          }
           await model.dispose().catch(() => {});
         },
         () => {},
