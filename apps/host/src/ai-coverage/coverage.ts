@@ -402,6 +402,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'mail.undoMove': UNDO,
   'mail.markUnread': tools('mark_mail_unread'),
   'mail.connect': SIGN_IN,
+  'mail.setSignature': gap('set the mail signature'),
   'mail.unlock': SIGN_IN,
   'mail.disconnect': SIGN_IN,
   'mail.readAttachment': gap('read a mail attachment'),

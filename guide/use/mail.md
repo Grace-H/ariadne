@@ -109,6 +109,8 @@ After you restore a backup, scheduled mail that was due, or that went out or was
 
 ## Reply, reply all and forward
 
+Set a [signature in Settings › Mail](/settings/apps#mail) to add your name and links below what you write in new mail, replies and forwards. Edit or delete it like any other text in a draft.
+
 Each open message has **Reply**, **Reply all** and **Forward**. A form opens under the conversation:
 
 - **Reply** (R) answers the sender, or the address the message asks replies to go to.

@@ -787,6 +787,20 @@ describe('New mail', () => {
     return app;
   }
 
+  it('puts the host’s signature in an untouched new mail, in every window', async () => {
+    const app = await composing();
+    const text = field(app.root, 'mail-compose-text');
+    app.emit({
+      type: 'event',
+      event: 'mail.changed',
+      data: { status: { ...READY, signature: 'Sam' } },
+    });
+    expect(text.value).toBe('\n\nSam');
+    type(text, 'No signature');
+    app.emit({ type: 'event', event: 'mail.changed', data: { status: READY } });
+    expect(text.value).toBe('No signature');
+  });
+
   it('suggests a past sender after two letters and sends to the address in To', async () => {
     const app = await composing();
     const compose = app.root.querySelector<HTMLElement>('.mail-compose');

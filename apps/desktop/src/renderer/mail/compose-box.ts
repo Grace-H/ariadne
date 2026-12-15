@@ -43,6 +43,8 @@ export interface ComposeActions {
 
 export interface ComposeBox {
   readonly element: HTMLElement;
+  /** Refreshes an untouched new mail when the account changes. */
+  prepare(signature: string): void;
   /** Puts the keyboard in the first field still empty, else in the text. */
   focus(): void;
   /** Shows a kept draft in the fields, after keeping what they held. */
@@ -61,6 +63,7 @@ interface Fields {
   forward: HTMLDetailsElement;
   /** A mail is on its way: the fields are read-only until it lands. */
   sending: boolean;
+  initial: string;
   say(words: string): void;
   /** Keeps what is typed as a draft in the workspace. */
   keeper: DraftKeeper;
@@ -87,7 +90,10 @@ function draftOf(
       problem: read.problem,
       field: fields.recipients.inputs[read.field],
     };
-  if (fields.forward.hidden && !fields.text.value.trim())
+  if (
+    fields.forward.hidden &&
+    (!fields.text.value.trim() || fields.text.value === fields.initial)
+  )
     return { problem: 'Write something to send first.', field: fields.text };
   return {
     draft: {
@@ -103,18 +109,28 @@ function clear(fields: Fields): void {
   fields.recipients.set({ to: '', cc: '', bcc: '' });
   fields.subject.value = '';
   fields.text.value = '';
+  fields.initial = '';
   fields.say('');
   fields.forward.hidden = true;
   fields.forward.replaceChildren();
   fields.keeper.forget();
 }
 
+function untouched(fields: Fields, recipients = fields.recipients.texts()) {
+  return (
+    fields.text.value === fields.initial &&
+    !fields.subject.value &&
+    !Object.values(recipients).some(Boolean)
+  );
+}
+
 /** What the fields hold, as a draft keeps it. */
-function typed(fields: Pick<Fields, 'recipients' | 'subject' | 'text'>) {
+function typed(fields: Fields) {
+  const recipients = fields.recipients.texts();
   return {
-    ...fields.recipients.texts(),
+    ...recipients,
     subject: fields.subject.value,
-    text: fields.text.value,
+    text: untouched(fields, recipients) ? '' : fields.text.value,
   };
 }
 
@@ -282,6 +298,7 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
     }),
     forward: el('details', { hidden: true, className: 'mail-forward-preview' }),
     sending: false,
+    initial: '',
     say: (words) => sayInStatus(status, words),
     keeper: createDraftKeeper({
       save: (draft) => actions.saveNewDraft(draft),
@@ -326,6 +343,14 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
   }
   return {
     element,
+    prepare(signature) {
+      if (fields.initial === signature || fields.sending || fields.keeper.id())
+        return;
+      if (!untouched(fields)) return;
+      fields.initial = signature;
+      fields.text.value = signature;
+      fields.text.setSelectionRange(0, 0);
+    },
     focus() {
       const empty = [to, fields.subject].find((field) => !field.value.trim());
       (empty ?? fields.text).focus();
@@ -338,6 +363,7 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
       fields.keeper.flush();
       recipients.set(draft);
       fields.subject.value = draft.subject;
+      fields.initial = '';
       fields.text.value = draft.text;
       const { forward } = draft;
       fields.forward.hidden = !forward;

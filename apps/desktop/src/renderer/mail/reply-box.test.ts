@@ -129,6 +129,59 @@ function send(app: ReturnType<typeof setUp>): void {
 describe('reply box', () => {
   beforeEach(() => document.body.replaceChildren());
 
+  const signed = { signature: () => '\n\nSam\nhttps://example.com' };
+
+  it.each(['reply', 'replyAll', 'forward'] as const)(
+    'puts the cursor above the editable %s signature',
+    async (kind) => {
+      const app = setUp({}, signed);
+      app.box.start(kind, true);
+      await flush();
+      const text = app.text()!;
+      expect(text.selectionStart).toBe(0);
+      expect(app.box.reply().draft).toBeNull();
+      if (kind === 'forward') {
+        expect(document.activeElement).toBe(app.input('to'));
+        app.input('to')!.value = 'bo@example.com';
+      }
+      text.setRangeText('Hello');
+      app.box.flush();
+      expect(app.box.reply().draft).toBe('Hello\n\nSam\nhttps://example.com');
+      send(app);
+      expect(app.calls.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind,
+          text: 'Hello\n\nSam\nhttps://example.com',
+        }),
+      );
+    },
+  );
+
+  it('does not send a reply that is only the signature', async () => {
+    const app = setUp({}, signed);
+    app.box.start('reply', true);
+    await flush();
+    send(app);
+    expect(app.calls.send).not.toHaveBeenCalled();
+    expect(app.status()).toBe('Write something to send first.');
+  });
+
+  it('leaves a saved reply without a signature alone', () => {
+    const app = setUp({ draft: 'Just this' }, signed);
+    app.box.start('reply', true);
+    expect(app.text()?.value).toBe('Just this');
+  });
+
+  it('lets Draft reply write above a fresh signature without a replacement prompt', async () => {
+    const app = setUp({}, signed);
+    app.box.start('reply', true);
+    app.box.writeDraft();
+    await flush();
+    expect(app.text()?.value).toBe(
+      'Friday at noon works.\n\nSam\nhttps://example.com',
+    );
+  });
+
   it('stays out of the way until a reply starts, then opens on the text', async () => {
     const app = setUp();
     expect(app.box.element.hidden).toBe(true);

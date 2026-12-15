@@ -111,13 +111,15 @@ export class Mail {
     const stored = this.#store.account();
     if (!stored)
       return { account: null, state: 'none', syncedAt: null, unread: 0 };
-    const { host, port, user, smtp, signIn, syncedAt } = stored;
+    const { host, port, user, smtp, signIn, syncedAt, signature } = stored;
     const account = { host, port, user, smtp, signIn };
     const unread = this.#store.unread();
+    const signed = signature ? { signature } : {};
     if (this.#secret === undefined)
-      return { account, state: 'locked', syncedAt, unread };
+      return { account, ...signed, state: 'locked', syncedAt, unread };
     return {
       account,
+      ...signed,
       state: this.#state,
       ...(this.#error ? { error: this.#error } : {}),
       ...(this.#readChangesWaiting ? { readChangesWaiting: true } : {}),
@@ -125,6 +127,15 @@ export class Mail {
       unread,
       ...(this.#loading ? { loading: this.#loading } : {}),
     };
+  }
+
+  /** Keeps the account's signature, and tells every window. */
+  setSignature(text: string): MailStatus {
+    if (!this.#store.account())
+      throw new RpcError('bad_request', 'Connect a mail account first.');
+    this.#store.setSignature(text.trimEnd());
+    this.notify();
+    return this.status();
   }
 
   list(folder?: MailFolder): MailConversationSummary[] {

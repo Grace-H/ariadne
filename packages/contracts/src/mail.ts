@@ -92,16 +92,14 @@ export type MailState = z.infer<typeof MailState>;
 
 export const MailStatus = z.object({
   account: MailAccount.nullable(),
+  signature: z.string().optional(),
   state: MailState,
   error: z.string().optional(),
   /** The server could not take the latest read state. */
   readChangesWaiting: z.boolean().optional(),
   /** When the inbox last synced. */
   syncedAt: z.iso.datetime().nullable(),
-  /**
-   * Unread messages in the kept inbox list, which the sidebar counts.
-   * Left out by hosts from before the count.
-   */
+  /** Unread messages in the kept inbox list, which the sidebar counts. */
   unread: z.number().int().nonnegative().optional(),
   /** A browsed folder being read from the server: how far it got. */
   loading: z

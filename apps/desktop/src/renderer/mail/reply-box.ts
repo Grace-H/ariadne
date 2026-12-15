@@ -27,6 +27,7 @@ import { senderLine, senderName } from './sender.ts';
 
 /** What the reply box asks the host to do for its message. */
 export interface ReplyActions {
+  signature?(): string;
   writeDraft(id: number): Promise<{ draft: string }>;
   /** A reply of `kind`: its fields by the message's headers. */
   reply(id: number, kind: MailReplyKind): Promise<MailReply>;
@@ -88,6 +89,7 @@ interface Parts {
   kind: MailReplyKind;
   recipients: RecipientFields;
   text: HTMLTextAreaElement;
+  initial: string;
   title: HTMLElement;
   subject: HTMLElement;
   /** Says the message asks replies to go elsewhere. */
@@ -98,7 +100,7 @@ interface Parts {
   box: HTMLElement;
   /** The subject and Reply-To the host last gave, kept while a kind loads. */
   shown: Pick<MailReply, 'subject' | 'replyTo'>;
-  /** What the host holds, as `signature` writes it. */
+  /** What the host holds, as `serializeDraft` writes it. */
   saved: string;
   /** The message is no longer shown: late answers change nothing. */
   gone: boolean;
@@ -128,11 +130,14 @@ function draftOf(parts: Parts): { draft: string | null; head: MailReplyHead } {
   const head = { kind: parts.kind, ...parts.recipients.texts() };
   const text = parts.text.value;
   const addressed = [head.to, head.cc, head.bcc].some((field) => field.trim());
-  const keep = text.trim() !== '' || (parts.kind === 'forward' && addressed);
+  const keep =
+    (text !== parts.initial && text.trim() !== '') ||
+    (parts.kind === 'forward' && addressed);
   return { draft: keep ? text : null, head };
 }
 
-const signature = (draft: ReturnType<typeof draftOf>) => JSON.stringify(draft);
+const serializeDraft = (draft: ReturnType<typeof draftOf>) =>
+  JSON.stringify(draft);
 
 function stopTimer(parts: Parts): void {
   clearTimeout(parts.timer);
@@ -143,7 +148,7 @@ function stopTimer(parts: Parts): void {
 function save(parts: Parts): void {
   stopTimer(parts);
   const now = draftOf(parts);
-  const said = signature(now);
+  const said = serializeDraft(now);
   if (said === parts.saved) return;
   parts.waiting = undefined;
   parts.saved = said;
@@ -200,7 +205,11 @@ function writeButton(current: () => Parts): HTMLButtonElement {
       const now = current();
       const { text, options } = now;
       if (isBusy(write)) return;
-      if (text.value.trim() && Date.now() > confirmUntil) {
+      if (
+        text.value !== now.initial &&
+        text.value.trim() &&
+        Date.now() > confirmUntil
+      ) {
         confirmUntil = Date.now() + CONFIRM_MS;
         write.textContent = 'Replace draft?';
         options.say('Press again to replace your reply with a new draft.');
@@ -218,7 +227,10 @@ function writeButton(current: () => Parts): HTMLButtonElement {
         .writeDraft(now.message.id)
         .then(({ draft }) => {
           if (now.gone) return;
-          text.value = draft;
+          const suffix =
+            now.initial && text.value.endsWith(now.initial) ? now.initial : '';
+          text.value = draft + suffix;
+          text.setSelectionRange(draft.length, draft.length);
           // The host kept the text; the kind and fields go with it now.
           now.saved = '';
           save(now);
@@ -261,7 +273,7 @@ function outgoing(
       field: parts.recipients.inputs[read.field],
     };
   const text = parts.text.value;
-  if (parts.kind !== 'forward' && !text.trim())
+  if (parts.kind !== 'forward' && (!text.trim() || text === parts.initial))
     return { problem: 'Write something to send first.', field: parts.text };
   return {
     send: { id: parts.message.id, kind: parts.kind, ...read.recipients, text },
@@ -345,7 +357,7 @@ function sendButton(parts: Parts): HTMLButtonElement {
         })
         .catch((error: unknown) => {
           // The host kept the form as the draft, so nothing typed is lost.
-          parts.saved = signature(draftOf(parts));
+          parts.saved = serializeDraft(draftOf(parts));
           options.say(errorText(error));
         })
         .finally(() => {
@@ -400,7 +412,7 @@ function switchKind(
       // user already began typing.
       if (
         document.activeElement === parts.text &&
-        !parts.text.value &&
+        (!parts.text.value || parts.text.value === parts.initial) &&
         !to.value.trim()
       )
         to.focus();
@@ -437,7 +449,7 @@ function followDraft(parts: Parts): ReplyBox['follow'] {
     parts.text.value = reply.draft;
     parts.recipients.set(reply);
     label(parts, { subject: reply.subject, replyTo: parts.shown.replyTo });
-    parts.saved = signature(draftOf(parts));
+    parts.saved = serializeDraft(draftOf(parts));
   }
   parts.box.addEventListener('focusout', (event) => {
     if (
@@ -472,14 +484,17 @@ export function createReplyBox(
   options: ReplyBoxOptions,
 ): ReplyBox {
   const { reply } = message;
+  const initial =
+    reply.draft === null ? (options.actions.signature?.() ?? '') : '';
   const text = el('textarea', {
     id: 'mail-reply-text',
     className: 'mail-reply-text',
     rows: 8,
     spellcheck: true,
     maxLength: MAX_MAIL_REPLY_CHARS,
-    value: reply.draft ?? '',
+    value: reply.draft ?? initial,
   });
+  if (initial) text.setSelectionRange(0, 0);
   const recipients = createRecipientFields({
     idPrefix: 'mail-reply',
     addresses: () => options.actions.addresses(),
@@ -499,6 +514,7 @@ export function createReplyBox(
     kind: reply.kind,
     recipients,
     text,
+    initial,
     title,
     subject: meta(),
     asked: meta(true),
@@ -506,7 +522,7 @@ export function createReplyBox(
     write: writeButton(() => parts),
     box: el('section', { className: 'mail-reply', hidden: true }),
     shown: reply,
-    saved: signature({
+    saved: serializeDraft({
       draft: reply.draft,
       head: { kind: reply.kind, to: reply.to, cc: reply.cc, bcc: reply.bcc },
     }),

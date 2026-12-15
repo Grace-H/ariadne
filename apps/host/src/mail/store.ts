@@ -1,6 +1,5 @@
 import {
   MailReplyHead,
-  MailSignIn,
   type MailAccount,
   type MailConversationMessage,
   type MailConversationSummary,
@@ -19,12 +18,17 @@ import {
 } from '../db/mail-schema.ts';
 import { TableCache } from '../table-cache.ts';
 import { tellDraftChange } from './draft-listener.ts';
+import {
+  readAccount,
+  saveSignature,
+  writeAccount,
+  type StoredAccount,
+} from './account-rows.ts';
 import { conversationKeys } from './conversations.ts';
 import type { MessagePlace } from './imap.ts';
 import { snoozedUntil, summarize } from './conversation-list.ts';
 import { folderOf, onceEach, toSummary, type MessageRow } from './rows.ts';
 import {
-  accountKey,
   changeScheduledAccount,
   replaceRows,
   restoreSnoozes,
@@ -34,17 +38,7 @@ import {
 } from './store-writes.ts';
 
 export { mergeSeen, type NewMessage } from './store-writes.ts';
-
-const ACCOUNT_ID = 1;
-
-/** The stored account, with what syncing remembers about its folders. */
-export interface StoredAccount extends MailAccount {
-  uidValidity: string | null;
-  syncedAt: string | null;
-  /** The Sent folder's path at the last check; null without one. */
-  sentFolder: string | null;
-  sentUidValidity: string | null;
-}
+export type { StoredAccount } from './account-rows.ts';
 
 /** A stored message: its list row, server UID, draft and when it was answered. */
 export type StoredMessage = Omit<MailConversationMessage, 'drafted'> & {
@@ -88,30 +82,12 @@ export class MailStore {
   }
 
   account(): StoredAccount | undefined {
-    const row = this.#db
-      .select()
-      .from(mailAccounts)
-      .where(eq(mailAccounts.id, ACCOUNT_ID))
-      .get();
-    if (!row) return undefined;
-    const { host, port, user, uidValidity, syncedAt, smtpHost, smtpPort } = row;
-    const smtp =
-      smtpHost !== null && smtpPort !== null
-        ? { host: smtpHost, port: smtpPort }
-        : null;
-    const signIn = MailSignIn.safeParse(row.signIn).data ?? 'password';
-    const { sentFolder, sentUidValidity } = row;
-    return {
-      host,
-      port,
-      user,
-      smtp,
-      signIn,
-      uidValidity,
-      syncedAt,
-      sentFolder,
-      sentUidValidity,
-    };
+    return readAccount(this.#db);
+  }
+
+  /** Keeps the account's signature; an empty one removes it. */
+  setSignature(text: string): void {
+    saveSignature(this.#db, text);
   }
 
   /** Where a kept message is on the server, or undefined once it is gone. */
@@ -141,29 +117,8 @@ export class MailStore {
   }
 
   /** Keeps `account` in place of any other, and drops the old messages. */
-  replaceAccount({ smtp, ...account }: MailAccount): void {
-    this.#db.transaction((tx) => {
-      tx.delete(mailMessages).run();
-      tx.delete(mailFolders).run();
-      changeScheduledAccount(tx, this.account(), { ...account, smtp });
-      tx.delete(mailAccounts).run();
-      // The same mailbox signed in again keeps what it unsubscribed from.
-      tx.delete(mailUnsubscribes)
-        .where(ne(mailUnsubscribes.account, accountKey(account)))
-        .run();
-      tx.insert(mailAccounts)
-        .values({
-          id: ACCOUNT_ID,
-          ...account,
-          smtpHost: smtp?.host ?? null,
-          smtpPort: smtp?.port ?? null,
-          uidValidity: null,
-          syncedAt: null,
-          sentFolder: null,
-          sentUidValidity: null,
-        })
-        .run();
-    });
+  replaceAccount(account: MailAccount): void {
+    writeAccount(this.#db, account);
   }
 
   /** Forgets the account and its messages. */

@@ -1,4 +1,5 @@
 import type { MailStatus } from '@ariadne/contracts';
+import { signatureSetting } from './signature.ts';
 import { button, el } from '../dom.ts';
 import type { SettingsSection } from '../settings/settings-section.ts';
 import { latestAnswer } from '../latest-answer.ts';
@@ -37,6 +38,11 @@ export const mailSection: SettingsSection = {
       anchor: 'settings-open-mail',
     },
     {
+      label: 'Signature',
+      help: 'Add plain text and links to outgoing mail.',
+      anchor: 'settings-mail-signature',
+    },
+    {
       label: 'Snoozed and scheduled mail',
       help: 'Kept in Ariadne on this computer; scheduled mail goes out while Ariadne runs.',
       keywords: ['snooze', 'later', 'schedule', 'send later', 'remind'],
@@ -53,9 +59,14 @@ export const mailSection: SettingsSection = {
       className: 'settings-intro',
       textContent: LATER_WHERE,
     });
+    const signature = signatureSetting({
+      save: (text) => api.call('mail.setSignature', { text }),
+      onError,
+    });
     root.append(
       summary,
       el('div', { className: 'settings-actions' }, open),
+      signature.element,
       el('h3', {
         className: 'settings-subhead',
         textContent: 'Snoozed and scheduled mail',
@@ -65,18 +76,50 @@ export const mailSection: SettingsSection = {
     /** Answers to older requests are dropped. */
     const statuses = latestAnswer();
 
+    let visible = false;
+    function show(status: MailStatus | undefined) {
+      summary.textContent = mailSummary(status);
+      signature.show(status, status?.account != null);
+    }
+    api.onHostEvent((event) => {
+      if (visible && event.event === 'mail.changed') {
+        statuses.drop();
+        show(event.data.status);
+      }
+    });
+
     function load(): void {
       const asked = statuses.ask();
       if (!connected()) {
-        summary.textContent = mailSummary(undefined);
+        show(undefined);
         return;
       }
-      api.call('mail.status', {}).then((status) => {
-        if (!asked.stale()) summary.textContent = mailSummary(status);
-      }, onError);
+      api.call('mail.status', {}).then(
+        (status) => {
+          if (!asked.stale()) show(status);
+        },
+        (error: unknown) => {
+          if (asked.stale()) return;
+          show(undefined);
+          onError(error);
+        },
+      );
     }
 
     summary.textContent = mailSummary(undefined);
-    return { show: load, hide: () => statuses.drop() };
+    return {
+      show() {
+        visible = true;
+        load();
+      },
+      setConnected() {
+        if (visible) load();
+      },
+      hide() {
+        visible = false;
+        statuses.drop();
+        signature.hide();
+      },
+    };
   },
 };

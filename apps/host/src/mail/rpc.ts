@@ -198,6 +198,7 @@ export function mailFeature({
         file: await attachments.addToPage({ id, index }, pageId),
       }),
       'mail.connect': (login) => mail.connect(login),
+      'mail.setSignature': ({ text }) => mail.setSignature(text),
       'mail.unlock': ({ secret }) => mail.unlock(secret),
       'mail.disconnect': () => {
         attachments.close();

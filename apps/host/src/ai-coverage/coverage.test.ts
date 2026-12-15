@@ -10,7 +10,7 @@ import { AI_COVERAGE, coverage } from './coverage.ts';
  * in the same pull request, which says why and lists it in the depth epic.
  */
 const COVERED = 152;
-const GAPS = 66;
+const GAPS = 67;
 
 /**
  * Every MCP tool the host registers, read from its sources: the servers

@@ -33,6 +33,8 @@ export const mailAccounts = sqliteTable('mail_accounts', {
   sentFolder: text('sent_folder'),
   /** The Sent folder's UIDVALIDITY when it last synced. */
   sentUidValidity: text('sent_uid_validity'),
+  /** Plain text for the bottom of new mail, replies and forwards. */
+  signature: text('signature').notNull().default(''),
 });
 
 /**

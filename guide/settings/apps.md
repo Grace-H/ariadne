@@ -30,6 +30,10 @@ Under **Import bookmarks**, bring in the bookmarks you already have. **Import fr
 
 Shows which account [Mail](/use/mail) reads and opens Mail, where you connect, reconnect or disconnect the account.
 
+Under **Signature**, type your name, contact details and any links as plain text. Use a full address such as `https://example.com`. Ariadne saves it with the connected account, so every window has it, it is in your backups and it stays when you sign in to the same mailbox again. Clear the field to stop adding a signature.
+
+When you start a new message, reply or forward, write above the signature. It goes before the quoted message. You can edit or delete it in one draft without changing your setting. Existing drafts keep their text.
+
 **Snoozed and scheduled mail** says where they are kept: in Ariadne on this computer, not on the mail server, so your other mail apps still show snoozed mail in the inbox. [Scheduled mail](/use/mail#send-later) goes out only while Ariadne runs; mail due while it was closed goes at the next start, and Ariadne says so.
 
 ## Calendars

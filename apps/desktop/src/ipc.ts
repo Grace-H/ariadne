@@ -371,6 +371,7 @@ export const RENDERER_METHODS = [
   'mail.writeDraft',
   'mail.reply',
   'mail.saveDraft',
+  'mail.setSignature',
   'mail.move',
   'mail.undoMove',
   'mail.markUnread',

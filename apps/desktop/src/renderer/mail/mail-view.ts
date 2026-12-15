@@ -33,6 +33,7 @@ import {
 import { listenForFrameKeys } from './frame-keys.ts';
 import { listenForMoveKeys, type MoveKeysOptions } from './move-keys.ts';
 import { listenForReplyKeys } from './reply-keys.ts';
+import { signatureText } from './signature.ts';
 import { mailScreen, statusProblem, statusWord } from './status-line.ts';
 import { ReadMarks } from './read-marks.ts';
 import {
@@ -150,12 +151,22 @@ function draw(layout: MailLayout, state: MailState): void {
   drawFolders(layout, state, screen === 'inbox');
   const open = messages.find((message) => message.id === state.openId);
   if (open) layout.reader.grew(open.id, open.count);
+  drawCompose(layout, state, screen);
+}
+
+function drawCompose(
+  layout: MailLayout,
+  state: MailState,
+  screen: ReturnType<typeof mailScreen>,
+): void {
   layout.reader.element.hidden = state.composing;
   layout.compose.element.hidden = !state.composing;
   // Without an account New mail shows the connect form; connecting then
   // must not pull the keyboard into the new mail.
   if (screen === 'connect') state.focusCompose = false;
-  if (state.composing && state.focusCompose && screen === 'inbox') {
+  if (!state.composing || screen !== 'inbox') return;
+  layout.compose.prepare(signatureText(state.status));
+  if (state.focusCompose) {
     state.focusCompose = false;
     layout.compose.focus();
   }
@@ -284,10 +295,11 @@ function composeActions({
 function accountData(
   api: Pick<AriadneBridge, 'call'>,
   state: MailState,
-): Pick<MailActions, 'me' | 'addresses' | 'load'> {
+): Pick<MailActions, 'me' | 'addresses' | 'load' | 'signature'> {
   const me = () => state.status?.account?.user ?? '';
   return {
     me,
+    signature: () => signatureText(state.status),
     addresses: () =>
       pastAddresses(
         state.messages.flatMap((m) => m.people),

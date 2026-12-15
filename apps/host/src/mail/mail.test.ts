@@ -331,6 +331,24 @@ describe('Mail', () => {
     expect(() => mail.unlock(PASSWORD)).toThrow(/No mail account/);
   });
 
+  it('keeps the account’s signature, for the same mailbox signed in again', async () => {
+    expect(() => mail.setSignature('Sam')).toThrow('Connect a mail account');
+    await mail.connect(login());
+    statuses.length = 0;
+    expect(mail.setSignature('Sam\nhttps://example.com  \n').signature).toBe(
+      'Sam\nhttps://example.com',
+    );
+    // Every window hears of it.
+    expect(statuses.at(-1)?.signature).toBe('Sam\nhttps://example.com');
+    await mail.connect(login());
+    expect(mail.status().signature).toBe('Sam\nhttps://example.com');
+    expect(mail.setSignature('').signature).toBeUndefined();
+    mail.setSignature('Sam');
+    mail.disconnect();
+    await mail.connect(login());
+    expect(mail.status().signature).toBeUndefined();
+  });
+
   it('keeps a disconnect that comes while signing in', async () => {
     const connecting = mail.connect(login());
     mail.disconnect();
