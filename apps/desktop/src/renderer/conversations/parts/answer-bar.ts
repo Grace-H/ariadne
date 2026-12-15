@@ -79,7 +79,7 @@ export function createRetryControls(
   const note = el('span', {
     className: 'chat-retry-note',
     textContent:
-      'Its changes stay when you retry. Undo them first if the new answer should make them again.',
+      'Its changes stay when you retry, listed under the new answer with Undo. The new answer is told they are done.',
   });
   return {
     element,

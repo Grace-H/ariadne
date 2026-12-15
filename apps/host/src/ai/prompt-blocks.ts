@@ -7,6 +7,7 @@ export type PromptBlock =
   | 'after'
   | 'suggestion'
   | 'attachment'
+  | 'changes'
   | 'project-instructions'
   | 'project-memory'
   | 'repository-file';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   answerGroups,
+  earlierChanges,
   lastQuestion,
   shownAnswer,
   shownMessages,
@@ -59,5 +60,29 @@ describe('answers to a question', () => {
     ];
     expect(shownAnswer(answers)?.id).toBe(3);
     expect(shownAnswer([])).toBeUndefined();
+  });
+});
+
+describe('earlier changes', () => {
+  const change = (id: number, undone: boolean) => ({
+    id,
+    kind: 'page-edited' as const,
+    ref: {
+      kind: 'page' as const,
+      id: '00000000-0000-4000-8000-000000000001',
+      title: 'Plan',
+    },
+    summary: 'Added to',
+    undone,
+  });
+
+  it('lists what the other answers changed and nobody undid', () => {
+    const first = {
+      ...message(2, 'assistant', true),
+      changes: [change(1, false), change(2, true)],
+    };
+    const shown = { ...message(3, 'assistant'), changes: [change(3, false)] };
+    expect(earlierChanges([first, shown], shown).map((c) => c.id)).toEqual([1]);
+    expect(earlierChanges([first], undefined).map((c) => c.id)).toEqual([1]);
   });
 });

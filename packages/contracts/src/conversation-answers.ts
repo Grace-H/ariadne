@@ -1,4 +1,4 @@
-import type { ConversationMessage } from './conversations.ts';
+import type { ConversationMessage, ReplyChange } from './conversations.ts';
 
 /*
  * A question can have several answers: each Retry adds one, and the user
@@ -57,4 +57,18 @@ export function lastQuestion<M extends ConversationMessage>(
   messages: readonly M[],
 ): M | undefined {
   return messages.findLast((message) => message.role === 'user');
+}
+
+/**
+ * What the other answers to a question changed and nobody undid, oldest
+ * first: those still stand when a Retry shows `shown` in their place, so
+ * the new answer's prompt and its footer both list them.
+ */
+export function earlierChanges<M extends ConversationMessage>(
+  answers: readonly M[],
+  shown: M | undefined,
+): ReplyChange[] {
+  return answers
+    .filter((answer) => answer.id !== shown?.id)
+    .flatMap((answer) => answer.changes.filter((change) => !change.undone));
 }

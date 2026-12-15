@@ -1,5 +1,6 @@
 import {
   answerGroups,
+  earlierChanges,
   shownAnswer,
   type AnswerGroup,
   type ConversationMessage,
@@ -170,7 +171,9 @@ function questionActions(
 function answerItem(
   message: ConversationMessage,
   options: TranscriptOptions,
+  answers: ConversationMessage[] = [],
 ): HTMLLIElement {
+  const earlier = earlierBy(answers, message);
   const { open } = options;
   return messageItem(
     message,
@@ -186,10 +189,26 @@ function answerItem(
     ...refs('Read', message.reads, open),
     ...usedLine(message, options.openVersion),
     ...replyChanges(message.changes, options),
+    ...replyChanges(
+      earlier,
+      options,
+      'Earlier answer changed',
+      'Changes by the earlier answer',
+    ),
     ...memorySuggestions(message, options),
     ...answerError(message, options),
   );
 }
+
+/** What answers before `answer` changed, which a Retry left standing. */
+const earlierBy = (
+  answers: ConversationMessage[],
+  answer: ConversationMessage,
+) =>
+  earlierChanges(
+    answers.filter((a) => a.id < answer.id),
+    answer,
+  );
 
 /** Marks an answer's text as text **Remember in project** may save. */
 function rememberable(text: HTMLElement): HTMLElement {
@@ -330,7 +349,7 @@ export function createTranscript(options: TranscriptOptions): Transcript {
         : shownAnswer(answers);
     const items = [
       ...(question ? [questionItem(question, idle, options)] : []),
-      ...(answer ? [answerItem(answer, options)] : []),
+      ...(answer ? [answerItem(answer, options, answers)] : []),
     ];
     if (answer)
       items.at(-1)?.append(

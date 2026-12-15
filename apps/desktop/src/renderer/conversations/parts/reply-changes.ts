@@ -18,6 +18,8 @@ export interface ReplyChangesOptions {
 export function replyChanges(
   changes: ReplyChange[],
   { open, undo, undoing }: ReplyChangesOptions,
+  label = 'Changed',
+  listLabel = 'Changes',
 ): HTMLElement[] {
   if (changes.length === 0) return [];
   const rows = changes.map((change) => {
@@ -41,12 +43,12 @@ export function replyChanges(
     );
   });
   const list = el('ul', { className: 'chat-changes' }, ...rows);
-  list.setAttribute('aria-label', 'Changes');
+  list.setAttribute('aria-label', listLabel);
   return [
     el(
       'div',
       { className: 'chat-refs' },
-      el('span', { className: 'chat-refs-label', textContent: 'Changed' }),
+      el('span', { className: 'chat-refs-label', textContent: label }),
       list,
     ),
   ];

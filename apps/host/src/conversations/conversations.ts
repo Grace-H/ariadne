@@ -211,7 +211,7 @@ export class Conversations {
     const { conversationId: id } = this.#store.message(answerId);
     this.#checkCanAsk(id);
     const messages = this.#store.messages(id);
-    const { question, answer, answers } = retried(messages, answerId);
+    const { question, answer, answers, earlier } = retried(messages, answerId);
     const row = this.#store.require(id);
     const choice = ai ??
       answer.ai ??
@@ -234,7 +234,7 @@ export class Conversations {
     const history = shownMessages(messages.filter((m) => m.id < question.id));
     return this.#start(
       id,
-      { question, history, page: asked, attached },
+      { question, history, page: asked, attached, earlier },
       { ai: choice, projectId: row.projectId ?? projectId },
     );
   }

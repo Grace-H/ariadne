@@ -5,6 +5,7 @@ import {
   type AssistantChoice,
   type ConversationMessage,
   type ConversationPage,
+  type ReplyChange,
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../db/index.ts';
 import type { FileStore } from '../files/store.ts';
@@ -61,6 +62,8 @@ export interface Question {
   /** The page it was asked beside. */
   page: AskedPage | undefined;
   attached: readonly Attached[];
+  /** What earlier answers to this question changed, kept by Retry. */
+  earlier?: readonly ReplyChange[] | undefined;
 }
 
 /** What a reply is asked: the prompt, and the pictures that go with it. */
@@ -87,6 +90,7 @@ export async function askingFor(
     history,
     page,
     attached,
+    earlier: done,
     ai,
     signal,
     onStep,
@@ -96,6 +100,7 @@ export async function askingFor(
     history: readonly ConversationMessage[];
     page: AskedPage | undefined;
     attached: readonly Attached[];
+    earlier?: readonly ReplyChange[] | undefined;
     ai: AssistantChoice;
     signal: AbortSignal;
     onStep: (step: string) => void;
@@ -142,7 +147,10 @@ export async function askingFor(
     : new Set<string>();
   const block = attachmentBlock(items, earlier, sentAgain);
   return {
-    prompt: promptFor(history, question.text, page, block),
+    prompt: promptFor(history, question.text, page, {
+      ...(block ? { attached: block } : {}),
+      ...(done ? { earlier: done } : {}),
+    }),
     pictures,
     changed,
   };

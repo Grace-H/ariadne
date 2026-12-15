@@ -1,9 +1,11 @@
 import {
   answerGroups,
+  earlierChanges,
   lastQuestion,
   type AttachmentInput,
   type ConversationAttachment,
   type ConversationMessage,
+  type ReplyChange,
 } from '@ariadne/contracts';
 import { RpcError } from '../rpc.ts';
 import { titleFrom } from './store.ts';
@@ -72,6 +74,8 @@ export function retried(
   question: ConversationMessage;
   answer: ConversationMessage;
   answers: ConversationMessage[];
+  /** What those answers changed, which stays done. */
+  earlier: ReplyChange[];
 } {
   const { question, answers } = answersAround(messages, answerId);
   if (question.id !== lastQuestion(messages)?.id)
@@ -81,7 +85,12 @@ export function retried(
     );
   const answer = answers.find((a) => a.id === answerId);
   if (!answer) throw new RpcError('bad_request', 'That answer is gone');
-  return { question, answer, answers };
+  return {
+    question,
+    answer,
+    answers,
+    earlier: earlierChanges(answers, undefined),
+  };
 }
 
 /** An attachment a question kept, as a question sends it again. */
