@@ -268,6 +268,19 @@ export class HostLauncher {
 
   async #start(): Promise<HostEndpoint> {
     this.#throwIfStopped();
+    // One owned child at a time: a child that outlived its failed start (it
+    // did not die within the first kill wait) must be gone before another
+    // forks. Before the runtime accounting: it is not a failure of the copy.
+    const previous = this.#child;
+    if (previous && !hasExited(previous)) {
+      await killAndWait(previous);
+      this.#throwIfStopped();
+      if (!hasExited(previous)) {
+        throw new Error(
+          'The previous host has not exited yet; try again shortly',
+        );
+      }
+    }
     const { runtime } = this.#options;
     if (!runtime || this.#runtimeFailures >= MAX_RUNTIME_FAILURES) {
       return this.#fork(this.#options);
@@ -325,9 +338,16 @@ export class HostLauncher {
     this.#childCanOutlive = canOutlive;
 
     return new Promise<HostEndpoint>((resolve, reject) => {
+      // A start that fails with the child still alive keeps its ownership
+      // until the child is gone, so no second host can start beside it.
+      let failure: Error | undefined;
+      const failAfterExit = (error: Error) => {
+        failure = error;
+        void killAndWait(child).then(() => reject(error));
+      };
       const timer = setTimeout(() => {
-        child.kill();
-        reject(new Error('The host did not start in time'));
+        child.off('message', onMessage);
+        failAfterExit(new Error('The host did not start in time'));
       }, readyTimeoutMs);
       const onMessage = (message: unknown) => {
         const { type, url } = message as { type?: unknown; url?: unknown };
@@ -336,7 +356,7 @@ export class HostLauncher {
           // Why the host could not start, in words for the user; it exits next.
           child.off('message', onMessage);
           clearTimeout(timer);
-          reject(new Error(failed));
+          failAfterExit(new Error(failed));
           return;
         }
         // Other messages (a hand-over's answer) are not about starting.
@@ -347,7 +367,9 @@ export class HostLauncher {
           const endpoint = { url, token: this.#token };
           if (this.#child === child) this.#childEndpoint = endpoint;
           resolve(endpoint);
-        } else reject(new Error('The host sent an unexpected first message'));
+        } else {
+          failAfterExit(new Error('The host sent an unexpected first message'));
+        }
       };
       child.on('message', onMessage);
       child.once('error', (error) => {
@@ -360,7 +382,7 @@ export class HostLauncher {
           this.#child = undefined;
           this.#childEndpoint = undefined;
         }
-        reject(new Error(`The host exited with code ${code}`));
+        reject(failure ?? new Error(`The host exited with code ${code}`));
       });
     });
   }

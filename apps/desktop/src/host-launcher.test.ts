@@ -7,7 +7,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { HostClient, type HostConnectionState } from './host-client.ts';
 import { HostLauncher } from './host-launcher.ts';
@@ -17,6 +17,9 @@ const hostEntry = createRequire(import.meta.url).resolve('@ariadne/host/main');
 process.env.ARIADNE_SEMANTIC_SEARCH = 'off';
 // ...and never take the app's own MCP port (47701) while it is open.
 process.env.ARIADNE_MCP_PORT = '0';
+const silentHost = fileURLToPath(
+  new URL('./test-fixtures/silent-host.mjs', import.meta.url),
+);
 const hangingHost = fileURLToPath(
   new URL('./test-fixtures/hanging-host.mjs', import.meta.url),
 );
@@ -215,6 +218,46 @@ describe('HostLauncher', { timeout: 30_000 }, () => {
     await launcher.stop();
     expect(launcher.ownsHost).toBe(false);
     socket.terminate();
+  });
+
+  it('kills a child that ignores SIGTERM after a start timeout before starting another', async () => {
+    launcher = new HostLauncher({
+      hostOutput: 'ignore',
+      dataDir: dir,
+      hostEntry: silentHost,
+      nodePath: process.execPath,
+      readyTimeoutMs: 300,
+      stopTimeoutMs: 200,
+    });
+    const pids = () =>
+      readFileSync(join(dir, 'pids'), 'utf8').trim().split('\n').map(Number);
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    await expect(launcher.endpoint()).rejects.toThrow(/did not start in time/);
+    const [first] = pids();
+    // The rejection came only after the child was gone, and nobody owns it.
+    expect(alive(first!)).toBe(false);
+    expect(launcher.ownsHost).toBe(false);
+
+    // A restart forks one new child; the first one is still gone.
+    await expect(launcher.endpoint()).rejects.toThrow(/did not start in time/);
+    expect(pids()).toHaveLength(2);
+    expect(pids().some(alive)).toBe(false);
+
+    // Quitting while a start is under way leaves no child behind either.
+    const pending = launcher.endpoint();
+    pending.catch(() => {});
+    await vi.waitFor(() => expect(pids()).toHaveLength(3));
+    await launcher.stop();
+    await expect(pending).rejects.toThrow();
+    expect(pids().some(alive)).toBe(false);
   });
 
   it('leaves a host it did not start alone', async () => {
