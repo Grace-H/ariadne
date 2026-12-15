@@ -852,6 +852,19 @@ describe('runs view', () => {
     expect(t.calls.some((c) => c.method === 'runs.review')).toBe(false);
   });
 
+  it('lets a cloud run stop being tracked here, and hides Stop once done', async () => {
+    const t = setup({ run: makeRun({ status: 'cloud', where: 'cloud' }) });
+    await t.view.show();
+    await flush();
+    expect(t.q('.run-stop').hidden).toBe(false);
+    expect(t.q('.run-stop').textContent).toBe('Stop tracking here');
+    expect(t.q('.run-stop').title).toMatch(/cloud session keeps going/);
+    const done = setup({ run: makeRun({ status: 'done' }) });
+    await done.view.show();
+    await flush();
+    expect(done.q('.run-stop').hidden).toBe(true);
+  });
+
   it('queues a prompt for two agents from Also run with', async () => {
     const t = setup({ remembered: '' });
     await t.view.show();

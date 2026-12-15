@@ -133,6 +133,8 @@ The cloud session saves its work on a branch of its own on GitHub: Claude Code n
 
 Ariadne finds a Claude Code branch by the session link Claude Code adds to each commit it makes (`Claude-Session:`). If you turned that off in Claude Code's `attribution` setting, the work does not come back here: open the session with **Open in Claude**, or continue it on this computer. A Codex run's work comes back only if Codex Cloud could push that branch: if it didn't, open the thread with **Open Codex**, or continue it on this computer.
 
+If you no longer want Ariadne to look for the session's work, press **Stop tracking here** on the run. The run becomes Stopped and Ariadne stops checking GitHub for it, so work the session pushes later does not come back, and you can delete the project. The cloud session itself is not stopped: it goes on until you stop it on claude.ai or in Codex.
+
 To go on with the session on this computer instead, press **Continue here**. It shows the command to run in a terminal in the project's folder (`claude --teleport` and the session's id, or `codex resume --cloud` and the thread's id); **Copy** copies it. Claude Code then brings the session and its branch to the folder; Codex opens the cloud thread in the terminal.
 
 If Claude Code is not signed in to your Claude account, or Codex is not signed in with ChatGPT, or either would use an API key, the run stops at once and says how to fix it. If Claude Code has not been opened in the folder before, it asks whether you trust the folder: open a terminal there, run `claude` once and trust it, then reply to the run.

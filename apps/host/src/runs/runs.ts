@@ -81,7 +81,6 @@ import {
 } from '../ai/sign-in-folder.ts';
 
 export type { RunChange, RunQuery };
-
 export type { StartRun } from './start-run.ts';
 
 /**
@@ -510,10 +509,11 @@ export class AgentRuns {
       throw new RunError(CLOUD_NOT_ALLOWED);
   }
 
-  /** Stops a working run; does nothing to one that is not working. */
+  /** Stops a run, leaves the queue, or stops tracking a cloud run. */
   async stop(id: string): Promise<AgentRun> {
     const row = this.#records.require(id);
     if (row.status === 'queued') return this.#queue.withdraw(row);
+    if (row.status === 'cloud') return this.#returns.detach(row);
     await this.#sessions.stop(id);
     return this.get(id);
   }

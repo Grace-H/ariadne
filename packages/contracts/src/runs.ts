@@ -505,8 +505,9 @@ export const RunMethods = {
     result: AgentRun,
   },
   /**
-   * Stops a working run, or takes a queued one out of the queue. Does
-   * nothing to one that is neither.
+   * Stops a working run, takes a queued one out of the queue, or stops
+   * tracking a cloud run on this computer (its session goes on). Does
+   * nothing to one that is none of these.
    */
   'runs.stop': {
     params: z.object({ id: RunId }),

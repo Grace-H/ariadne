@@ -153,8 +153,12 @@ export function createRunHeader({
       const badge = runBadge(run);
       status.textContent = badge.text;
       status.className = `run-status ${badge.className}`;
-      stop.hidden = !isRunLive(run.status) && run.status !== 'queued';
-      stop.textContent = run.status === 'queued' ? 'Remove from queue' : 'Stop';
+      stop.hidden =
+        !isRunLive(run.status) &&
+        run.status !== 'queued' &&
+        run.status !== 'cloud';
+      stop.textContent = STOP_LABEL[run.status] ?? 'Stop';
+      stop.title = STOP_TITLE[run.status] ?? '';
     },
     loading() {
       title.textContent = 'Loading…';
@@ -172,7 +176,19 @@ export function createRunHeader({
   };
 }
 
-/** Stop, or Remove from queue: ends the shown run. */
+/** What hovering the stop button explains. */
+const STOP_TITLE: Partial<Record<AgentRun['status'], string>> = {
+  cloud:
+    'Stop looking for this run’s work here. The cloud session keeps going until you stop it there.',
+};
+
+/** What the stop button says for runs that are not working. */
+const STOP_LABEL: Partial<Record<AgentRun['status'], string>> = {
+  queued: 'Remove from queue',
+  cloud: 'Stop tracking here',
+};
+
+/** Stop, Remove from queue or Stop tracking here: ends the shown run. */
 function createStop(
   context: RunsContext,
   runChanged: (run: AgentRun) => void,

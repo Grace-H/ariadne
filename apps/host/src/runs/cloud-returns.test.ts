@@ -311,4 +311,24 @@ exec ${JSON.stringify(execFileSync('sh', ['-c', 'command -v git'], { encoding: '
     const review = await runs.review(id);
     expect(review.files.map((file) => file.path)).toEqual(['jump.txt']);
   });
+
+  it('stops tracking a cloud run on Stop, and a late look cannot bring it back', async () => {
+    const claude = standIn(SIGNED_IN);
+    const { runs, id } = await startCloudRun(claude.path);
+    await runs.checkCloud();
+    expect(runs.get(id).status).toBe('cloud');
+
+    const stopped = await runs.stop(id);
+    expect(stopped.status).toBe('stopped');
+    const notes = runs.read(id).events.map((e) => ('text' in e ? e.text : ''));
+    expect(notes.at(-1)).toMatch(/cloud session keeps going/);
+
+    // The session pushes after the run was detached, and a look finds it.
+    cloudPush('late.txt', 'late\n');
+    await runs.checkCloud();
+    expect(runs.get(id)).toMatchObject({ status: 'stopped', branch: null });
+    expect(existsSync(join(worktrees, id))).toBe(false);
+    // Nothing waits on the cloud, so the project can be removed.
+    await runs.copies.removeProject(projectId);
+  });
 });

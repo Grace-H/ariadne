@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
+import type { AgentRun } from '@ariadne/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { Env } from '../../ai/sign-in-folder.ts';
 import type { WorkspaceDb } from '../../db/index.ts';
@@ -72,6 +73,21 @@ export class CloudReturns {
       });
     }, first);
     this.#timer.unref();
+  }
+
+  /**
+   * Ends the local tracking of a cloud run: it becomes stopped, so no look
+   * brings its work back (`#stillOpen` fails for a late one) and the project
+   * can be removed. The cloud session itself keeps going.
+   */
+  detach(row: RunRow): AgentRun {
+    const { records, now } = this.#options;
+    records.note(
+      row.id,
+      'Stopped tracking this run here. The cloud session keeps going until you stop it there, and its work no longer comes back to Ariadne.',
+    );
+    records.update(row.id, { status: 'stopped', endedAt: now().toISOString() });
+    return records.announce(row.id);
   }
 
   /** Stops looking, and waits for a look going on. */
