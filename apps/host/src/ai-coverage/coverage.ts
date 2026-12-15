@@ -477,6 +477,8 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'identities.suggest': SIGN_IN,
   'identities.setDefault': SIGN_IN,
   'identities.remove': SIGN_IN,
+  'identities.leftovers': SIGN_IN,
+  'identities.cleanUpLeftover': SIGN_IN,
   'identities.gitHubSignIn': SIGN_IN,
   'identities.gitHubSignInStop': SIGN_IN,
   'identities.gitHubSignOut': SIGN_IN,

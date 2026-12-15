@@ -170,12 +170,14 @@ describe('Settings › Identities', () => {
     if (method !== 'identities.update') return held;
     const { id, connections } = params as {
       id: string;
-      connections?: IdentitySetup['identities'][number]['connections'];
+      connections?: Partial<IdentitySetup['identities'][number]['connections']>;
     };
     held = {
       ...held,
       identities: held.identities.map((one) =>
-        one.id === id && connections ? { ...one, connections } : one,
+        one.id === id && connections
+          ? { ...one, connections: { ...one.connections, ...connections } }
+          : one,
       ),
     };
     return held;
@@ -194,6 +196,8 @@ describe('Settings › Identities', () => {
         call: (method: string, params?: unknown) => {
           calls.push({ method, params });
           if (method === 'projects.list') return Promise.resolve(projects);
+          if (method.startsWith('identities.') && method.includes('eftover'))
+            return Promise.resolve([]);
           if (method === 'identities.gitHubSignIn')
             return Promise.resolve({
               id: WORK,
@@ -265,7 +269,7 @@ describe('Settings › Identities', () => {
     codex.dispatchEvent(new Event('change'));
     expect(calls.at(-1)).toEqual({
       method: 'identities.update',
-      params: { id: PERSONAL, connections: OWN },
+      params: { id: PERSONAL, connections: { codex: 'codex' } },
     });
   });
 
@@ -337,9 +341,56 @@ describe('Settings › Identities', () => {
     await new Promise((resolve) => setTimeout(resolve));
     codex.value = 'codex';
     codex.dispatchEvent(new Event('change'));
+    // Each pick sends only its own tool, so neither undoes the other.
+    expect(calls.filter((call) => call.method === 'identities.update')).toEqual(
+      [
+        {
+          method: 'identities.update',
+          params: { id: WORK, connections: { claude: 'claude' } },
+        },
+        {
+          method: 'identities.update',
+          params: { id: WORK, connections: { codex: 'codex' } },
+        },
+      ],
+    );
+  });
+
+  it('keeps both picks made before the first answer lands', async () => {
+    const { root, calls } = mount();
+    const claude = root.querySelector<Picker>(`#identity-${WORK}-claude`)!;
+    const codex = root.querySelector<Picker>(`#identity-${WORK}-gemini`)!;
+    claude.value = 'claude';
+    claude.dispatchEvent(new Event('change'));
+    codex.value = 'gemini';
+    codex.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(
+      calls.filter((call) => call.method === 'identities.update'),
+    ).toHaveLength(2);
+    expect(held.identities.find((one) => one.id === WORK)!.connections).toEqual(
+      OWN,
+    );
+  });
+
+  it('warns about a sign-in a deleted identity left, and retries without it', async () => {
+    const { root, calls, emit } = mount();
+    emit({
+      type: 'event',
+      event: 'identities.leftovers',
+      data: [
+        { id: WORK, name: 'Work', github: 'me-work', reason: 'keyring locked' },
+      ],
+    });
+    const warning = root.querySelector('.identity-leftover')!;
+    expect(warning.textContent).toContain('Work was deleted');
+    expect(warning.textContent).toContain('me-work');
+    expect(warning.textContent).toContain('keyring locked');
+    warning.querySelector('button')!.click();
+    await new Promise((resolve) => setTimeout(resolve));
     expect(calls.at(-1)).toEqual({
-      method: 'identities.update',
-      params: { id: WORK, connections: OWN },
+      method: 'identities.cleanUpLeftover',
+      params: { id: WORK },
     });
   });
 

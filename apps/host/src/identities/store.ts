@@ -6,6 +6,7 @@ import {
   OWN_CONNECTIONS,
   type Identity,
   type IdentityConnections,
+  type IdentityConnectionsPatch,
   type IdentityGit,
   type IdentitySetup,
 } from '@ariadne/contracts';
@@ -108,7 +109,7 @@ export class IdentityStore {
       browserProfile,
     }: {
       name?: string | undefined;
-      connections?: IdentityConnections | undefined;
+      connections?: IdentityConnectionsPatch | undefined;
       /** Git and GitHub fields to change; those left out stay. */
       git?:
         { [K in keyof IdentityGit]?: IdentityGit[K] | undefined } | undefined;
@@ -116,12 +117,22 @@ export class IdentityStore {
       browserProfile?: string | null | undefined;
     },
   ): IdentitySetup {
-    this.#require(id);
+    const found = this.#require(id);
     if (name !== undefined) this.#refuseTaken(name, id);
-    if (connections) this.#checkConnections(connections);
+    // Onto what is stored now, so a pick another client made meanwhile stays.
+    const picks = connections
+      ? definedOnly(connections)
+      : ({} as Partial<IdentityConnections>);
+    if (connections)
+      this.#checkConnections({
+        claude: found.claude,
+        codex: found.codex,
+        gemini: found.gemini,
+        ...picks,
+      } as IdentityConnections);
     const fields = {
       ...(name === undefined ? {} : { name }),
-      ...connections,
+      ...picks,
       ...(git?.name === undefined ? {} : { gitName: git.name }),
       ...(git?.email === undefined ? {} : { gitEmail: git.email }),
       ...(git?.github === undefined ? {} : { github: git.github }),
@@ -252,6 +263,14 @@ export class IdentityStore {
         );
     }
   }
+}
+
+function definedOnly(
+  patch: IdentityConnectionsPatch,
+): Partial<IdentityConnections> {
+  return Object.fromEntries(
+    Object.entries(patch).filter(([, value]) => value !== undefined),
+  );
 }
 
 function toIdentity(row: Row): Identity {

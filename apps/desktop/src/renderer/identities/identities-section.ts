@@ -1,6 +1,6 @@
 import {
   FolderHarness,
-  IdentityConnections,
+  IdentityConnectionsPatch,
   IdentityName,
   MAX_IDENTITIES,
   MAX_IDENTITY_NAME_CHARS,
@@ -23,6 +23,7 @@ import type {
 import type { SignInPart } from '../ai-sign-in.ts';
 import { newerState } from '../browser/tab-display.ts';
 import type { BrowserProfiles } from '../../browser-tabs/profiles.ts';
+import { createLeftovers } from './identity-leftovers.ts';
 import { browserField } from './identity-browser.ts';
 import { createGitHubSignIn, gitFields } from './identity-git.ts';
 import {
@@ -110,6 +111,7 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
     event.preventDefault();
     void addIdentity();
   });
+  const leftovers = createLeftovers(context.api);
   /** A redraw held back while the user types a name. */
   let redrawLater = false;
 
@@ -191,6 +193,7 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
   context.api.onBrowserProfiles(takeProfiles);
 
   root.append(
+    leftovers.element,
     list,
     el(
       'div',
@@ -204,6 +207,7 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
   return {
     show() {
       render();
+      leftovers.load();
       context.api.getBrowserProfiles().then(takeProfiles, fail);
     },
     hide() {
@@ -244,14 +248,6 @@ function holdsRedraw(list: HTMLElement, active: Element | null): boolean {
 function currentPick(id: string, harness: FolderHarness): string {
   const identity = identitySetup()?.identities.find((one) => one.id === id);
   return identity?.connections[harness] ?? harness;
-}
-
-/** What `identity` picks now, as the host last said. */
-function currentConnections(identity: Identity): Identity['connections'] {
-  return (
-    identitySetup()?.identities.find((one) => one.id === identity.id)
-      ?.connections ?? identity.connections
-  );
 }
 
 /** What a row needs from its section. */
@@ -370,9 +366,9 @@ function connectionField(
   picker.dataset.focusKey = `${identity.id}:${harness}`;
   picker.value = identity.connections[harness];
   picker.addEventListener('change', () => {
-    // What the host last said, so a quick second pick keeps the first.
-    const connections = IdentityConnections.parse({
-      ...currentConnections(identity),
+    // Only this tool's pick: the host merges it into what it holds, so a
+    // quick second pick for another tool keeps the first.
+    const connections = IdentityConnectionsPatch.parse({
       [harness]: picker.value,
     });
     void send(() =>

@@ -66,6 +66,41 @@ describe('identities', () => {
     );
   });
 
+  it('changes one tool’s connection without resetting another changed meanwhile', async () => {
+    const { app } = await start();
+    const { added } = result<ConnectionSetup>(
+      await app.call('connections.add', { harness: 'claude', name: 'Work' }),
+    );
+    const { added: allAdded } = result<ConnectionSetup>(
+      await app.call('connections.add', { harness: 'codex', name: 'Work' }),
+    );
+    const claudeId = added.find((one) => one.harness === 'claude')!.id;
+    const codexAdded = allAdded.filter((one) => one.harness === 'codex');
+    const setup = result<IdentitySetup>(
+      await app.call('identities.add', { name: 'Work' }),
+    );
+    const id = setup.identities.find((one) => one.name === 'Work')!.id;
+    // Two quick picks, the second sent before the first one's answer.
+    const [first, second] = await Promise.all([
+      app.call('identities.update', {
+        id,
+        connections: { claude: added[0]!.id },
+      }),
+      app.call('identities.update', {
+        id,
+        connections: { codex: codexAdded[0]!.id },
+      }),
+    ]);
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    const now = result<IdentitySetup>(await app.call('identities.list'));
+    expect(now.identities.find((one) => one.id === id)!.connections).toEqual({
+      claude: claudeId,
+      codex: codexAdded[0]!.id,
+      gemini: 'gemini',
+    });
+  });
+
   it('adds, renames and picks connections, telling other clients', async () => {
     const { app, other } = await start();
     const { added } = result<ConnectionSetup>(

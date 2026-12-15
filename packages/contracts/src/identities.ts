@@ -54,6 +54,27 @@ export const IdentityConnections = z
   );
 export type IdentityConnections = z.infer<typeof IdentityConnections>;
 
+/**
+ * Some of an identity's connections to change; the others stay as the host
+ * has them, so two picks made before the first answer both persist.
+ */
+export const IdentityConnectionsPatch = z
+  .object({
+    claude: ConnectionId.optional(),
+    codex: ConnectionId.optional(),
+    gemini: ConnectionId.optional(),
+  })
+  .refine(
+    (patch) =>
+      FolderHarness.options.every(
+        (harness) =>
+          patch[harness] === undefined ||
+          connectionHarness(patch[harness]) === harness,
+      ),
+    'Each tool needs one of its own connections',
+  );
+export type IdentityConnectionsPatch = z.infer<typeof IdentityConnectionsPatch>;
+
 /** Each tool's own connection: what "Personal" starts with. */
 export const OWN_CONNECTIONS: IdentityConnections = {
   claude: 'claude',
@@ -149,6 +170,23 @@ export const Identity = z.object({
 export type Identity = z.infer<typeof Identity>;
 
 /**
+ * What a deleted identity left behind: its GitHub could not be signed out,
+ * so its `gh` folder (and maybe a token in the system keychain) is still
+ * there. Cleaning up again needs no identity.
+ */
+export const IdentityLeftover = z.object({
+  /** The deleted identity's id, which names its `gh` folder. */
+  id: IdentityId,
+  /** What the identity was called. */
+  name: z.string(),
+  /** The GitHub account still signed in, when known. */
+  github: z.string().nullable(),
+  /** Why the sign-out failed. */
+  reason: z.string().max(2000),
+});
+export type IdentityLeftover = z.infer<typeof IdentityLeftover>;
+
+/**
  * A GitHub sign-in Ariadne runs for an identity, as a connection's: the
  * page to open, what `gh` printed (its one-time code) and how it ended.
  */
@@ -210,14 +248,15 @@ export const IdentityMethods = {
     result: IdentitySetup,
   },
   /**
-   * Renames an identity or changes its connections. Runs already started
-   * keep what they started with; the next one uses the change.
+   * Renames an identity or changes its connections; only the connections
+   * given change. Runs already started keep what they started with; the
+   * next one uses the change.
    */
   'identities.update': {
     params: z.object({
       id: IdentityId,
       name: IdentityName.optional(),
-      connections: IdentityConnections.optional(),
+      connections: IdentityConnectionsPatch.optional(),
       /** Git and GitHub fields to change; those left out stay. */
       git: IdentityGitInput.optional(),
       /** Where its agents browse; null follows Settings › Browser. */
@@ -244,7 +283,8 @@ export const IdentityMethods = {
   /**
    * Deletes an identity. The default can't be deleted, nor one a run is
    * working, waiting or queued under; projects that used it move to the
-   * default.
+   * default. When its GitHub could not be signed out, it is gone but
+   * `identities.leftovers` lists what is left.
    */
   'identities.remove': {
     params: z.object({ id: IdentityId }),
@@ -265,6 +305,20 @@ export const IdentityMethods = {
     params: z.object({ id: IdentityId }),
     result: z.null(),
   },
+  /** What deleted identities left signed in to GitHub, oldest first. */
+  'identities.leftovers': {
+    params: NoParams,
+    result: z.array(IdentityLeftover),
+  },
+  /**
+   * Tries again to sign a deleted identity's GitHub out and delete its
+   * `gh` folder. Answers what is still left; fails with why when this one
+   * still can't be signed out.
+   */
+  'identities.cleanUpLeftover': {
+    params: z.object({ id: IdentityId }),
+    result: z.array(IdentityLeftover),
+  },
   /** Signs the identity's GitHub account out of its `gh` folder. */
   'identities.gitHubSignOut': {
     params: z.object({ id: IdentityId }),
@@ -279,6 +333,12 @@ export const IdentityEvents = [
     type: z.literal('event'),
     event: z.literal('identities.changed'),
     data: IdentitySetup,
+  }),
+  /** What deleted identities left signed in changed; carries it all. */
+  z.object({
+    type: z.literal('event'),
+    event: z.literal('identities.leftovers'),
+    data: z.array(IdentityLeftover),
   }),
   /** A GitHub sign-in moved on: a page to open, output, its end. */
   z.object({

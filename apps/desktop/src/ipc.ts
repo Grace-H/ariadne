@@ -258,6 +258,8 @@ export const RENDERER_METHODS = [
   'identities.update',
   'identities.setDefault',
   'identities.remove',
+  'identities.leftovers',
+  'identities.cleanUpLeftover',
   'identities.suggest',
   'identities.gitHubSignIn',
   'identities.gitHubSignInStop',

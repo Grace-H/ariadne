@@ -36,7 +36,9 @@ case "$1 $2" in
     cp "$f/go" "$f/login"
     echo "✓ Logged in as $(cat "$f/login")" ;;
   "api user") cat "$f/login" 2>/dev/null || exit 4 ;;
-  "auth logout") echo "$*" > "$f/logged-out"; rm -f "$f/login" ;;
+  "auth logout")
+    if [ -e "$f/fail-logout" ]; then echo "keyring locked" >&2; exit 1; fi
+    echo "$*" > "$f/logged-out"; rm -f "$f/login" ;;
 esac
 `,
 );
@@ -149,8 +151,42 @@ describe.skipIf(process.platform === 'win32')('GitHubSignIns', () => {
     expect(readFileSync(join(folder(), 'logged-out'), 'utf8')).toBe(
       'auth logout --hostname github.com --user me-work\n',
     );
-    await signIns.forget(workId, 'me-work');
+    await signIns.forget(workId, { name: 'Work', login: 'me-work' });
     expect(existsSync(folder())).toBe(false);
+  });
+
+  it('keeps a deleted identity’s folder when sign-out fails, and cleans up on retry', async () => {
+    store.update(workId, { git: { github: 'me-work' } });
+    await signIns.start(workId);
+    await printed();
+    writeFileSync(join(folder(), 'go'), 'me-work\n');
+    await ended();
+    writeFileSync(join(folder(), 'fail-logout'), '');
+    store.setDefault(
+      store.setup().identities.find((one) => one.id !== workId)!.id,
+    );
+    store.remove(workId);
+
+    const left = await signIns.forget(workId, {
+      name: 'Work',
+      login: 'me-work',
+    });
+    expect(left).toMatchObject({ id: workId, name: 'Work', github: 'me-work' });
+    expect(left!.reason).toContain('keyring locked');
+    expect(existsSync(folder())).toBe(true);
+    expect(await signIns.leftovers()).toEqual([left]);
+
+    // Still failing: says why, keeps it listed, needs no identity.
+    await expect(signIns.cleanUp(workId)).rejects.toThrow(/keyring locked/);
+    expect(await signIns.leftovers()).toHaveLength(1);
+
+    rmSync(join(folder(), 'fail-logout'));
+    expect(await signIns.cleanUp(workId)).toEqual([]);
+    expect(existsSync(folder())).toBe(false);
+  });
+
+  it('refuses to clean up the sign-in of an identity that still exists', async () => {
+    await expect(signIns.cleanUp(workId)).rejects.toThrow(/still exists/);
   });
 
   it('stops a sign-in on request', async () => {

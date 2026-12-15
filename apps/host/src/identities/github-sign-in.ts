@@ -1,5 +1,17 @@
-import type { GitHubSignIn, IdentitySetup } from '@ariadne/contracts';
-import { mkdir, rm, stat } from 'node:fs/promises';
+import {
+  IdentityLeftover,
+  type GitHubSignIn,
+  type IdentitySetup,
+} from '@ariadne/contracts';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runSignOut } from '../ai/sign-ins.ts';
 import type { Env } from '../ai/sign-in-folder.ts';
@@ -30,6 +42,11 @@ const SIGN_IN_ARGS = [
   'https',
   '--skip-ssh-key',
 ];
+
+/** The note a failed sign-out leaves in the identity's `gh` folder. */
+/** Longest failure reason kept: `gh` output is untrusted. */
+const MAX_REASON_CHARS = 500;
+const LEFTOVER_FILE = 'ariadne-leftover.json';
 
 export interface GitHubSignInsOptions {
   store: IdentityStore;
@@ -132,15 +149,90 @@ export class GitHubSignIns {
 
   /**
    * Forgets a deleted identity's GitHub: signs it out (so the keyring
-   * keeps no token for it) and deletes its `gh` folder.
+   * keeps no token for it) and deletes its `gh` folder. When the sign-out
+   * fails the folder stays, with a note of what is left, and the answer
+   * says so: `cleanUp` tries again without the identity.
    */
-  async forget(id: string, login: string | null): Promise<void> {
+  async forget(
+    id: string,
+    { name, login }: { name: string; login: string | null },
+  ): Promise<IdentityLeftover | undefined> {
     this.stop(id);
-    if (this.#options.dataFolder === undefined) return;
+    if (this.#options.dataFolder === undefined) return undefined;
     const folder = this.#folder(id);
-    if (!(await exists(folder))) return;
-    await this.#signOutAll(folder, login).catch(() => undefined);
+    if (!(await exists(folder))) return undefined;
+    const failure = await this.#signOutAll(folder, login).catch(
+      (error: unknown) => (error instanceof Error ? error.message : 'failed'),
+    );
+    if (!failure) {
+      await rm(folder, { recursive: true, force: true });
+      return undefined;
+    }
+    const leftover: IdentityLeftover = {
+      id,
+      name,
+      github: login,
+      reason: failure.slice(0, MAX_REASON_CHARS),
+    };
+    // Without the note the folder stays unlisted; the caller still says so.
+    await writeFile(join(folder, LEFTOVER_FILE), JSON.stringify(leftover), {
+      mode: 0o600,
+    }).catch(() => undefined);
+    return leftover;
+  }
+
+  /** What deleted identities left signed in, as their folders say. */
+  async leftovers(): Promise<IdentityLeftover[]> {
+    const { dataFolder, store } = this.#options;
+    if (dataFolder === undefined) return [];
+    const root = dirname(gitHubFolder(dataFolder, 'x'));
+    const ids = await readdir(root).catch(() => [] as string[]);
+    const found: IdentityLeftover[] = [];
+    for (const id of ids.sort()) {
+      if (store.has(id)) continue;
+      const leftover = await this.#readLeftover(join(root, id));
+      if (leftover) found.push(leftover);
+    }
+    return found;
+  }
+
+  /**
+   * Signs a deleted identity's leftover out again. Throws why when it still
+   * fails; the folder goes once it works.
+   */
+  async cleanUp(id: string): Promise<IdentityLeftover[]> {
+    if (this.#options.store.has(id))
+      throw new RpcError('bad_request', 'That identity still exists.');
+    const folder = this.#folder(id);
+    const leftover = await this.#readLeftover(folder);
+    if (!leftover) return this.leftovers();
+    const failure = await this.#signOutAll(folder, leftover.github);
+    if (failure) {
+      await writeFile(
+        join(folder, LEFTOVER_FILE),
+        JSON.stringify({
+          ...leftover,
+          reason: failure.slice(0, MAX_REASON_CHARS),
+        }),
+        { mode: 0o600 },
+      );
+      throw new RpcError(
+        'bad_request',
+        `GitHub CLI could not sign out ${leftover.name}: ${failure}`,
+      );
+    }
     await rm(folder, { recursive: true, force: true });
+    return this.leftovers();
+  }
+
+  async #readLeftover(folder: string): Promise<IdentityLeftover | undefined> {
+    try {
+      const text = await readFile(join(folder, LEFTOVER_FILE), 'utf8');
+      const parsed = IdentityLeftover.safeParse(JSON.parse(text));
+      return parsed.success ? parsed.data : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Stops every running sign-in: the host is closing. */

@@ -1,4 +1,8 @@
-import type { IdentitySetup, RpcMethodName } from '@ariadne/contracts';
+import type {
+  IdentityLeftover,
+  IdentitySetup,
+  RpcMethodName,
+} from '@ariadne/contracts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { GitHubSignIns } from './github-sign-in.ts';
 import { suggestIdentity } from './suggest.ts';
@@ -36,6 +40,12 @@ export function identityFeature({
     // Every client: the one that started the sign-in hears it this way too.
     changed: (setup) => changed(setup, undefined),
   });
+  const broadcastLeftovers = (left: IdentityLeftover[]) =>
+    clients.broadcast({
+      type: 'event',
+      event: 'identities.leftovers',
+      data: left,
+    });
   return {
     handlers: {
       'identities.list': () => store.setup(),
@@ -46,15 +56,28 @@ export function identityFeature({
       'identities.setDefault': ({ id }, connection) =>
         changed(store.setDefault(id), connection),
       'identities.remove': async ({ id }, connection) => {
-        const login = store.has(id) ? store.resolve(id).git.github : null;
+        const gone = store.has(id) ? store.resolve(id) : undefined;
         const setup = store.remove(id);
         // Every client hears of its projects' move, this one too: its
         // other windows share its connection.
         projects.clearIdentity(id);
         changed(setup, connection);
-        await gitHub.forget(id, login).catch((error: unknown) => {
-          console.error('[host] could not forget a GitHub sign-in', error);
-        });
+        const left = await gitHub
+          .forget(id, {
+            name: gone?.name ?? 'A deleted identity',
+            login: gone?.git.github ?? null,
+          })
+          .catch((error: unknown) => {
+            console.error('[host] could not forget a GitHub sign-in', error);
+            return undefined;
+          });
+        if (left) {
+          // The note on disk may have failed to write: still say so.
+          const kept = await gitHub.leftovers();
+          broadcastLeftovers(
+            kept.some((one) => one.id === left.id) ? kept : [...kept, left],
+          );
+        }
         // Another window may have changed the setup during the sign-out:
         // answer with what is committed now, not what it was before.
         return store.setup();
@@ -75,6 +98,12 @@ export function identityFeature({
       'identities.gitHubSignInStop': ({ id }) => {
         gitHub.stop(id);
         return null;
+      },
+      'identities.leftovers': () => gitHub.leftovers(),
+      'identities.cleanUpLeftover': async ({ id }) => {
+        const left = await gitHub.cleanUp(id);
+        broadcastLeftovers(left);
+        return left;
       },
       'identities.gitHubSignOut': async ({ id }) => {
         await gitHub.signOut(id);
