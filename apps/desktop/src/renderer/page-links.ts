@@ -17,6 +17,10 @@ import {
 } from './link-menu.ts';
 import { subjectLine } from './mail/sender.ts';
 import { openLinksOnClick } from './link-clicks.ts';
+import {
+  createPageAnchors,
+  type PageAnchors,
+} from './page-anchors/page-anchors.ts';
 import { $, type Shell } from './shell.ts';
 
 export interface PageLinks {
@@ -26,10 +30,15 @@ export interface PageLinks {
     | 'linkMenu'
     | 'pageTitle'
     | 'pageIcon'
+    | 'pageAnchorLabel'
+    | 'copyBlockLink'
+    | 'blockMenu'
     | 'previewLink'
     | 'openWebPage'
     | 'openRun'
   >;
+  /** Links to headings and blocks of pages, and opening them. */
+  readonly anchors: PageAnchors;
   /** The `[[` menu that links to another page. */
   readonly linkMenu: ReturnType<typeof createLinkMenu>;
   /** A page's title as link chips show it, or undefined once it is deleted. */
@@ -71,11 +80,13 @@ export function createPageLinks(
     (url) => void api.openWebLink(url).catch(shell.showError),
   );
 
+  const anchors = createPageAnchors(shell, () => linkMenu.refresh());
   const linkMenu = createLinkMenu({
     root: $('#link-menu'),
     pages: () => shell.pages,
     ...items,
     currentId: () => shell.current?.id,
+    anchors: (page, kind, filter) => anchors.choices(page, kind, filter),
     choose: (choice, query) => {
       didAction('page-link-added');
       run(linkTo(choice, query));
@@ -103,6 +114,16 @@ export function createPageLinks(
     }
     if (shell.current !== session) return;
     const { editor } = session;
+    if (choice.kind === 'anchor') {
+      const target = await anchors.ensure(choice.page, choice.anchor);
+      if (shell.current !== session || !target) return;
+      insertPageLink(editor, linkRange(editor, query), {
+        id: choice.page.id,
+        title: choice.page.title,
+        anchor: { id: target.id, text: target.text },
+      });
+      return;
+    }
     insertChip(editor, linkRange(editor, query), choice, page);
   }
 
@@ -114,11 +135,13 @@ export function createPageLinks(
       linkMenu,
       pageTitle,
       pageIcon,
+      ...anchors.editorOptions,
       previewLink,
       openWebPage,
       // Run chips, such as after a note an agent saved to project memory.
       ...(items.openRun ? { openRun: items.openRun } : {}),
     },
+    anchors,
     linkMenu,
     pageTitle,
     previewLink,

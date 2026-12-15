@@ -2,7 +2,12 @@
 import type { Conversation, Page } from '@ariadne/contracts';
 import type { LinkQuery } from '@ariadne/editor';
 import { describe, expect, it, vi } from 'vitest';
-import { createLinkMenu, linkChoices, matchItems } from './link-menu.ts';
+import {
+  anchorQuery,
+  createLinkMenu,
+  linkChoices,
+  matchItems,
+} from './link-menu.ts';
 import type { LinkableMessage } from './mail/mail-links.ts';
 
 let n = 0;
@@ -247,5 +252,87 @@ describe('createLinkMenu', () => {
     menu.onQuery(undefined);
     expect(root.hidden).toBe(true);
     expect(root.children).toHaveLength(0);
+  });
+});
+
+describe('anchorQuery', () => {
+  const pages = [
+    page('Combat'),
+    page('Combat rules'),
+    page('Magic'),
+    page('C#'),
+  ];
+  const current = pages[2];
+
+  it('reads Page#words as a heading of that page and Page^words as a line', () => {
+    expect(anchorQuery('Magic#spe', pages, current)).toMatchObject({
+      page: pages[2],
+      kind: 'heading',
+      filter: 'spe',
+    });
+    expect(anchorQuery('magic^cast a', pages, current)).toMatchObject({
+      kind: 'block',
+      filter: 'cast a',
+    });
+  });
+
+  it('leaves the page out for the open one', () => {
+    expect(anchorQuery('#intro', pages, current)?.page).toBe(current);
+    expect(anchorQuery('#intro', pages, undefined)).toBeUndefined();
+  });
+
+  it('takes the only page a title starts, but not one of several', () => {
+    expect(anchorQuery('Mag#', pages, undefined)?.page).toBe(pages[2]);
+    expect(anchorQuery('Comb#', pages, undefined)).toBeUndefined();
+    expect(anchorQuery('Combat#', pages, undefined)?.page).toBe(pages[0]);
+  });
+
+  it('is an ordinary query when no page is named or there is no # or ^', () => {
+    expect(anchorQuery('Nothing#x', pages, current)).toBeUndefined();
+    expect(anchorQuery('Magic', pages, current)).toBeUndefined();
+  });
+
+  it('finds a page whose own title has a # in it', () => {
+    const titled = [{ ...pages[0]!, title: 'Issue #12' }];
+    expect(anchorQuery('Issue #1', titled, undefined)).toBeUndefined();
+  });
+});
+
+describe('the menu after Page#', () => {
+  it('lists the headings it is given, and says when nothing matches', () => {
+    const pages = [page('Magic')];
+    const root = document.createElement('ul');
+    document.body.append(root);
+    const choose = vi.fn();
+    const anchors = vi.fn((): never[] => []);
+    const menu = createLinkMenu({
+      root,
+      pages: () => pages,
+      conversations: () => [],
+      mail: () => [],
+      currentId: () => undefined,
+      anchors: (_page, kind, filter) =>
+        anchors().concat(
+          filter === 'sp'
+            ? ([{ index: 2, kind, text: 'Spells' }] as never[])
+            : [],
+        ),
+      choose,
+    });
+    const query = (text: string) => ({
+      query: text,
+      range: { from: 0, to: 0 },
+      rect: { left: 0, right: 0, top: 0, bottom: 0 },
+    });
+    menu.onQuery(query('Magic#sp'));
+    expect(root.textContent).toContain('Spells');
+    expect(root.textContent).toContain('Heading in Magic');
+    menu.onKey({ key: 'Enter' } as KeyboardEvent);
+    expect(choose.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'anchor',
+      anchor: { text: 'Spells' },
+    });
+    menu.onQuery(query('Magic#zz'));
+    expect(root.textContent).toBe('Nothing in that page matches.');
   });
 });

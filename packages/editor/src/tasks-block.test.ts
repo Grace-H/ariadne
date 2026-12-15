@@ -85,7 +85,11 @@ describe('tasks block', () => {
     typeText(editor, 'After');
     expect(editor.getJSON().content).toEqual([
       { type: TASKS_BLOCK_NODE, attrs: OPEN_IN_EPIC },
-      { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+      {
+        type: 'paragraph',
+        attrs: { blockId: null },
+        content: [{ type: 'text', text: 'After' }],
+      },
     ]);
     expect(fake.drawn).toEqual([OPEN_IN_EPIC]);
   });

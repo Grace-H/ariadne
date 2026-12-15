@@ -143,6 +143,7 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | ------------------------------ | ------------------------------------------------------------ |
 | `/`                            | Add a heading, list, table and more                          |
 | `[[`                           | Link a page or conversation                                  |
+| `[[Title#`, `[[Title^`         | Link a heading, or a line of text, of that page              |
 | `/task`                        | Mention a task (or type its key and a space)                 |
 | `@friday`, then Enter or Tab   | Insert a date chip                                           |
 | `$x^2$`                        | Inline equation, in TeX                                      |
@@ -158,6 +159,7 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | Ctrl+Shift+7, 8, 9             | Numbered, bulleted and to-do list                            |
 | Ctrl+Shift+B                   | Quote                                                        |
 | Ctrl+Alt+C                     | Code block                                                   |
+| Ctrl+Alt+K                     | Copy a link to the heading or line the cursor is in          |
 | Ctrl+Shift+E                   | Inline equation                                              |
 | Tab, Shift+Tab                 | Indent or outdent a list item                                |
 | Shift+Enter or Ctrl+Enter      | Line break within a block                                    |

@@ -351,7 +351,7 @@ function gutterWatch(
  * the block (a heading takes its section along); clicking it selects the
  * block.
  */
-function handlePlugin(): Plugin {
+function handlePlugin(onMenu: BlockHandleOptions['onMenu']): Plugin {
   /** The blocks a handle is dragging, so a drop knows it is ours. */
   let drag: { from: number; to: number } | undefined;
   /** Shows or hides the marker for a drop beside a block, while dragging. */
@@ -430,6 +430,13 @@ function handlePlugin(): Plugin {
         const selection = NodeSelection.create(view.state.doc, block.pos);
         view.dispatch(view.state.tr.setSelection(selection));
         view.focus();
+      });
+
+      // Right-click on the grip opens the block's menu, at the pointer.
+      handle.addEventListener('contextmenu', (event) => {
+        if (!block || !onMenu || !view.state.doc.nodeAt(block.pos)) return;
+        event.preventDefault();
+        onMenu(view, block, { x: event.clientX, y: event.clientY });
       });
 
       handle.addEventListener('dragstart', (event) => {
@@ -543,8 +550,23 @@ function handlePlugin(): Plugin {
  * Block handles beside each block, and Alt+Shift+Up/Down to move the block
  * the cursor is in. Columns add Alt+Shift+Left/Right (columns.ts).
  */
-export const BlockHandle = Extension.create({
+export interface BlockHandleOptions {
+  /** Opens the menu of the block whose grip was right-clicked, at a point. */
+  onMenu?:
+    | ((
+        view: EditorView,
+        block: ShownBlock,
+        at: { x: number; y: number },
+      ) => void)
+    | undefined;
+}
+
+export const BlockHandle = Extension.create<BlockHandleOptions>({
   name: 'blockHandle',
+
+  addOptions() {
+    return { onMenu: undefined };
+  },
 
   addKeyboardShortcuts() {
     return {
@@ -554,6 +576,6 @@ export const BlockHandle = Extension.create({
   },
 
   addProseMirrorPlugins() {
-    return [handlePlugin()];
+    return [handlePlugin(this.options.onMenu)];
   },
 });

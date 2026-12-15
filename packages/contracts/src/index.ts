@@ -13,6 +13,7 @@ import { MailLaterEvents, MailLaterMethods } from './mail-later.ts';
 import { MailReplyEvents } from './mail-reply-events.ts';
 import { MailSignatureMethods } from './mail-signature.ts';
 import { MailUnsubscribeMethods } from './mail-unsubscribe.ts';
+import { AnchorMethods } from './anchors.ts';
 import { BacklinkEvents, BacklinkMethods } from './backlinks.ts';
 import { BackupEvents, BackupMethods } from './backups.ts';
 import { BrowserEvents, BrowserMethods } from './browser.ts';
@@ -110,6 +111,7 @@ import { UsagePlanEvents, UsagePlanMethods } from './usage-plans.ts';
 export * from './ai.ts';
 export * from './assistant-prompts.ts';
 export * from './artifacts.ts';
+export * from './anchors.ts';
 export * from './backlinks.ts';
 export * from './backups.ts';
 export * from './build-label.ts';
@@ -463,6 +465,7 @@ export const RpcMethods = {
   health: { params: NoParams, result: HealthResponse },
   ...PageMethods,
   ...BacklinkMethods,
+  ...AnchorMethods,
   ...SearchMethods,
   ...TaskMethods,
   ...TaskArchiveMethods,

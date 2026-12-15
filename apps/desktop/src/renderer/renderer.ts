@@ -218,10 +218,7 @@ const sessions = createPageSessions(shell, {
       dates,
       ...fileOptions,
       ...links.editorOptions,
-      openPage: (target) => {
-        shell.focusedId = target;
-        run(sessions.openPage(target));
-      },
+      openPage: (target, anchor) => run(links.anchors.open(target, anchor)),
       ...chips.chipOptions,
       ...chat.editorOptions,
       ...mail.editorOptions,
@@ -234,6 +231,7 @@ const sessions = createPageSessions(shell, {
     });
     chips.watchPageSelection(editor);
     outline.watch(editor);
+    links.anchors.watch(editor);
     editor.on('update', () => commentsPanel.passagesChanged());
     return editor;
   },
@@ -243,6 +241,7 @@ const sessions = createPageSessions(shell, {
     shortcuts.setCurrent({ kind: 'page', id });
     shortcuts.opened({ kind: 'page', id });
     appHistory.track();
+    links.anchors.redraw();
   },
   beforeClose: () => {
     historyView.hide();

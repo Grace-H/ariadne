@@ -135,11 +135,24 @@ In a narrow window, or with a side panel open, there is no room beside the page:
 ## Link pages, tasks and conversations
 
 - Type `[[` and part of a title to link a page or an assistant conversation. The chip follows renames.
+- Link to a heading or one line of a page: see [Link to a heading or block](#link-to-a-heading-or-block).
 - A page lists the pages that link to it under **Linked from** at the bottom: see [Backlinks](#backlinks).
 - To link a file from a project's folder, use **Link in page…** under **Files** on the [project home](/start/projects#files). Clicking its chip opens the file in its usual app.
 - Type `/task` and a title to create a task and mention it, or type a task key such as `T-12` followed by a space. Select text and press **Ctrl+Shift+Enter** (or **Make task** on the toolbar) to turn it into a task. The text becomes the task's title; if it holds a link, the text and its link stay and the task chip goes after it. Chips show when a task is done.
 
-## Dates and reminders
+### Link to a heading or block
+
+Point a link at one part of a page instead of the whole page, so nobody has to scroll to find it.
+
+- **Copy it.** Put the cursor in a heading or a line of text and press **Ctrl+Alt+K**, or right-click the block's **⋮⋮** grip and choose **Copy link to heading** (or **Copy link to block**), or run **Copy link to this heading or block** in **Ctrl+K**. Paste it in any page to make a link chip that reads `Page › Heading`.
+- **Type it.** After `[[`, type a page's title and `#` to pick one of its headings, or `^` to pick a line of text by its words, for example `[[Combat rules#Magic`. Leave the title out (`[[#Magic`) to link to the page you are in.
+- **Open it.** Clicking the chip, or pressing **Enter** on it, opens the page, scrolls to that part and marks it for a moment.
+
+The link follows the part, not its words: rename the heading or move the line and the link still finds it, and its chip shows the new words. If the part was deleted, the chip shows the words it had, greyed, and clicking it opens the page with a note that the part is gone. Copying a line of text that has links pointing at it makes a new line with no links to it, so cutting and pasting a line elsewhere breaks them; drag it with its **⋮⋮** grip or move it with **Alt+Shift+↑/↓** instead.
+
+**Linked from** on the page you linked to shows these links like any other, with the sentence around them and the part they point at after the page's name.
+
+Assistants and agents write the same links as `[Page › Heading](ariadne:page/<id>#<part id>)` in Markdown. A heading or line that something links to ends with `^<part id>` when an agent reads the page; leave that in when rewriting it, or the links to it break.
 
 Type `@today`, `@tomorrow`, `@friday` or `@12 Jan` and press **Enter** or **Tab** to accept the date. **Escape** leaves the words as typed. A weekday means the next occurrence. The chip keeps the date you picked, even when you reopen the page. Search for it as `2027-01-12`.
 

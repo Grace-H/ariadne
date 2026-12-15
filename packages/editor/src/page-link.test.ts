@@ -108,6 +108,28 @@ describe('PageLink', () => {
     expect(element.querySelector('[data-page-link]')?.textContent).toBe('Game');
   });
 
+  it('pastes the address of a heading or block as a chip that names it', () => {
+    const element = document.createElement('div');
+    const editor = createPageEditor({
+      element,
+      doc: new Y.Doc(),
+      pageTitle: (id) => (id === A ? 'Game' : undefined),
+      pageAnchorLabel: (id, anchor) =>
+        id === A && anchor === 'abc12345' ? 'Combat rules' : undefined,
+    });
+    editors.push(editor);
+    const { view } = editor;
+    const data = new DataTransfer();
+    data.setData('text/plain', `ariadne:page/${A}#abc12345`);
+    const pasted = view.someProp('handlePaste', (handle) =>
+      handle(view, { clipboardData: data } as ClipboardEvent, Slice.empty),
+    );
+    expect(pasted).toBe(true);
+    expect(element.querySelector('[data-page-link]')?.textContent).toBe(
+      'Game › Combat rules',
+    );
+  });
+
   it('shows the page’s current title and follows renames', () => {
     const titles: Record<string, string> = { [A]: 'Combat' };
     const { editor, element } = setup(titles);
@@ -184,6 +206,8 @@ describe('PageLink', () => {
     expect(node.firstChild?.lastChild?.attrs).toEqual({
       pageId: B,
       title: 'Levels',
+      anchor: null,
+      anchorText: null,
     });
   });
 
@@ -210,7 +234,7 @@ describe('typing [[', () => {
     expect(editor.getText()).toBe('Read Combat ');
     expect(editor.getJSON().content?.[0]?.content?.[1]).toEqual({
       type: 'pageLink',
-      attrs: { pageId: A, title: 'Combat' },
+      attrs: { pageId: A, title: 'Combat', anchor: null, anchorText: null },
     });
   });
 

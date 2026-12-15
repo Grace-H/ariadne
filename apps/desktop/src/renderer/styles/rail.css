@@ -294,6 +294,13 @@ button.app-status-details {
   margin-top: var(--space-2);
 }
 
+/* A heading or block's right-click menu, at the pointer. */
+#block-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 200px;
+}
+
 /* A project's right-click menu, beside its tile. */
 #project-rail-menu {
   position: fixed;

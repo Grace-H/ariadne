@@ -85,7 +85,11 @@ const withBlock = (editor: Editor, attrs: DatabaseBlockAttrs) =>
     type: 'doc',
     content: [
       { type: DATABASE_BLOCK_NODE, attrs },
-      { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+      {
+        type: 'paragraph',
+        attrs: { blockId: null },
+        content: [{ type: 'text', text: 'After' }],
+      },
     ],
   });
 
@@ -103,7 +107,11 @@ describe('database block', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(editor.getJSON().content?.slice(0, 2)).toEqual([
-      { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+      {
+        type: 'paragraph',
+        attrs: { blockId: null },
+        content: [{ type: 'text', text: 'Before' }],
+      },
       { type: DATABASE_BLOCK_NODE, attrs: INLINE },
     ]);
     expect(fake.drawn).toEqual([INLINE]);
@@ -115,7 +123,9 @@ describe('database block', () => {
     typeText(editor, '/database');
     runSlashCommand(editor, queries.at(-1)!.range, 'database');
     await Promise.resolve();
-    expect(editor.getJSON().content).toEqual([{ type: 'paragraph' }]);
+    expect(editor.getJSON().content).toEqual([
+      { type: 'paragraph', attrs: { blockId: null } },
+    ]);
   });
 
   it('makes an empty linked view from /linked, which the app fills in', () => {
@@ -150,6 +160,7 @@ describe('database block', () => {
     fake.actions.at(-1)!.becomePageLink(DB);
     expect(editor.getJSON().content?.[0]).toMatchObject({
       type: 'paragraph',
+      attrs: { blockId: null },
       content: [{ type: 'pageLink', attrs: { pageId: DB } }],
     });
     expect(fake.destroyed()).toBe(1);
@@ -161,7 +172,11 @@ describe('database block', () => {
     withBlock(editor, INLINE);
     fake.actions.at(-1)!.remove();
     expect(editor.getJSON().content).toEqual([
-      { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+      {
+        type: 'paragraph',
+        attrs: { blockId: null },
+        content: [{ type: 'text', text: 'After' }],
+      },
     ]);
   });
 

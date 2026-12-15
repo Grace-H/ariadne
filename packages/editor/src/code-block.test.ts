@@ -45,7 +45,7 @@ describe('a closing ``` in a code block', () => {
         content: [{ type: 'text', text: 'let x = 1;' }],
       },
       // The page's empty last line takes the cursor; no second one is made.
-      { type: 'paragraph' },
+      { type: 'paragraph', attrs: { blockId: null } },
     ]);
     expect(editor.state.selection.from).toBe(13);
   });
@@ -56,7 +56,11 @@ describe('a closing ``` in a code block', () => {
       type: 'doc',
       content: [
         { type: 'codeBlock', content: [{ type: 'text', text: 'a\n```' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Below' }] },
+        {
+          type: 'paragraph',
+          attrs: { blockId: null },
+          content: [{ type: 'text', text: 'Below' }],
+        },
       ],
     });
     editor.commands.setTextSelection(6);

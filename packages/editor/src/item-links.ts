@@ -12,6 +12,7 @@ export type ItemLinkOptions = Pick<
   | 'pageTitle'
   | 'pageIcon'
   | 'openPage'
+  | 'pageAnchorLabel'
   | 'conversationTitle'
   | 'openConversation'
   | 'conversationsReady'
@@ -35,6 +36,7 @@ export function itemLinks(options: ItemLinkOptions) {
       titleOf: options.pageTitle ?? unknown,
       iconOf: options.pageIcon ?? (() => ''),
       open: options.openPage ?? nothing,
+      anchorLabel: options.pageAnchorLabel ?? unknown,
     }),
     ConversationLink.configure({
       titleOf: options.conversationTitle ?? unknown,

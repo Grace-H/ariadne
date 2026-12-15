@@ -1,4 +1,6 @@
 import {
+  ANCHOR_LABEL_SEPARATOR,
+  AnchorId,
   CONVERSATION_LINK_PREFIX,
   DateMention,
   ConversationId,
@@ -10,6 +12,8 @@ import {
   messageLinkHref,
   PAGE_LINK_PREFIX,
   PageId,
+  pageHref,
+  parsePageHref,
   RUN_LINK_NODE,
   RUN_LINK_PREFIX,
   RunId,
@@ -60,6 +64,25 @@ export function escape(text: string): string {
   );
 }
 
+/**
+ * A page link: `[Title](ariadne:page/<id>)`, or for a heading or block
+ * `[Title › Heading](ariadne:page/<id>#<part id>)`, with the words it had
+ * when linked.
+ */
+function pageChipMarkdown(
+  stored: (name: string) => string,
+  chips: Chips,
+): string {
+  const id = stored('pageId');
+  if (!PageId.safeParse(id).success) return '';
+  const title = chips.titleOf(id) ?? stored('title');
+  const anchor = stored('anchor');
+  if (!AnchorId.safeParse(anchor).success) return pageLinkMarkdown(id, title);
+  const words = oneLine(stored('anchorText') || 'section');
+  const label = `${oneLine(title)}${ANCHOR_LABEL_SEPARATOR}${words}`;
+  return `[${escape(label)}](${pageHref(id, anchor)})`;
+}
+
 /** A chip as a Markdown link, or nothing for any other inline node. */
 export function chipMarkdown(node: Y.XmlElement, chips: Chips): string {
   const stored = (name: string) => {
@@ -67,11 +90,8 @@ export function chipMarkdown(node: Y.XmlElement, chips: Chips): string {
     return typeof value === 'string' ? value : '';
   };
   switch (node.nodeName) {
-    case 'pageLink': {
-      const id = stored('pageId');
-      if (!PageId.safeParse(id).success) return '';
-      return pageLinkMarkdown(id, chips.titleOf(id) ?? stored('title'));
-    }
+    case 'pageLink':
+      return pageChipMarkdown(stored, chips);
     case 'conversationLink': {
       const id = stored('conversationId');
       if (!ConversationId.safeParse(id).success) return '';
@@ -170,8 +190,8 @@ export function chipFromLink(
 ): Y.XmlElement | undefined {
   const text = label.replace(/\\(.)/g, '$1');
   if (href.startsWith(DATE_PREFIX)) return dateFromLink(href);
-  const page = linkedId(href, PAGE_LINK_PREFIX, PageId);
-  if (page) return chip('pageLink', { pageId: page, title: text });
+  const page = parsePageHref(href);
+  if (page) return pageChipFromLink(page, text);
   const conversation = linkedId(href, CONVERSATION_LINK_PREFIX, ConversationId);
   if (conversation) {
     return chip('conversationLink', {
@@ -236,6 +256,24 @@ function linkedId(
   if (!href.startsWith(prefix)) return undefined;
   const id = href.slice(prefix.length);
   return schema.safeParse(id).success ? id : undefined;
+}
+
+/** A link to a page, or to a heading or block of it as `Title › Heading`. */
+function pageChipFromLink(
+  page: { pageId: string; anchor?: string },
+  text: string,
+): Y.XmlElement {
+  if (!page.anchor) {
+    return chip('pageLink', { pageId: page.pageId, title: text });
+  }
+  // The heading's words are kept for a link that breaks.
+  const at = text.lastIndexOf(ANCHOR_LABEL_SEPARATOR);
+  return chip('pageLink', {
+    pageId: page.pageId,
+    title: at === -1 ? text : text.slice(0, at),
+    anchor: page.anchor,
+    anchorText: at === -1 ? '' : text.slice(at + ANCHOR_LABEL_SEPARATOR.length),
+  });
 }
 
 function chip(

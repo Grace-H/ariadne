@@ -705,3 +705,30 @@ li[role='treeitem']:focus-visible > .row .icon {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* A heading or block that a link opened glows a moment, so the eye finds it. */
+.page-editor .anchor-highlight {
+  border-radius: var(--radius);
+  animation: anchor-highlight 1.6s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-editor .anchor-highlight {
+    animation: none;
+  }
+}
+
+@keyframes anchor-highlight {
+  from {
+    box-shadow: 0 0 0 4px var(--highlight-strong);
+  }
+
+  to {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+/* A link to a heading or block that was removed: the page still opens. */
+.page-editor .page-link.anchor-missing {
+  color: var(--text-2);
+}

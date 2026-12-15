@@ -1,17 +1,40 @@
 import { Node, type Editor, type Range } from '@tiptap/core';
+import {
+  ANCHOR_LABEL_SEPARATOR,
+  AnchorId,
+  MAX_ANCHOR_TEXT_CHARS,
+} from '@ariadne/contracts';
 import { NodeSelection } from '@tiptap/pm/state';
 
 /** What a link chip node needs from the app. */
 export interface LinkChipOptions {
   /** The item's current title, or undefined when it no longer exists. */
   titleOf: (id: string) => string | undefined;
-  /** Opens the linked item. */
-  open: (id: string) => void;
+  /**
+   * Opens the linked item; for a link to a heading or block of a page, its id
+   * as `anchor`.
+   */
+  open: (id: string, anchor?: string) => void;
+  /**
+   * The words of the heading or block a link points at, undefined while they
+   * are not known (the chip shows the words it was made with), or null when
+   * the target is gone.
+   */
+  anchorLabel: (id: string, anchor: string) => string | null | undefined;
   /** False until titles have loaded, so chips don't look deleted meanwhile. */
   ready: () => boolean;
   /** The item's icon (an emoji) shown before its title, or empty for none. */
   iconOf: (id: string) => string;
 }
+
+/** What a chip does before the app tells it better. */
+const DEFAULT_OPTIONS: LinkChipOptions = {
+  titleOf: () => undefined,
+  open: () => {},
+  ready: () => true,
+  iconOf: () => '',
+  anchorLabel: () => undefined,
+};
 
 interface LinkChipStorage {
   /** Draws every chip again, after titles changed. */
@@ -45,6 +68,12 @@ export interface LinkChipSpec {
    * the line of a file, kept as `data-<attribute>` when copied.
    */
   detail?: ChipDetail;
+  /**
+   * The chip may point at a heading or block of the item, kept as `anchor`
+   * (its id) and `anchorText` (its words when linked) and shown after the
+   * title as `Title › Heading`.
+   */
+  anchored?: boolean;
 }
 
 /** A second attribute of a chip, shown after its title. */
@@ -72,14 +101,7 @@ export function linkChipNode(spec: LinkChipSpec) {
     atom: true,
     selectable: true,
 
-    addOptions() {
-      return {
-        titleOf: () => undefined,
-        open: () => {},
-        ready: () => true,
-        iconOf: () => '',
-      };
-    },
+    addOptions: () => ({ ...DEFAULT_OPTIONS }),
 
     addStorage() {
       return { refresh: new Set() };
@@ -90,6 +112,9 @@ export function linkChipNode(spec: LinkChipSpec) {
         [spec.idAttribute]: { default: '' },
         title: { default: '' },
         ...(spec.detail ? { [spec.detail.attribute]: { default: null } } : {}),
+        ...(spec.anchored
+          ? { anchor: { default: null }, anchorText: { default: null } }
+          : {}),
       };
     },
 
@@ -114,15 +139,17 @@ export function linkChipNode(spec: LinkChipSpec) {
           class: spec.className,
           [`data-${spec.dataAttribute}`]: id,
           ...detailData(spec, node.attrs),
+          ...anchorData(spec, node.attrs),
         },
-        (title || 'Untitled') + suffixOf(spec, node.attrs),
+        (title || 'Untitled') + chipTail(spec, this.options, node.attrs),
       ];
     },
 
     renderText({ node }) {
+      const id = String(node.attrs[spec.idAttribute]);
       return (
-        (this.options.titleOf(String(node.attrs[spec.idAttribute])) ??
-          String(node.attrs.title)) + suffixOf(spec, node.attrs)
+        (this.options.titleOf(id) ?? String(node.attrs.title)) +
+        chipTail(spec, this.options, node.attrs)
       );
     },
 
@@ -131,16 +158,18 @@ export function linkChipNode(spec: LinkChipSpec) {
         canOpen(spec, this.options, id);
       return ({ node: initial }) => {
         let node = initial;
-        const dom = document.createElement('a');
-        dom.className = spec.className;
-        dom.contentEditable = 'false';
+        const dom = Object.assign(document.createElement('a'), {
+          className: spec.className,
+          contentEditable: 'false',
+        });
         const draw = () => {
           const id = String(node.attrs[spec.idAttribute]);
           dom.dataset[dataKey] = id;
           drawChip(dom, spec, this.options, {
             id,
             stored: String(node.attrs.title),
-            suffix: suffixOf(spec, node.attrs),
+            suffix: chipTail(spec, this.options, node.attrs),
+            anchor: anchorOf(spec, node.attrs),
           });
         };
         draw();
@@ -150,7 +179,8 @@ export function linkChipNode(spec: LinkChipSpec) {
           if (event.button !== 0) return;
           event.preventDefault();
           const id: unknown = node.attrs[spec.idAttribute];
-          if (openable(id)) this.options.open(id);
+          if (openable(id))
+            openChip(this.options, id, anchorOf(spec, node.attrs));
         });
         this.storage.refresh.add(draw);
         return {
@@ -178,7 +208,7 @@ export function linkChipNode(spec: LinkChipSpec) {
           }
           const id: unknown = selection.node.attrs[spec.idAttribute];
           if (canOpen(spec, this.options, id)) {
-            this.options.open(id);
+            openChip(this.options, id, anchorOf(spec, selection.node.attrs));
           }
           return true;
         },
@@ -209,7 +239,27 @@ function parseChip(
   const id = element.getAttribute(`data-${spec.dataAttribute}`);
   if (!spec.valid(id)) return false;
   const { detail } = spec;
-  if (!detail) return { [spec.idAttribute]: id, title: element.textContent };
+  if (!detail) {
+    // Pasted HTML is untrusted: keep a well-formed id and a short text.
+    const raw = element.getAttribute('data-anchor') ?? '';
+    const anchor = AnchorId.safeParse(raw).success ? raw : '';
+    if (!spec.anchored || !anchor) {
+      return { [spec.idAttribute]: id, title: element.textContent };
+    }
+    // A copied chip's text is `Title › words`; the title is without them.
+    const words = (element.getAttribute('data-anchor-text') ?? '').slice(
+      0,
+      MAX_ANCHOR_TEXT_CHARS,
+    );
+    const tail = `${ANCHOR_LABEL_SEPARATOR}${words}`;
+    const text = element.textContent;
+    return {
+      [spec.idAttribute]: id,
+      title: text.endsWith(tail) ? text.slice(0, -tail.length) : text,
+      anchor,
+      anchorText: words,
+    };
+  }
   const value = detail.parse(element.getAttribute(`data-${detail.attribute}`));
   // The copied text carries the detail; the title is without it.
   const text = element.textContent;
@@ -232,6 +282,60 @@ function detailData(
   return { [`data-${detail.attribute}`]: String(attrs[detail.attribute]) };
 }
 
+/** Opens the item, at its heading or block when the chip points at one. */
+function openChip(options: LinkChipOptions, id: string, anchor: string): void {
+  if (anchor) options.open(id, anchor);
+  else options.open(id);
+}
+
+/** The id of the heading or block a chip points at, or ''. */
+function anchorOf(spec: LinkChipSpec, attrs: Record<string, unknown>): string {
+  return spec.anchored && typeof attrs.anchor === 'string' ? attrs.anchor : '';
+}
+
+/** What follows a chip's title: its detail, then ` › Heading` for an anchor. */
+function chipTail(
+  spec: LinkChipSpec,
+  options: LinkChipOptions,
+  attrs: Record<string, unknown>,
+): string {
+  const id = String(attrs[spec.idAttribute]);
+  return suffixOf(spec, attrs) + anchorSuffix(spec, options, id, attrs);
+}
+
+/** The words a chip's anchor had when it was linked, or ''. */
+function anchorWords(attrs: Record<string, unknown>): string {
+  return typeof attrs.anchorText === 'string' ? attrs.anchorText : '';
+}
+
+/** The `data-` attributes that keep a chip's anchor when copied. */
+function anchorData(
+  spec: LinkChipSpec,
+  attrs: Record<string, unknown>,
+): Record<string, string> {
+  const anchor = anchorOf(spec, attrs);
+  if (!anchor) return {};
+  return {
+    'data-anchor': anchor,
+    'data-anchor-text': anchorWords(attrs),
+  };
+}
+
+/** ` › Heading` after a chip's title, for a link to a heading or block. */
+function anchorSuffix(
+  spec: LinkChipSpec,
+  options: LinkChipOptions,
+  id: string,
+  attrs: Record<string, unknown>,
+): string {
+  const anchor = anchorOf(spec, attrs);
+  if (!anchor) return '';
+  const label = options.anchorLabel(id, anchor);
+  const words =
+    (typeof label === 'string' ? label : '') || anchorWords(attrs) || 'section';
+  return ANCHOR_LABEL_SEPARATOR + words;
+}
+
 /** What follows a chip's title: its detail, such as a file's `:42`. */
 function suffixOf(spec: LinkChipSpec, attrs: Record<string, unknown>): string {
   return spec.detail ? spec.detail.suffix(attrs[spec.detail.attribute]) : '';
@@ -245,7 +349,12 @@ function drawChip(
   dom: HTMLElement,
   spec: LinkChipSpec,
   options: LinkChipOptions,
-  { id, stored, suffix }: { id: string; stored: string; suffix: string },
+  {
+    id,
+    stored,
+    suffix,
+    anchor = '',
+  }: { id: string; stored: string; suffix: string; anchor?: string },
 ): void {
   const title = options.titleOf(id);
   const gone = title === undefined && options.ready();
@@ -256,7 +365,14 @@ function drawChip(
   else delete dom.dataset.icon;
   dom.textContent =
     (gone ? stored || spec.goneText : (title ?? stored) || 'Untitled') + suffix;
-  dom.title = gone ? spec.goneTitle : spec.openTitle;
+  // A heading or block that was deleted: the link still opens the page.
+  const lost = !gone && !!anchor && options.anchorLabel(id, anchor) === null;
+  dom.classList.toggle('anchor-missing', lost);
+  dom.title = gone
+    ? spec.goneTitle
+    : lost
+      ? 'That heading or block was removed. Opens the page.'
+      : spec.openTitle;
   if (spec.kindLabel) {
     dom.setAttribute('aria-label', `${dom.textContent}, ${spec.kindLabel}`);
   }

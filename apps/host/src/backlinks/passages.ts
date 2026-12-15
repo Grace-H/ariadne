@@ -65,6 +65,7 @@ function partsOf(
       parts.push({
         text: item.text,
         ...(item.pageId ? { pageId: item.pageId } : {}),
+        ...(item.anchor ? { anchor: item.anchor } : {}),
         ...(range ? { match: true as const } : {}),
       });
       at += 1;

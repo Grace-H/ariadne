@@ -1,3 +1,4 @@
+import { ANCHOR_ATTRIBUTE, AnchorId } from '@ariadne/contracts';
 import * as Y from 'yjs';
 import { artifactFromLine } from '../artifacts/markdown.ts';
 import {
@@ -216,7 +217,8 @@ function heading(source: Source, i: number): Read | undefined {
   if (!match) return undefined;
   const element = new Y.XmlElement('heading');
   element.setAttribute('level', match[1]!.length as unknown as string);
-  const content = closingHashes(match[2]!);
+  const [content, anchor] = splitAnchor(closingHashes(match[2]!));
+  if (anchor) element.setAttribute(ANCHOR_ATTRIBUTE, anchor);
   if (content) element.insert(0, text(content));
   return counted(source, element, i + 1);
 }
@@ -423,5 +425,22 @@ function paragraphBlock(source: Source, i: number): Read {
         databaseBlockFromLine(line) ??
         (files && (imageFromLine(line, files) ?? fileFromLine(line, files))))
       : undefined;
-  return counted(source, embed ?? paragraph(lines.slice(i, next)), next);
+  if (embed) return counted(source, embed, next);
+  const body = lines.slice(i, next);
+  const [last, anchor] = splitAnchor(body.at(-1)!);
+  const element = paragraph([...body.slice(0, -1), last]);
+  if (anchor) element.setAttribute(ANCHOR_ATTRIBUTE, anchor);
+  return counted(source, element, next);
+}
+
+/** `text ^id`: the text and the id of a heading or paragraph links point at. */
+function splitAnchor(line: string): [string, string | undefined] {
+  const trimmed = line.trimEnd();
+  // Looked for from the end, with no regex over the whole line.
+  const caret = trimmed.lastIndexOf('^');
+  if (caret < 1 || !/\s/.test(trimmed[caret - 1]!)) return [line, undefined];
+  const id = trimmed.slice(caret + 1);
+  if (!AnchorId.safeParse(id).success) return [line, undefined];
+  const text = trimmed.slice(0, caret).trimEnd();
+  return text ? [text, id] : [line, undefined];
 }

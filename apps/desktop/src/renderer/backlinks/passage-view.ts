@@ -1,4 +1,9 @@
-import type { Passage, PassageGroup } from '@ariadne/contracts';
+import {
+  ANCHOR_LABEL_SEPARATOR,
+  type Passage,
+  type PassageGroup,
+  type PassagePart,
+} from '@ariadne/contracts';
 import { el } from '../dom.ts';
 import { prependIcon } from '../page-icons/icon-label.ts';
 import type { Shell } from '../shell.ts';
@@ -16,6 +21,18 @@ export function currentTitles(
     stored;
 }
 
+/** A page link's words: its page's title, then `› heading` for a link to one. */
+function chipWords(
+  part: PassagePart,
+  pageId: string,
+  titleOf: TitleOf,
+): string {
+  const title = titleOf(pageId, part.text) || 'Untitled';
+  return part.anchor
+    ? `${title}${ANCHOR_LABEL_SEPARATOR}${part.anchor}`
+    : title;
+}
+
 /**
  * A passage's words: plain text, chips by their page's current title, and
  * the link or mention it is about marked.
@@ -28,7 +45,7 @@ function passageNodes(passage: Passage, titleOf: TitleOf): Node[] {
     if (part.pageId) {
       node = el('span', {
         className: 'backlink-chip',
-        textContent: titleOf(part.pageId, part.text) || 'Untitled',
+        textContent: chipWords(part, part.pageId, titleOf),
       });
     } else {
       node = document.createTextNode(part.text);
@@ -43,7 +60,7 @@ function passageNodes(passage: Passage, titleOf: TitleOf): Node[] {
 function passageText(passage: Passage, titleOf: TitleOf): string {
   return passage.parts
     .map((part) =>
-      part.pageId ? titleOf(part.pageId, part.text) || 'Untitled' : part.text,
+      part.pageId ? chipWords(part, part.pageId, titleOf) : part.text,
     )
     .join('');
 }

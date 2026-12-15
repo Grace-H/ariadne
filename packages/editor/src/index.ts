@@ -16,7 +16,9 @@ import StarterKit from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { AI_EDIT_ORIGIN } from './ai-edits.ts';
 import { ArtifactEmbed } from './artifact.ts';
+import { BlockAnchor } from './block-anchor.ts';
 import { BlockHandle } from './block-handle.ts';
+import { BlockLink, gripMenu } from './block-link.ts';
 import { Callout } from './callout.ts';
 import { Columns } from './columns.ts';
 import { CommentMark } from './comment.ts';
@@ -125,6 +127,8 @@ export function createPageEditor({
   drawIcon,
   renderDiagram,
   label,
+  copyBlockLink,
+  blockMenu,
   ...links
 }: PageEditorOptions): Editor {
   const placer = createPlacer(() => editor, doc);
@@ -267,7 +271,9 @@ export function createPageEditor({
         },
       }),
       SlashMenu.configure({ menu: slashMenu }),
-      BlockHandle,
+      BlockAnchor,
+      BlockLink.configure({ copy: copyBlockLink, menu: blockMenu }),
+      BlockHandle.configure({ onMenu: gripMenu(blockMenu, () => editor) }),
       CommentMark.configure({ openThreads }),
       ArtifactEmbed.configure({
         artifact,
@@ -297,7 +303,12 @@ export function createPageEditor({
         const inCode = view.state.selection.$from.parent.type.spec.code;
         if (
           !inCode &&
-          pastePageLink(editor, event.clipboardData, links.pageTitle)
+          pastePageLink(
+            editor,
+            event.clipboardData,
+            links.pageTitle,
+            links.pageAnchorLabel,
+          )
         )
           return true;
         // A pasted YouTube or Vimeo link becomes a player.
@@ -463,6 +474,8 @@ export { default as Highlight } from '@tiptap/extension-highlight';
 export * from './formatting.ts';
 export * from './find.ts';
 export { linkSpot, mentionSpot, revealSpot } from './backlink-spots.ts';
+export * from './block-anchor.ts';
+export * from './block-link.ts';
 export * from './outline.ts';
 export {
   beginComment,

@@ -13,8 +13,9 @@ import type { WorkspaceDb } from './db/index.ts';
 /**
  * Bumped when the way links are read from pages changes, to rebuild them.
  * 3: the passages links sit in (#825).
+ * 4: the heading or block a link points at, shown in its passage (#1036).
  */
-const LINK_INDEX_VERSION = '3';
+const LINK_INDEX_VERSION = '4';
 const LINK_INDEX_KEY = 'links.version';
 
 /** Name of the Tiptap node for a task chip. */

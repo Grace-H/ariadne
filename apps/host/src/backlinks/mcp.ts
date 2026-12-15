@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { AGENT_ORIGIN } from '../origins.ts';
 import { PageError } from '../page-rows.ts';
+import { registerAnchorTools } from '../anchors/mcp.ts';
 import type { Backlinks } from './backlinks.ts';
 
 const text = (value: string) => ({
@@ -61,6 +62,13 @@ export function registerBacklinkTools(
   server: McpServer,
   backlinks: Backlinks,
 ): void {
+  registerAnchorTools(server, backlinks.anchors, (id) => {
+    try {
+      return backlinks.titleOf(id);
+    } catch {
+      return undefined;
+    }
+  });
   server.registerTool(
     'page_mentions',
     {

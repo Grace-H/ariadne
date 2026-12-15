@@ -37,6 +37,8 @@ export const MIN_MENTION_CHARS = 2;
 export const PassagePart = z.object({
   text: z.string().max(MAX_PART_CHARS),
   pageId: PageId.optional(),
+  /** The words of the heading or block a page-link chip points at, if it does. */
+  anchor: z.string().max(MAX_PART_CHARS).optional(),
   match: z.literal(true).optional(),
 });
 export type PassagePart = z.infer<typeof PassagePart>;

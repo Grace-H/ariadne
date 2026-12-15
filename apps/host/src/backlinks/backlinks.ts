@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import * as Y from 'yjs';
 import { z } from 'zod';
 import type { WorkspaceDb } from '../db/index.ts';
+import { Anchors } from '../anchors/service.ts';
 import { EditError, editPage } from '../page-edit.ts';
 import { PageError } from '../page-rows.ts';
 import type { PageStore } from '../pages.ts';
@@ -64,10 +65,18 @@ export class Backlinks {
   #db: WorkspaceDb;
   #pages: PageStore;
   #undo = new Map<string, Undo>();
+  /** The headings and blocks links point at, which agents get tools for too. */
+  readonly anchors: Anchors;
 
   constructor(db: WorkspaceDb, pages: PageStore) {
     this.#db = db;
     this.#pages = pages;
+    this.anchors = new Anchors(pages);
+  }
+
+  /** The title of page `id`. */
+  titleOf(id: string): string {
+    return this.#page(id).title;
   }
 
   /** The first `limit` pages linking to `id`, by title, and how many link. */

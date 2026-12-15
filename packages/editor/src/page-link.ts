@@ -1,4 +1,4 @@
-import { PageId, PAGE_LINK_PREFIX } from '@ariadne/contracts';
+import { PageId, parsePageHref } from '@ariadne/contracts';
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import { insertLinkChip, linkChipNode, refreshLinkChips } from './link-chip.ts';
 import {
@@ -26,22 +26,33 @@ export const PageLink = linkChipNode({
   goneText: 'Deleted page',
   goneTitle: 'This page was deleted',
   openTitle: 'Open page',
+  anchored: true,
 });
 
-/** A link copied from the page menu becomes a chip in this workspace. */
+/**
+ * A link copied from the page menu, or from the menu of a heading or block,
+ * becomes a chip in this workspace.
+ */
 export function pastePageLink(
   editor: Editor,
   data: DataTransfer | null,
   titleOf: ((id: string) => string | undefined) | undefined,
+  anchorLabel?: (id: string, anchor: string) => string | null | undefined,
 ): boolean {
   const text = data?.getData('text/plain').trim();
-  if (!text?.startsWith(PAGE_LINK_PREFIX)) return false;
-  const id = text.slice(PAGE_LINK_PREFIX.length);
-  const title = PageId.safeParse(id).success ? titleOf?.(id) : undefined;
-  return (
-    title !== undefined &&
-    insertPageLink(editor, editor.state.selection, { id, title })
-  );
+  const target = text ? parsePageHref(text) : undefined;
+  const title = target ? titleOf?.(target.pageId) : undefined;
+  if (!target || title === undefined) return false;
+  const words = target.anchor
+    ? anchorLabel?.(target.pageId, target.anchor)
+    : undefined;
+  return insertPageLink(editor, editor.state.selection, {
+    id: target.pageId,
+    title,
+    ...(target.anchor
+      ? { anchor: { id: target.anchor, text: words ?? '' } }
+      : {}),
+  });
 }
 
 /** Shows every chip's current title again, after pages were renamed. */
@@ -53,11 +64,14 @@ export function refreshPageLinks(editor: Editor): void {
 export function insertPageLink(
   editor: Editor,
   range: Range,
-  page: { id: string; title: string },
+  page: { id: string; title: string; anchor?: { id: string; text: string } },
 ): boolean {
   return insertLinkChip(editor, range, PAGE_LINK_NODE, {
     pageId: page.id,
     title: page.title,
+    ...(page.anchor
+      ? { anchor: page.anchor.id, anchorText: page.anchor.text }
+      : {}),
   });
 }
 

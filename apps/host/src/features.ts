@@ -1,5 +1,6 @@
 import { aiFeature } from './ai/rpc.ts';
 import { artifactFeature } from './artifacts/rpc.ts';
+import { anchorFeature } from './anchors/rpc.ts';
 import { backlinkFeature } from './backlinks/rpc.ts';
 import { backupFeature } from './backups/rpc.ts';
 import { browserHistoryFeature } from './browser/history-rpc.ts';
@@ -68,6 +69,7 @@ export function startFeatures(context: HostContext) {
     settings,
     pageFeature(context),
     backlinks,
+    anchorFeature(backlinks.agentTools.backlinks.anchors),
     databaseFeature(context),
     searchFeature(context),
     taskFeature(context),

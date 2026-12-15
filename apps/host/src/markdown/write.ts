@@ -1,4 +1,6 @@
 import {
+  ANCHOR_ATTRIBUTE,
+  AnchorId,
   ARTIFACT_EMBED_NODE,
   COMMENT_MARK,
   FILE_NODE,
@@ -101,7 +103,8 @@ function body(node: Y.XmlElement, chips: Chips): string {
 type Writer = (node: Y.XmlElement, chips: Chips) => string | undefined;
 
 const WRITERS: Record<string, Writer> = {
-  paragraph: (node, chips) => escapeStart(inline(node, chips)),
+  paragraph: (node, chips) =>
+    withAnchor(node, escapeStart(inline(node, chips))),
   heading,
   bulletList: list,
   orderedList: list,
@@ -181,7 +184,19 @@ function heading(node: Y.XmlElement, chips: Chips): string {
     Math.max(Number(node.getAttribute('level')) || 1, 1),
     6,
   );
-  return `${'#'.repeat(level)} ${inline(node, chips)}`;
+  return withAnchor(node, `${'#'.repeat(level)} ${inline(node, chips)}`);
+}
+
+/**
+ * A heading or paragraph that links point at ends with ` ^<id>`, so the id
+ * survives an agent rewriting the page from its Markdown. Text that merely
+ * looks like one has its caret escaped.
+ */
+function withAnchor(node: Y.XmlElement, text: string): string {
+  const id = node.getAttribute(ANCHOR_ATTRIBUTE) as unknown;
+  if (typeof id === 'string' && AnchorId.safeParse(id).success && text.trim())
+    return `${text} ^${id}`;
+  return text.replace(/(\s)\^([a-z0-9]{6,16})$/, '$1\\^$2');
 }
 
 function list(node: Y.XmlElement, chips: Chips): string {

@@ -16,8 +16,11 @@ export interface ChoiceMenuOptions<C> {
   /** The rows for what was typed. */
   choices: (query: string) => C[];
   row: (choice: C) => ChoiceRow;
-  /** Shown when there is nothing to choose; without it, the list hides. */
-  emptyText?: string;
+  /**
+   * Shown when there is nothing to choose, which may depend on what was
+   * typed; without it, the list hides.
+   */
+  emptyText?: string | ((query: string) => string);
   /**
    * With nothing typed after the trigger, Enter and Tab pick only once an
    * arrow key has moved through the list, so a trigger followed by Enter
@@ -35,8 +38,12 @@ export interface ChoiceMenuOptions<C> {
  */
 export function createChoiceMenu<C>(
   options: ChoiceMenuOptions<C>,
-): SuggestMenu & { hide(): void } {
+): SuggestMenu & { hide(): void; refresh(): void } {
   const { root } = options;
+  const emptyText = () =>
+    typeof options.emptyText === 'function'
+      ? options.emptyText(query?.query ?? '')
+      : options.emptyText;
   root.setAttribute('role', 'listbox');
   root.setAttribute('aria-label', options.label);
   root.classList.add('suggest-menu', 'menu');
@@ -92,10 +99,10 @@ export function createChoiceMenu<C>(
         return item;
       }),
     );
-    if (choices.length === 0 && options.emptyText) {
+    if (choices.length === 0 && emptyText()) {
       const none = document.createElement('li');
       none.className = 'menu-item none';
-      none.textContent = options.emptyText;
+      none.textContent = emptyText() ?? '';
       root.append(none);
     }
     if (choices.length > 0) {
@@ -125,8 +132,16 @@ export function createChoiceMenu<C>(
         active = 0;
         browsed = false;
       }
-      root.hidden = choices.length === 0 && !options.emptyText;
+      root.hidden = choices.length === 0 && !emptyText();
       place(next.rect);
+      render();
+    },
+    /** Lists the choices for the typed query again, after more arrived. */
+    refresh() {
+      if (!query) return;
+      choices = options.choices(query.query);
+      if (active >= choices.length) active = 0;
+      root.hidden = choices.length === 0 && !emptyText();
       render();
     },
     shown: () => !root.hidden,

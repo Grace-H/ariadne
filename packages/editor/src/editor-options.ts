@@ -3,6 +3,7 @@ import type { FileId } from '@ariadne/contracts';
 import type * as Y from 'yjs';
 import type { ArtifactInfo } from './artifact-frame.ts';
 import type { RenderDiagram } from './code-diagram.ts';
+import type { BlockLinkOptions } from './block-link.ts';
 import type { PageLinkMenu } from './page-link.ts';
 import type { SuggestMenu } from './suggest.ts';
 import type { TaskChipInfo } from './task-mention.ts';
@@ -55,8 +56,20 @@ export interface PageEditorOptions {
   pageTitle?: (id: string) => string | undefined;
   /** A page's icon for link chips, or empty for none. */
   pageIcon?: (id: string) => string;
-  /** Opens a page when its link chip is clicked. */
-  openPage?: (id: string) => void;
+  /**
+   * Opens a page when its link chip is clicked; a link to a heading or
+   * block gives that block's id as `anchor`, to scroll to.
+   */
+  openPage?: (id: string, anchor?: string) => void;
+  /**
+   * The words of the heading or block a link chip points at: undefined while
+   * not known yet, null once that block is gone.
+   */
+  pageAnchorLabel?: (id: string, anchor: string) => string | null | undefined;
+  /** Copies a link to a heading or block (Ctrl+Alt+K, and its grip's menu). */
+  copyBlockLink?: BlockLinkOptions['copy'];
+  /** Opens the menu of the block whose grip was right-clicked. */
+  blockMenu?: BlockLinkOptions['menu'];
   /** A conversation's current title for its chips, or undefined once gone. */
   conversationTitle?: (id: string) => string | undefined;
   /** Opens a conversation when its chip is clicked. */

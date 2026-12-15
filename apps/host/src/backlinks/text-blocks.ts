@@ -8,6 +8,8 @@ export const PAGE_LINK_NODE = 'pageLink';
 interface InlineItem {
   /** The page a page-link chip points at. */
   pageId?: string;
+  /** The words of the heading or block it points at in that page. */
+  anchor?: string;
   /** Its words: a chip's stored title, a task's key and title. */
   text: string;
 }
@@ -46,6 +48,9 @@ function inlineItem(element: Y.XmlElement): InlineItem {
   if (element.nodeName === PAGE_LINK_NODE) {
     return {
       pageId: attribute(element, 'pageId'),
+      ...(attribute(element, 'anchor')
+        ? { anchor: attribute(element, 'anchorText') || 'section' }
+        : {}),
       text: attribute(element, 'title'),
     };
   }

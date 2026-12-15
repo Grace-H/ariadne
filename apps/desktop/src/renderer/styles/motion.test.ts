@@ -12,6 +12,8 @@ const ALLOWED: [file: string, fragment: string][] = [
   ['settings.css', 'settings-found 1.6s'],
   // A message found by search glows the same way, with the same rule.
   ['conversations.css', 'chat-found 1.6s'],
+  // A heading or block a link opened glows the same way.
+  ['page.css', 'anchor-highlight 1.6s'],
   // The editor's caret blinks as the system's does.
   ['editor-core.css', 'prosemirror-cursor-blink 1.1s'],
 ];

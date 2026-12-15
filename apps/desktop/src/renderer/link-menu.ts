@@ -1,4 +1,9 @@
-import type { Conversation, Page } from '@ariadne/contracts';
+import type {
+  AnchorChoice,
+  AnchorKind,
+  Conversation,
+  Page,
+} from '@ariadne/contracts';
 import type { LinkQuery, PageLinkMenu } from '@ariadne/editor';
 import { createChoiceMenu } from './suggest-menu.ts';
 import { iconTitle } from './page-icons/icon-label.ts';
@@ -58,6 +63,7 @@ export function matchItems<T extends Titled>(
  */
 export type LinkChoice =
   | { kind: 'page'; page: Page }
+  | { kind: 'anchor'; page: Page; anchor: AnchorChoice }
   | { kind: 'conversation'; conversation: Conversation }
   | { kind: 'mail'; message: LinkableMessage }
   | { kind: 'create'; title: string };
@@ -118,8 +124,54 @@ export function linkChoices(
   return found;
 }
 
+/**
+ * `Page#words` or `Page^words`: the page typed before the `#` (a heading) or
+ * `^` (a paragraph), and the words typed after it. The page is the open one
+ * when left empty; otherwise the page with that title, or the only page
+ * whose title starts with it. Text that names no page is an ordinary query.
+ */
+export function anchorQuery(
+  query: string,
+  pages: readonly Page[],
+  current: Page | undefined,
+): { page: Page; kind: AnchorKind; filter: string } | undefined {
+  const at = query.search(/[#^]/);
+  if (at === -1) return undefined;
+  // A page titled "C#" or "Issue #12" is found by its own title first.
+  const whole = query.trim().toLocaleLowerCase();
+  if (pages.some((p) => p.title.toLocaleLowerCase().startsWith(whole))) {
+    return undefined;
+  }
+  const typed = query.slice(0, at).trim().toLocaleLowerCase();
+  const page = typed
+    ? (pages.find((p) => p.title.toLocaleLowerCase() === typed) ??
+      onlyStartingWith(pages, typed))
+    : current;
+  if (!page) return undefined;
+  return {
+    page,
+    kind: query[at] === '#' ? 'heading' : 'block',
+    filter: query.slice(at + 1).trim(),
+  };
+}
+
+function onlyStartingWith(
+  pages: readonly Page[],
+  typed: string,
+): Page | undefined {
+  const found = pages.filter((p) =>
+    p.title.toLocaleLowerCase().startsWith(typed),
+  );
+  return found.length === 1 ? found[0] : undefined;
+}
+
 export interface LinkMenuOptions {
   root: HTMLElement;
+  /**
+   * The headings or paragraphs of a page whose words hold `filter`, for
+   * `[[Page#` and `[[Page^`. More may arrive later; `refresh` shows them.
+   */
+  anchors?: (page: Page, kind: AnchorKind, filter: string) => AnchorChoice[];
   /** Every page, with titles still being typed. */
   pages: () => readonly Page[];
   /** Every conversation, most recently active first. */
@@ -135,21 +187,35 @@ export interface LinkMenuOptions {
 /** The list of pages, conversations and mail that opens under `[[` in the editor. */
 export function createLinkMenu(
   options: LinkMenuOptions,
-): PageLinkMenu & { hide(): void } {
-  return createChoiceMenu<LinkChoice>({
+): PageLinkMenu & { hide(): void; refresh(): void } {
+  const currentPage = () =>
+    options.pages().find((p) => p.id === options.currentId());
+  const menu = createChoiceMenu<LinkChoice>({
     root: options.root,
     label: 'Link to page, conversation or mail',
-    choices: (query) =>
-      linkChoices(query, {
+    choices: (query) => {
+      const inPage = anchorQuery(query, options.pages(), currentPage());
+      if (inPage && options.anchors) {
+        return options
+          .anchors(inPage.page, inPage.kind, inPage.filter)
+          .map((anchor) => ({ kind: 'anchor', page: inPage.page, anchor }));
+      }
+      return linkChoices(query, {
         pages: options.pages(),
         conversations: options.conversations(),
         mail: options.mail(),
         exclude: options.currentId(),
-      }),
+      });
+    },
     row: (choice) => {
       switch (choice.kind) {
         case 'page':
           return { text: iconTitle(choice.page) };
+        case 'anchor':
+          return {
+            text: choice.anchor.text,
+            hint: `${choice.anchor.kind === 'heading' ? 'Heading' : 'Block'} in ${choice.page.title || 'Untitled'}`,
+          };
         case 'conversation':
           return {
             text: choice.conversation.title || 'Untitled',
@@ -164,7 +230,11 @@ export function createLinkMenu(
           return { text: `New page “${choice.title}”`, className: 'create' };
       }
     },
-    emptyText: 'No pages yet. Type a title to create one.',
+    emptyText: (query) =>
+      options.anchors && anchorQuery(query, options.pages(), currentPage())
+        ? 'Nothing in that page matches.'
+        : 'No pages yet. Type a title to create one.',
     choose: options.choose,
   });
+  return menu;
 }
