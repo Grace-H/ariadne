@@ -190,9 +190,7 @@ describe('the Assistant view', () => {
   it('starts a new conversation and lists it once asked', async () => {
     const { root, view, call, emit } = setup();
     await view.show();
-    expect(texts(root, '.chat-intro')[0]).toMatch(
-      /Claude subscription.*local model/,
-    );
+    expect(texts(root, '.chat-intro')[0]).toContain('Ask about your workspace');
     expect(texts(root, '.chat-list-empty')[0]).toMatch(/kept here/);
 
     const input = root.querySelector('textarea')!;

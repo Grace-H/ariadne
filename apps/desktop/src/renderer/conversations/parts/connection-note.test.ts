@@ -56,7 +56,7 @@ function setUp() {
     picker.value = value;
     picker.dispatchEvent(new Event('change'));
   };
-  return { picker, note, check, pick, openConnection };
+  return { picker, note, check, pick, openConnection, composer };
 }
 
 afterEach(() => resetConnectionChecks());
@@ -133,5 +133,18 @@ describe('the model picker and connection checks', () => {
     fix.blur();
     await Promise.resolve();
     expect(t.note.hidden).toBe(true);
+  });
+
+  it('offers the ready connections in the intro and follows the picker', async () => {
+    const t = setUp();
+    document.body.append(t.composer.intro);
+    await t.check(statuses(MISSING_CODEX));
+    const pressed = () =>
+      [...document.querySelectorAll('.chat-intro [aria-pressed]')].map(
+        (b) => b.textContent + b.getAttribute('aria-pressed'),
+      );
+    expect(pressed()).toEqual(['Claude Codetrue', 'Gemini CLIfalse']);
+    t.pick('gemini:');
+    expect(pressed()).toEqual(['Claude Codefalse', 'Gemini CLItrue']);
   });
 });

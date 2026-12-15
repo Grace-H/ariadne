@@ -490,20 +490,21 @@ function paneParts(
       onError: options.onError,
       closed: redraw,
     });
-  const transcript = createTranscript({
-    copyText: (text) => options.api.copyText(text),
-    ...actions,
-    project: asked.project,
-    problemChecks: followProblemChecks(options.api, asked.project),
-    saveTo,
-    projectId: () => stored()?.projectId ?? null,
-  });
   const composer = createComposer({
     ...actions,
     api: options.api,
     label: options.askLabel,
     project: asked.project,
     editChanged: redraw,
+  });
+  const transcript = createTranscript({
+    copyText: (text) => options.api.copyText(text),
+    ...actions,
+    intro: composer.intro,
+    project: asked.project,
+    problemChecks: followProblemChecks(options.api, asked.project),
+    saveTo,
+    projectId: () => stored()?.projectId ?? null,
   });
   const element = el(
     'section',

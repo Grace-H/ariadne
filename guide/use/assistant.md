@@ -10,6 +10,10 @@ If Ariadne feels slow, ask “What’s using memory and CPU right now?” The as
 - Choose **Assistant** in the sidebar, or **Full screen** in the panel, for the full view with your conversations. Ctrl+J takes you back.
 - To rewrite a passage right where it is, select it and press **Ctrl+Shift+J** instead: see [Rewrite with Ask AI](/use/pages#rewrite-with-ask-ai).
 
+In a new conversation, choose a connection to set who answers. Use **Model** below the box to pick a specific model. Choose an example question to put it in the box, edit it and press **Enter** to send. If you already started typing, the example goes on a new line.
+
+![A new Assistant conversation with a choice of connections and three example questions](/shots/assistant.png)
+
 The full view lists your **Conversations**. Rename, delete or star one from its header; starred ones show in the sidebar's Favourites, and `[[` links to them from pages. Beside its title, a conversation shows how many tokens its answers took (every answer counts, an answer you asked again too) and what they would have cost at API prices; point at it to see them by type. A model with no known price shows **Unpriced**, and a local model **Local**.
 
 ## Code and tools in answers

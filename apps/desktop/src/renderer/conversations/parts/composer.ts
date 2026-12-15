@@ -10,6 +10,7 @@ import {
   type ConversationMessage,
   type RunModel,
 } from '@ariadne/contracts';
+import { createIntro } from './intro.ts';
 import type { PromptLibrary } from '../prompt-library.ts';
 import type { RetryModel } from './answer-bar.ts';
 import {
@@ -47,6 +48,7 @@ export const LISTING_TOOLS = ['claude', 'codex', 'gemini', 'copilot'] as const;
 export type ListingTool = (typeof LISTING_TOOLS)[number];
 
 export interface Composer {
+  readonly intro: HTMLElement;
   readonly element: HTMLElement;
   readonly input: HTMLTextAreaElement;
   choices(): readonly PickerChoice[];
@@ -261,12 +263,11 @@ export function createComposer({
     onChange: () => draw(),
     projectId: () => project()?.id,
   });
-  const picker = createModelFill(modelSelect, openConnection, project, () =>
-    // Chips say when the picked model leaves pictures out.
-    attach.attachments.setSeesPictures(
-      seesPictures(assistantChoiceFrom(modelSelect.value)),
-    ),
-  );
+  const intro = createIntro(input, modelSelect, project, openConnection);
+  const picker = createModelFill(modelSelect, openConnection, project, () => {
+    intro.refresh();
+    seesPicturesIn(attach.attachments, modelSelect);
+  });
   const { fill, note } = picker;
   const edit = createComposerEdit({
     ...changeOptions,
@@ -340,6 +341,7 @@ export function createComposer({
 
   return {
     element,
+    intro: intro.element,
     input,
     render(state) {
       shown = state;
@@ -432,6 +434,16 @@ function createModelFill(
       fill('keep');
     },
   };
+}
+
+/** Chips say when the picked model leaves pictures out. */
+function seesPicturesIn(
+  attachments: { setSeesPictures(sees: boolean): void },
+  modelSelect: Picker,
+): void {
+  attachments.setSeesPictures(
+    seesPictures(assistantChoiceFrom(modelSelect.value)),
+  );
 }
 
 /** The models the tools and servers list, which the picker offers. */

@@ -68,9 +68,6 @@ export interface Transcript {
   reveal(id: number): boolean;
 }
 
-const INTRO =
-  'Ask about anything in your workspace. Edit your last question, or Retry an answer with the same or another model. Beside a page (Ctrl+J), the open page goes along with your question. Attach pictures, PDFs and text files with Attach (Ctrl+U), or drop or paste them into the question box; type @ to attach a page, task, conversation or a file from the project’s shared files. The assistant searches and reads your pages and tasks, answers with links to what it read, and can create and change pages and tasks, or make a small interactive tool such as a calculator, when you ask. Every change is listed under its reply, where you can undo it. When you tell it something worth remembering, it suggests saving it to your Memory page, which every conversation keeps in mind. Under Model, pick who answers: Claude on your Claude Code sign-in, which counts against your Claude subscription, a ChatGPT model on your Codex sign-in, which counts against your ChatGPT plan, Gemini CLI on your Google sign-in, Copilot CLI on your GitHub Copilot sign-in, or a local model from Settings under AI.';
-
 /** A line of links to the items a message is about or read. */
 function refs(
   label: string,
@@ -97,6 +94,7 @@ type TranscriptOptions = ReplyChangesOptions &
   MemoryRowOptions &
   AnswerActions &
   SignInProblemOptions & {
+    intro: HTMLElement;
     copyText(text: string): Promise<void>;
     prompts: PromptLibrary;
     /** Save to page under answers; left out, answers have none. */
@@ -375,9 +373,8 @@ export function createTranscript(options: TranscriptOptions): Transcript {
     const follow = atEnd();
     liveItem = undefined;
     if (!conversation || conversation.messages().length === 0) {
-      list.replaceChildren(
-        el('li', { className: 'chat-intro', textContent: INTRO }),
-      );
+      if (list.firstChild !== options.intro)
+        list.replaceChildren(options.intro);
       return;
     }
     const expanded = new Set(
