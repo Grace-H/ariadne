@@ -14,6 +14,7 @@ import { onFindKey } from '../find-key.ts';
 import { createPanelHead } from '../view-head.ts';
 import { promptLibrary } from './prompt-library.ts';
 import type { ListingTool } from './parts/composer.ts';
+import type { ModelSource } from './parts/offered-models.ts';
 import { createListPane } from './parts/list-pane.ts';
 import type { SaveToPageOptions } from './parts/save-to-page.ts';
 import {
@@ -88,7 +89,11 @@ export interface AssistantPanel {
   /** The models the local server lists. */
   setLocalModels(models: readonly string[]): void;
   /** The models Codex or Copilot CLI lists. */
-  setToolModels(tool: ListingTool, models: readonly RunModel[]): void;
+  setToolModels(
+    tool: ListingTool,
+    models: readonly RunModel[],
+    source?: ModelSource,
+  ): void;
 }
 
 /**
@@ -224,7 +229,7 @@ export function createAssistantPanel(
     useDefault: (choice) => pane.useDefault(choice),
     projectsChanged: () => pane.projectsChanged(),
     setLocalModels: (models) => pane.composer.setLocalModels(models),
-    setToolModels: (tool, models) => pane.composer.setToolModels(tool, models),
+    setToolModels: (...args) => pane.composer.setToolModels(...args),
   };
 }
 

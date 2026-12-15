@@ -91,3 +91,14 @@ export const LocalServerUrl = z
  */
 export const AiChoice = z.object({ provider: ProviderId, model: ModelId });
 export type AiChoice = z.infer<typeof AiChoice>;
+
+/** Longest model name a picker shows, and most models it lists. */
+export const MAX_MODEL_LABEL_CHARS = 100;
+export const MAX_RUN_MODELS = 100;
+
+/** A model a harness offers, as its picker shows it. */
+export const RunModel = z.object({
+  id: ModelId,
+  label: z.string().max(MAX_MODEL_LABEL_CHARS + 1),
+});
+export type RunModel = z.infer<typeof RunModel>;

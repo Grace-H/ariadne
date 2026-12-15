@@ -1,10 +1,16 @@
-import type { ConnectionId, Project, WebAttachment } from '@ariadne/contracts';
+import type {
+  AddedConnectionId,
+  ConnectionId,
+  Project,
+  WebAttachment,
+} from '@ariadne/contracts';
 import { refreshConversationLinks, type Editor } from '@ariadne/editor';
 import type { AriadneBridge } from '../../ipc.ts';
 import { createArtifacts, type Artifacts } from '../artifacts/artifacts.ts';
 import {
   checkConnectionsUnlessRecent,
   connectionSettings,
+  onConnectionChecks,
 } from '../connection-checks.ts';
 import type { MainViews, MainViewSpec } from '../main-view.ts';
 import { followProjectAi, projectAi, type ProjectAi } from '../project-ai.ts';
@@ -19,7 +25,8 @@ import type { Command } from '../commands/registry.ts';
 import type { Shell } from '../shell.ts';
 import type { LastAnswer } from './parts/pane.ts';
 import type { SaveToPageOptions } from './parts/save-to-page.ts';
-import { LISTING_TOOLS } from './parts/composer.ts';
+import { LISTING_TOOLS, type ListingTool } from './parts/composer.ts';
+import { addedConnections, onConnectionNames } from '../connection-names.ts';
 import {
   createConversationLinks,
   type ConversationLinks,
@@ -398,7 +405,38 @@ function modelLoader(
   >[],
 ): () => void {
   const local = latestAnswer();
-  const listings = latestAnswerPer<(typeof LISTING_TOOLS)[number]>();
+  /** One per sign-in: its models are the ones that connection offers. */
+  const listings = latestAnswerPer<ConnectionId>();
+  const loadTools = () => {
+    const signIns: { tool: ListingTool; connection?: AddedConnectionId }[] = [
+      ...LISTING_TOOLS.map((tool) => ({ tool })),
+      ...addedConnections().map((added) => ({
+        tool: added.harness,
+        connection: added.id,
+      })),
+    ];
+    for (const { tool, connection } of signIns) {
+      const asked = listings.ask(connection ?? tool);
+      options.run(
+        options.api
+          .call('runs.models', {
+            harness: tool,
+            ...(connection ? { connection } : {}),
+          })
+          .then(({ models, unverified }) => {
+            if (asked.stale()) return;
+            for (const target of targets)
+              target.setToolModels(tool, models, {
+                connection,
+                unverified: unverified === true,
+              });
+          }),
+      );
+    }
+  };
+  // A sign-in that came or went, or was added or removed, lists differently.
+  onConnectionChecks(loadTools);
+  onConnectionNames(loadTools);
   return () => {
     options.run(checkConnectionsUnlessRecent(options.api));
     const localAsked = local.ask();
@@ -408,17 +446,7 @@ function modelLoader(
         for (const target of targets) target.setLocalModels(models);
       }),
     );
-    for (const tool of LISTING_TOOLS) {
-      const asked = listings.ask(tool);
-      options.run(
-        options.api
-          .call('runs.models', { harness: tool })
-          .then(({ models }) => {
-            if (asked.stale()) return;
-            for (const target of targets) target.setToolModels(tool, models);
-          }),
-      );
-    }
+    loadTools();
   };
 }
 

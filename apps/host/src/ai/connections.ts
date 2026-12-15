@@ -1,5 +1,6 @@
 import {
   ConnectionNames,
+  connectionHarness,
   isAddedConnection,
   type AddedConnection,
   type ConnectionId,
@@ -99,7 +100,7 @@ export class ConnectionNameStore {
 export function connectionFeature(
   { db, clients, claude, workspace }: HostContext,
   /** Lists a tool's models again once its sign-in changed. */
-  models: { forgetModels(harness: RunHarness): void },
+  models: { forgetModels(harness: RunHarness, connection?: string): void },
 ): HostFeature<
   Exclude<
     Extract<RpcMethodName, `connections.${string}`>,
@@ -132,10 +133,11 @@ export function connectionFeature(
         data: signIn,
       }),
   });
-  /** The pickers list the models of a tool's own sign-in, not an added one's. */
+  /** The pickers list each sign-in's own models, so this one's are asked again. */
   const forgetModelsOf = (id: ConnectionId) => {
-    const harness = RunHarness.safeParse(id);
-    if (harness.success) models.forgetModels(harness.data);
+    const harness = RunHarness.safeParse(connectionHarness(id));
+    if (!harness.success) return;
+    models.forgetModels(harness.data, isAddedConnection(id) ? id : undefined);
   };
   const signedIn = new SignedInWatch(forgetModelsOf);
   const setup = (): ConnectionSetup => ({
@@ -173,6 +175,7 @@ export function connectionFeature(
         refuseIfPicked(identities, id);
         signIns.stop(id);
         await added.remove(id, (found) => signOutBeforeRemoving(access, found));
+        forgetModelsOf(id);
         return changed(connection);
       },
       'connections.signIn': ({ id }) => signIns.start(id),

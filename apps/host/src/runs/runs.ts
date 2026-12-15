@@ -108,7 +108,7 @@ export class AgentRuns {
   readonly #identities: IdentityStore;
   readonly #dataFolder: string | undefined;
   readonly #agentKeys: AgentKeys | undefined;
-  readonly #models: ModelLists;
+  readonly modelLists: ModelLists;
   readonly #instructionsOf: InstructionsOf;
   readonly #consents: CloudConsents;
   readonly #shared: NonNullable<AgentRunsOptions['sharedFolders']>;
@@ -174,7 +174,7 @@ export class AgentRuns {
       codex: new CodexCloudHarness(codexStart),
     };
     this.#harnesses = computerHarnesses(this.#claude, codexStart, acp);
-    this.#models = new ModelLists(this.#harnesses);
+    this.modelLists = new ModelLists(this.#harnesses, this.#connections);
     this.#sessions = new Sessions({
       records: this.#records,
       tracker,
@@ -281,13 +281,13 @@ export class AgentRuns {
   }
 
   /** The models a harness offers, its default first. */
-  models(harness: RunHarness): Promise<RunModel[]> {
-    return this.#models.of(harness);
+  async models(harness: RunHarness): Promise<RunModel[]> {
+    return (await this.modelLists.on(harness)).models;
   }
 
-  /** Lists `harness`'s models again next time: its sign-in changed. */
-  forgetModels(harness: RunHarness): void {
-    this.#models.forget(harness);
+  /** Lists them again next time: that sign-in's tool signed in or out. */
+  forgetModels(harness: RunHarness, connection?: string): void {
+    this.modelLists.forget(harness, connection);
   }
 
   /** Starts an agent in one of the project's folders. */

@@ -185,8 +185,12 @@ export interface Harness {
    */
   readonly maxStartChars?: number;
   start(params: HarnessStart, sink: HarnessSink): HarnessProcess;
-  /** The models it offers, its default first; none when it cannot say. */
-  models(): Promise<RunModel[]>;
+  /**
+   * The models it offers, its default first; none when it cannot say.
+   * `env` is what an added connection sets over the tool's environment, so
+   * the list is the one that sign-in sees.
+   */
+  models(env?: Env): Promise<RunModel[]>;
 }
 
 /**

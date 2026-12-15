@@ -1,3 +1,4 @@
+import type { Env } from '../../ai/sign-in-folder.ts';
 import { claudeContent } from '../../ai/picture-input.ts';
 import type {
   Options,
@@ -68,13 +69,13 @@ export class ClaudeHarness implements Harness {
    * The models the user's Claude Code lists, its default first; none when
    * it can't say, and the pickers offer the current family instead.
    */
-  async models(): Promise<RunModel[]> {
+  async models(env?: Env): Promise<RunModel[]> {
     const path = await this.#options.path();
     if (!path) return [];
     const listed = await listClaudeModels({
       ask: this.#options.askModels ?? sdkModels,
       path,
-      env: this.#options.env,
+      env: { ...this.#options.env, ...env },
     });
     return listed ?? [];
   }

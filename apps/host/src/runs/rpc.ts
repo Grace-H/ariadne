@@ -145,9 +145,13 @@ function runHandlers<C>(
   return {
     'runs.list': (filter) => agentRuns.list(filter),
     'runs.get': ({ id, after, before }) => agentRuns.read(id, after, before),
-    'runs.models': async ({ harness }) => ({
-      models: await agentRuns.models(harness),
-    }),
+    'runs.models': async ({ harness, connection }) => {
+      const { models, unverified } = await agentRuns.modelLists.on(
+        harness,
+        connection,
+      );
+      return { models, ...(unverified ? { unverified } : {}) };
+    },
     'runs.start': (params) => agentRuns.start(params),
     'runs.cloudReadiness': ({ projectId, folder }) =>
       agentRuns.cloudReadiness(projectId, folder),

@@ -1,6 +1,8 @@
 import { CommentMark } from '@ariadne/editor';
 import { PAGE_CONTENT_FIELD } from '@ariadne/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -21,6 +23,7 @@ import {
 } from './comments.ts';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { toMarkdown } from './markdown/write.ts';
+import { registerCommentTools } from './mcp-comments.ts';
 import { startMcp, type RunningMcp } from './mcp.ts';
 import { AGENT_ORIGIN, AI_ORIGIN } from './origins.ts';
 import { EditError } from './page-edit.ts';
@@ -338,5 +341,46 @@ describe('comment tools for agents', () => {
       body: '   ',
     });
     expect(blank.isError).toBe(true);
+  });
+});
+
+describe('comment tools on one long-lived server', () => {
+  it('shows the current title and passage after the page changed', async () => {
+    // A chat reply keeps one server for all its tool calls.
+    const server = new McpServer({ name: 'test', version: '1.0.0' });
+    registerCommentTools(server, store, pages);
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    await client.connect(clientSide);
+    const list = async () =>
+      (
+        (await client.callTool({
+          name: 'list_comments',
+          arguments: {},
+        })) as { content: { text: string }[] }
+      ).content[0]?.text ?? '';
+
+    const pageId = pageWith([paragraph(textNode('Enemies spawn in waves'))]);
+    commentOnPassage(pages, store, pageId, 'in waves', 'More?', AGENT_ORIGIN);
+    const before = await list();
+    expect(before).toContain('Page: Notes');
+    expect(before).toContain('“in waves”');
+    expect(before).not.toContain('no longer on the page');
+
+    pages.rename(pageId, 'Waves', AGENT_ORIGIN);
+    const doc = loaded(pageId);
+    const content = doc.getXmlFragment(PAGE_CONTENT_FIELD);
+    const mark = Y.encodeStateVector(doc);
+    doc.transact(() => content.delete(0, content.length));
+    pages.applyUpdate(pageId, Y.encodeStateAsUpdate(doc, mark));
+    doc.destroy();
+
+    const after = await list();
+    expect(after).toContain('Page: Waves');
+    expect(after).not.toContain('Page: Notes');
+    expect(after).toContain('(no longer on the page)');
+    await client.close();
+    await server.close();
   });
 });

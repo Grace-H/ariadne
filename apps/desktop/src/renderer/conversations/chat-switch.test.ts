@@ -3,6 +3,14 @@ import type { AiChoice, HostEvent, AssistantPrompt } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCommandRegistry } from '../commands/registry.ts';
 import { resetConnectionChecks } from '../connection-checks.ts';
+import {
+  resetConnectionNames,
+  useConnectionNames,
+} from '../connection-names.ts';
+import {
+  resetIdentities,
+  useIdentitySetup,
+} from '../identities/identity-setup.ts';
 import type { Picker } from '../picker/picker.ts';
 import type { MainViews } from '../main-view.ts';
 import type { OpenPage } from './assistant-panel.ts';
@@ -105,7 +113,11 @@ function setUp() {
   return { state, chat, panelRoot, viewRoot, showView, call, commands, emit };
 }
 
-afterEach(() => resetConnectionChecks());
+afterEach(() => {
+  resetConnectionChecks();
+  resetConnectionNames();
+  resetIdentities();
+});
 
 describe('the assistant switch', () => {
   it("starts new conversations with the chosen project's model, in the view and the panel", () => {
@@ -208,6 +220,60 @@ describe('the assistant switch', () => {
         .filter((c) => c.group === 'Copilot CLI')
         .map((c) => c.value),
     ).toEqual(['copilot:', 'copilot:gpt-5.4']);
+  });
+
+  it('offers the models of the picked connection, not another sign-in’s, and says when they are not checked', async () => {
+    const work = {
+      id: 'claude-0a1b2c3d' as const,
+      harness: 'claude' as const,
+      name: 'Claude at work',
+      folder: '/w',
+      own: true,
+    };
+    useConnectionNames({}, [work]);
+    useIdentitySetup({
+      defaultId: '00000000-0000-4000-8000-0000000000a1',
+      identities: [
+        {
+          id: '00000000-0000-4000-8000-0000000000a1',
+          name: 'Work',
+          connections: { claude: work.id, codex: 'codex', gemini: 'gemini' },
+          git: { name: null, email: null, gitHub: null },
+          browserProfile: null,
+        },
+      ],
+    } as never);
+    const { chat, call, viewRoot } = setUp();
+    call.mockImplementation(((method: string, params?: unknown) => {
+      if (method !== 'runs.models') return new Promise(() => {});
+      const { harness, connection } = params as {
+        harness: string;
+        connection?: string;
+      };
+      if (harness !== 'claude') return Promise.resolve({ models: [] });
+      return Promise.resolve(
+        connection
+          ? { models: [], unverified: true }
+          : { models: [{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5' }] },
+      );
+    }) as never);
+    chat.toggle();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(call).toHaveBeenCalledWith('runs.models', {
+      harness: 'claude',
+      connection: work.id,
+    });
+    const picker = viewRoot.querySelector<Picker>('.chat-model')!;
+    const claude = picker.choices.filter((c) =>
+      c.group?.startsWith('Claude at work'),
+    );
+    // Claude Code's default and the model asked for: the other sign-in's
+    // list (Opus) is not shown.
+    expect(claude.map((c) => c.value)).toEqual([
+      '',
+      'claude:claude-sonnet-5-5',
+    ]);
+    expect(claude[0]?.group).toBe('Claude at work · Models not checked');
   });
 });
 

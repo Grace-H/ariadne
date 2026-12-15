@@ -1,3 +1,4 @@
+import type { Env } from '../../ai/sign-in-folder.ts';
 import { codexInput } from '../../ai/picture-input.ts';
 import {
   MAX_MODEL_LABEL_CHARS,
@@ -95,12 +96,12 @@ export class CodexHarness implements Harness {
   }
 
   /** The models Codex lists, its default first; none when it cannot say. */
-  async models(): Promise<RunModel[]> {
+  async models(env?: Env): Promise<RunModel[]> {
     const path = await this.#options.path();
     if (!path) return [];
     const channel = this.#options.spawn(path, {
       cwd: homedir(),
-      env: this.#options.env,
+      env: { ...this.#options.env, ...env },
     });
     const server = new LineRpc(channel, refuseAll, CODEX_RPC);
     let timer: NodeJS.Timeout | undefined;

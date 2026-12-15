@@ -3,6 +3,12 @@ import {
   type RunHarness,
   type RunModel,
 } from '@ariadne/contracts';
+import {
+  connectionEnv,
+  type ConnectionFinder,
+  type Env,
+} from '../../ai/sign-in-folder.ts';
+import { RunError } from '../run-error.ts';
 import type { Harness } from './harness.ts';
 
 /**
@@ -16,58 +22,125 @@ const FALLBACKS: Partial<Record<RunHarness, readonly RunModel[]>> = {
 /** How long an empty model list is kept before the harness is asked again. */
 const EMPTY_MODELS_MS = 60_000;
 
+/** A harness's models, and whether the tool itself listed them. */
+export interface ModelAnswer {
+  models: RunModel[];
+  /**
+   * True when the tool could not list them (not installed, not signed in,
+   * or the sign-in's folder is gone): the models shown are a stand-in or
+   * none, not what that sign-in offers.
+   */
+  unverified: boolean;
+}
+
+/** One sign-in's models: the tool's own, or an added connection's. */
+export interface ModelsOf {
+  harness: RunHarness;
+  /** An added connection's id; the tool's own sign-in when left out. */
+  connection?: string | undefined;
+  /**
+   * What the added connection sets over the tool's environment; undefined
+   * once it is removed, which nothing may fall back from.
+   */
+  env?: Env | undefined;
+}
+
 /**
- * The models each harness offers, its default first. Windows asking at once
- * share one answer, and a list is kept, so the picker does not start Codex
- * each time; an empty one only for a minute, until it is installed or
- * signed in. A harness with a fallback (Claude's current family) offers it
- * while its own list is empty, and is asked again a minute later too.
+ * The models each sign-in offers, its default first, kept apart per
+ * connection so one account's list is never shown for another. Windows
+ * asking at once share one answer, and a list is kept, so the picker does
+ * not start Codex each time; an empty one only for a minute, until it is
+ * installed or signed in. A harness with a fallback (Claude's current
+ * family) offers it while its own list is empty, marked unverified, and is
+ * asked again a minute later too.
  */
 export class ModelLists {
   readonly #harnesses: Record<RunHarness, Harness>;
-  /** Each harness's models: a list on its way, or kept once it came. */
-  readonly #lists = new Map<RunHarness, Promise<RunModel[]>>();
+  /** Each sign-in's models: a list on its way, or kept once it came. */
+  readonly #lists = new Map<string, Promise<ModelAnswer>>();
 
-  constructor(harnesses: Record<RunHarness, Harness>) {
+  readonly #connections: ConnectionFinder;
+
+  constructor(
+    harnesses: Record<RunHarness, Harness>,
+    connections: ConnectionFinder,
+  ) {
     this.#harnesses = harnesses;
+    this.#connections = connections;
   }
 
-  of(harness: RunHarness): Promise<RunModel[]> {
-    const kept = this.#lists.get(harness);
+  /**
+   * The models `harness` offers on a sign-in, its default first: the tool's
+   * own, or the added `connection`'s, which must belong to `harness`.
+   */
+  on(harness: RunHarness, connection?: string): Promise<ModelAnswer> {
+    if (connection === undefined) return this.of({ harness });
+    const found = this.#connections.find(connection);
+    if (found && found.harness !== harness) {
+      return Promise.reject(
+        new RunError(`${connection} is not a ${harness} connection`),
+      );
+    }
+    return this.of({
+      harness,
+      connection,
+      env: connectionEnv(this.#connections, connection),
+    });
+  }
+
+  of({ harness, connection, env }: ModelsOf): Promise<ModelAnswer> {
+    // A removed connection has no sign-in to ask: nothing is shown for it.
+    if (connection !== undefined && env === undefined) {
+      return Promise.resolve({ models: [], unverified: true });
+    }
+    const key = keyOf(harness, connection);
+    const kept = this.#lists.get(key);
     if (kept) return kept;
-    const asked = this.#harnesses[harness].models().then(
-      (models) => {
-        if (models.length > 0) return models;
-        this.#forgetLater(harness, asked);
-        return [...(FALLBACKS[harness] ?? [])];
-      },
-      (error: unknown) => {
-        const fallback = FALLBACKS[harness];
-        if (!fallback) {
-          this.#forget(harness, asked);
-          throw error;
-        }
-        this.#forgetLater(harness, asked);
-        return [...fallback];
-      },
-    );
-    this.#lists.set(harness, asked);
+    const fallback = () => [...(FALLBACKS[harness] ?? [])];
+    const asked: Promise<ModelAnswer> = this.#harnesses[harness]
+      .models(env)
+      .then(
+        (models) => {
+          if (models.length > 0) return { models, unverified: false };
+          this.#forgetLater(key, asked);
+          return {
+            models: connection === undefined ? fallback() : [],
+            unverified: connection !== undefined || harness in FALLBACKS,
+          };
+        },
+        (error: unknown) => {
+          if (!FALLBACKS[harness] && connection === undefined) {
+            this.#forget(key, asked);
+            throw error;
+          }
+          this.#forgetLater(key, asked);
+          return {
+            models: connection === undefined ? fallback() : [],
+            unverified: true,
+          };
+        },
+      );
+    this.#lists.set(key, asked);
     return asked;
   }
 
   /**
-   * Asks `harness` again at the next `of`: its sign-in changed, so the
-   * models it offers may have too.
+   * Asks again at the next `of`: the sign-in of `harness`'s own connection,
+   * or of the added `connection`, changed, so its models may have too.
    */
-  forget(harness: RunHarness): void {
-    this.#lists.delete(harness);
+  forget(harness: RunHarness, connection?: string): void {
+    this.#lists.delete(keyOf(harness, connection));
   }
 
-  #forgetLater(harness: RunHarness, list: Promise<RunModel[]>): void {
-    setTimeout(() => this.#forget(harness, list), EMPTY_MODELS_MS).unref();
+  #forgetLater(key: string, list: Promise<ModelAnswer>): void {
+    setTimeout(() => this.#forget(key, list), EMPTY_MODELS_MS).unref();
   }
 
-  #forget(harness: RunHarness, list: Promise<RunModel[]>): void {
-    if (this.#lists.get(harness) === list) this.#lists.delete(harness);
+  #forget(key: string, list: Promise<ModelAnswer>): void {
+    if (this.#lists.get(key) === list) this.#lists.delete(key);
   }
+}
+
+function keyOf(harness: RunHarness, connection: string | undefined): string {
+  return connection === undefined ? harness : `${harness}:${connection}`;
 }

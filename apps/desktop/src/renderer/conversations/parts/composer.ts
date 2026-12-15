@@ -30,6 +30,11 @@ import { didAction } from '../../tips/actions.ts';
 import { modelChoices } from '../../project-ai.ts';
 import { sameModels } from '../../claude-models.ts';
 import {
+  heading,
+  type ModelSource,
+  type OfferedModels,
+} from './offered-models.ts';
+import {
   assistantChoiceFrom,
   assistantValue,
 } from '../state/assistant-choice.ts';
@@ -91,8 +96,15 @@ export interface Composer {
   useChoice(choice: AssistantChoice | undefined): void;
   /** The models the local server lists, offered after the providers'. */
   setLocalModels(models: readonly string[]): void;
-  /** The models a tool lists, offered after its own default. */
-  setToolModels(tool: ListingTool, models: readonly RunModel[]): void;
+  /**
+   * The models a tool lists on a sign-in, offered after its own default:
+   * the tool's own sign-in, or the added `source.connection`.
+   */
+  setToolModels(
+    tool: ListingTool,
+    models: readonly RunModel[],
+    source?: ModelSource,
+  ): void;
   /** Names each tool again, after the project or its identity changed. */
   rename(): void;
 }
@@ -382,10 +394,8 @@ function createModelFill(
   // Claude's current family until Claude Code lists its own.
   let models: OfferedModels = {
     local: [],
-    claude: CLAUDE_MODELS,
-    codex: [],
-    gemini: [],
-    copilot: [],
+    tools: new Map(),
+    unverified: new Set(),
   };
   /**
    * A refill held back while the user is in the picker: rebuilding the
@@ -428,9 +438,20 @@ function createModelFill(
       // What is picked now stays picked.
       fill('keep');
     },
-    setToolModels(tool: ListingTool, listed: readonly RunModel[]) {
-      if (sameModels(listed, models[tool])) return;
-      models = { ...models, [tool]: listed };
+    setToolModels(
+      tool: ListingTool,
+      listed: readonly RunModel[],
+      { connection = tool, unverified = false }: ModelSource = {},
+    ) {
+      const before = models.tools.get(connection);
+      const flagged = models.unverified.has(connection);
+      if (before && sameModels(listed, before) && flagged === unverified)
+        return;
+      const tools = new Map(models.tools).set(connection, listed);
+      const flags = new Set(models.unverified);
+      if (unverified) flags.add(connection);
+      else flags.delete(connection);
+      models = { ...models, tools, unverified: flags };
       fill('keep');
     },
   };
@@ -445,12 +466,6 @@ function seesPicturesIn(
     seesPictures(assistantChoiceFrom(modelSelect.value)),
   );
 }
-
-/** The models the tools and servers list, which the picker offers. */
-type OfferedModels = { local: readonly string[] } & Record<
-  ListingTool,
-  readonly RunModel[]
->;
 
 function sameList<T>(
   a: readonly T[],
@@ -489,13 +504,14 @@ function fillAssistantChoices(
       ? { provider: claudeModels.provider, model: claudeModels.model }
       : null,
     models.local,
-    models.claude,
+    // Claude's current family until its own sign-in's list is known.
+    models.tools.get(named('claude')) ?? CLAUDE_MODELS,
   );
   const claude = others
     .filter((c) => c.value.startsWith('claude:'))
     .map((c) => ({
       ...c,
-      group: nameOf(named('claude')),
+      ...heading(named('claude'), models),
       shown: modelVia(c.text, named('claude')),
     }));
   const local = others.filter((c) => !c.value.startsWith('claude:'));
@@ -505,13 +521,13 @@ function fillAssistantChoices(
         {
           value: '',
           text: DEFAULT_MODEL,
-          group: nameOf(named('claude')),
+          ...heading(named('claude'), models),
           shown: modelVia(DEFAULT_MODEL, named('claude')),
         },
         ...claude,
-        ...listedChoices('codex', asked, models.codex, named('codex')),
-        ...listedChoices('gemini', asked, models.gemini, named('gemini')),
-        ...listedChoices('copilot', asked, models.copilot, named('copilot')),
+        ...listedChoices('codex', asked, models, named('codex')),
+        ...listedChoices('gemini', asked, models, named('gemini')),
+        ...listedChoices('copilot', asked, models, named('copilot')),
         // Offered only to a conversation that already uses it, until its
         // own tools are known to stay off on the real program (see the
         // host's acp-agents).
@@ -546,9 +562,10 @@ function defaultChoice(
 function listedChoices(
   tool: Exclude<ListingTool, 'claude'>,
   choice: AssistantChoice | undefined,
-  models: readonly RunModel[],
+  offered: OfferedModels,
   connection: ConnectionId,
 ): PickerChoice[] {
+  const models = offered.tools.get(connection) ?? [];
   const listed = [...models];
   if (
     choice?.provider === tool &&
@@ -562,7 +579,7 @@ function listedChoices(
       ...(m.id ? { model: m.id } : {}),
     }),
     text: m.label,
-    group: nameOf(connection),
+    ...heading(connection, offered),
     shown: modelVia(m.label, connection),
   }));
 }

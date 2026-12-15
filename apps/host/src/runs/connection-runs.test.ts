@@ -1,6 +1,6 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AddedConnection } from '@ariadne/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SpawnCodex } from '../codex/codex.ts';
 import { fakeCodex } from './codex-stand-in.ts';
 import { IdentityStore } from '../identities/store.ts';
@@ -227,5 +227,82 @@ describe('runs on a connection', () => {
       'The connection this run signs in with was removed',
     );
     expect(claude.calls).toHaveLength(1);
+  });
+});
+
+describe('models on a connection', () => {
+  const OTHER: AddedConnection = {
+    ...WORK,
+    id: 'claude-1a2b3c4d',
+    folder: '/home/ada/.claude-other',
+  };
+  const modelOf = (id: string) => ({
+    value: id,
+    resolvedModel: `claude-${id}-5-5`,
+    displayName: id,
+    description: `${id} 5.5 · test`,
+  });
+  /** Each account sees its own models, found by its sign-in folder. */
+  const bySignIn = vi.fn((options: { env?: Record<string, unknown> }) => {
+    const folder = options.env?.['CLAUDE_CONFIG_DIR'];
+    return Promise.resolve(
+      folder === WORK.folder
+        ? [modelOf('work')]
+        : folder === OTHER.folder
+          ? [modelOf('other')]
+          : [modelOf('own')],
+    );
+  });
+
+  it('lists the models of each sign-in apart, and asks again after sign-out', async () => {
+    const runs = create(
+      fakeClaude(() => []),
+      {
+        connections: connections(WORK, OTHER),
+        askClaudeModels: bySignIn,
+      },
+    );
+    const ids = async (connection?: string) =>
+      (await runs.modelLists.on('claude', connection)).models.map((m) => m.id);
+    expect(await ids()).toEqual(['claude-own-5-5']);
+    expect(await ids(WORK.id)).toEqual(['claude-work-5-5']);
+    expect(await ids(OTHER.id)).toEqual(['claude-other-5-5']);
+    expect(await ids(WORK.id)).toEqual(['claude-work-5-5']);
+    expect(bySignIn).toHaveBeenCalledTimes(3);
+    runs.forgetModels('claude', WORK.id);
+    await ids(WORK.id);
+    expect(bySignIn).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows no models for a removed connection, or one of another tool', async () => {
+    const runs = create(
+      fakeClaude(() => []),
+      {
+        connections: connections(WORK),
+        askClaudeModels: bySignIn,
+      },
+    );
+    const gone = await runs.modelLists.on('claude', 'claude-ffffffff');
+    expect(gone).toEqual({ models: [], unverified: true });
+    await expect(runs.modelLists.on('codex', WORK.id)).rejects.toThrow(
+      /not a codex/,
+    );
+  });
+
+  it('marks an added connection whose tool cannot list as unverified, without Claude’s family', async () => {
+    const runs = create(
+      fakeClaude(() => []),
+      {
+        connections: connections(WORK),
+        askClaudeModels: () => Promise.resolve([]),
+      },
+    );
+    expect(await runs.modelLists.on('claude', WORK.id)).toEqual({
+      models: [],
+      unverified: true,
+    });
+    const own = await runs.modelLists.on('claude');
+    expect(own.unverified).toBe(true);
+    expect(own.models.length).toBeGreaterThan(0);
   });
 });

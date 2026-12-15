@@ -27,25 +27,32 @@ export function registerCommentTools(
   comments: CommentStore,
   pages: PageStore,
 ): void {
-  /** Titles by id, read once per call. */
-  let titles: Map<string, string> | undefined;
-  const titleOf = (id: string) => {
-    titles ??= new Map(pages.list().map((page) => [page.id, page.title]));
-    return titles.get(id);
-  };
-  const passages = (() => {
-    const cache = new Map<string, Map<string, string>>();
-    return (pageId: string) => {
-      let found = cache.get(pageId);
-      if (!found) {
-        found = pagePassages(pages, pageId);
-        cache.set(pageId, found);
-      }
-      return found;
+  /**
+   * Titles and passages as the pages are now. Made afresh by each listing:
+   * a chat reply keeps one server for the whole reply, so anything kept
+   * across calls would show a page's old title or text after it changed.
+   */
+  const lookups = () => {
+    let titles: Map<string, string> | undefined;
+    const found = new Map<string, Map<string, string>>();
+    const titleOf = (id: string) => {
+      titles ??= new Map(pages.list().map((page) => [page.id, page.title]));
+      return titles.get(id);
     };
-  })();
-  const show = (threads: Parameters<typeof threadsText>[0]) =>
-    threadsText(threads, passages, titleOf);
+    const passages = (pageId: string) => {
+      let kept = found.get(pageId);
+      if (!kept) {
+        kept = pagePassages(pages, pageId);
+        found.set(pageId, kept);
+      }
+      return kept;
+    };
+    return {
+      titleOf,
+      show: (threads: Parameters<typeof threadsText>[0]) =>
+        threadsText(threads, passages, titleOf),
+    };
+  };
 
   const guard =
     <A>(run: (args: A) => ReturnType<typeof text>) =>
@@ -85,6 +92,7 @@ export function registerCommentTools(
         page_id?: string | undefined;
         include_resolved?: boolean | undefined;
       }) => {
+        const { titleOf, show } = lookups();
         if (page_id !== undefined && titleOf(page_id) === undefined) {
           return failure('Page not found');
         }

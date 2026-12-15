@@ -1,3 +1,4 @@
+import type { Env } from '../../ai/sign-in-folder.ts';
 import type { RunModel } from '@ariadne/contracts';
 import { homedir } from 'node:os';
 import type { AcpAccess } from '../../acp/acp-access.ts';
@@ -70,9 +71,12 @@ export class AcpHarness implements Harness {
    * closed again, asking nothing. The others offer none, and runs use the
    * agent's own default.
    */
-  models(): Promise<RunModel[]> {
+  models(env?: Env): Promise<RunModel[]> {
     if (!this.#options.agent.listsModels) return Promise.resolve([]);
-    return listAcpModels(this.#options, { timeoutMs: MODELS_WAIT_MS });
+    return listAcpModels(
+      { ...this.#options, env: { ...this.#options.env, ...env } },
+      { timeoutMs: MODELS_WAIT_MS },
+    );
   }
 }
 
