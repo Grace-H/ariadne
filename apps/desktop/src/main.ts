@@ -25,7 +25,10 @@ import { handleProjectFiles } from './project-files/handlers.ts';
 import { handleSharedFiles } from './shared-files/handlers.ts';
 import { setUpQuickCapture } from './quick-capture.ts';
 import { setUpRunNotices } from './run-notices/setup.ts';
-import { setUpTaskReminders } from './task-reminders/setup.ts';
+import {
+  setUpPageReminders,
+  setUpTaskReminders,
+} from './task-reminders/setup.ts';
 import { setUpSentLaterNotices } from './mail/sent-later.ts';
 import { setUpMeetingAlerts } from './meeting-alerts/setup.ts';
 import { setUpBackground } from './background/setup.ts';
@@ -70,6 +73,7 @@ function run(): void {
     showing: bridge.showing,
     pause,
   });
+  setUpPageReminders({ client, notifier });
   setUpTaskReminders({ client, notifier });
   setUpSentLaterNotices({ client, notifier });
   setUpMeetingAlerts({

@@ -138,6 +138,12 @@ In a narrow window, or with a side panel open, there is no room beside the page:
 - To link a file from a project's folder, use **Link in page…** under **Files** on the [project home](/start/projects#files). Clicking its chip opens the file in its usual app.
 - Type `/task` and a title to create a task and mention it, or type a task key such as `T-12` followed by a space. Select text and press **Ctrl+Shift+Enter** (or **Make task** on the toolbar) to turn it into a task. Chips show when a task is done.
 
+## Dates and reminders
+
+Type `@today`, `@tomorrow`, `@friday` or `@12 Jan` and press **Enter** or **Tab** to accept the date. **Escape** leaves the words as typed. A weekday means the next occurrence. The chip keeps the date you picked, even when you reopen the page. Search for it as `2027-01-12`.
+
+Click the chip or select it with an arrow key and press **Enter**. Choose a date, enter a local time in **Remind me at** and press **Save**. Leave the time blank for a date alone. Reopen the chip to change the time or **Remove reminder**. Click the desktop notification to open the page. If Ariadne was closed, it catches up when you reopen it. A time that has already passed when a date arrives on a page (from an import, a copy of a page or an agent) does not notify.
+
 ## Backlinks
 
 At the bottom of every page, **Linked from** lists the pages that link to it. Under each page you see the sentence around each link, with the link highlighted. Click the page's name to open it at the top, or click a sentence to open the page with that link selected.

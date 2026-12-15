@@ -1,3 +1,4 @@
+import type { DateTools } from './date-mention.ts';
 import type { FileId } from '@ariadne/contracts';
 import type * as Y from 'yjs';
 import type { ArtifactInfo } from './artifact-frame.ts';
@@ -88,6 +89,7 @@ export interface PageEditorOptions {
   tasksReady?: () => boolean;
   /** Shows the tasks to mention after `/task`. Without it, `/task` is text. */
   taskMenu?: SuggestMenu;
+  dates?: DateTools;
   /** Shows the blocks to make after `/`. Without it, `/` is just text. */
   slashMenu?: SuggestMenu;
   /**

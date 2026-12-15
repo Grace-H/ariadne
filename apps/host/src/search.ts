@@ -1,4 +1,5 @@
 import {
+  DateMention,
   MATCH_END,
   MATCH_START,
   MATH_BLOCK_NODE,
@@ -28,10 +29,14 @@ const BODY_INDEX_KEY = 'search.body_version';
 const MATH_NODES = new Set([MATH_BLOCK_NODE, MATH_INLINE_NODE]);
 
 /** Nodes that keep their text in attributes; search finds them by it. */
-const ATTRIBUTE_TEXT = new Set([...MATH_NODES, 'linkCard']);
+const ATTRIBUTE_TEXT = new Set([...MATH_NODES, 'linkCard', 'dateMention']);
 
 /** The searchable text of an equation (its TeX) or a link card. */
 function attributeText(node: Y.XmlElement): string {
+  if (node.nodeName === 'dateMention') {
+    const date = DateMention.safeParse(node.getAttributes()).data;
+    return date ? [date.day, date.time].filter(Boolean).join(' ') : '';
+  }
   if (MATH_NODES.has(node.nodeName)) {
     const latex: unknown = node.getAttribute('latex');
     return typeof latex === 'string' ? latex.trim() : '';

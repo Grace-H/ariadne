@@ -177,6 +177,13 @@ export const PageMethods = {
     params: z.object({ id: PageId, undo: PageCopyUndo }),
     result: z.object({ deleted: z.array(PageId) }),
   },
+  'pages.takeReminders': {
+    params: z
+      .undefined()
+      .or(z.null())
+      .transform(() => undefined),
+    result: z.array(PageRef.extend({ due: z.string() })),
+  },
   /** Every page, ordered by parent then position. */
   'pages.list': {
     params: z
@@ -358,3 +365,10 @@ export const PageMethods = {
     result: z.object({ update: YjsState, updatedAt: z.iso.datetime() }),
   },
 } as const;
+
+/** A fixed calendar day, optionally with a local reminder time. */
+export const DateMention = z.object({
+  day: z.iso.date(),
+  time: z.iso.time({ precision: -1 }).optional(),
+});
+export type DateMention = z.infer<typeof DateMention>;

@@ -1,15 +1,15 @@
 import type { HostEvent, Task } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { HostConnectionState } from '../host-client.ts';
-import { setUpTaskReminders } from './setup.ts';
+import { setUpPageReminders, setUpTaskReminders } from './setup.ts';
 
 const reminded = (key: string, title: string) =>
   ({ id: `id-${key}`, key, title }) as Task;
 
 /** A host client whose answers the test hands out one by one. */
-function fakeClient() {
+function fakeClient<T = Task>() {
   const answers: {
-    resolve: (tasks: Task[]) => void;
+    resolve: (tasks: T[]) => void;
     reject: (e: Error) => void;
   }[] = [];
   let onState: (state: HostConnectionState) => void = () => undefined;
@@ -17,7 +17,7 @@ function fakeClient() {
   const client = {
     call: vi.fn(
       () =>
-        new Promise<Task[]>((resolve, reject) =>
+        new Promise<T[]>((resolve, reject) =>
           answers.push({ resolve, reject }),
         ),
     ),
@@ -79,4 +79,24 @@ describe('setUpTaskReminders', () => {
     expect(notify).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+});
+
+it('takes missed page reminders on connect and targets the page', async () => {
+  const host = fakeClient<{ id: string; title: string; due: string }>();
+  const notify = vi.fn();
+  setUpPageReminders({ client: host.client as never, notifier: { notify } });
+  host.connect();
+  expect(host.client.call).toHaveBeenCalledWith(
+    'pages.takeReminders',
+    undefined,
+  );
+  host.answers[0]!.resolve([
+    { id: 'p', title: 'Launch', due: '2027-01-12T10:00' },
+  ]);
+  await settle();
+  expect(notify).toHaveBeenCalledWith(
+    'page-reminder:p:2027-01-12T10:00',
+    { title: 'Page reminder', body: 'Launch · 2027-01-12 10:00' },
+    { channel: 'ariadne:open-reminded-page', id: 'p' },
+  );
 });

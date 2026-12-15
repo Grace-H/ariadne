@@ -1,7 +1,7 @@
 import type { HostClient } from '../host-client.ts';
 import type { Notifier } from '../notices/shown.ts';
 import { takeWhenDue } from '../notices/take-due.ts';
-import { OPEN_TASK_CHANNEL } from './channels.ts';
+import { OPEN_REMINDED_PAGE, OPEN_TASK_CHANNEL } from './channels.ts';
 import { reminderNotice } from './notice.ts';
 
 export interface TaskRemindersSetup {
@@ -29,5 +29,29 @@ export function setUpTaskReminders({
         channel: OPEN_TASK_CHANNEL,
         id: task.id,
       }),
+  });
+}
+
+export function setUpPageReminders({
+  client,
+  notifier,
+}: TaskRemindersSetup): void {
+  takeWhenDue({
+    client,
+    name: 'page reminders',
+    dueEvent: 'pages.remindersDue',
+    take: () => client.call('pages.takeReminders', undefined),
+    show: ({ id, title, due }) =>
+      notifier.notify(
+        'page-reminder:' + id + ':' + due,
+        {
+          title: 'Page reminder',
+          body:
+            (title.trim() || 'Untitled page').slice(0, 175) +
+            ' · ' +
+            due.replace('T', ' '),
+        },
+        { channel: OPEN_REMINDED_PAGE, id },
+      ),
   });
 }

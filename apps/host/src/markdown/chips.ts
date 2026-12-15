@@ -1,5 +1,6 @@
 import {
   CONVERSATION_LINK_PREFIX,
+  DateMention,
   ConversationId,
   FILE_LINK_NODE,
   fileLineOf,
@@ -101,7 +102,7 @@ export function chipMarkdown(node: Y.XmlElement, chips: Chips): string {
       return taskLinkMarkdown(id, task);
     }
     default:
-      return '';
+      return dateMarkdown(node);
   }
 }
 
@@ -168,6 +169,7 @@ export function chipFromLink(
   label: string,
 ): Y.XmlElement | undefined {
   const text = label.replace(/\\(.)/g, '$1');
+  if (href.startsWith(DATE_PREFIX)) return dateFromLink(href);
   const page = linkedId(href, PAGE_LINK_PREFIX, PageId);
   if (page) return chip('pageLink', { pageId: page, title: text });
   const conversation = linkedId(href, CONVERSATION_LINK_PREFIX, ConversationId);
@@ -246,4 +248,26 @@ function chip(
     element.setAttribute(key, value);
   }
   return element as Y.XmlElement;
+}
+
+const DATE_PREFIX = 'ariadne:date/';
+
+function dateMarkdown(node: Y.XmlElement): string {
+  if (node.nodeName !== 'dateMention') return '';
+  const date = DateMention.safeParse(node.getAttributes()).data;
+  if (!date) return '';
+  const value = date.day + (date.time ? 'T' + date.time : '');
+  return linkMarkdown(DATE_PREFIX, value, value.replace('T', ' '));
+}
+
+function dateFromLink(href: string) {
+  if (href.length > DATE_PREFIX.length + 16) return;
+  const [day, time, extra] = href.slice(DATE_PREFIX.length).split('T');
+  if (extra !== undefined) return;
+  const date = DateMention.safeParse({ day, time }).data;
+  if (date)
+    return chip('dateMention', {
+      day: date.day,
+      ...(date.time ? { time: date.time } : {}),
+    });
 }

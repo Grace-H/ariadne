@@ -19,6 +19,7 @@ import type { ListChanges } from './list-changes.ts';
 import { authorOf } from './origins.ts';
 import { pageListChanges } from './page-changes.ts';
 import { PageHistory, putBackContent } from './page-history.ts';
+import { indexReminders } from './page-reminders.ts';
 import { linkTargets, PageLinkIndex } from './page-links.ts';
 import { endPosition, indexAt, positionAt } from './page-positions.ts';
 import {
@@ -561,6 +562,7 @@ export class PageStore {
         tx.update(pages).set({ updatedAt }).where(eq(pages.id, id)).run();
         noteAuthors(tx, [id], author);
         this.#search.indexBody(id, doc);
+        indexReminders(tx, id, doc, new Date());
         const linked = this.#links.index(id, doc);
         const restoring = restoredFrom !== undefined;
         // A restore is a version of its own right away.
@@ -586,7 +588,6 @@ export class PageStore {
     return { update, updatedAt };
   }
 
-  /** Throws unless project `id` exists; null (no project) always does. */
   #requireProject(id: string | null, tx: Pick<WorkspaceDb, 'select'>): void {
     if (id === null) return;
     const row = tx

@@ -27,6 +27,12 @@ import { LinkCard } from './link-card.ts';
 import { itemLinks } from './item-links.ts';
 import { pastePageLink, PageLinkSuggest } from './page-link.ts';
 import { offeredCommands, SlashMenu } from './slash-menu.ts';
+import { DateChip } from './date-mention.ts';
+export {
+  insertDateMention,
+  dismissDateMenu,
+  type DateTools,
+} from './date-mention.ts';
 import { TaskMention, TaskMentionSuggest } from './task-mention.ts';
 import { TasksBlock } from './tasks-block.ts';
 import { DatabaseBlock } from './database-block.ts';
@@ -101,6 +107,7 @@ export function createPageEditor({
   taskByKey = () => undefined,
   openTask = () => {},
   tasksReady = () => true,
+  dates,
   taskMenu,
   slashMenu,
   chooseFiles,
@@ -242,6 +249,7 @@ export function createPageEditor({
       LinkCard,
       ...itemLinks(links),
       PageLinkSuggest.configure({ menu: linkMenu }),
+      DateChip.configure({ tools: dates }),
       TaskMention.configure({
         task,
         taskByKey,

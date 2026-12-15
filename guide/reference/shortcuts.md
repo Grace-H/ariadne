@@ -144,6 +144,7 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | `/`                            | Add a heading, list, table and more                          |
 | `[[`                           | Link a page or conversation                                  |
 | `/task`                        | Mention a task (or type its key and a space)                 |
+| `@friday`, then Enter or Tab   | Insert a date chip                                           |
 | `$x^2$`                        | Inline equation, in TeX                                      |
 | `$$` then a space              | Block equation                                               |
 | Ctrl+B, Ctrl+I, Ctrl+U         | Bold, italic, underline                                      |
@@ -167,7 +168,7 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | Ctrl+Shift+Enter               | Make a task from the selected text                           |
 | Ctrl+Alt+M                     | Comment on the selected text                                 |
 | Ctrl+click                     | Open a link                                                  |
-| Enter                          | Open the selected page, task chip or equation                |
+| Enter                          | Open the selected page, task chip, date or equation          |
 
 In a table, Tab and Shift+Tab move between cells, and Ctrl+Alt+↓ adds a row. The toolbar above a table shows the keys for its other actions.
 

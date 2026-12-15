@@ -213,6 +213,7 @@ const sessions = createPageSessions(shell, {
     const editor = createPageEditor({
       element: editorElement,
       doc,
+      dates,
       ...fileOptions,
       ...links.editorOptions,
       openPage: (target) => {
@@ -312,10 +313,8 @@ commentsButton.addEventListener('click', () => {
     commentsPanel.toggle();
 });
 
-// ── Files, slash menu and embeds ───────────────────────────────────────────
-
-const { fileOptions, slashMenu, embedPrompt, askEmbedUrl, outline } =
-  createEditorTools(shell);
+const { dates, fileOptions, slashMenu, embedPrompt, askEmbedUrl, outline } =
+  createEditorTools(shell, leaveForPage);
 
 // ── Links ──────────────────────────────────────────────────────────────────
 

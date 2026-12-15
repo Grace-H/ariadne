@@ -1,6 +1,9 @@
+import { createDateTools } from './date-mentions.ts';
+import { openWhenConnected } from './follow-host.ts';
 import { didAction } from './tips/actions.ts';
 import { fileUrl, type FileId } from '@ariadne/contracts';
 import {
+  dismissDateMenu,
   dismissLinkMenu,
   dismissSlashMenu,
   dismissTaskMenu,
@@ -27,7 +30,16 @@ import { createPageOutline } from './page-outline/page-outline.ts';
  * images and other files, the slash menu, the prompt for an address to
  * embed, and the page's outline.
  */
-export function createEditorTools(shell: Shell) {
+export function createEditorTools(
+  shell: Shell,
+  openPage: (id: string) => void,
+) {
+  openWhenConnected(
+    shell.api,
+    (listener) => shell.api.onOpenRemindedPage(listener),
+    openPage,
+  );
+  const dates = createDateTools(() => shell.current?.editor);
   /** Stores a pasted or dropped image and returns the URL the page shows. */
   async function uploadImage(file: File): Promise<string | undefined> {
     try {
@@ -119,7 +131,7 @@ export function createEditorTools(shell: Shell) {
     scroller: $('main'),
   });
 
-  return { fileOptions, slashMenu, embedPrompt, askEmbedUrl, outline };
+  return { dates, fileOptions, slashMenu, embedPrompt, askEmbedUrl, outline };
 }
 
 /**
@@ -134,6 +146,7 @@ export function closeMenusOnLeave(
   element.addEventListener('focusout', () => {
     const editor = shell.current?.editor;
     if (editor) {
+      dismissDateMenu(editor);
       dismissLinkMenu(editor);
       dismissTaskMenu(editor);
       dismissSlashMenu(editor);

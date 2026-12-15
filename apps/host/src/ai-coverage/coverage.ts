@@ -45,6 +45,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'settings.get': tools('get_settings'),
   'settings.change': tools('change_setting'),
   // Pages
+  'pages.takeReminders': SYNC,
   'pages.list': tools('list_pages'),
   'pages.create': tools('create_page'),
   'pages.createFromTemplate': tools('create_page'),

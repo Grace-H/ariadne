@@ -105,6 +105,7 @@ main {
 }
 
 /* A task mentioned in a page: its status, key and current title. */
+.page-editor .date-mention,
 .page-editor .task-mention {
   padding: 1px 6px;
   border-radius: var(--radius);
@@ -151,6 +152,7 @@ main {
   cursor: default;
 }
 
+.page-editor .date-mention.ProseMirror-selectednode,
 .page-editor .task-mention.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
 }

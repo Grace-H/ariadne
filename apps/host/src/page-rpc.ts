@@ -1,4 +1,6 @@
 import type { HostEvent, RpcMethodName } from '@ariadne/contracts';
+import { DueClock } from './due-clock.ts';
+import { remindersDue, takePageReminders } from './page-reminders.ts';
 import type { Clients, HostContext, HostFeature } from './host-feature.ts';
 import { isAutomated, senderOf, TakenSuggestion } from './origins.ts';
 import type { PageStore } from './pages.ts';
@@ -8,12 +10,30 @@ import type { Workspace } from './workspace.ts';
 type PageMethod = Extract<RpcMethodName, `pages.${string}`>;
 
 /** Pages: their methods, and telling other clients about every change. */
-export function pageFeature({
-  workspace,
-  clients,
-}: HostContext): HostFeature<PageMethod> {
+export function pageFeature(
+  { workspace, clients, db }: Pick<HostContext, 'workspace' | 'clients' | 'db'>,
+  { now = () => new Date(), timers = true } = {},
+): HostFeature<PageMethod> & { reminders: DueClock } {
   tellClients(workspace.pages, clients);
-  return { handlers: pageHandlers(workspace) };
+  const reminders = new DueClock({
+    name: 'page reminders',
+    isDue: () => remindersDue(db, now()),
+    due: () =>
+      clients.broadcast({
+        type: 'event',
+        event: 'pages.remindersDue',
+        data: {},
+      }),
+  });
+  if (timers) reminders.every();
+  return {
+    reminders,
+    handlers: pageHandlers(workspace, () => takePageReminders(db, now())),
+    close: () => {
+      reminders.close();
+      return Promise.resolve();
+    },
+  };
 }
 
 /** Tells every other client about a change, so open windows stay current. */
@@ -71,18 +91,17 @@ function tellClients(pages: PageStore, clients: Clients): void {
 }
 
 /** The `pages.*` RPC methods: thin adapters over the page store and trash. */
-function pageHandlers<C extends { watching: Set<string> }>({
-  pages,
-  templates,
-  tasks,
-  databases,
-}: Workspace): Pick<RpcHandlers<C>, PageMethod> {
+function pageHandlers<C extends { watching: Set<string> }>(
+  { pages, templates, tasks, databases }: Workspace,
+  take: () => ReturnType<typeof takePageReminders>,
+): Pick<RpcHandlers<C>, PageMethod> {
   return {
     'pages.duplicate': ({ id }) =>
       pages.copies.duplicate(id, tasks, databases.rows),
     'pages.undoDuplicate': ({ id, undo }) => ({
       deleted: pages.copies.undo(id, tasks, undo),
     }),
+    'pages.takeReminders': take,
     'pages.list': () => pages.list(),
     'pages.create': ({ parentId, title, projectId }, connection) =>
       pages.create(parentId, title, connection, projectId),

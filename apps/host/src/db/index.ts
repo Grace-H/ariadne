@@ -19,6 +19,7 @@ import * as needsYouTables from './needs-you-schema.ts';
 import * as projectContextTables from './project-context-schema.ts';
 import * as promptTables from './prompts-schema.ts';
 import * as runCommentTables from './run-comments-schema.ts';
+import * as pageReminderTables from './page-reminders-schema.ts';
 import * as runPictureTables from './run-pictures-schema.ts';
 import * as scheduleTables from './schedules-schema.ts';
 import * as tables from './schema.ts';
@@ -34,6 +35,7 @@ const schema = {
   ...scheduleTables,
   ...promptTables,
   ...runCommentTables,
+  ...pageReminderTables,
   ...runPictureTables,
   ...browserTables,
   ...connectionTables,

@@ -344,6 +344,11 @@ export type RpcResponse = z.infer<typeof RpcResponse>;
  * connection as responses.
  */
 export const HostEvent = z.discriminatedUnion('event', [
+  z.object({
+    type: z.literal('event'),
+    event: z.literal('pages.remindersDue'),
+    data: z.object({}),
+  }),
   /** A Yjs update to a page the client watches, made by someone else. */
   z.object({
     type: z.literal('event'),
