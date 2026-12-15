@@ -4,8 +4,6 @@ import {
   type CloudContext,
   type CloudHarness as CloudAgent,
   type CloudSource,
-  identityConnection,
-  isAddedConnection,
   type AgentRun,
   type CloudReadiness,
   type RunEvent,
@@ -53,6 +51,7 @@ import {
   checkFolder,
   folderFor,
   NO_SHARED,
+  RunFolders,
   refuseArchived,
 } from './folders/folders.ts';
 import { Sessions } from './session/session.ts';
@@ -64,7 +63,8 @@ import {
 } from './session/send-instructions.ts';
 import type { AgentRunsOptions } from './agent-runs-options.ts';
 import type { AgentKeys } from '../agent-keys.ts';
-import { projectIdentity, type IdentityStore } from '../identities/store.ts';
+import type { IdentityStore } from '../identities/store.ts';
+import { assignIdentity } from './assign-identity.ts';
 import { runKey } from './run-key.ts';
 import {
   gitAsEnv,
@@ -99,6 +99,7 @@ export class AgentRuns {
   readonly #sessions: Sessions;
   readonly #queue: RunQueue;
   readonly #review: RunReview;
+  readonly folders: RunFolders;
   readonly copies: WorkingCopies;
   readonly #harnesses: Record<RunHarness, Harness>;
   readonly #claude: ClaudeHarness;
@@ -214,6 +215,7 @@ export class AgentRuns {
       gitEnvOf: (row) => this.#gitEnvOf(readGitAs(row.gitAs)),
       working: (id) => this.#sessions.isLive(id) || this.#queue.isStarting(id),
     });
+    this.folders = this.#runFolders();
     this.copies = new WorkingCopies({
       db,
       records: this.#records,
@@ -438,23 +440,22 @@ export class AgentRuns {
    * resumes its session with it. With `note`, its stream shows that instead.
    */
   async reply(id: string, text: string, note?: string): Promise<AgentRun> {
-    this.#refuseIfClosed();
+    this.#refuseReply(id);
+    const original = this.#records.require(id);
+    // A working agent has its folder open: only a resume needs it there.
+    if (!this.#sessions.isLive(id))
+      await checkFolder(this.#projects, original, this.#shared);
     this.#refuseReply(id);
     if (await this.#sessions.send(id, text, note)) return this.get(id);
-    this.#refuseIfClosed();
     this.#refuseReply(id);
     // A queued run goes back through the queue: sent back for changes.
     const now = this.#records.require(id);
-    // Refused at once, not when its turn in the queue comes.
     refuseArchived(this.#projects, now.projectId);
+    if (now.folder !== original.folder)
+      throw new RunError('This run’s folder has changed.');
     if (now.branch !== null && now.where !== 'cloud')
       return this.#queue.requeue(id, text);
-    await checkFolder(this.#projects, this.#records.require(id), this.#shared);
-    this.#refuseIfClosed();
     if (this.#sessions.isLive(id)) return this.reply(id, text, note); // Another reply won.
-    // Accepted or discarded meanwhile; work back from the cloud still waits.
-    this.#refuseReply(id);
-    const row = this.#records.require(id);
     this.#records.update(id, { status: 'running', error: null, endedAt: null });
     this.#records.append(id, [
       note === undefined
@@ -464,7 +465,7 @@ export class AgentRuns {
     this.#sessions.launch(
       this.#records.require(id),
       { prompt: text },
-      row.sessionId ?? undefined,
+      now.sessionId ?? undefined,
     );
     return this.#records.announce(id);
   }
@@ -492,6 +493,7 @@ export class AgentRuns {
 
   /** Refuses a reply to work already settled or being settled. */
   #refuseReply(id: string): void {
+    this.#refuseIfClosed();
     const row = this.#records.require(id);
     if (row.review === 'accepted' || row.review === 'discarded')
       throw new RunError(
@@ -549,22 +551,20 @@ export class AgentRuns {
    * identity's connection for the run's agent. A run that has started
    * keeps both, since its session lives in that connection's folder.
    */
-  #assignIdentity(id: string): void {
-    const row = this.#records.require(id);
-    if (row.identityId !== null || row.sessionId !== null) return;
-    const identity = projectIdentity(
-      this.#identities,
+  #runFolders(): RunFolders {
+    return new RunFolders(
+      this.#records,
       this.#projects,
-      row.projectId,
+      this.#shared,
+      (id) =>
+        this.#sessions.isLive(id) ||
+        this.#queue.isStarting(id) ||
+        this.#review.isSettling(id),
     );
-    const isDefault = identity.id === this.#identities.setup().defaultId;
-    const connection = identityConnection(identity, row.harness);
-    this.#records.update(id, {
-      identityId: identity.id,
-      identityName: identity.name,
-      gitAs: JSON.stringify(gitAsOf(identity, isDefault)),
-      connection: isAddedConnection(connection) ? connection : null,
-    });
+  }
+
+  #assignIdentity(id: string): void {
+    assignIdentity(this.#records, this.#projects, this.#identities, id);
   }
 
   /**

@@ -395,6 +395,7 @@ export function createRunsView(options: RunsViewOptions): RunsView {
   });
 
   followRunEvents(context, runList, runPane, schedulesPane);
+  followRemovals(context, panes, openSelected, newButton);
 
   return {
     async show(target) {
@@ -472,4 +473,30 @@ export function createRunsView(options: RunsViewOptions): RunsView {
         : undefined,
     dataChanged: () => runPane.tasksChanged(),
   };
+}
+
+function followRemovals(
+  context: RunsContext,
+  { runPane, runList }: ReturnType<typeof createPanes>,
+  openSelected: () => void,
+  newButton: HTMLButtonElement,
+): void {
+  context.api.onHostEvent((event) => {
+    if (event.event !== 'runs.removed') return;
+    const { id } = event.data;
+    runList.cancel();
+    context.list.remove(id);
+    if (context.selected === id) {
+      chooseRun(context, runPane, undefined);
+      if (context.visible) {
+        openSelected();
+        newButton.focus();
+      }
+    }
+    runPane.forgetDraft(id);
+    if (context.visible) {
+      runList.render();
+      void runList.load().catch(context.onError);
+    }
+  });
 }

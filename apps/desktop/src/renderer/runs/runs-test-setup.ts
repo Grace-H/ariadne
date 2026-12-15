@@ -105,7 +105,7 @@ export function setup({
   localStorage.clear();
   if (remembered) localStorage.setItem(RUN_KEY, remembered);
   const root = document.querySelector<HTMLElement>('#runs')!;
-  const state = { run, events, files };
+  const state = { run, events, files, missing: false };
   const calls: { method: string; params: unknown }[] = [];
   const watched: string[][] = [];
   const listeners = new Set<(event: HostEvent) => void>();
@@ -137,7 +137,19 @@ export function setup({
             files: state.files,
           };
         }
+        case 'runs.folderMissing':
+          return state.missing;
+        case 'runs.findFolder':
+          state.missing = false;
+          state.run = { ...run, folder: String(p['folder']), updatedAt: at() };
+          return state.run;
+        case 'runs.removeMissing':
+          listed = false;
+          emit({ type: 'event', event: 'runs.removed', data: { id: run.id } });
+          return { removed: run.id };
         case 'runs.reply':
+          if (state.missing)
+            throw new Error('run_folder_missing: This run’s folder is gone');
           state.run = makeRun({ ...state.run, status: 'running' });
           return state.run;
         case 'runs.sendInstructions':
@@ -226,6 +238,7 @@ export function setup({
       return () => listeners.delete(listener);
     },
     watchRuns: (ids: readonly string[]) => watched.push([...ids]),
+    pickFolders: vi.fn(() => Promise.resolve<string[]>([])),
     copyText: vi.fn(() => Promise.resolve()),
   };
   const emit = (event: HostEvent) => {

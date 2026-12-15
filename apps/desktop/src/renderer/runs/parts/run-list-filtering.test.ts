@@ -80,6 +80,7 @@ function setup(runs: AgentRun[], { selected }: { selected?: string } = {}) {
       call,
       copyText: () => Promise.resolve(),
       onHostEvent: () => () => {},
+      pickFolders: () => Promise.resolve([]),
       watchRuns: () => {},
     },
     list,

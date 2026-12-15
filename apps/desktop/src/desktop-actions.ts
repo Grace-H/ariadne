@@ -37,27 +37,33 @@ export function handleDesktopActions({
   windows.handle(PICK_FOLDERS_CHANNEL, async (event, purpose) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     const options: Electron.OpenDialogOptions =
-      purpose === 'shared'
+      purpose === 'run'
         ? {
-            title: 'Choose the project’s shared folder',
-            buttonLabel: 'Share',
-            properties: ['openDirectory', 'createDirectory'],
+            title: 'Find the run’s folder and link it to the project',
+            buttonLabel: 'Use folder',
+            properties: ['openDirectory'],
           }
-        : purpose === 'clone'
+        : purpose === 'shared'
           ? {
-              title: 'Choose where to clone the repository',
-              buttonLabel: 'Choose',
+              title: 'Choose the project’s shared folder',
+              buttonLabel: 'Share',
               properties: ['openDirectory', 'createDirectory'],
             }
-          : {
-              title: 'Link folders to the project',
-              buttonLabel: 'Link',
-              properties: [
-                'openDirectory',
-                'multiSelections',
-                'createDirectory',
-              ],
-            };
+          : purpose === 'clone'
+            ? {
+                title: 'Choose where to clone the repository',
+                buttonLabel: 'Choose',
+                properties: ['openDirectory', 'createDirectory'],
+              }
+            : {
+                title: 'Link folders to the project',
+                buttonLabel: 'Link',
+                properties: [
+                  'openDirectory',
+                  'multiSelections',
+                  'createDirectory',
+                ],
+              };
     const { canceled, filePaths } = window
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options);

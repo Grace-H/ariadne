@@ -156,6 +156,7 @@ async function setup(stored: RunComment[] = []) {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      pickFolders: () => Promise.resolve([]),
       watchRuns: () => {},
       copyText: () => Promise.resolve(),
     } as never,

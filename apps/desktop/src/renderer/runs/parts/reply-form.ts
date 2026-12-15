@@ -18,6 +18,7 @@ export interface ReplyForm {
   open(id: string): void;
   /** Keeps what is typed for the run shown, before another one shows. */
   saveDraft(): void;
+  forgetDraft(id: string): void;
   /** Sends what is typed, with the review's comments for a run to review. */
   send(): Promise<void>;
   setConnected(): void;
@@ -29,6 +30,14 @@ interface ReplyFormOptions {
   runChanged(run: AgentRun): void;
   /** The shown run's review comments, which go with a reply to its work. */
   comments: RunComments;
+  missingFolder(): void;
+}
+
+/** The host's error code leads its message (see `HostClient`). */
+function isMissingFolder(error: unknown): boolean {
+  return (
+    error instanceof Error && /(^|: )run_folder_missing: /.test(error.message)
+  );
 }
 
 /** Where the user replies to the shown run, keeping a draft per run. */
@@ -36,6 +45,7 @@ export function createReplyForm({
   context,
   runChanged,
   comments,
+  missingFolder,
 }: ReplyFormOptions): ReplyForm {
   const input = el('textarea', {
     className: 'field run-reply-input',
@@ -75,6 +85,30 @@ export function createReplyForm({
     return false;
   }
 
+  /**
+   * Clears only what was sent; the user may have typed on, and may have
+   * gone to another run, which kept that newer text as the draft.
+   */
+  function clearSent(id: string, text: string): void {
+    if (context.selected === id && input.value.trim() === text)
+      input.value = '';
+    if (drafts.get(id)?.trim() === text) drafts.delete(id);
+  }
+
+  function handleFailure(
+    error: unknown,
+    id: string,
+    shown: AgentRun | undefined,
+  ) {
+    if (!isMissingFolder(error)) throw error;
+    if (
+      context.visible &&
+      context.selected === id &&
+      context.list.get(id)?.folder === shown?.folder
+    )
+      missingFolder();
+  }
+
   async function send(): Promise<void> {
     const id = context.selected;
     const text = input.value.trim();
@@ -92,12 +126,10 @@ export function createReplyForm({
         ? await context.api.call('runComments.send', { id, note: text })
         : await context.api.call('runs.reply', { id, text });
       if (review && !commented) didAction('run-sent-back');
-      // Clear only what was sent; the user may have typed on, and may have
-      // gone to another run, which kept that newer text as the draft.
-      if (context.selected === id && input.value.trim() === text)
-        input.value = '';
-      if (drafts.get(id)?.trim() === text) drafts.delete(id);
+      clearSent(id, text);
       runChanged(run);
+    } catch (error) {
+      handleFailure(error, id, shown);
     } finally {
       replying = false;
       button.disabled = !context.connected;
@@ -138,6 +170,7 @@ export function createReplyForm({
     open(id) {
       input.value = drafts.get(id) ?? '';
     },
+    forgetDraft: (id) => drafts.delete(id),
     saveDraft() {
       if (context.selected !== undefined)
         drafts.set(context.selected, input.value);

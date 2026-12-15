@@ -1,4 +1,9 @@
-import { isArchived, type Project } from '@ariadne/contracts';
+import {
+  MISSING_RUN_FOLDER,
+  isArchived,
+  type AgentRun,
+  type Project,
+} from '@ariadne/contracts';
 import {
   folderExists,
   isInside,
@@ -6,7 +11,7 @@ import {
   type ProjectStore,
 } from '../../projects.ts';
 import type { SharedFolders } from '../../project-context/shared-folder.ts';
-import type { RunRow } from '../records/records.ts';
+import type { RunRow, RunRecords } from '../records/records.ts';
 import { RunError } from '../run-error.ts';
 
 /** Why an archived project starts no runs, and what to do. */
@@ -97,14 +102,79 @@ export async function checkFolder(
   row: RunRow,
   shared: RunShared = NO_SHARED,
 ): Promise<void> {
+  if (!(await folderExists(row.folder)))
+    throw new RunError(MISSING_RUN_FOLDER, 'run_folder_missing');
   if (row.projectId !== null) {
     const folders = workFolders(activeProject(projects, row.projectId), shared);
     if (!folders.some((folder) => isInside(row.folder, folder)))
       throw new RunError('That folder is no longer linked to the project');
+    await shared.check(row.projectId);
   }
-  const [there] = await Promise.all([
-    folderExists(row.folder),
-    row.projectId === null ? undefined : shared.check(row.projectId),
-  ]);
-  if (!there) throw new RunError(`The folder ${row.folder} is not there`);
+}
+
+const WORKTREE_TEXT =
+  'This run still has a working copy on disk. Remove the working copy first, then remove the run.';
+
+/** Repair or remove a run only while its saved folder is missing. */
+export class RunFolders {
+  readonly #records: RunRecords;
+  readonly #projects: ProjectStore;
+  readonly #shared: RunShared;
+  readonly #busy: (id: string) => boolean;
+
+  constructor(
+    records: RunRecords,
+    projects: ProjectStore,
+    shared: RunShared,
+    busy: (id: string) => boolean,
+  ) {
+    this.#records = records;
+    this.#projects = projects;
+    this.#shared = shared;
+    this.#busy = busy;
+  }
+
+  missing(id: string): Promise<boolean> {
+    return folderExists(this.#records.require(id).folder).then(
+      (there) => !there,
+    );
+  }
+
+  /** Recheck after the picker or confirmation: another window may have repaired or resumed it. */
+  #idleRun(id: string, previous: string) {
+    const row = this.#records.require(id);
+    if (row.folder !== previous)
+      throw new RunError('This run’s folder has changed.');
+    if (row.status === 'queued' || this.#busy(id))
+      throw new RunError('Stop the run first.');
+    return row;
+  }
+
+  async find(id: string, previous: string, path: string): Promise<AgentRun> {
+    const folder = normalizeFolder(path);
+    const [missing, there] = await Promise.all([
+      this.missing(id),
+      folderExists(folder),
+    ]);
+    const { projectId } = this.#idleRun(id, previous);
+    if (!there) throw new RunError('Choose a folder that still exists.');
+    if (!missing && previous !== folder)
+      throw new RunError('This run’s folder is back.');
+    if (projectId !== null) {
+      const folders = workFolders(this.#projects.get(projectId), this.#shared);
+      if (!folders.some((linked) => isInside(folder, linked)))
+        this.#projects.addFolder(projectId, folder);
+    }
+    this.#records.update(id, { folder });
+    return this.#records.announce(id);
+  }
+
+  async removeMissing(id: string, previous: string): Promise<void> {
+    if (!(await this.missing(id)))
+      throw new RunError('This run’s folder is back.');
+    const row = this.#idleRun(id, previous);
+    // Its copy and branch would stay on disk with nothing pointing at them.
+    if (row.worktree !== null) throw new RunError(WORKTREE_TEXT);
+    this.#records.remove(id);
+  }
 }

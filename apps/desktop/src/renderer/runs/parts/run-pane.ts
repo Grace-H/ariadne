@@ -8,6 +8,7 @@ import { createPermissionRequests } from './permission-requests.ts';
 import { createReplyForm } from './reply-form.ts';
 import { createReviewPane } from './review-pane.ts';
 import { createRunComments } from './run-comments.ts';
+import { createFolderNotice } from './folder-notice.ts';
 import { createRunHeader } from './run-header.ts';
 import type { RunTold, RunToldLinks } from './run-told.ts';
 import { createRunStream, type RunPage, type RunStream } from './run-stream.ts';
@@ -40,6 +41,7 @@ export interface RunPane {
   cancel(): void;
   /** Keeps what is typed for the run shown, before another one shows. */
   saveDraft(): void;
+  forgetDraft(id: string): void;
   focusReply(): void;
   /** Follows the end again, as when the view opens. */
   follow(): void;
@@ -79,23 +81,12 @@ interface RunPaneOptions {
  * in or pressing.
  */
 export function createRunPane(options: RunPaneOptions): RunPane {
-  const { context, listChanged, openUrl } = options;
+  const { context, listChanged } = options;
   const { list } = context;
-  const header = createRunHeader({ ...options, runChanged });
-  const comments = createRunComments(context);
-  const reply = createReplyForm({ context, runChanged, comments });
+  const { notice, header, reply, review, comments, element, body } =
+    runControls(options, runChanged);
   const { runError, timeline, plan, requests, files, scroller, end, notes } =
-    conversation(context, reply, options.planLinks);
-  const review = createReviewPane({
-    context,
-    conversation: scroller,
-    openUrl,
-    runChanged,
-    comments,
-    sendReview: reply.send,
-  });
-  const element = el('article', { className: 'run' }, header.element);
-  element.append(review.tabs, review.element, scroller, reply.element);
+    body;
   let events = new RunEvents();
   const stream = createRunStream({
     context,
@@ -139,6 +130,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     // Where Remember in project saves text selected in its replies.
     element.dataset['projectId'] = run.projectId ?? '';
     header.render(run);
+    notice.render(run);
     runError.textContent = run.error ?? '';
     runError.hidden = !run.error;
     reply.render(run);
@@ -163,6 +155,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     element,
     reset() {
       stream.reset();
+      notice.reset();
       // Another run opens at its end.
       end.follow();
       events = new RunEvents();
@@ -192,12 +185,14 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     },
     catchUp: stream.catchUp,
     cancel() {
+      notice.reset();
       stream.reset();
       review.cancel();
       plan.reset();
       notes.close();
     },
     saveDraft: reply.saveDraft,
+    forgetDraft: reply.forgetDraft,
     focusReply: () => reply.input.focus(),
     follow: end.follow,
     commentsChanged: comments.heard,
@@ -205,6 +200,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
       if (!context.connected) stream.markStale();
       reply.setConnected();
       header.setConnected();
+      notice.setConnected();
       review.setConnected();
     },
     dialogs: [plan.dialog],
@@ -298,4 +294,47 @@ function conversation(
 /** Who speaks in the shown run: Claude or Codex. */
 function speakerFor(context: RunsContext): () => string {
   return () => speakerOf(context.list.get(context.selected ?? ''));
+}
+
+function runControls(
+  options: RunPaneOptions,
+  runChanged: (run: AgentRun) => void,
+) {
+  const { context, openUrl } = options;
+  const notice = createFolderNotice(context, runChanged, () =>
+    reply.input.focus(),
+  );
+  const header = createRunHeader({
+    ...options,
+    runChanged,
+    folderNotice: notice.element,
+  });
+  const comments = createRunComments(context);
+  const reply = createReplyForm({
+    context,
+    runChanged,
+    comments,
+    missingFolder: notice.missing,
+  });
+  const body = conversation(context, reply, options.planLinks);
+  const { scroller } = body;
+  const review = createReviewPane({
+    context,
+    conversation: scroller,
+    openUrl,
+    runChanged,
+    comments,
+    sendReview: reply.send,
+  });
+  const element = el('article', { className: 'run' }, header.element);
+  element.append(review.tabs, review.element, scroller, reply.element);
+  return {
+    notice,
+    header,
+    reply,
+    review,
+    comments,
+    element,
+    body,
+  };
 }

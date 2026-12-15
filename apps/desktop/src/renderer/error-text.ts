@@ -7,5 +7,5 @@ export function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return message
     .replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
-    .replace(/^(bad_request|invalid_params): /, '');
+    .replace(/^(bad_request|invalid_params|run_folder_missing): /, '');
 }

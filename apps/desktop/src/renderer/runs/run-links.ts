@@ -154,14 +154,6 @@ export function createRunLinks({
 
   const guard = holdWhilePressed(element, render);
 
-  function item(text: string): HTMLLIElement {
-    const li = el('li', {
-      className: 'hint run-links-empty',
-      textContent: text,
-    });
-    return li;
-  }
-
   function render(): void {
     if (guard.held()) return;
     if (!filter) {
@@ -232,6 +224,14 @@ export function createRunLinks({
     load().catch(() => undefined);
   });
   api.onHostEvent((event) => {
+    if (event.event === 'runs.removed' && filter) {
+      lists.drop();
+      pending = undefined;
+      runs.remove(event.data.id);
+      render();
+      void load().catch(() => undefined);
+      return;
+    }
     if (event.event !== 'runs.changed' || !filter) return;
     const { run } = event.data;
     if (!matches(filter, run)) return;
@@ -268,4 +268,12 @@ export function createRunLinks({
     },
     refresh: load,
   };
+}
+
+function item(text: string): HTMLLIElement {
+  const li = el('li', {
+    className: 'hint run-links-empty',
+    textContent: text,
+  });
+  return li;
 }

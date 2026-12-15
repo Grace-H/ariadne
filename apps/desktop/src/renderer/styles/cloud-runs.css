@@ -15,6 +15,7 @@
 }
 
 /* A run's Open in Claude, Continue here and What it was told. */
+.run-missing-folder:not([hidden]),
 .run-cloud-actions {
   display: flex;
   flex-wrap: wrap;

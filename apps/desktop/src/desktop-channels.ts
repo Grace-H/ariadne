@@ -33,7 +33,7 @@ export interface DesktopApi {
 }
 
 /** What a folder is chosen for: linking to a project, sharing with its agents, or cloning into. */
-type FolderPurpose = 'link' | 'shared' | 'clone';
+type FolderPurpose = 'link' | 'shared' | 'clone' | 'run';
 
 export function desktopApi(ipc: RendererIpc): DesktopApi {
   return {

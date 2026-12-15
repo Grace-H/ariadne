@@ -50,6 +50,7 @@ function setup(runs: AgentRun[]) {
       call: () => Promise.reject(new Error('not in this test')),
       copyText: () => Promise.resolve(),
       onHostEvent: () => () => {},
+      pickFolders: () => Promise.resolve([]),
       watchRuns: () => {},
     },
     list,

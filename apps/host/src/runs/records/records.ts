@@ -63,6 +63,7 @@ function storedTime(time: string): string {
 
 /** Something about runs changed, for the server to tell clients. */
 export type RunChange =
+  | { kind: 'removed'; runId: string }
   | { kind: 'run'; run: AgentRun }
   | { kind: 'events'; runId: string; events: RunEvent[]; files: RunFile[] };
 
@@ -327,6 +328,20 @@ export class RunRecords {
       .get();
     if (!row) throw new RunError('That run does not exist');
     return row;
+  }
+
+  remove(id: string): void {
+    const { pairedWith } = this.require(id);
+    this.#db.transaction((tx) => {
+      if (pairedWith)
+        tx.update(agentRuns)
+          .set({ updatedAt: this.#now().toISOString(), pairedWith: null })
+          .where(eq(agentRuns.id, pairedWith))
+          .run();
+      tx.delete(agentRuns).where(eq(agentRuns.id, id)).run();
+    });
+    this.#emit({ kind: 'removed', runId: id });
+    if (pairedWith) this.announce(pairedWith);
   }
 
   update(id: string, fields: Partial<RunRow>): void {

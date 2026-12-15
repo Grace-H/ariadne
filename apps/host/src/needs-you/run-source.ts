@@ -36,6 +36,9 @@ export class RunSource implements NeedsYouSource {
     this.#runs = runs;
     this.#now = now;
     this.#stop = runs.onChange((change) => {
+      if (change.kind === 'removed')
+        for (const listener of this.#listeners)
+          listener(runScope(change.runId), []);
       if (change.kind === 'run') this.#report(change.run);
     });
   }

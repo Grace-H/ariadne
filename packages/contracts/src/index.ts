@@ -83,6 +83,7 @@ import {
   RepositoryCloneMethods,
 } from './repository-clone.ts';
 import { RunSearchMethods } from './run-filters.ts';
+import { RunFolderEvents, RunFolderMethods } from './run-folder.ts';
 import { RunPlanMethods } from './run-plan.ts';
 import { TaskTemplateEvents, TaskTemplateMethods } from './task-templates.ts';
 import { SavedViewEvents, SavedViewMethods } from './saved-views.ts';
@@ -188,6 +189,7 @@ export * from './needs-you.ts';
 export * from './run-filters.ts';
 export * from './run-plan.ts';
 export * from './run-comments.ts';
+export * from './run-folder.ts';
 export * from './run-diff.ts';
 export * from './sample.ts';
 export * from './task-templates.ts';
@@ -317,6 +319,8 @@ export const RpcErrorCode = z.enum([
   'invalid_params',
   /** The request was well formed but cannot be done, such as a missing page. */
   'bad_request',
+  /** A run's saved folder is gone: the client offers to find or remove it. */
+  'run_folder_missing',
   'internal_error',
 ]);
 export type RpcErrorCode = z.infer<typeof RpcErrorCode>;
@@ -409,6 +413,7 @@ export const HostEvent = z.discriminatedUnion('event', [
   ...RunEvents,
   ...NeedsYouEvents,
   ...RunCommentEvents,
+  ...RunFolderEvents,
   ...ScheduleEvents,
   ...PromptEvents,
   ...ConversationEvents,
@@ -496,6 +501,7 @@ export const RpcMethods = {
   ...RunSearchMethods,
   ...RunPlanMethods,
   ...RunCommentMethods,
+  ...RunFolderMethods,
   ...ScheduleMethods,
   ...PromptMethods,
   ...ConversationMethods,

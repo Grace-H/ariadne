@@ -17,6 +17,10 @@ export class RunList {
     return true;
   }
 
+  remove(id: string): void {
+    this.#byId.delete(id);
+  }
+
   get(id: string): AgentRun | undefined {
     return this.#byId.get(id);
   }

@@ -6,7 +6,7 @@ import type { ShowNotice } from '../../notice.ts';
 
 export type RunsApi = Pick<
   AriadneBridge,
-  'call' | 'copyText' | 'onHostEvent' | 'watchRuns'
+  'call' | 'pickFolders' | 'copyText' | 'onHostEvent' | 'watchRuns'
 >;
 
 /**

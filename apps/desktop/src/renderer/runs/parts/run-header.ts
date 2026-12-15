@@ -30,6 +30,7 @@ export interface RunHeader {
 
 interface RunHeaderOptions {
   context: RunsContext;
+  folderNotice: HTMLElement;
   /** Opens a run's task in the task view. */
   openTask?: ((id: string) => void) | undefined;
   /** A task's key and title, if the window knows the task. */
@@ -48,6 +49,7 @@ interface RunHeaderOptions {
 /** The shown run's title, agent, folder, tokens, task, status and Stop button. */
 export function createRunHeader({
   context,
+  folderNotice,
   openTask,
   taskOf,
   openSettings,
@@ -106,6 +108,7 @@ export function createRunHeader({
       { className: 'run-head-text' },
       title,
       folder,
+      folderNotice,
       identity,
       git,
       usage.element,

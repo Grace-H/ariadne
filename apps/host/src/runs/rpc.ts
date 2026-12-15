@@ -51,6 +51,14 @@ export function runFeature({
   // change on their own and its other windows share its connection. Events
   // within a run only go to clients that follow it.
   agentRuns.onChange((change) => {
+    if (change.kind === 'removed') {
+      clients.broadcast({
+        type: 'event',
+        event: 'runs.removed',
+        data: { id: change.runId },
+      });
+      return;
+    }
     if (change.kind === 'run') {
       clients.broadcast({
         type: 'event',
@@ -144,6 +152,13 @@ function runHandlers<C>(
       agentRuns.approveCloudContext(projectId, harness, sources),
     'runs.pushForCloud': ({ projectId, folder }) =>
       agentRuns.pushForCloud(projectId, folder),
+    'runs.folderMissing': ({ id }) => agentRuns.folders.missing(id),
+    'runs.findFolder': ({ id, previous, folder }) =>
+      agentRuns.folders.find(id, previous, folder),
+    'runs.removeMissing': async ({ id, previous }) => {
+      await agentRuns.folders.removeMissing(id, previous);
+      return { removed: id };
+    },
     'runs.reply': ({ id, text }) => agentRuns.reply(id, text),
     'runs.sendInstructions': ({ id }) => agentRuns.sendInstructions(id),
     'runs.dismissInstructions': ({ id, digest }) =>

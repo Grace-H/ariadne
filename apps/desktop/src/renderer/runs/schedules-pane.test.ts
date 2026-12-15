@@ -66,6 +66,8 @@ function setup(
           return Promise.resolve({ models: [{ id: 'opus', label: 'Opus' }] });
         case 'runs.queueLimit':
           return Promise.resolve({ limit: 1 });
+        case 'runs.folderMissing':
+          return Promise.resolve(false);
         case 'runs.get':
           return Promise.resolve({
             run: {
