@@ -193,9 +193,62 @@ export function mergeChangelogs(base: Changelog, newer: Changelog): Changelog {
  * The lines of a pull request's `## What's new` section, one per change a
  * user notices, each with the kind its prefix names. An empty array means
  * the section says it changes nothing a user sees (or lists nothing);
- * `undefined` means it has no such section.
+ * `undefined` means it has no such section. Tolerant: an opt-out line counts only as the first line,
+ * and is dropped elsewhere. The check that rejects a bad section is `whatsNewProblems`.
  */
 export function whatsNewLines(body: string): WhatsNewLine[] | undefined {
+  const section = readSection(body);
+  if (section === undefined) return undefined;
+  // "Nothing a user sees." as the first line: the section lists nothing.
+  return section.optedOutFirst ? [] : section.lines;
+}
+
+/**
+ * What is wrong with a pull request's `## What's new` section, one message per
+ * problem, for the CI check. Empty when the section is exactly one opt-out
+ * line, or a list of lines that all name their kind. The changelog builder
+ * stays tolerant (`whatsNewLines`): an old pull request with an empty section
+ * still counts as upkeep.
+ */
+export function whatsNewProblems(body: string): string[] {
+  const kinds = CHANGE_KINDS.map(({ label }) => `${label}:`).join(', ');
+  const section = readSection(body);
+  if (section === undefined) {
+    return [
+      `Add a "## What's new" section: one bullet per change a user would notice, starting with ${kinds} or "Nothing a user sees."`,
+    ];
+  }
+  const { optOuts, lines } = section;
+  if (optOuts === 0 && lines.length === 0) {
+    return [
+      `The "## What's new" section is empty. List each change a user would notice, starting with ${kinds} or write "Nothing a user sees." on its own.`,
+    ];
+  }
+  if (optOuts > 0 && (lines.length > 0 || optOuts > 1)) {
+    return [
+      `The "## What's new" section mixes "Nothing a user sees." with other lines. Keep only "Nothing a user sees." when no user notices the change, otherwise remove it and list each change.`,
+    ];
+  }
+  return lines
+    .filter((line) => line.kind === undefined)
+    .map(
+      (line) =>
+        `Start this What's new line with ${kinds} so the changelog can group it: ${line.text}`,
+    );
+}
+
+interface Section {
+  /** How many opt-out lines ("Nothing a user sees.") the section has. */
+  optOuts: number;
+  /** Whether the first line of the section is an opt-out. */
+  optedOutFirst: boolean;
+  /** The other lines, with the kind their prefix names. */
+  lines: WhatsNewLine[];
+}
+
+const OPT_OUT = /^(nothing|none)( a user (sees|notices))?\.?$/i;
+
+function readSection(body: string): Section | undefined {
   const text = body.slice(0, MAX_BODY).replace(/\r\n?/g, '\n');
   const lines = text.split('\n');
   const start = lines.findIndex((line) =>
@@ -203,6 +256,8 @@ export function whatsNewLines(body: string): WhatsNewLine[] | undefined {
   );
   if (start < 0) return undefined;
   const out: WhatsNewLine[] = [];
+  let optOuts = 0;
+  let optedOutFirst = false;
   let fenced = false;
   let comment = false;
   for (const raw of lines.slice(start + 1)) {
@@ -223,18 +278,17 @@ export function whatsNewLines(body: string): WhatsNewLine[] | undefined {
       continue;
     }
     if (!line) continue;
-    // "Nothing a user sees." as the first line: the section lists nothing.
-    if (
-      out.length === 0 &&
-      /^(nothing|none)( a user (sees|notices))?\.?$/i.test(line)
-    ) {
-      return [];
+    const first = optOuts + out.length === 0;
+    if (OPT_OUT.test(line)) {
+      optOuts += 1;
+      if (first) optedOutFirst = true;
+    } else {
+      const { kind, text } = splitKind(line);
+      out.push({ kind, text: asLine(text) });
     }
-    const { kind, text } = splitKind(line);
-    out.push({ kind, text: asLine(text) });
-    if (out.length >= MAX_LINES) break;
+    if (optOuts + out.length >= MAX_LINES) break;
   }
-  return out;
+  return { optOuts, optedOutFirst, lines: out };
 }
 
 /**

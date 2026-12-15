@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   buildOf,
@@ -15,6 +17,7 @@ import {
   splitKind,
   upkeepLine,
   whatsNewLines,
+  whatsNewProblems,
   type BuildEntry,
 } from './changelog.ts';
 import data from './changelog.json' with { type: 'json' };
@@ -80,6 +83,89 @@ describe('mergeChangelogs', () => {
 
 /** The words of each What's new line, for tests that don't look at kinds. */
 const texts = (body: string) => whatsNewLines(body)?.map((line) => line.text);
+
+describe('whatsNewProblems', () => {
+  const problems = (section: string) =>
+    whatsNewProblems(
+      `## Summary\nx\n## What's new\n${section}\n## Try it\n1. Go.`,
+    );
+
+  it('passes one opt-out or a list of lines that name their kind', () => {
+    expect(problems('Nothing a user sees.')).toEqual([]);
+    expect(problems('- Nothing a user sees.')).toEqual([]);
+    expect(problems('- New: A thing.')).toEqual([]);
+    expect(
+      problems('- New: A thing.\n- Fixed: Another.\n- Improved: More.'),
+    ).toEqual([]);
+  });
+
+  it('rejects a missing section', () => {
+    expect(whatsNewProblems('## Try it\n1. Go.')).toHaveLength(1);
+    expect(whatsNewProblems('')).toHaveLength(1);
+  });
+
+  it('rejects an empty section: blank lines, whitespace or only comments', () => {
+    expect(problems('')).toHaveLength(1);
+    expect(problems('  \n\t\n')).toHaveLength(1);
+    expect(problems('<!-- one line per change -->')).toHaveLength(1);
+    expect(problems('<!--\none line\n-->\n-')).toHaveLength(1);
+  });
+
+  it('rejects the opt-out mixed with other lines or repeated', () => {
+    expect(problems('Nothing a user sees.\n- New: A thing.')).toHaveLength(1);
+    expect(problems('- New: A thing.\nNothing a user sees.')).toHaveLength(1);
+    expect(problems('Nothing a user sees.\n- Faster.')).toHaveLength(1);
+    expect(problems('Nothing a user sees.\nNone')).toHaveLength(1);
+  });
+
+  it('names each line without a kind', () => {
+    const found = problems(
+      '- New: A thing.\n- Faster boards.\n- Smoother tabs.',
+    );
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain('Faster boards');
+  });
+
+  it('leaves the changelog builder tolerant of an empty section', () => {
+    expect(whatsNewLines("## What's new\n")).toEqual([]);
+    expect(
+      whatsNewLines("## What's new\nNothing a user sees.\n- New: A."),
+    ).toEqual([]);
+  });
+});
+
+describe('the What’s new check script', () => {
+  const run = (body: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(
+          new URL(
+            '../../../../../.github/scripts/whats-new-check.mjs',
+            import.meta.url,
+          ),
+        ),
+      ],
+      { env: { ...process.env, PR_BODY: body }, encoding: 'utf8' },
+    );
+
+  it.each([
+    ['## What’s new\nNothing a user sees.', 0, 'Nothing a user sees.'],
+    [
+      "## What's new\n- Fixed: Tasks keep order.",
+      0,
+      'fixed: Tasks keep order.',
+    ],
+    ["## What's new\n<!-- note -->", 1, 'is empty'],
+    ["## What's new\nNothing a user sees.\n- oops", 1, 'mixes'],
+    ["## What's new\n- Faster.", 1, 'Start this'],
+    ['no section', 1, 'Add a'],
+  ])('exits as expected for %j', (body, code, message) => {
+    const result = run(body);
+    expect(result.status).toBe(code);
+    expect(result.stdout).toContain(message);
+  });
+});
 
 describe('whatsNewLines', () => {
   it('reads the section up to the next heading', () => {
