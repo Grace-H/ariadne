@@ -124,6 +124,80 @@ describe('Trash', () => {
     expect(children(null)).toEqual(['A', 'E', 'C', 'B', 'D']);
   });
 
+  describe('putting many pages back together (#1476)', () => {
+    /** Trashes the pages at `gone` of 12 under a parent, then restores them. */
+    function together(gone: number[], tight: boolean) {
+      const parent = store.create(null, 'Parent');
+      const made = Array.from({ length: 12 }, (_, i) =>
+        store.create(parent.id, `P${i}`),
+      );
+      // Positions with no room between them make every place a collision.
+      if (tight)
+        made.forEach((page, index) =>
+          database.db
+            .update(pages)
+            .set({ position: index })
+            .where(eq(pages.id, page.id))
+            .run(),
+        );
+      const ids = gone.map((i) => made[i]!.id);
+      // Together, so each keeps its own index among its old siblings.
+      store.trash.putMany(ids);
+      // A page added meanwhile takes the spot of the first one gone.
+      store.create(parent.id, 'New');
+      return { parent, ids };
+    }
+
+    const cases: [string, number[], boolean][] = [
+      ['contiguous', [3, 4, 5, 6], false],
+      ['interleaved', [1, 3, 5, 7, 9], false],
+      ['collision-heavy', [2, 3, 4, 8, 9], true],
+      ['collision-heavy at the ends', [0, 1, 10, 11], true],
+    ];
+    it.each(cases)(
+      'puts %s siblings back as one at a time would',
+      (_, gone, tight) => {
+        const one = together(gone, tight);
+        for (const id of one.ids) store.trash.untrash(id);
+        const expected = children(one.parent.id);
+        database.close();
+        database = openDatabase(':memory:');
+        store = new PageStore(database.db);
+
+        const many = together(gone, tight);
+        const back = store.trash.untrashMany(many.ids);
+        expect(back.map((page) => page.id).sort()).toEqual(
+          [...many.ids].sort(),
+        );
+        expect(children(many.parent.id)).toEqual(expected);
+        expect(children(many.parent.id)).toHaveLength(13);
+      },
+    );
+
+    it('puts a page whose parent is in the trash at the end of the top level', () => {
+      const parent = store.create(null, 'Parent');
+      const child = store.create(parent.id, 'Child');
+      store.trash.put(child.id);
+      store.trash.put(parent.id);
+      store.create(null, 'Later');
+      store.trash.untrashMany([child.id]);
+      expect(children(null)).toEqual(['Later', 'Child']);
+    });
+
+    it('puts pages of several parents back, each in its own list', () => {
+      const a = store.create(null, 'A');
+      const b = store.create(null, 'B');
+      const a1 = store.create(a.id, 'a1');
+      store.create(a.id, 'a2');
+      const [b1, b2] = [store.create(b.id, 'b1'), store.create(b.id, 'b2')];
+      store.delete(a1.id);
+      store.trash.putMany([b1.id, b2.id]);
+      store.trash.untrashMany([b2.id, a1.id, b1.id]);
+      expect(children(a.id)).toEqual(['a1', 'a2']);
+      expect(children(b.id)).toEqual(['b1', 'b2']);
+    });
+  });
+
   it('restores to the top level when its parent is gone', () => {
     const parent = store.create(null, 'Parent');
     const page = store.create(parent.id, 'Child');

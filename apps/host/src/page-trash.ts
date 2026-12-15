@@ -13,7 +13,7 @@ import {
 import type { WorkspaceDb } from './db/index.ts';
 import { purgeHourly, trashCutoff } from './trash-purge.ts';
 import { pages } from './db/schema.ts';
-import { positionAt } from './page-positions.ts';
+import { siblingPlacer, type Placer } from './page-positions.ts';
 import {
   live,
   now,
@@ -29,6 +29,12 @@ import {
 } from './page-rows.ts';
 
 type Select = Pick<WorkspaceDb, 'select'>;
+
+/** What pages put back together share, see `PageTrash.#restore`. */
+interface Restoring {
+  places: Map<string, Placer>;
+  parents: Map<string, PageRow | undefined>;
+}
 
 export interface PageTrashOptions {
   db: WorkspaceDb;
@@ -223,9 +229,13 @@ export class PageTrash {
             .all(),
         )
         .sort((a, b) => a.position - b.position);
+      const places = new Map<string, Placer>();
+      const parents = new Map<string, PageRow | undefined>();
       const back = roots.flatMap((page) => {
         const ids = subtreeIn(page.id, trashed);
-        this.#restore(tx, page, ids);
+        this.#restore(tx, page, ids, { places, parents });
+        // Pages inside it are live now, so a parent not found before may be.
+        for (const id of ids) parents.delete(id);
         return ids;
       });
       return sliced(back).flatMap((slice) =>
@@ -239,33 +249,56 @@ export class PageTrash {
     return restored;
   }
 
-  /** Puts trashed page `page` back with `ids`, the pages inside it. */
-  #restore(tx: Tx, page: PageRow, ids: string[]): void {
-    const parent =
-      page.trashedParentId === null
-        ? undefined
-        : tx
-            .select()
-            .from(pages)
-            .where(and(eq(pages.id, page.trashedParentId), live))
-            .get();
+  /**
+   * Puts trashed page `page` back with `ids`, the pages inside it. `places`
+   * and `parents` are kept across the pages put back together, so siblings
+   * and parents are read once, not for each page (#1476).
+   */
+  #restore(
+    tx: Tx,
+    page: PageRow,
+    ids: string[],
+    { places, parents }: Restoring,
+  ): void {
+    const old = page.trashedParentId;
+    if (old !== null && !parents.has(old)) {
+      parents.set(
+        old,
+        tx
+          .select()
+          .from(pages)
+          .where(and(eq(pages.id, old), live))
+          .get(),
+      );
+    }
+    const parent = old === null ? undefined : parents.get(old);
     const parentId = parent?.id ?? null;
     const projectId = parent ? parent.projectId : page.projectId;
-    const lost = page.trashedParentId !== null && !parent;
+    const lost = old !== null && !parent;
     const updatedAt = now();
-    for (const slice of sliced(ids)) {
+    // The page itself comes back with its place, in one write below.
+    for (const slice of sliced(ids.filter((id) => id !== page.id))) {
       tx.update(pages)
         .set({ trashedAt: null, projectId, updatedAt })
         .where(inArray(pages.id, slice))
         .run();
     }
-    const position = positionAt(tx, new Map(), {
-      at: { parentId, projectId },
-      id: page.id,
-      index: lost ? Infinity : page.position,
-    });
+    const key = `${parentId ?? ''}\n${projectId ?? ''}`;
+    let place = places.get(key);
+    if (!place) {
+      place = siblingPlacer(tx, { parentId, projectId });
+      places.set(key, place);
+    }
+    const position = place(page.id, lost ? Infinity : page.position);
     tx.update(pages)
-      .set({ parentId, trashedParentId: null, position })
+      .set({
+        trashedAt: null,
+        projectId,
+        updatedAt,
+        parentId,
+        trashedParentId: null,
+        position,
+      })
       .where(eq(pages.id, page.id))
       .run();
   }

@@ -74,6 +74,41 @@ export function positionAt(
 }
 
 /**
+ * Places pages one after another among the siblings `at`, reading them
+ * once instead of asking the database for each page's neighbours (#1476).
+ * It answers as `positionAt` does for the same index, and the caller writes
+ * each page's position before placing the next, so a crowded spot that
+ * spreads out is read again and nothing is placed on stale positions.
+ */
+export type Placer = (id: string, index: number) => number;
+
+export function siblingPlacer(tx: Tx, at: Siblings): Placer {
+  // Without the page being placed, which may already show among them.
+  const read = (id: string) =>
+    tx
+      .select({ id: pages.id, position: pages.position })
+      .from(pages)
+      .where(and(siblingsWhere(at.parentId, at.projectId), ne(pages.id, id)))
+      .orderBy(asc(pages.position))
+      .all();
+  let others: { id: string; position: number }[] | undefined;
+  return (id, index) => {
+    others ??= read(id);
+    const here = Math.max(0, Math.min(index, others.length));
+    const position = positionBetween(
+      others[here - 1]?.position,
+      others[here]?.position,
+    );
+    if (position === undefined) {
+      others = undefined;
+      return positionAt(tx, new Map(), { at, id, index });
+    }
+    others.splice(here, 0, { id, position });
+    return position;
+  };
+}
+
+/**
  * How many pages of `at`, other than `id`, sit before `position`; left
  * out, how many there are.
  */
