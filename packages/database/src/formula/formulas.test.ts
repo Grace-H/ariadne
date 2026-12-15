@@ -409,6 +409,23 @@ describe('views over formulas', () => {
   const rows = BOOK_LIST.map((row) => ({ ...row, values: { ...row.values } }));
   computeFormulas(properties, rows, NOW);
 
+  it('searches and totals the matching books in formula order', () => {
+    const found = queryRows(
+      { properties, rows },
+      {
+        search: 'e',
+        filter: {
+          join: 'and',
+          items: [{ property: total.id, operator: 'greater_than', value: 0 }],
+        },
+        sorts: [{ property: total.id, direction: 'ascending' }],
+      },
+    );
+    expect(titles(found)).toEqual(['odes', 'Dune']);
+    const field = fieldOf(properties, total.id);
+    expect(field && calculate(found, field, 'sum').value).toBe(40);
+  });
+
   it('filter, sort and total them as what they come to', () => {
     const field = fieldOf(properties, total.id);
     expect(field?.type).toBe('number');

@@ -1,6 +1,5 @@
 import type { Property } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { typicalMs } from '../../../../test-fixtures/timing.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { TaskStore } from '../tasks/store.ts';
@@ -227,23 +226,5 @@ describe('formulas staying right', () => {
         },
       }),
     ).toThrow('A rollup can’t read Total'.replace('’', "'"));
-  });
-});
-
-describe('formulas at scale', () => {
-  it('work out 1,000 rows quickly', () => {
-    const many = Array.from(
-      { length: 1_000 },
-      (_, at) => pages.create(items, `Row ${at}`).id,
-    );
-    databases.rows.setValues(
-      many.map((rowId, at) => ({
-        rowId,
-        values: { [price.id]: at, [quantity.id]: at % 7 },
-      })),
-    );
-    formula('Total', 'prop("Price") * prop("Quantity")');
-    formula('Big', 'if(prop("Total") > 1000, "big", "small")');
-    expect(typicalMs(() => databases.table(items))).toBeLessThan(300);
   });
 });

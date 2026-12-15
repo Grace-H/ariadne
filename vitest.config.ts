@@ -15,7 +15,7 @@ import { defineConfig } from 'vitest/config';
  * - `isolated`: files that mock a module, which works only if nothing loaded
  *   it first. Each runs in a fresh worker, as all tests once did.
  * - `slow`: suites that build a big workspace. `pnpm check` leaves them to
- *   `pnpm check:slow`, which CI runs beside it on every pull request.
+ *   `pnpm check:slow`, which CI runs afterwards on ready pull requests.
  */
 
 const TESTS = [
@@ -28,6 +28,11 @@ const SLOW = [
   'apps/host/src/benchmark/speed.test.ts',
   'apps/host/src/benchmark/seed.test.ts',
   'apps/host/src/benchmark/leak.test.ts',
+  'apps/host/src/databases/scale.test.ts',
+  'apps/host/src/databases/undo-limit.test.ts',
+  'packages/database/src/speed.test.ts',
+  'apps/desktop/src/renderer/databases/table/table-rows-speed.test.ts',
+  'apps/desktop/src/renderer/date-views/date-views-speed.test.ts',
 ];
 
 /** Calls that only work when the file has modules of its own. */
@@ -87,7 +92,12 @@ export default defineConfig({
           server: { deps: { inline: ['electron-chrome-web-store'] } },
         },
       },
-      { extends: true, test: { name: 'slow', include: SLOW } },
+      {
+        extends: true,
+        // One file at a time: the budgets in these files are timings, and
+        // files that build thousands of rows beside them made them flaky.
+        test: { name: 'slow', include: SLOW, fileParallelism: false },
+      },
     ],
   },
 });

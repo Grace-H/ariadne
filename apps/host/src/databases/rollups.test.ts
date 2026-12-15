@@ -1,6 +1,5 @@
 import type { Property, RollupInput } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { typicalMs } from '../../../../test-fixtures/timing.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { TaskStore } from '../tasks/store.ts';
@@ -337,51 +336,16 @@ describe('staying live', () => {
   });
 });
 
-// 5,000 rows, with a rollup over a relation, are timed in `pnpm check:slow`;
-// here 1,000 keep the setup quick on a busy CI runner (docs/lessons.md).
-describe('at scale', () => {
-  it('reads 1,000 rows, each rolling up three of 1,000, in budget', () => {
-    const blank = (title: string) => ({ title, values: {}, blocks: [] });
-    const count = 1_000;
-    const titles = Array.from({ length: count }, (_, at) => `Row ${at}`);
-    const added = databases.addRows(items, titles.map(blank), undefined);
-    databases.rows.setValues(
-      added.map((rowId, at) => ({ rowId, values: { [hours.id]: at } })),
-    );
-    const owners = databases.addRows(projects, titles.map(blank), undefined);
-    databases.rows.setValues(
-      owners.map((rowId, at) => ({
-        rowId,
-        values: {
-          [linked.id]: [0, 1, 2].map(
-            (step) => added[(at + step) % count] ?? '',
-          ),
-        },
-      })),
-    );
-    const total = rollup('Total', hours.id, 'sum');
-    const ms = typicalMs(() => databases.table(projects), 3);
-    const last = databases.table(projects).rows.at(-1);
-    expect(last?.values[total.id]).toBe(count - 1 + 0 + 1);
-    // About 35 ms here and 170 ms on a busy CI runner: this guards against
-    // a read that grows with rows times links; check:slow holds the budget.
-    expect(ms).toBeLessThan(400);
-    // One related row changed reads again only the rows linking it.
-    changes = [];
-    databases.rows.setValue(added[5] ?? '', hours.id, 1);
-    expect(changes).toContainEqual({
-      databaseId: projects,
-      rows: expect.arrayContaining([owners[3], owners[4], owners[5]]),
-    });
-    let cost = 0;
-    const setOne = typicalMs(() =>
-      databases.rows.setValue(added[7] ?? '', hours.id, (cost += 1)),
-    );
-    let name = 0;
-    const rename = typicalMs(() =>
-      pages.rename(added[7] ?? '', `Renamed ${(name += 1)}`),
-    );
-    expect(setOne).toBeLessThan(150);
-    expect(rename).toBeLessThan(150);
+it('updates every sum that shares a linked item', () => {
+  const [paint = '', roof = '', lawn = ''] = itemRows;
+  databases.rows.setValue(projectRows[1] ?? '', linked.id, [paint, roof, lawn]);
+  const total = rollup('Total', hours.id, 'sum');
+  expect(valuesOf(total)).toEqual([1020, 1050]);
+  changes = [];
+  databases.rows.setValue(paint, hours.id, 100);
+  expect(changes).toContainEqual({
+    databaseId: projects,
+    rows: expect.arrayContaining(projectRows),
   });
+  expect(valuesOf(total)).toEqual([1000, 1030]);
 });

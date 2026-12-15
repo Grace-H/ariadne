@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { TaskStore } from '../tasks/store.ts';
-import { typicalMs } from '../../../../test-fixtures/timing.ts';
 import { AGENT_ORIGIN } from '../origins.ts';
 import { Databases } from './databases.ts';
 import type { DatabaseChange } from './properties.ts';
@@ -378,50 +377,19 @@ describe('restoring a row’s version', () => {
   });
 });
 
-/**
- * Making the 2,000 rows and linking them takes about 2.5 s alone, before
- * anything is timed, and a CI runner busy with the other checks is 3 to 5
- * times slower: the default 15 s timed it out on two PRs in a row (#1145).
- */
-const AT_SCALE_TIMEOUT_MS = 30_000;
-
-describe('at scale', () => {
-  it(
-    'reads and links 2,000 rows two-way within budget',
-    () => {
-      const { written, back } = twoWay();
-      const many = databases.addRows(
-        books,
-        Array.from({ length: 2_000 }, (_, at) => ({
-          title: `Book ${at}`,
-          values: {},
-          blocks: [],
-        })),
-        undefined,
-      );
-      const [herbert = '', austen = ''] = authorRows;
-      // Every book links Herbert: his side lists all 2,000.
-      databases.rows.setMany({
-        databaseId: books,
-        rowIds: many,
-        propertyId: written.id,
-        value: [herbert],
-      });
-      expect(valueIn(authors, herbert, back.id)).toHaveLength(2_000);
-      expect(typicalMs(() => databases.table(books), 3)).toBeLessThan(250);
-      expect(typicalMs(() => databases.table(authors), 3)).toBeLessThan(150);
-      let at = 0;
-      const relink = () => {
-        at += 1;
-        databases.rows.setMany({
-          databaseId: books,
-          rowIds: many.slice(0, 500),
-          propertyId: written.id,
-          value: at % 2 ? [austen] : [herbert],
-        });
-      };
-      expect(typicalMs(relink, 3)).toBeLessThan(1_000);
-    },
-    AT_SCALE_TIMEOUT_MS,
-  );
+it('moves a batch of books between authors on both sides', () => {
+  const { written, back } = twoWay();
+  const [herbert = '', austen = ''] = authorRows;
+  const link = (rowIds: string[], author: string) =>
+    databases.rows.setMany({
+      databaseId: books,
+      rowIds,
+      propertyId: written.id,
+      value: [author],
+    });
+  link(bookRows, herbert);
+  link(bookRows.slice(0, 2), austen);
+  expect(valueIn(authors, herbert, back.id)).toEqual([bookRows[2]]);
+  expect(valueIn(authors, austen, back.id)).toEqual(bookRows.slice(0, 2));
+  expect(valueIn(books, bookRows[0] ?? '', written.id)).toEqual([austen]);
 });
