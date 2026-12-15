@@ -2,6 +2,8 @@
 // `evaluate` run there, so they use only what the window has.
 /* global document, getComputedStyle, MouseEvent, MutationObserver, performance, requestAnimationFrame, setTimeout -- the functions handed to `evaluate` run in the app's window */
 
+import { keySamples } from '../../apps/host/src/benchmark/key-timing.ts';
+
 /** How long one wait for something on screen may take, in milliseconds. */
 const WAIT_MS = 15_000;
 /** Pixels scrolled each frame: about 12,000 a second, a fast flick. */
@@ -64,48 +66,54 @@ export async function shown(window, selector, timeout = WAIT_MS) {
 }
 
 /**
- * Starts recording keystrokes. For each key it keeps the time the window
- * spent on it: from the key event until its handlers are done, plus the
- * frame drawn after them. Time spent idle waiting for the screen's next
- * frame (up to 16.7 ms at 60 Hz) is left out, or a key that costs nothing
- * would already miss a 16 ms budget by chance.
+ * Starts recording keystrokes. For each key it notes when the key event
+ * came, when a task queued behind its handlers ran, when the next frame was
+ * drawn and when the frame's own task ended; `keySamples` turns those into
+ * the time the window spent on the key (`apps/host/src/benchmark/key-timing.ts`). Each key has its
+ * own record, so keys that overlap don't touch each other's.
  */
 export function recordKeys(window) {
   return window.evaluate(() => {
-    const times = [];
-    let key;
+    const keys = [];
+    let last;
     // A task queued behind the key's events runs once their handlers
     // (and the editor's own work after them) are done.
-    const handled = () =>
+    const handled = (key) =>
       setTimeout(() => {
-        if (key && key.frameAt === undefined) key.doneAt = performance.now();
+        if (key.frameAt === undefined) key.timerAt = performance.now();
       });
     const onKey = (event) => {
-      const current = { at: event.timeStamp, doneAt: event.timeStamp };
-      key = current;
-      handled();
+      const key = { at: event.timeStamp };
+      last = key;
+      handled(key);
       requestAnimationFrame(() => {
-        current.frameAt = performance.now();
+        key.frameAt = performance.now();
         setTimeout(() => {
-          const idle = Math.max(0, current.frameAt - current.doneAt);
-          times.push(performance.now() - current.at - idle);
+          key.endAt = performance.now();
+          keys.push(key);
         });
       });
     };
+    const onInput = () => {
+      if (last) handled(last);
+    };
     document.addEventListener('keydown', onKey, true);
-    document.addEventListener('input', handled, true);
+    document.addEventListener('input', onInput, true);
     globalThis.benchmarkKeys = () => {
       document.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('input', handled, true);
-      return times;
+      document.removeEventListener('input', onInput, true);
+      return keys;
     };
   });
 }
 
-/** Stops recording keystrokes and returns their times. */
+/**
+ * Stops recording keystrokes and returns their times: `times` without the
+ * idle wait for a frame, and `raw` from the key to the end of its frame.
+ */
 export async function recordedKeys(window) {
   await window.waitForTimeout(100);
-  return window.evaluate(() => globalThis.benchmarkKeys());
+  return keySamples(await window.evaluate(() => globalThis.benchmarkKeys()));
 }
 
 /** Types `text` a key at a time, as a quick typist would, and times each key. */

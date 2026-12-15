@@ -3,6 +3,7 @@
 // each round. Memory that keeps growing round after round is a leak.
 import { setTimeout as wait } from 'node:timers/promises';
 import { steadyGrowth } from '../../apps/host/src/benchmark/growth.ts';
+import { LEAK_VIEWS } from '../../apps/host/src/benchmark/leak-views.ts';
 import { hostMemoryMb, noteProcessMemory, processMemoryKb } from './app.mjs';
 import { ROWS } from './database.mjs';
 import { EDITOR, goHome, openPage, step } from './steps.mjs';
@@ -12,15 +13,6 @@ import { shown } from './window.mjs';
 const WARM_UP = 8;
 /** Rounds measured after them: enough for `steadyGrowth`. */
 const ROUNDS = 16;
-
-/** Views the leak tour opens each round, by their sidebar row. */
-const VIEWS = [
-  ['#open-tasks', '#tasks li.task'],
-  ['#open-runs', '#runs .runs-item'],
-  ['#open-chat', '#chat .chat-item'],
-  ['#open-mail', '#mail .mail-item'],
-  ['#open-calendar', '#calendar .time-event'],
-];
 
 /** The window's JavaScript heap in bytes, once its garbage is collected. */
 async function windowHeap(session) {
@@ -67,7 +59,7 @@ export async function appMemory({ app, window, report }, budgets) {
 
 /** One round: every view, two pages, the long page, the database, then Home. */
 async function round(window, seeded) {
-  for (const [click, ready] of VIEWS) {
+  for (const { click, ready } of LEAK_VIEWS) {
     await window.click(click);
     await shown(window, ready);
   }

@@ -166,7 +166,8 @@ async function findFiles({ window, report }, seeded) {
 async function typingIn(report, id, name, prepare) {
   await step(report, id, name, async () => {
     const window = await prepare();
-    report.frames(id, name, await typing(window, SENTENCE), BUDGETS.typing);
+    const { times, raw } = await typing(window, SENTENCE);
+    report.frames(id, name, times, BUDGETS.typing, raw);
   });
 }
 
@@ -388,11 +389,13 @@ async function agentChanges({ window, report, agent }, seeded) {
       }
       moving = false;
       await typingDone;
+      const { times, raw } = await recordedKeys(window);
       report.frames(
         'typing.whileAgent',
         `typing in a page while an agent moves ${AGENT_MOVES} tasks`,
-        await recordedKeys(window),
+        times,
         BUDGETS.typing,
+        raw,
       );
     },
   );

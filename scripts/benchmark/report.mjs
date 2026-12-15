@@ -87,15 +87,22 @@ export function createReport() {
         pass: value <= budget,
       });
     },
-    /** Frame or keystroke times against a p95 and a max budget. */
-    frames(id, name, samples, budget) {
+    /**
+     * Frame or keystroke times against a p95 and a max budget. `raw` holds
+     * the same keys' whole spans, noted beside them: the times are judged
+     * without the idle wait for a frame, the raw ones show nothing taken out.
+     */
+    frames(id, name, samples, budget, raw) {
       const p95 = round(percentile(samples, 0.95));
       const max = round(Math.max(...samples));
+      const rawP95 = raw && round(percentile(raw, 0.95));
+      const rawMax = raw && round(Math.max(...raw));
       add({
         id,
-        text: `${name}: p95 ${p95} ms, max ${max} ms over ${samples.length} (budget p95 ${budget.p95}, max ${budget.max})`,
+        text: `${name}: p95 ${p95} ms, max ${max} ms over ${samples.length} (budget p95 ${budget.p95}, max ${budget.max})${raw ? `; with no idle wait taken out p95 ${rawP95} ms, max ${rawMax} ms` : ''}`,
         value: p95,
         max,
+        ...(raw ? { rawP95, rawMax } : {}),
         budget,
         pass: p95 <= budget.p95 && max <= budget.max,
       });
