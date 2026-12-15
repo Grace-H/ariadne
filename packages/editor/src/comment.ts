@@ -379,19 +379,39 @@ export function removeComment(editor: Editor, threadId: string): void {
   if (tr.docChanged) editor.view.dispatch(tr.setMeta('addToHistory', false));
 }
 
-/** Where a thread's passage starts and ends now, if it is still there. */
+type Range = { from: number; to: number };
+
+/** Passage ranges of the last document asked about; a document never changes. */
+const rangesOf = new WeakMap<PMNode, Map<string, Range>>();
+
+/** Every thread's passage in a document, found in one walk of it. */
+function passageRanges(doc: PMNode): Map<string, Range> {
+  const known = rangesOf.get(doc);
+  if (known) return known;
+  const ranges = new Map<string, Range>();
+  doc.descendants((node, pos) => {
+    if (!node.isText) return;
+    for (const id of threadIds(node)) {
+      const range = ranges.get(id);
+      if (!range) ranges.set(id, { from: pos, to: pos + node.nodeSize });
+      else range.to = Math.max(range.to, pos + node.nodeSize);
+    }
+  });
+  rangesOf.set(doc, ranges);
+  return ranges;
+}
+
+/**
+ * Where a thread's passage starts and ends now, if it is still there. The
+ * document is walked once per revision, however many threads ask.
+ */
 export function commentRange(
   editor: Editor,
   threadId: string,
-): { from: number; to: number } | undefined {
+): Range | undefined {
   if (editor.isDestroyed) return undefined;
-  let range: { from: number; to: number } | undefined;
-  editor.state.doc.descendants((node, pos) => {
-    if (!node.isText || !threadIds(node).includes(threadId)) return;
-    if (!range) range = { from: pos, to: pos + node.nodeSize };
-    else range.to = Math.max(range.to, pos + node.nodeSize);
-  });
-  return range;
+  const range = passageRanges(editor.state.doc).get(threadId);
+  return range && { ...range };
 }
 
 /**

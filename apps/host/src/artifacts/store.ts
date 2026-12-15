@@ -17,7 +17,7 @@ export type ArtifactChange =
 
 type Row = typeof artifacts.$inferSelect;
 
-const summary = (row: Row): ArtifactSummary => ({
+const summary = (row: ArtifactSummary): ArtifactSummary => ({
   id: row.id,
   title: row.title,
   network: row.network,
@@ -56,11 +56,16 @@ export class ArtifactStore {
   /** Most recently changed first, without their HTML. */
   list(): ArtifactSummary[] {
     return this.#db
-      .select()
+      .select({
+        id: artifacts.id,
+        title: artifacts.title,
+        network: artifacts.network,
+        createdAt: artifacts.createdAt,
+        updatedAt: artifacts.updatedAt,
+      })
       .from(artifacts)
       .orderBy(desc(artifacts.updatedAt))
-      .all()
-      .map(summary);
+      .all();
   }
 
   find(id: string): Artifact | undefined {

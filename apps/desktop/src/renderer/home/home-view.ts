@@ -23,6 +23,8 @@ import {
   homeSection,
   recentItems,
   recentSection,
+  HOME_OVERDUE,
+  stayInTasks,
   taskSections,
 } from './home-lists.ts';
 
@@ -259,7 +261,8 @@ export function createHomeView(options: HomeOptions): HomeView {
     const shown = JSON.stringify([
       day,
       ready,
-      [overdue, due].map((list) =>
+      overdue.length,
+      [overdue.slice(0, HOME_OVERDUE), due].map((list) =>
         list.map((t) => [t.id, t.key, t.title, t.dueDate, t.status]),
       ),
       listed && recentItems(listed),
@@ -272,6 +275,7 @@ export function createHomeView(options: HomeOptions): HomeView {
       month: 'long',
     });
     const open = (target: ShortcutTarget) => options.open(target);
+    const hadTaskFocus = tasksArea.contains(document.activeElement);
     keepingFocus(body, () => {
       tasksArea.replaceChildren(
         ...taskSections({
@@ -285,6 +289,7 @@ export function createHomeView(options: HomeOptions): HomeView {
       );
       recentArea.replaceChildren(recentSection(listed, open));
     });
+    if (hadTaskFocus) stayInTasks(tasksArea);
   }
 
   /**

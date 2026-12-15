@@ -9,6 +9,9 @@ import { createEmptyState } from '../empty-state.ts';
 import { duePill, statusIcon } from '../task-marks/task-marks.ts';
 import { STATUS_LABELS } from '../tasks/task-moves.ts';
 
+/** Most overdue tasks Home lists; the rest are behind its All overdue link. */
+export const HOME_OVERDUE = 10;
+
 /** Most recent items Home lists. */
 const HOME_RECENT = 8;
 
@@ -59,6 +62,24 @@ function itemList(
   );
   list.setAttribute('aria-label', label);
   return list;
+}
+
+/**
+ * After a redraw that took away the focused task row (ticked off, or past
+ * the cap), puts focus on the next row or the All overdue link, never the page.
+ */
+export function stayInTasks(area: HTMLElement): void {
+  if (area.contains(document.activeElement)) return;
+  area.querySelector<HTMLElement>('.home-all-overdue, .home-item')?.focus();
+}
+
+/** The link under a capped Overdue list; `focusKey` finds it after a redraw. */
+function allOverdue(count: number, openTasks: () => void): HTMLButtonElement {
+  const link = button(`All overdue (${count})`, openTasks, {
+    className: 'quiet small home-all-overdue',
+  });
+  link.dataset.focusKey = 'overdue:all';
+  return link;
 }
 
 function taskList(
@@ -126,7 +147,13 @@ export function taskSections({
   const sections: HTMLElement[] = [];
   if (overdue.length > 0) {
     sections.push(
-      homeSection('Overdue', taskList('Overdue', overdue, { open, today })),
+      homeSection(
+        'Overdue',
+        taskList('Overdue', overdue.slice(0, HOME_OVERDUE), { open, today }),
+        ...(overdue.length > HOME_OVERDUE
+          ? [allOverdue(overdue.length, openTasks)]
+          : []),
+      ),
     );
   }
   sections.push(

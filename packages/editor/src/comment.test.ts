@@ -164,4 +164,24 @@ describe('comments', () => {
     expect(commentRange(editor, A)).toBeUndefined();
     expect(editor.state.doc.textContent).toBe('Enemies spawn in waves');
   });
+
+  it('walks the document once per revision, however many threads ask', () => {
+    const { editor } = setup();
+    select(editor, 'spawn');
+    beginComment(editor);
+    commitComment(editor, A);
+    select(editor, 'waves');
+    beginComment(editor);
+    commitComment(editor, B);
+    const walk = vi.spyOn(editor.state.doc, 'descendants');
+    for (let i = 0; i < 20; i++) {
+      commentRange(editor, A);
+      commentRange(editor, B);
+    }
+    expect(walk).toHaveBeenCalledTimes(1);
+    walk.mockRestore();
+    expect(marked(editor, B)).toBe('waves');
+    editor.commands.insertContentAt(1, 'Wow ');
+    expect(marked(editor, A)).toBe('spawn');
+  });
 });

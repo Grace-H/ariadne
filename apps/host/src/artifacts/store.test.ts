@@ -19,6 +19,18 @@ beforeEach(() => {
 afterEach(() => database.close());
 
 describe('ArtifactStore', () => {
+  it('lists without reading any HTML column', () => {
+    store.create({ title: 'Big', html: 'x'.repeat(200_000) });
+    const [only] = store.list();
+    expect(Object.keys(only!).sort()).toEqual([
+      'createdAt',
+      'id',
+      'network',
+      'title',
+      'updatedAt',
+    ]);
+  });
+
   it('keeps an artifact, blocked from the network, and lists it without its HTML', () => {
     const made = store.create({
       title: '  Damage\ncalculator ',

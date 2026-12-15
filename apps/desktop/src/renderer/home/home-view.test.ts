@@ -13,6 +13,7 @@ import {
   homeProjectScope,
   opensHome,
 } from './home-view.ts';
+import { HOME_OVERDUE } from './home-lists.ts';
 import { SETUP_HIDDEN_KEY } from './setup-guide.ts';
 
 // 10 December 2026, 09:00 local time.
@@ -340,6 +341,47 @@ describe('Home', () => {
       kind: 'task',
       id: t.state.tasks[0]!.id,
     });
+  });
+
+  it('lists a few overdue tasks and links to the rest', () => {
+    const t = setup({
+      tasks: Array.from({ length: 500 }, (_, i) =>
+        task(`Late ${i}`, { dueDate: '2026-12-08' }),
+      ),
+    });
+    void t.home.show();
+    const overdue = t.section('Overdue')!;
+    expect(overdue.querySelectorAll('.home-item')).toHaveLength(HOME_OVERDUE);
+    expect(overdue.querySelectorAll('*').length).toBeLessThan(200);
+    const all = overdue.querySelector<HTMLButtonElement>('.home-all-overdue')!;
+    expect(all.textContent).toBe('All overdue (500)');
+    all.click();
+    expect(t.openTasks).toHaveBeenCalled();
+  });
+
+  it('keeps focus in Overdue when its link or a row is redrawn away', () => {
+    const t = setup({
+      tasks: Array.from({ length: 12 }, (_, i) =>
+        task(`Late ${i}`, { dueDate: '2026-12-08' }),
+      ),
+    });
+    document.body.append(t.root);
+    void t.home.show();
+    t.section('Overdue')!
+      .querySelector<HTMLElement>('.home-all-overdue')!
+      .focus();
+    t.state.tasks = t.state.tasks.slice(1);
+    t.home.render();
+    expect(document.activeElement).toBe(
+      t.section('Overdue')!.querySelector('.home-all-overdue'),
+    );
+    t.state.tasks = t.state.tasks.slice(3);
+    t.home.render();
+    expect(t.section('Overdue')!.querySelector('.home-all-overdue')).toBeNull();
+    expect(t.root.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.closest('.home-section')).toBe(
+      t.section('Overdue'),
+    );
   });
 
   it('says when nothing is due, and waits for tasks before saying so', () => {

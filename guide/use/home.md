@@ -7,7 +7,7 @@ Ariadne opens on **Home**; the house at the top of the project rail brings you b
 - a capture box: type and press Enter to add a **Task**, or switch to **Note** to add the text to the end of your Inbox page, or [another page or a project](#where-a-note-goes). A task's words can set its [due date, reminder, project and priority](/use/tasks#dates-projects-and-priority-as-you-type). After a note, **Open** takes you to the page it went to;
 - **Agenda**: today's events from your [calendars](/use/calendars), in time order. The event under way is marked **Now**; when none is, the next one is marked **Next**, and either has **Join** when it has a Teams, Meet, Zoom or Webex call. Click an event to [see its details](/use/calendars#open-an-event). Without a calendar, **Add a calendar** opens Settings where you add one;
 - **Today**: the tasks you chose to do today, in your order (see [Today](#today));
-- **Overdue** and **Due today**: tasks with those due dates, which open when clicked;
+- **Overdue** and **Due today**: tasks with those due dates, which open when clicked (Overdue lists the ten longest overdue, and **All overdue** opens Tasks for the rest);
 - **Mail**, once a [mail account](/use/mail) is connected: how many messages are unread and the newest three. Click one to read it in Mail, or press **Open Mail**;
 - **Agent runs**: runs that wait on you (a permission prompt first, then work to review, then a run that failed in the last 7 days), and runs that ended since you last left Home. [Needs you](/use/needs-you), the inbox button under Home, lists all of them and lets you answer each in place;
 - **Recent**: pages, tasks and conversations you opened lately;
