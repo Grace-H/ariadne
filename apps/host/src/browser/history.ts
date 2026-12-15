@@ -1,6 +1,5 @@
 import {
   hasSpan,
-  HISTORY_DAYS,
   MAX_VISITS,
   type BrowserVisit,
   type HistoryRange,
@@ -9,6 +8,7 @@ import {
 import type { WorkspaceDb } from '../db/index.ts';
 import { withSecureDelete } from '../db/secure-delete.ts';
 import { scopeTerms } from '../search-scope.ts';
+import { historyCutoff } from './retention.ts';
 import { searchText, searchWords, wordTerms } from './site-words.ts';
 import { siteSql } from './top-sites.ts';
 
@@ -109,20 +109,28 @@ export class BrowserHistory {
     return true;
   }
 
-  /** Drops visits older than `HISTORY_DAYS`, then the oldest past `MAX_VISITS`. */
-  #prune(now: Date): void {
+  /**
+   * Drops visits older than `HISTORY_DAYS`, then the oldest past
+   * `MAX_VISITS`, from the file, not only from view. Run at startup and
+   * with each new visit; queries also skip expired visits in between.
+   */
+  prune(now: Date = this.#now()): number {
+    return this.#db.$client.transaction(() => this.#prune(now))();
+  }
+
+  #prune(now: Date): number {
     const sqlite = this.#db.$client;
-    const cutoff = new Date(now.getTime() - HISTORY_DAYS * DAY_MS);
-    sqlite
+    const expired = sqlite
       .prepare('DELETE FROM browser_visits WHERE visited_at < ?')
-      .run(cutoff.toISOString());
-    sqlite
+      .run(historyCutoff(now)).changes;
+    const extra = sqlite
       .prepare(
         `DELETE FROM browser_visits WHERE id IN (
            SELECT id FROM browser_visits
            ORDER BY visited_at DESC, id DESC LIMIT -1 OFFSET ?)`,
       )
-      .run(MAX_VISITS);
+      .run(MAX_VISITS).changes;
+    return expired + extra;
   }
 
   /** A profile's visits, newest first, with every word of `query` if given. */
@@ -137,10 +145,16 @@ export class BrowserHistory {
     return this.#db.$client
       .prepare<unknown[], VisitRow>(
         `SELECT id, profile, url, title, visited_at AS visitedAt
-         FROM browser_visits WHERE profile = ?${wordTerms(words)} ${inSpan.sql}
+         FROM browser_visits WHERE profile = ? AND visited_at >= ?${wordTerms(words)} ${inSpan.sql}
          ORDER BY visited_at DESC, id DESC LIMIT ?`,
       )
-      .all(profile, ...words, ...inSpan.args, limit);
+      .all(
+        profile,
+        historyCutoff(this.#now()),
+        ...words,
+        ...inSpan.args,
+        limit,
+      );
   }
 
   /**
@@ -167,10 +181,11 @@ export class BrowserHistory {
       .prepare<unknown[], VisitedSite>(
         `SELECT url, title, profile, MAX(visited_at) AS visitedAt
          FROM browser_visits
-         WHERE 1 = 1${inProfile}${wordTerms(words)} ${inSpan.sql}
+         WHERE visited_at >= ?${inProfile}${wordTerms(words)} ${inSpan.sql}
          GROUP BY url ORDER BY ${order} LIMIT ?`,
       )
       .all(
+        historyCutoff(this.#now()),
         ...(profile === undefined ? [] : [profile]),
         ...words,
         ...inSpan.args,
@@ -193,6 +208,25 @@ export class BrowserHistory {
     return 'id' in target
       ? this.#forget(profile, 'id = ?', target.id)
       : this.#forget(profile, `${siteSql()} = ?`, target.site);
+  }
+
+  /**
+   * Forgets the visits of every profile not in `keep`: profiles deleted
+   * while the host could not be told. Returns how many visits went.
+   */
+  keepProfiles(keep: readonly string[]): number {
+    if (keep.length === 0) return 0;
+    const sqlite = this.#db.$client;
+    const marks = keep.map(() => '?').join(', ');
+    const removed = withSecureDelete(
+      sqlite,
+      () =>
+        sqlite
+          .prepare(`DELETE FROM browser_visits WHERE profile NOT IN (${marks})`)
+          .run(...keep).changes,
+    );
+    sqlite.pragma('wal_checkpoint(PASSIVE)');
+    return removed;
   }
 
   #forget(profile: string, condition: string, value: string | number): number {

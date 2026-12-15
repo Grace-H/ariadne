@@ -126,6 +126,15 @@ export const BrowserHistoryMethods = {
     result: z.object({ removed: z.number().int() }),
   },
   /**
+   * The desktop app lists the profiles that exist; the host forgets the
+   * visits of any other, such as a profile deleted while the host could
+   * not be reached. At least one profile, so a bad call can't clear all.
+   */
+  'browserHistory.keepProfiles': {
+    params: z.object({ profiles: z.array(BrowserProfileId).min(1).max(100) }),
+    result: z.object({ removed: z.number().int() }),
+  },
+  /**
    * Bookmarks, then pages in history, whose address or title has every
    * word typed, one row per address. `profile` keeps history to one profile.
    * `after` and `before` keep to visits, and bookmarks made, in that span;

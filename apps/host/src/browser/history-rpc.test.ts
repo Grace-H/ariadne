@@ -261,3 +261,34 @@ describe('suggestions', () => {
     ]);
   });
 });
+
+describe('browserHistory.keepProfiles', () => {
+  it('forgets the history of a profile the desktop no longer has, and refuses an empty list', async () => {
+    host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });
+    const app = await connectClient(host.url, TOKEN);
+    for (const profile of ['personal', 'p-gone']) {
+      await app.call('browserHistory.record', {
+        profile,
+        url: `https://${profile}.example/`,
+        title: '',
+        navigated: true,
+      });
+    }
+    expect(
+      await app.call('browserHistory.keepProfiles', { profiles: [] }),
+    ).toMatchObject({ error: { code: 'invalid_params' } });
+    expect(
+      await app.call('browserHistory.keepProfiles', {
+        profiles: ['personal'],
+      }),
+    ).toMatchObject({ result: { removed: 1 } });
+    expect(
+      result<unknown[]>(
+        await app.call('browserHistory.suggest', {
+          query: 'p-gone',
+          limit: 5,
+        }),
+      ),
+    ).toEqual([]);
+  });
+});

@@ -91,6 +91,7 @@ export function setUpProfiles(
     );
     service = new ProfileService<Session>({
       saved: store.load(),
+      lost: store.unreadable,
       save: (list) => store.save(list),
       newId: () => `p-${randomBytes(6).toString('hex')}`,
       broadcast: (state) => windows.send(BROWSER_PROFILES_CHANNEL, state),

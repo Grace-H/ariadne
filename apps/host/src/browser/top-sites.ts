@@ -10,6 +10,7 @@ import {
 import type { WorkspaceDb } from '../db/index.ts';
 import { withSecureDelete } from '../db/secure-delete.ts';
 import type { Bookmarks } from './bookmarks.ts';
+import { historyCutoff } from './retention.ts';
 
 /**
  * The site of a web address: its scheme and host, up to the first `/` after
@@ -103,13 +104,14 @@ export class TopSites {
    */
   top(profile: string): TopSiteRow[] {
     return this.#db.$client
-      .prepare<[string, number], TopSiteRow>(
+      .prepare<[string, string, number], TopSiteRow>(
         `WITH pages AS (
            -- With one MAX and no other min or max, SQLite takes the bare
            -- title from the row with the latest visit: the page's latest title.
            SELECT ${siteSql()} AS origin, url, title,
              COUNT(*) AS visits, MAX(visited_at) AS latest
-           FROM browser_visits WHERE profile = ? GROUP BY url
+           FROM browser_visits WHERE profile = ? AND visited_at >= ?
+           GROUP BY url
          ), ranked AS (
            SELECT origin, url, title,
              SUM(visits) OVER site AS total,
@@ -124,7 +126,7 @@ export class TopSites {
            AND origin NOT IN (SELECT origin FROM browser_hidden_sites)
          ORDER BY total DESC, siteLatest DESC, origin LIMIT ?`,
       )
-      .all(profile, MAX_TOP_SITES);
+      .all(profile, historyCutoff(this.#now()), MAX_TOP_SITES);
   }
 
   /** Takes the site of `url` off the tiles; false when it was off already. */

@@ -37,6 +37,8 @@ export function browserHistoryFeature({
   const history = new BrowserHistory(db);
   const bookmarks = new Bookmarks(db);
   const topSites = new TopSites(db, bookmarks);
+  // Visits that aged out while the host was stopped go now, not at the next visit.
+  if (history.prune() > 0) topSites.forgetUnvisited();
   /** When orphaned icons and removed sites were last forgotten (`forgetUnvisited`). */
   let forgotAt = 0;
   /** Tells the other connections the tiles changed; the asking one knows. */
@@ -87,6 +89,11 @@ export function browserHistoryFeature({
       'browserHistory.clear': ({ profile, range }) => {
         const removed = history.clear(profile, range);
         browserSites.historyCleared();
+        return { removed };
+      },
+      'browserHistory.keepProfiles': ({ profiles }) => {
+        const removed = history.keepProfiles(profiles);
+        if (removed > 0) browserSites.historyCleared();
         return { removed };
       },
       'browserHistory.newTab': ({ profile, closedOrigins }) =>

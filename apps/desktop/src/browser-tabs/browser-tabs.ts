@@ -59,6 +59,7 @@ import { handleTabSearch } from './tab-search.ts';
 import { WindowTabs } from './window-tabs.ts';
 import { MutedSites } from './muted-sites.ts';
 import { ZoomStore } from './zoom.ts';
+import { syncHistoryProfiles } from './history-profiles.ts';
 
 /**
  * Longest zoom file read, in characters: 500 sites of the longest names in
@@ -144,6 +145,7 @@ export function setUpBrowserTabs(
       adBlocking: setUpAdBlocking(windows, findTab),
     },
   );
+  syncHistoryProfiles(client, profiles, app.whenReady());
   const extensions = setUpExtensions({ windows, tabsOfWindow }, profiles);
   const sessionStore = setUpTabSession(windows, (profile) =>
     profiles().check(profile),

@@ -198,4 +198,13 @@ describe('TopSites', () => {
     expect(icons).toEqual(['https://kept.example', 'https://marked.example']);
     expect(sites.newTab('personal').removed).toBe(0);
   });
+
+  it('leaves expired visits out of the tiles before they are pruned', () => {
+    visit('https://old.example/', 1);
+    later(100 * 24);
+    visit('https://fresh.example/', 1);
+    expect(sites.top('personal').map((site) => site.origin)).toEqual([
+      'https://fresh.example',
+    ]);
+  });
 });

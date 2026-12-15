@@ -17,26 +17,32 @@ const MAX_FILE_CHARS = 64 * 1024;
  */
 export class ProfileStore {
   readonly #file: string;
+  /** True when a file was there but could not be read as a profile list. */
+  unreadable = false;
 
   constructor(file: string) {
     this.#file = file;
   }
 
   load(): SavedProfiles {
+    this.unreadable = false;
     let data: unknown;
     try {
       const text = readFileSync(this.#file, 'utf8');
-      if (text.length > MAX_FILE_CHARS) return { profiles: [] };
+      if (text.length > MAX_FILE_CHARS) return this.#lost();
       data = JSON.parse(text);
-    } catch {
-      return { profiles: [] };
+    } catch (error) {
+      // No file yet is a fresh start; any other failure is a lost list.
+      return (error as NodeJS.ErrnoException).code === 'ENOENT'
+        ? { profiles: [] }
+        : this.#lost();
     }
     const { profiles, agentProfile, siteRules } = (data ?? {}) as {
       profiles?: unknown;
       agentProfile?: unknown;
       siteRules?: unknown;
     };
-    if (!Array.isArray(profiles)) return { profiles: [] };
+    if (!Array.isArray(profiles)) return this.#lost();
     const valid = profiles.filter(
       (profile): profile is BrowserProfile =>
         typeof profile === 'object' &&
@@ -45,6 +51,11 @@ export class ProfileStore {
         typeof (profile as BrowserProfile).name === 'string',
     );
     return { profiles: valid, agentProfile, siteRules };
+  }
+
+  #lost(): SavedProfiles {
+    this.unreadable = true;
+    return { profiles: [] };
   }
 
   save({ profiles, agentProfile, siteRules }: SavedProfiles): void {

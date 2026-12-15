@@ -233,4 +233,26 @@ describe('BrowserHistory', () => {
     expect(count).toBe(MAX_VISITS);
     expect(history.list('personal', 'latest', 5)).toHaveLength(1);
   });
+
+  it('hides and prunes expired visits without a new visit', () => {
+    visit('https://old.example/', 'Old');
+    later(60);
+    visit('https://fresh.example/', 'Fresh');
+    later((HISTORY_DAYS * 24 - 1) * 60 + 30);
+    // Only the first visit is older than the cutoff now.
+    expect(history.list('personal', '', 50).map((v) => v.url)).toEqual([
+      'https://fresh.example/',
+    ]);
+    expect(history.sites('old', undefined, { limit: 5 })).toEqual([]);
+    expect(history.prune()).toBe(1);
+    expect(history.prune()).toBe(0);
+  });
+
+  it('forgets the visits of profiles that no longer exist', () => {
+    visit('https://a.example/', '', 'personal');
+    visit('https://b.example/', '', 'p-gone');
+    expect(history.keepProfiles(['personal'])).toBe(1);
+    expect(history.sites('b.example', undefined, { limit: 5 })).toEqual([]);
+    expect(history.list('personal', '', 50)).toHaveLength(1);
+  });
 });

@@ -85,3 +85,16 @@ describe('ProfileStore', () => {
     });
   });
 });
+
+describe('ProfileStore unreadable', () => {
+  it('flags a file that is there but unreadable, not a missing one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'profiles-'));
+    const store = new ProfileStore(join(dir, 'p.json'));
+    store.load();
+    expect(store.unreadable).toBe(false);
+    writeFileSync(join(dir, 'p.json'), '{ nope');
+    store.load();
+    expect(store.unreadable).toBe(true);
+    rmSync(dir, { recursive: true });
+  });
+});

@@ -445,6 +445,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'browserHistory.record': SYNC,
   'browserHistory.list': tools('browser_history'),
   'browserHistory.clear': gap('clear history by time range'),
+  'browserHistory.keepProfiles': SYNC,
   'browserHistory.suggest': SYNC,
   'browserHistory.newTab': tools('top_sites'),
   'browserHistory.removeTopSite': tools('hide_top_site'),

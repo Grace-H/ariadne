@@ -10,6 +10,8 @@ import { profileForLink } from './site-rules.ts';
 export interface ProfileServiceOptions<S> {
   /** The profiles saved last time. */
   saved: SavedProfiles;
+  /** The saved file could not be read, so `saved` may miss profiles. */
+  lost?: boolean;
   /** Saves the profiles; may throw (disk full). */
   save: (profiles: SavedProfiles) => void;
   newId: () => string;
@@ -34,10 +36,17 @@ export class ProfileService<S> {
   readonly #options: ProfileServiceOptions<S>;
   #list: ProfileList;
   readonly #sessions = new Map<string, S>();
+  #lost: boolean;
 
   constructor(options: ProfileServiceOptions<S>) {
     this.#options = options;
+    this.#lost = options.lost ?? false;
     this.#list = new ProfileList(options.saved, options.newId);
+  }
+
+  /** True until a change is saved when the saved list could not be read. */
+  get listLost(): boolean {
+    return this.#lost;
   }
 
   state(): BrowserProfiles {
@@ -100,6 +109,7 @@ export class ProfileService<S> {
     } else list.delete(action.id);
     try {
       this.#options.save(list.saved());
+      this.#lost = false;
     } catch (error) {
       this.#list = new ProfileList(before, this.#options.newId, before.version);
       throw error;
