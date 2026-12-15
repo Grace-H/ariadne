@@ -8,6 +8,7 @@ import { eq, like, notInArray, sql } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
 import { mailFolders, mailMessages } from '../db/mail-schema.ts';
 import type { ListedFolder } from './imap.ts';
+import { settleKeptReplies } from './kept-replies.ts';
 import { replaceRows, updateSeen, type NewMessage } from './store-writes.ts';
 
 /** A stored folder: what the list shows, and what its checks remember. */
@@ -241,6 +242,7 @@ export class MailFolderStore {
       if (!same)
         tx.delete(mailMessages).where(eq(mailMessages.folder, key)).run();
       replaceRows(tx, key, remove, add);
+      settleKeptReplies(tx, new Date().toISOString());
       if (same && seen.size > 0) updateSeen(tx, key, seen);
       // With every message kept, the flags just read are the count.
       const whole = seen.size + add.length >= total;

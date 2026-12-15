@@ -32,6 +32,8 @@ let agent: MailAgent;
 let client: Client;
 let recorded: NewChange[];
 let sent: unknown[];
+/** While set, the agent's fetch of a reply's headers waits on it. */
+let holdHeaders: (() => Promise<void>) | undefined;
 
 async function setUp({ connect = true } = {}) {
   database = openDatabase(':memory:');
@@ -70,11 +72,17 @@ async function setUp({ connect = true } = {}) {
     drafts,
   });
   const moves = new MailMoves({ db: database.db, mail });
+  holdHeaders = undefined;
   agent = new MailAgent({
     db: database.db,
     mail,
     moves,
-    outbox,
+    outbox: {
+      reply: async (id, kind) => {
+        await holdHeaders?.();
+        return outbox.reply(id, kind);
+      },
+    },
     drafts,
     snoozes: new MailSnoozes({ db: database.db }),
   });
@@ -294,6 +302,70 @@ describe('mail tools', () => {
       undo: recorded[0]!.undo,
     });
     expect(store.find(id)).toMatchObject({ draft: null, draftHead: null });
+  });
+
+  it('keeps a reply draft the user saved while the assistant fetched headers', async () => {
+    await setUp();
+    const id = idOf('Lunch');
+    const store = new MailStore(database.db);
+    let release = () => {};
+    const asked = new Promise<void>((fetching) => {
+      holdHeaders = () => {
+        fetching();
+        return new Promise((resolve) => (release = resolve));
+      };
+    });
+    const answering = call('draft_mail_reply', { id, text: 'From the AI' });
+    await asked;
+    const mine = {
+      kind: 'reply' as const,
+      to: 'ann@example.com',
+      cc: '',
+      bcc: '',
+    };
+    store.setDraft(id, 'Mine', mine);
+    release();
+    const answer = await answering;
+    expect(answer.isError).toBe(true);
+    expect(answer.text).toContain('theirs was kept');
+    expect(store.find(id)).toMatchObject({ draft: 'Mine', draftHead: mine });
+    expect(recorded).toEqual([]);
+  });
+
+  it('leaves a draft whose fields the user changed alone on undo, and restores all fields otherwise', async () => {
+    const stores = await setUp();
+    const id = idOf('Lunch');
+    const store = new MailStore(database.db);
+    const before = {
+      kind: 'forward' as const,
+      to: 'cy@example.com',
+      cc: '',
+      bcc: 'me@example.com',
+    };
+    store.setDraft(id, 'Mine', before);
+    await call('draft_mail_reply', {
+      id,
+      kind: 'replyAll',
+      text: 'From the AI',
+      replace: true,
+    });
+    const written = store.find(id)?.draftHead;
+    expect(written).toMatchObject({ kind: 'replyAll', writtenBy: 'Assistant' });
+    const undo = { targetId: String(id), undo: recorded[0]!.undo };
+
+    // Only Cc changed, as the reply box saves it: undo keeps it.
+    const edited = { ...written!, cc: 'dee@example.com', writtenBy: undefined };
+    store.setDraft(id, 'From the AI', edited);
+    expect(() => undoChange(stores, undo)).toThrow(/changed since/);
+    expect(store.find(id)).toMatchObject({
+      draft: 'From the AI',
+      draftHead: { cc: 'dee@example.com' },
+    });
+
+    // As the assistant left it, undo brings back the user's draft whole.
+    store.setDraft(id, 'From the AI', written!);
+    await undoChange(stores, undo);
+    expect(store.find(id)).toMatchObject({ draft: 'Mine', draftHead: before });
   });
 
   it('keeps mail text inside its fence, and caps what it reads back', async () => {

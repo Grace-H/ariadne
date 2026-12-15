@@ -51,8 +51,11 @@ export interface ComposeBox {
   load(draft: MailDraft): void;
   /** The kept draft the fields hold, if any. */
   draftId(): string | undefined;
-  /** Keeps what is typed now, as when the view hides. */
-  flush(): void;
+  /**
+   * Keeps what is typed now, as when the view hides or the window closes;
+   * resolves to whether the workspace holds it.
+   */
+  flush(): Promise<boolean>;
 }
 
 /** The fields of a new mail. */
@@ -384,8 +387,8 @@ export function createComposeBox(actions: ComposeActions): ComposeBox {
       fields.keeper.follow(draft.id, typed(fields));
     },
     draftId: () => fields.keeper.id(),
-    flush: () => {
-      if (!fields.sending) fields.keeper.flush();
-    },
+    // A mail going out is the host's to keep or give back.
+    flush: () =>
+      fields.sending ? Promise.resolve(true) : fields.keeper.settle(),
   };
 }

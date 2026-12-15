@@ -13,8 +13,11 @@ export interface DraftKeeper {
   typed(): void;
   /** Keeps the fields now, if they changed. */
   flush(): void;
-  /** Keeps the fields now, and resolves once every save landed. */
-  settle(): Promise<void>;
+  /**
+   * Keeps the fields now, and resolves once every save landed: true when
+   * the workspace holds the fields as they stand (#1385).
+   */
+  settle(): Promise<boolean>;
   /** The kept draft the fields are, once it was made. */
   id(): string | undefined;
   /** The fields now show kept draft `id`, holding `fields`. */
@@ -51,7 +54,8 @@ export function createDraftKeeper(options: {
 }): DraftKeeper {
   const fresh = (): Kept => ({ id: undefined, saved: JSON.stringify(EMPTY) });
   let kept = fresh();
-  let saves: Promise<void> = Promise.resolve();
+  /** The last save's outcome; each save waits for the one before. */
+  let saves: Promise<boolean> = Promise.resolve(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const stopTimer = () => {
@@ -66,7 +70,12 @@ export function createDraftKeeper(options: {
     const fields = options.typed();
     const json = JSON.stringify(fields);
     if (json === into.saved) return;
-    if (into.id === undefined && !hasWords(fields)) return;
+    if (into.id === undefined && !hasWords(fields)) {
+      // Nothing worth keeping: the fields now supersede how an earlier
+      // save went.
+      saves = saves.then(() => true);
+      return;
+    }
     into.saved = json;
     saves = saves.then(async () => {
       try {
@@ -74,10 +83,12 @@ export function createDraftKeeper(options: {
           into.id === undefined ? fields : { ...fields, id: into.id },
         );
         into.id = draft.id;
+        return true;
       } catch (error) {
-        // Tried again with the next change.
-        into.saved = '';
+        // Tried again by the next save, unless a newer one is on its way.
+        if (into.saved === json) into.saved = '';
         if (into === kept) options.onError(error);
+        return false;
       }
     });
   }
@@ -106,12 +117,14 @@ export function createDraftKeeper(options: {
       const gone = kept;
       kept = fresh();
       saves = saves.then(async () => {
-        if (gone.id === undefined) return;
+        if (gone.id === undefined) return true;
         try {
           await options.remove(gone.id);
         } catch (error) {
+          // The draft stays in the list: nothing typed is lost.
           options.onError(error);
         }
+        return true;
       });
     },
   };

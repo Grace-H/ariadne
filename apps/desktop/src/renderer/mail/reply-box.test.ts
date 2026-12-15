@@ -145,7 +145,7 @@ describe('reply box', () => {
         app.input('to')!.value = 'bo@example.com';
       }
       text.setRangeText('Hello');
-      app.box.flush();
+      void app.box.flush();
       expect(app.box.reply().draft).toBe('Hello\n\nSam\nhttps://example.com');
       send(app);
       expect(app.calls.send).toHaveBeenCalledWith(
@@ -453,7 +453,7 @@ describe('reply box', () => {
         vi.advanceTimersByTime(100);
       }
       expect(app.calls.saveDraft).toHaveBeenCalled();
-      app.box.dispose();
+      void app.box.dispose();
     } finally {
       vi.useRealTimers();
     }
@@ -478,13 +478,73 @@ describe('reply box', () => {
     );
     const to = app.input('to');
     if (to) to.value = 'ann@example.com';
-    app.box.dispose();
+    void app.box.dispose();
     expect(app.calls.saveDraft).toHaveBeenLastCalledWith(
       7,
       'Hi Ann, Friday works.',
       { ...head, to: 'ann@example.com' },
     );
     expect(app.calls.saveDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('resolves a flush once the host holds the text, and saves unchanged text again after a failure (#1385)', async () => {
+    let answer: (ok: boolean) => void = () => undefined;
+    const saveDraft = vi.fn(
+      () =>
+        new Promise<null>((resolve, reject) => {
+          answer = (ok) => (ok ? resolve(null) : reject(new Error('Away')));
+        }),
+    );
+    const app = setUp({ draft: 'Hi' }, { saveDraft });
+    const text = app.text()!;
+    text.value = 'Hi Ann';
+    text.dispatchEvent(new Event('input'));
+    let flushed: boolean | undefined;
+    const first = app.box.flush().then((saved) => (flushed = saved));
+    expect(saveDraft).toHaveBeenCalledOnce();
+    await flush();
+    expect(flushed).toBeUndefined();
+    answer(false);
+    await first;
+    expect(flushed).toBe(false);
+    expect(app.status()).toContain('Away');
+
+    const again = app.box.flush();
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+    expect(saveDraft).toHaveBeenLastCalledWith(7, 'Hi Ann', {
+      kind: 'reply',
+      to: 'Ann Lee <ann@example.com>',
+      cc: '',
+      bcc: '',
+    });
+    answer(true);
+    expect(await again).toBe(true);
+    // Held now: nothing goes again.
+    expect(await app.box.flush()).toBe(true);
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves nothing on flush while the reply goes out', async () => {
+    const app = setUp(
+      { draft: 'Hi' },
+      { send: vi.fn(() => new Promise<MailReply>(() => undefined)) },
+    );
+    app.text()!.value = 'Hi Ann';
+    send(app);
+    const saves = vi.mocked(app.calls.saveDraft).mock.calls.length;
+    expect(await app.box.flush()).toBe(true);
+    expect(app.calls.saveDraft).toHaveBeenCalledTimes(saves);
+  });
+
+  it('saves a recipient-only change on flush', async () => {
+    const app = setUp({ draft: 'Hi' });
+    app.input('cc')!.value = 'cy@example.com';
+    expect(await app.box.flush()).toBe(true);
+    expect(app.calls.saveDraft).toHaveBeenCalledWith(
+      7,
+      'Hi',
+      expect.objectContaining({ cc: 'cy@example.com' }),
+    );
   });
 
   it('says who wrote a draft an agent left, to check before sending', () => {
@@ -582,7 +642,7 @@ describe('reply box', () => {
     );
     app.box.start('reply', false);
     app.find('Draft reply')?.click();
-    app.box.dispose();
+    void app.box.dispose();
     answer({ draft: 'Late' });
     await flush();
     expect(app.text()?.value).toBe('');

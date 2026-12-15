@@ -322,7 +322,10 @@ function undoMail(
       mail.restoreSnooze(undo.id, undo.before);
       return;
     case 'mail-reply-drafted':
-      mail.restoreDraft(undo, undo.written);
+      mail.restoreDraft(undo, {
+        draft: undo.written,
+        head: undo.writtenHead,
+      });
       return;
     case 'mail-draft-created': {
       const draft = mail.findDraft(id);

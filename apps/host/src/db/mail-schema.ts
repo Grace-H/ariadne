@@ -136,6 +136,36 @@ export const mailDrafts = sqliteTable(
 );
 
 /**
+ * Reply and forward drafts whose message left `mail_messages` (it fell out
+ * of the newest kept, the server renumbered its folder, it was moved, or
+ * the account was signed out). The trigger `mail_messages_keep_draft`
+ * fills it on every delete of a message with a draft, so no path can lose
+ * one; the next check of the same account puts each back on its message by
+ * Message-ID, or keeps it as new mail when the message is gone (#1397).
+ */
+export const mailKeptReplies = sqliteTable(
+  'mail_kept_replies',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /**
+     * The account it belongs to, as `json_array(lower(host), port, user)`
+     * of `mail_accounts`; null when no account was kept.
+     */
+    account: text('account'),
+    /** The message's Message-ID; '' for none. */
+    messageId: text('message_id').notNull(),
+    fromName: text('from_name').notNull(),
+    fromAddress: text('from_address').notNull(),
+    subject: text('subject').notNull(),
+    draft: text('draft').notNull(),
+    /** The draft's `MailReplyHead` as JSON; null for a plain reply. */
+    draftHead: text('draft_head'),
+    keptAt: text('kept_at').notNull(),
+  },
+  (table) => [index('mail_kept_replies_account').on(table.account)],
+);
+
+/**
  * The account's folders as the server last listed them, with their counts,
  * so the folder list shows at once and offline. A browsed folder's newest
  * `keep` messages are kept in `mail_messages` under `folder:<id>`.

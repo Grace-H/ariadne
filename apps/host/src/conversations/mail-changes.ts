@@ -88,21 +88,29 @@ export const MAIL_WATCHERS: Record<string, MailWatcher | undefined> = {
     if (!mail || id === undefined) return () => undefined;
     const ref = conversationRef(mail, id);
     const before = mail.replyDraft(id);
+    const text = (args as { text?: unknown }).text;
     return (worked) => {
-      const written = worked ? mail.replyDraft(id)?.draft : undefined;
-      return ref && before && typeof written === 'string'
-        ? {
-            ref,
-            summary: 'Wrote a reply draft to',
-            undo: {
-              kind: 'mail-reply-drafted',
-              id: before.id,
-              draft: before.draft,
-              head: before.head,
-              written,
-            },
-          }
-        : undefined;
+      if (!worked || !ref || !before || typeof text !== 'string')
+        return undefined;
+      // The fields the chat wrote, unless the user saved over them since:
+      // their save drops the writer, and undo then leaves the draft alone.
+      const after = mail.replyDraft(id);
+      const writtenHead =
+        after?.draft === text && after.head?.writtenBy !== undefined
+          ? after.head
+          : undefined;
+      return {
+        ref,
+        summary: 'Wrote a reply draft to',
+        undo: {
+          kind: 'mail-reply-drafted',
+          id: before.id,
+          draft: before.draft,
+          head: before.head,
+          written: text,
+          ...(writtenHead ? { writtenHead } : {}),
+        },
+      };
     };
   },
   draft_new_mail: ({ mail }, args) => {

@@ -17,7 +17,9 @@ import {
   mailUnsubscribes,
 } from '../db/mail-schema.ts';
 import { TableCache } from '../table-cache.ts';
+import { headOf } from './draft-head.ts';
 import { tellDraftChange } from './draft-listener.ts';
+import { settleKeptReplies } from './kept-replies.ts';
 import {
   readAccount,
   saveSignature,
@@ -446,6 +448,7 @@ export class MailStore {
       if (renumbered) tx.delete(mailMessages).where(inInbox).run();
       replaceRows(tx, 'inbox', remove, add);
       restoreSnoozes(tx, snoozes);
+      settleKeptReplies(tx, syncedAt);
       if (account.uidValidity === uidValidity && seen.size > 0)
         updateSeen(tx, 'inbox', seen);
       tx.update(mailAccounts).set({ uidValidity, syncedAt }).run();
@@ -481,6 +484,7 @@ export class MailStore {
       if (account.folder !== folder || account.uidValidity !== uidValidity)
         tx.delete(mailMessages).where(inSent).run();
       if (folder !== null) replaceRows(tx, 'sent', remove, add);
+      settleKeptReplies(tx, new Date().toISOString());
       tx.update(mailAccounts)
         .set({ sentFolder: folder, sentUidValidity: uidValidity })
         .run();
@@ -538,15 +542,4 @@ function toStored(row: MessageRow): StoredMessage {
     repliedAt: row.repliedAt,
     forwardedAt: row.forwardedAt,
   };
-}
-
-/** A stored draft head, or null when there is none or it no longer reads. */
-function headOf(json: string | null): MailReplyHead | null {
-  if (json === null) return null;
-  try {
-    return MailReplyHead.safeParse(JSON.parse(json)).data ?? null;
-  } catch {
-    // Written by this store as JSON; a broken one counts as none.
-    return null;
-  }
 }

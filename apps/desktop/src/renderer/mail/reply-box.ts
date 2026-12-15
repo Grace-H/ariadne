@@ -17,6 +17,11 @@ import { latestAnswer } from '../latest-answer.ts';
 import { isBusy, setBusy } from './busy.ts';
 import { createLaterMenu, laterWords } from './later-menu.ts';
 import {
+  createReplySaver,
+  type ReplyDraftState,
+  type ReplySaver,
+} from './reply-saver.ts';
+import {
   createRecipientFields,
   markInvalid,
   readFields,
@@ -58,10 +63,13 @@ export interface ReplyBox {
   follow(reply: MailReplyDraft | null): void;
   /** Has the AI write the reply, as the form's Draft reply does. */
   writeDraft(): void;
-  /** Saves what is typed now rather than after the pause. */
-  flush(): void;
-  /** Saves what is typed; the box is about to go. */
-  dispose(): void;
+  /**
+   * Saves what is typed now rather than after the pause; resolves to
+   * whether the host holds it.
+   */
+  flush(): Promise<boolean>;
+  /** Saves what is typed, as `flush`; the box is about to go. */
+  dispose(): Promise<boolean>;
 }
 
 export interface ReplyBoxOptions {
@@ -77,8 +85,6 @@ export interface ReplyBoxOptions {
   closed(sent?: MailReply): void;
 }
 
-// Save at most once per interval, even when typing never pauses.
-const SAVE_AFTER_MS = 500;
 /** How long Draft reply waits for the press that replaces typed text. */
 const CONFIRM_MS = 3000;
 
@@ -100,8 +106,9 @@ interface Parts {
   box: HTMLElement;
   /** The subject and Reply-To the host last gave, kept while a kind loads. */
   shown: Pick<MailReply, 'subject' | 'replyTo'>;
-  /** What the host holds, as `serializeDraft` writes it. */
-  saved: string;
+  saver: ReplySaver;
+  /** Being sent or scheduled: the host keeps or gives back the draft. */
+  goingOut: boolean;
   /** The message is no longer shown: late answers change nothing. */
   gone: boolean;
   /**
@@ -110,13 +117,6 @@ interface Parts {
    */
   fetched: boolean;
   waiting: MailReplyDraft | null | undefined;
-  /**
-   * Saves sent and not answered yet. The host answers a save after it told
-   * every window about it (this one too), so what arrives meanwhile is this
-   * form's own echo or older than the save, and is ignored.
-   */
-  saving: number;
-  timer: ReturnType<typeof setTimeout> | undefined;
 }
 
 const TITLES: Record<MailReplyKind, (from: string) => string> = {
@@ -126,7 +126,7 @@ const TITLES: Record<MailReplyKind, (from: string) => string> = {
 };
 
 /** The draft as it would be saved: null when there is nothing worth keeping. */
-function draftOf(parts: Parts): { draft: string | null; head: MailReplyHead } {
+function draftOf(parts: Parts): ReplyDraftState {
   const head = { kind: parts.kind, ...parts.recipients.texts() };
   const text = parts.text.value;
   const addressed = [head.to, head.cc, head.bcc].some((field) => field.trim());
@@ -136,41 +136,34 @@ function draftOf(parts: Parts): { draft: string | null; head: MailReplyHead } {
   return { draft: keep ? text : null, head };
 }
 
-const serializeDraft = (draft: ReturnType<typeof draftOf>) =>
-  JSON.stringify(draft);
-
-function stopTimer(parts: Parts): void {
-  clearTimeout(parts.timer);
-  parts.timer = undefined;
-}
-
 /** Saves the form when it differs from what the host holds. */
-function save(parts: Parts): void {
-  stopTimer(parts);
-  const now = draftOf(parts);
-  const said = serializeDraft(now);
-  if (said === parts.saved) return;
-  parts.waiting = undefined;
-  parts.saved = said;
-  parts.saving += 1;
-  parts.options.actions
-    .saveDraft(parts.message.id, now.draft, now.head)
-    .then(
-      () => {
-        if (!parts.gone && now.draft !== null)
-          parts.options.say('Draft saved.');
-      },
-      (error: unknown) => parts.options.say(errorText(error)),
-    )
-    .finally(() => {
-      parts.saving -= 1;
-    });
-}
+const save = (parts: Parts) => void parts.saver.save();
 
-const saveSoon = (parts: Parts) => {
-  parts.waiting = undefined;
-  parts.timer ??= setTimeout(() => save(parts), SAVE_AFTER_MS);
-};
+/**
+ * Saves sent and not answered yet, or waiting for the pause. The host
+ * answers a save after it told every window about it (this one too), so
+ * what arrives meanwhile is this form's own echo or older than the save,
+ * and is ignored.
+ */
+function replySaver(
+  parts: () => Parts,
+  reply: Pick<MailReply, 'draft' | 'kind' | 'to' | 'cc' | 'bcc'>,
+) {
+  return createReplySaver({
+    initial: {
+      draft: reply.draft,
+      head: { kind: reply.kind, to: reply.to, cc: reply.cc, bcc: reply.bcc },
+    },
+    current: () => draftOf(parts()),
+    send: ({ draft, head }) =>
+      parts().options.actions.saveDraft(parts().message.id, draft, head),
+    editing: () => (parts().waiting = undefined),
+    saved: ({ draft }) => {
+      if (!parts().gone && draft !== null) parts().options.say('Draft saved.');
+    },
+    failed: (error) => parts().options.say(errorText(error)),
+  });
+}
 
 /** The words that change with the kind: title, subject and what goes below. */
 function label(parts: Parts, reply: Pick<MailReply, 'subject' | 'replyTo'>) {
@@ -232,7 +225,7 @@ function writeButton(current: () => Parts): HTMLButtonElement {
           text.value = draft + suffix;
           text.setSelectionRange(draft.length, draft.length);
           // The host kept the text; the kind and fields go with it now.
-          now.saved = '';
+          now.saver.stale();
           save(now);
           text.focus();
           options.say(
@@ -256,6 +249,7 @@ function writeButton(current: () => Parts): HTMLButtonElement {
 
 /** Locks the fields while the mail goes out, so nothing typed is lost. */
 function lock(parts: Parts, on: boolean): void {
+  parts.goingOut = on;
   parts.recipients.lock(on);
   parts.text.readOnly = on;
   if (on) parts.text.setAttribute('aria-busy', 'true');
@@ -305,7 +299,7 @@ function sendLaterMenu(parts: Parts, send: HTMLButtonElement): HTMLElement {
       if (isBusy(send) || isBusy(parts.write)) return;
       const asked = ready(parts);
       if (!asked) return;
-      stopTimer(parts);
+      parts.saver.stop();
       setBusy(send, true);
       lock(parts, true);
       options.say('Scheduling…');
@@ -339,7 +333,7 @@ function sendButton(parts: Parts): HTMLButtonElement {
       if (isBusy(send) || isBusy(parts.write)) return;
       const asked = ready(parts);
       if (!asked) return;
-      stopTimer(parts);
+      parts.saver.stop();
       setBusy(send, true);
       lock(parts, true);
       const forward = asked.kind === 'forward';
@@ -357,7 +351,7 @@ function sendButton(parts: Parts): HTMLButtonElement {
         })
         .catch((error: unknown) => {
           // The host kept the form as the draft, so nothing typed is lost.
-          parts.saved = serializeDraft(draftOf(parts));
+          parts.saver.hostHolds(draftOf(parts));
           options.say(errorText(error));
         })
         .finally(() => {
@@ -396,7 +390,7 @@ function switchKind(
 ): void {
   const { to } = parts.recipients.inputs;
   // A save waiting now would keep the old fields under the new kind.
-  stopTimer(parts);
+  parts.saver.stop();
   const asked = answers.ask();
   parts.recipients.lock(true);
   parts.options.actions.reply(parts.message.id, kind).then(
@@ -449,7 +443,7 @@ function followDraft(parts: Parts): ReplyBox['follow'] {
     parts.text.value = reply.draft;
     parts.recipients.set(reply);
     label(parts, { subject: reply.subject, replyTo: parts.shown.replyTo });
-    parts.saved = serializeDraft(draftOf(parts));
+    parts.saver.hostHolds(draftOf(parts));
   }
   parts.box.addEventListener('focusout', (event) => {
     if (
@@ -463,8 +457,7 @@ function followDraft(parts: Parts): ReplyBox['follow'] {
     if (
       parts.text.readOnly ||
       parts.recipients.inputs.to.readOnly ||
-      parts.saving > 0 ||
-      parts.timer !== undefined
+      parts.saver.busy()
     )
       return;
     parts.waiting = reply;
@@ -522,15 +515,11 @@ export function createReplyBox(
     write: writeButton(() => parts),
     box: el('section', { className: 'mail-reply', hidden: true }),
     shown: reply,
-    saved: serializeDraft({
-      draft: reply.draft,
-      head: { kind: reply.kind, to: reply.to, cc: reply.cc, bcc: reply.bcc },
-    }),
+    saver: replySaver(() => parts, reply),
+    goingOut: false,
     gone: false,
     fetched: reply.draft !== null,
     waiting: undefined,
-    saving: 0,
-    timer: undefined,
   };
   parts.box.setAttribute('aria-labelledby', title.id);
   const send = sendButton(parts);
@@ -561,7 +550,7 @@ export function createReplyBox(
     ),
   );
   for (const field of [...Object.values(recipients.inputs), text]) {
-    field.addEventListener('input', () => saveSoon(parts));
+    field.addEventListener('input', () => parts.saver.soon());
     field.addEventListener('blur', () => save(parts));
   }
   const kinds = latestAnswer(() => !parts.gone);
@@ -581,12 +570,16 @@ export function createReplyBox(
       return { ...reply, ...parts.shown, ...head, draft };
     },
     writeDraft: () => parts.write.click(),
-    flush: () => save(parts),
+    // Once sent or discarded, or while it goes out, there is nothing to
+    // keep: a save then could bring back a draft the send dropped.
+    flush: () =>
+      parts.gone || parts.goingOut ? Promise.resolve(true) : parts.saver.save(),
     dispose() {
-      if (parts.gone) return;
-      save(parts);
+      if (parts.gone) return Promise.resolve(true);
+      const saved = parts.saver.save();
       parts.gone = true;
       kinds.drop();
+      return saved;
     },
   };
 }

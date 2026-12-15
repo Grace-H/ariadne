@@ -102,4 +102,31 @@ describe('createDraftKeeper', () => {
     expect(app.save).not.toHaveBeenCalled();
     expect(app.keeper.id()).toBe(ID);
   });
+
+  it('says whether the workspace holds the fields, and keeps an unchanged mail again after a failed save (#1385)', async () => {
+    const app = setUp();
+    app.type('Hello');
+    const settled = app.keeper.settle();
+    let done = false;
+    void settled.then(() => (done = true));
+    await vi.waitFor(() => expect(app.save).toHaveBeenCalledTimes(1));
+    expect(done).toBe(false);
+    app.answer();
+    expect(await settled).toBe(true);
+
+    app.save.mockImplementationOnce(() => Promise.reject(new Error('Away')));
+    app.type('Hello again');
+    expect(await app.keeper.settle()).toBe(false);
+    expect(app.onError).toHaveBeenCalledOnce();
+    // Nothing changed since, and the same fields go again.
+    const retry = app.keeper.settle();
+    await vi.waitFor(() => expect(app.save).toHaveBeenCalledTimes(3));
+    expect(app.save).toHaveBeenLastCalledWith({
+      ...empty,
+      text: 'Hello again',
+      id: ID,
+    });
+    app.answer();
+    expect(await retry).toBe(true);
+  });
 });

@@ -107,6 +107,8 @@ export const Undo = z.discriminatedUnion('kind', [
     head: MailReplyHead.nullable(),
     /** What the chat wrote; undo leaves a draft changed since alone. */
     written: z.string(),
+    /** The kind and fields it wrote; missing in undo kept before #1398. */
+    writtenHead: MailReplyHead.optional(),
   }),
   /** A new mail drafted; undo throws it away unless the user changed it since. */
   z.object({

@@ -379,6 +379,18 @@ function moveKeys({
   };
 }
 
+/**
+ * Saves the reply and new mail being typed; resolves to whether the
+ * workspace holds both (#1385).
+ */
+async function saveDrafts(layout: MailLayout): Promise<boolean> {
+  const saved = await Promise.all([
+    layout.reader.flush(),
+    layout.compose.flush(),
+  ]);
+  return saved.every(Boolean);
+}
+
 /** Saves what is typed and drops every answer on its way as the view hides. */
 function hideView({
   root,
@@ -391,8 +403,7 @@ function hideView({
   state: MailState;
   answers: ReturnType<typeof mailAnswers>;
 }): void {
-  layout.reader.flush();
-  layout.compose.flush();
+  void saveDrafts(layout);
   layout.form.cancel();
   layout.undo.hide();
   state.visible = false;
@@ -423,6 +434,8 @@ export interface MailView extends MainAreaView<number> {
   isSnoozed(): boolean;
   /** Puts the open snoozed conversation back in the inbox. */
   unsnooze(): void;
+  /** Saves the mail being typed, before the window closes (`saveDrafts`). */
+  saveNow(): Promise<boolean>;
 }
 
 function conversationCommands(
@@ -578,6 +591,7 @@ export function createMailView(options: MailViewOptions): MailView {
       return loadOnShow({ ...loads, onError });
     },
     hide: () => hideView({ root, layout, state, answers }),
+    saveNow: () => saveDrafts(layout),
     catchUp: () => catchUp(loads),
   };
 }

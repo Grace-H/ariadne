@@ -57,8 +57,12 @@ export interface Reader {
   /** The newest loaded newsletter the palette can act on. */
   unsubscribeId(): number | undefined;
   unsubscribed(change: { key: string; unsubscribedAt: string }): void;
-  /** Saves the reply being typed, before the view hides. */
-  flush(): void;
+  /**
+   * Saves the reply being typed, before the view hides or the window
+   * closes; resolves to whether the host holds it and every reply left
+   * since.
+   */
+  flush(): Promise<boolean>;
   /**
    * Starts a reply of `kind` to message `id` of the open conversation, by
    * default the newest inbox one, with the keyboard in it. A message not
@@ -144,8 +148,16 @@ interface Shown {
   pending: { id: number; kind: MailReplyKind; draft: boolean } | undefined;
   /** Where the keyboard goes back to when the form closes. */
   returnTo: HTMLElement | undefined;
+  /** Saves of forms left, the reader's, until they land. */
+  saves: Set<Promise<boolean>>;
   /** Opens Move to… or Snooze. */
   openMenu(menu: 'move' | 'snooze'): void;
+}
+
+/** Keeps a left form's save in `saves` until it lands. */
+function track(saves: Set<Promise<boolean>>, saving: Promise<boolean>): void {
+  saves.add(saving);
+  void saving.finally(() => saves.delete(saving));
 }
 
 /**
@@ -193,7 +205,7 @@ function startAnswer(
     shown.returnTo = document.activeElement;
   if (shown.box?.messageId !== message.id) {
     if (shown.box) {
-      shown.box.dispose();
+      track(shown.saves, shown.box.dispose());
       keepReply(shown, shown.box);
     }
     const box: ReplyBox = createReplyBox(
@@ -314,11 +326,13 @@ function drawConversation(
     element,
     actions,
     focusNewest,
+    saves,
   }: {
     element: HTMLElement;
     actions: ReaderActions;
     /** Put the keyboard on the newest message. */
     focusNewest: boolean;
+    saves: Shown['saves'];
   },
 ): Shown {
   const newer = el('p', { className: 'mail-note', hidden: true });
@@ -341,6 +355,7 @@ function drawConversation(
     box: undefined,
     pending: undefined,
     returnTo: undefined,
+    saves,
     openMenu: () => undefined,
   };
   const onLoaded = (loaded: MailMessage) => {
@@ -429,9 +444,12 @@ export function createReader(actions: ReaderActions): Reader {
   /** Show them was pressed: the keyboard goes to the newest message. */
   let focusNewest = false;
 
+  /** Saves of reply forms left behind, until they land. */
+  const saves = new Set<Promise<boolean>>();
+
   function clear(): void {
     // Keeps what was typed into the reply of the conversation going away.
-    shown?.box?.dispose();
+    if (shown?.box) track(saves, shown.box.dispose());
     for (const card of shown?.cards.values() ?? []) card.dispose();
     shown = undefined;
   }
@@ -455,7 +473,10 @@ export function createReader(actions: ReaderActions): Reader {
         shown.cards.get(message.id)?.unsubscribed(unsubscribedAt);
       }
     },
-    flush: () => shown?.box?.flush(),
+    async flush() {
+      const saved = await Promise.all([shown?.box?.flush() ?? true, ...saves]);
+      return saved.every(Boolean);
+    },
     replyChanged(id, reply) {
       if (!shown?.cards.has(id)) return;
       const message = shown.loaded.get(id);
@@ -497,6 +518,7 @@ export function createReader(actions: ReaderActions): Reader {
           element,
           actions,
           focusNewest,
+          saves,
         });
         focusNewest = false;
         return;

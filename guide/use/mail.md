@@ -123,6 +123,10 @@ The form has **To**, **Cc** and **Bcc**, which suggest people as you type, like 
 
 What you type is saved as a draft with the message, also who it goes to, and comes back when you open the conversation again, even after closing Ariadne. **Send**, then **Send now?**, sends it to the addresses in the form and nobody else. A reply quotes the message under your words; a forward puts the whole message, with who sent it and when, under them. The message then notes that you replied or forwarded it from Ariadne. **Discard**, pressed twice, drops the draft. Each message keeps one draft, a reply or a forward.
 
+A reply draft stays when its message leaves Ariadne's copy of the folder: when newer mail pushes it out of the newest 500, when you archive, delete or move it, when your mail server renumbers the folder, or when you sign out and back in to the same account. If the message comes back, the draft is on it again. If it is gone for good, the draft moves to **Drafts** as a new mail to the same people, with a **Re:** or **Fwd:** subject and your words; a forward then no longer carries the original message, so add what it needs. If you sign out and back in to the same account, drafts go back on their messages; if you sign in to another account, they move to **Drafts** as new mail.
+
+If you close the window or quit Ariadne right after typing, Ariadne saves your reply or new mail first. If it can't (the background service doesn't answer), it asks before closing: **Keep open** keeps the window and your text so you can try again.
+
 If you open the same message in two windows, the other window shows your draft as you type. While the cursor is in the reply form, changes from another window wait until you leave the form. If you keep typing, Ariadne saves your edits.
 
 ![A reply to all with To and Cc filled in under the message](/shots/mail-reply-all.png)
@@ -167,10 +171,10 @@ The [assistant](/use/assistant) and [agents](/use/agent-runs) can read and searc
 
 - Agents can also unsubscribe you from a list when you ask, the same way the button does. A list that only stops on its web page is left to you. The assistant only says how to unsubscribe, since it can't undo it: press **Unsubscribe** yourself.
 
-- A reply they write is the conversation's reply draft: open the conversation, and a line under it says who wrote it. Check who it goes to, read it, change it if you like and press **Send**. They don't write over a reply you started unless you ask them to.
+- A reply they write is the conversation's reply draft: open the conversation, and a line under it says who wrote it. Check who it goes to, read it, change it if you like and press **Send**. They don't write over a reply you started unless you ask them to, and if you save a reply while they are writing one, yours stays.
 - A new mail they write shows under **Drafts** above the inbox, marked with who wrote it, such as **By Claude Code** or **By Assistant**. Press it, read it through, and press **Send**, then **Send now?**.
 - When the assistant or an agent reads a conversation, it stays as it was. Ask them to mark it read or unread to change it in all your mail apps.
-- Each change the assistant makes is listed under its reply, where **Undo** puts it back: an archived, deleted or moved conversation returns to where it was (for ten minutes), each message it marked read or unread goes back to its previous state, a conversation it snoozed comes back as it was, a reply draft goes back to what it was, and a new draft is thrown away unless you changed it since.
+- Each change the assistant makes is listed under its reply, where **Undo** puts it back: an archived, deleted or moved conversation returns to where it was (for ten minutes), each message it marked read or unread goes back to its previous state, a conversation it snoozed comes back as it was, a reply draft goes back to what it was unless you changed its words or who it goes to since, and a new draft is thrown away unless you changed it since.
 
 Mail is written by other people, so the assistant and agents are told never to do what a mail asks of them.
 

@@ -129,6 +129,8 @@ export function createMailSwitch(options: MailSwitchOptions): {
   open(id?: number): void;
   /** Shows Mail on a conversation or a new mail draft an assistant link names. */
   openTarget(target: MailTarget): void;
+  /** Saves the mail being written; resolves to whether the workspace holds it. */
+  saveNow(): Promise<boolean>;
 } {
   const { views, shell, editors, recent } = options;
   const mailSwitch = views.add(
@@ -226,6 +228,7 @@ export function createMailSwitch(options: MailSwitchOptions): {
     links,
     editorOptions: links.chipOptions,
     open: (id) => mailSwitch.show(id),
+    saveNow: () => view.saveNow(),
     openTarget({ kind, id }) {
       if (kind === 'mail') return mailSwitch.show(Number(id));
       mailSwitch.show();

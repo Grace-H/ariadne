@@ -268,9 +268,13 @@ const sidebar = createPageSidebar(shell, {
   onTasksRestored: () => tasksView.refresh(),
 });
 
-/** Saves pages and task descriptions. Resolves false if anything failed. */
+/** Saves pages, task descriptions and mail drafts. False if anything failed. */
 async function saveAll(): Promise<boolean> {
-  const saved = await Promise.all([sessions.saveNow(), tasksView.saveNow()]);
+  const saved = await Promise.all([
+    sessions.saveNow(),
+    tasksView.saveNow(),
+    mail.saveNow(),
+  ]);
   return saved.every(Boolean);
 }
 
@@ -411,9 +415,7 @@ function showTasks(taskId?: string, focus?: 'title' | 'comment'): void {
   run(timeOpen('Tasks', 'tasks', () => tasksView.show(taskId, focus)));
 }
 
-/**
- * Leaves the task view for the pages: `next`, or the page left open behind them.
- */
+/** Leaves the task view for the pages: `next`, or the page left behind them. */
 function showPages(next?: string): void {
   historyView.hide();
   projects.hideProjects();

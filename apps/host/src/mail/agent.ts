@@ -77,6 +77,30 @@ export interface ReplyDraftAsk {
 
 const GONE = 'That conversation is no longer there.';
 
+/** A reply draft as stored: its text, and its kind and fields. */
+interface DraftState {
+  draft: string | null;
+  head: MailReplyHead | null;
+}
+
+const sameHead = (a: MailReplyHead | null, b: MailReplyHead | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.kind === b.kind &&
+    a.to === b.to &&
+    a.cc === b.cc &&
+    a.bcc === b.bcc &&
+    a.writtenBy === b.writtenBy);
+
+const sameDraft = (a: DraftState, b: DraftState) =>
+  a.draft === b.draft && sameHead(a.head, b.head);
+
+const stateOf = (row: StoredMessage): DraftState => ({
+  draft: row.draft,
+  head: row.draftHead,
+});
+
 /**
  * Mail as agents and the assistant work it: they read and search the
  * inbox, archive, delete and mark read or unread like the Mail view, and write
@@ -312,6 +336,7 @@ export class MailAgent {
       );
     if (ask.kind === 'forward' && !ask.to?.length)
       throw new RpcError('bad_request', 'Say who to forward it to.');
+    const seen = stateOf(target);
     const defaults = await this.#outbox.reply(target.id, ask.kind);
     const field = (given: readonly string[] | undefined, fallback: string) =>
       given === undefined ? fallback : given.join(', ');
@@ -322,8 +347,15 @@ export class MailAgent {
       bcc: field(ask.bcc, defaults.bcc),
       writtenBy: ask.writtenBy,
     };
-    // The message may have left the inbox while its headers were fetched.
-    if (!this.#store.find(target.id)) throw new RpcError('bad_request', GONE);
+    // The message may have left the inbox while its headers were fetched,
+    // and the user may have saved a draft meanwhile: theirs stays (#1398).
+    const now = this.#store.find(target.id);
+    if (!now) throw new RpcError('bad_request', GONE);
+    if (!sameDraft(stateOf(now), seen))
+      throw new RpcError(
+        'bad_request',
+        'The user changed this reply draft while yours was being written, so theirs was kept. Read it with read_mail before writing again.',
+      );
     this.#store.setDraft(target.id, ask.text, head);
     this.#mail.notify();
     return { id: target.id, subject: defaults.subject, head };
@@ -331,12 +363,22 @@ export class MailAgent {
 
   /**
    * Puts a reply draft back as it was, for the assistant's Undo, unless
-   * the draft is no longer `written`: the user changed it since.
+   * the draft is no longer `written`, text and fields: the user changed it
+   * since. An undo kept before the fields were recorded (no `head`) checks
+   * the draft is still marked as the agent's, which any save of the user's
+   * clears.
    */
-  restoreDraft({ id, draft, head }: DraftBefore, written: string): void {
+  restoreDraft(
+    { id, draft, head }: DraftBefore,
+    written: { draft: string; head?: MailReplyHead | undefined },
+  ): void {
     const now = this.#store.find(id);
     if (!now) throw new RpcError('bad_request', GONE);
-    if (now.draft !== written)
+    const untouched =
+      written.head === undefined
+        ? now.draft === written.draft && now.draftHead?.writtenBy !== undefined
+        : sameDraft(stateOf(now), { draft: written.draft, head: written.head });
+    if (!untouched)
       throw new RpcError(
         'bad_request',
         'that reply draft changed since. Discard it in the Mail view instead',

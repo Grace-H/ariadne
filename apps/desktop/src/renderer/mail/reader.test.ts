@@ -200,6 +200,39 @@ describe('the conversation reader', () => {
     expect(document.activeElement?.id).toBe('mail-reply-to');
   });
 
+  it('waits on flush for the save of a reply left behind (#1385)', async () => {
+    const t = setUp();
+    let land: () => void = () => undefined;
+    vi.mocked(t.actions.saveDraft).mockImplementationOnce(
+      () => new Promise((resolve) => (land = () => resolve(null))),
+    );
+    t.reader.show({
+      kind: 'conversation',
+      conversation: conversation([item(1)]),
+    });
+    t.loads.get(1)?.resolve(mailMessage(1));
+    await t.flush();
+    buttonNamed(t.cards()[0]!, 'Reply')?.click();
+    await t.flush();
+    t.reader.element.querySelector<HTMLTextAreaElement>(
+      '#mail-reply-text',
+    )!.value = 'Half a reply';
+    // Another conversation takes its place while the save is on its way.
+    t.reader.show({ kind: 'loading' });
+    expect(t.actions.saveDraft).toHaveBeenCalledWith(
+      1,
+      'Half a reply',
+      expect.objectContaining({ kind: 'reply' }),
+    );
+    let saved: boolean | undefined;
+    const flushed = t.reader.flush().then((done) => (saved = done));
+    await t.flush();
+    expect(saved).toBeUndefined();
+    land();
+    await flushed;
+    expect(saved).toBe(true);
+  });
+
   it('brings a form back as it was left, and fresh after sending', async () => {
     const t = setUp();
     t.reader.show({
