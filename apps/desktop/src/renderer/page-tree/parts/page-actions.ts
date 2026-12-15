@@ -1,7 +1,8 @@
-import { pagePlace, type PageCopyUndo, type Page } from '@ariadne/contracts';
+import { pagePlace, type PageCopyUndo } from '@ariadne/contracts';
 import { currentView } from '../../current-view.ts';
 import { didAction } from '../../tips/actions.ts';
 import type { TemplateChoice } from '../../template-menu.ts';
+import { createPageMaker } from './page-create.ts';
 import { trashPage } from '../trash-page.ts';
 import { nextFocus, type MoveTarget } from '../tree.ts';
 import type { PageActions, TreeContext } from './context.ts';
@@ -20,41 +21,9 @@ export function createPageActions(
   const { shell } = ctx;
   const { api } = shell;
 
-  /** Lists a page the host made, and opens it with its title focused. */
-  async function openNew(page: Page): Promise<void> {
-    // The host's change event may have listed it already.
-    if (!shell.pages.some((p) => p.id === page.id)) shell.pages.push(page);
-    shell.focusedId = page.id;
-    renderTree();
-    ctx.empty.hidden = true;
-    shell.showPages(page.id);
-    await shell.openPage(page.id);
-    if (shell.current?.id === page.id) ctx.titleInput.focus();
-  }
-
-  async function createPage(parentId: string | null): Promise<void> {
-    const page = await api.call('pages.create', {
-      parentId,
-      projectId: shell.selectedProject ?? null,
-    });
-    didAction('page-created');
-    await openNew(page);
-  }
-
-  async function createFromTemplate(choice: TemplateChoice): Promise<void> {
-    if (!choice.template) return createPage(null);
-    // The host copies what it has stored: send the template's last edits first.
-    if (choice.template.kind === 'page' && !(await shell.saveAll())) {
-      throw new Error('Could not save the template; try again in a moment.');
-    }
-    const { page } = await api.call('pages.createFromTemplate', {
-      template: choice.template,
-      projectId: shell.selectedProject ?? null,
-    });
-    await openNew(page);
-    // The title is the template's: selected, so typing replaces it.
-    ctx.titleInput.select();
-  }
+  const { createPage, createFromTemplate, openNew } = createPageMaker(ctx, {
+    renderTree,
+  });
 
   async function duplicate(id: string): Promise<void> {
     const current = shell.current;

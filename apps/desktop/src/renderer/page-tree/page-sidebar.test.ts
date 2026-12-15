@@ -76,6 +76,13 @@ function setup() {
   ];
   const calls: { method: string; params: unknown }[] = [];
   const hostEvents: ((event: unknown) => void)[] = [];
+  /** What `pages.create` waits for; `slowCreate` swaps in one the test opens. */
+  const host = { holdCreate: Promise.resolve() };
+  const slowCreate = () => {
+    let open = () => {};
+    host.holdCreate = new Promise<void>((resolve) => (open = resolve));
+    return open;
+  };
   const notices: string[] = [];
   const undo: NoticeAction[] = [];
   const opened: string[] = [];
@@ -103,7 +110,7 @@ function setup() {
           position: 9,
         });
         stored = [...stored, made];
-        return Promise.resolve(made);
+        return host.holdCreate.then(() => made);
       }
       case 'pages.duplicate': {
         const made = page(NEW, 'Game copy', { projectId: LOOM });
@@ -116,7 +123,7 @@ function setup() {
       case 'pages.createFromTemplate': {
         const made = page(NEW, 'Notes', { position: 9 });
         stored = [...stored, made];
-        return Promise.resolve({ page: made });
+        return host.holdCreate.then(() => ({ page: made }));
       }
       case 'pages.move': {
         const moved = {
@@ -227,6 +234,7 @@ function setup() {
     settle,
     pagesChanged: () => pagesChanged,
     hostEvent: (event: unknown) => hostEvents.forEach((h) => h(event)),
+    slowCreate,
     titleInput: document.querySelector<HTMLTextAreaElement>('#page-title')!,
   };
 }
@@ -577,7 +585,9 @@ describe('page sidebar', () => {
     expect(t.titles()).toContain('Untitled');
 
     t.shell.commands.run('page.new');
+    await t.settle();
     t.key(GAME, '+');
+    await t.settle();
     t.item(LEVELS)
       .querySelector<HTMLButtonElement>(
         'button[aria-label="Add a page inside"]',
@@ -592,6 +602,61 @@ describe('page sidebar', () => {
       { parentId: GAME, projectId: null },
       { parentId: LEVELS, projectId: null },
     ]);
+  });
+
+  it('freezes the open page while a new page is on its way', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    await t.shell.openPage(LEVELS);
+    const view = document.querySelector<HTMLElement>('#page')!;
+    const button = document.querySelector<HTMLButtonElement>('#new-page')!;
+    t.titleInput.focus();
+    const arrive = t.slowCreate();
+
+    button.click();
+    button.click();
+    t.shell.commands.run('page.new');
+    t.key(GAME, '+');
+    await t.settle();
+    // Busy at once; the title field takes no input and a second click adds nothing.
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.textContent).toBe('Creating page…');
+    expect(view.inert).toBe(true);
+    expect(view.getAttribute('aria-busy')).toBe('true');
+    expect(t.calls.filter((c) => c.method === 'pages.create')).toHaveLength(1);
+
+    arrive();
+    await t.settle();
+    expect(view.inert).toBe(false);
+    expect(view.hasAttribute('aria-busy')).toBe(false);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(button.textContent).toBe('New page');
+    expect(t.opened.at(-1)).toBe(NEW);
+    expect(document.activeElement).toBe(t.titleInput);
+    expect(t.calls.filter((c) => c.method === 'pages.create')).toHaveLength(1);
+  });
+
+  it('freezes the open page while a template page is on its way', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    await t.shell.openPage(LEVELS);
+    const view = document.querySelector<HTMLElement>('#page')!;
+    const arrive = t.slowCreate();
+    document.querySelector<HTMLButtonElement>('#new-from-template')!.click();
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '#template-menu [role="menuitem"]',
+      ),
+    ]
+      .find((c) => c.textContent === 'Notes')!
+      .click();
+    await t.settle();
+    await t.settle();
+    expect(view.inert).toBe(true);
+    arrive();
+    await t.settle();
+    expect(view.inert).toBe(false);
+    expect(t.opened.at(-1)).toBe(NEW);
   });
 
   it('makes a page from a template with its title selected', async () => {

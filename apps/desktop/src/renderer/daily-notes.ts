@@ -5,6 +5,7 @@ import { createDailyPanel } from './daily-panel.ts';
 import { createTodayRow } from './today/today-row.ts';
 import { createTodaySection } from './today/today-section.ts';
 import { everyMidnight } from './midnight.ts';
+import { holdOpenPage } from './pending-page.ts';
 import { $, type Shell } from './shell.ts';
 
 export interface DailyNotes {
@@ -91,6 +92,8 @@ export function createDailyNotes(shell: Shell): DailyNotes {
     openingToday = true;
     // A refresh meanwhile must not open some other page itself.
     shell.opening += 1;
+    // The open page takes no typing until today's note shows.
+    const release = holdOpenPage();
     try {
       const date = localDay();
       // Anything the user opens meanwhile wins over this note.
@@ -113,12 +116,14 @@ export function createDailyNotes(shell: Shell): DailyNotes {
       shell.renderTree();
       shell.showPages(page.id);
       await shell.openPage(page.id);
+      release();
       renderDaily();
       const opened = shell.current;
       if (created && opened?.id === page.id) {
         opened.editor.commands.focus(firstEmptyLine(opened.editor.state.doc));
       }
     } finally {
+      release();
       shell.opening -= 1;
       openingToday = false;
     }

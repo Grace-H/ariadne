@@ -9,6 +9,7 @@ Open **⋯** (Page actions) above the title to see the word count, character cou
 ## Create and organise pages
 
 - Choose **New page**, type a title and press Enter to start writing. A title can have up to 500 characters. If you paste more than fits, choose **Copy full title** in the notice to keep the original text, then paste it into the page body.
+- While a new page is on its way, the button says **Creating page…** and the open page waits: nothing you type changes it, and a second click doesn't make a second page.
 - **New page ▾** starts a page from a template, such as **Game design doc** or **Daily note**, or one of **Your templates**.
 - Drag a page in the sidebar onto another to nest it, or onto its top or bottom edge to reorder it. With a page selected in the tree, **Alt+arrow keys** do the same, **Insert** adds a subpage and **Delete** moves it to the trash.
 - **Add icon** in the header gives the page an emoji, shown in the tree, in links and in search.

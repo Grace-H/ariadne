@@ -157,6 +157,12 @@ button.nav-row[hidden] {
   border-bottom-right-radius: 0;
 }
 
+/* The open page waits while a new page is on its way (pending-page.ts). */
+#page[aria-busy='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 #new-from-template {
   display: inline-flex;
   align-items: center;

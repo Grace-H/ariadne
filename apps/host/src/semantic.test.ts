@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { typicalMs } from '../../../test-fixtures/timing.ts';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import type { Embedder } from './embeddings.ts';
 import { PageStore } from './pages.ts';
@@ -89,7 +90,7 @@ let tasks: TaskStore;
 let embedder: TopicEmbedder;
 let index: SemanticIndex;
 
-function start(model = embedder, options = {}) {
+function start(model: Embedder = embedder, options = {}) {
   index = new SemanticIndex(opened.db, model, {
     delayMs: 5,
     startMs: 0,
@@ -430,6 +431,28 @@ describe('SemanticIndex', () => {
     await index.idle();
     expect(reads.mock.calls.map(([, , id]) => id)).toEqual([page.id]);
     expect((await index.search('enemy'))[0]?.id).toBe(page.id);
+  });
+
+  it('keeps page writes fast while the model never arrives', async () => {
+    // A first start downloads the model: embedding waits, writes must not.
+    const stuck: Embedder = {
+      id: 'stuck',
+      dimensions: 4,
+      embed: () => new Promise<Float32Array[]>(() => {}),
+    };
+    const first = pages.create(null, 'Game design notes');
+    setText(pages, first.id, 'Wave generation');
+    start(stuck);
+    // Let the first pass begin and wait on the model.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    const writes = () => {
+      const made = pages.create(null, 'Level ideas');
+      setText(pages, made.id, 'Waves of monsters');
+      pages.rename(made.id, 'Level ideas 2');
+    };
+    expect(typicalMs(writes)).toBeLessThan(250);
+    expect(pages.list().map((p) => p.title)).toContain('Level ideas 2');
   });
 
   it('starts without reading 20,000 unchanged pages and tasks', async () => {
