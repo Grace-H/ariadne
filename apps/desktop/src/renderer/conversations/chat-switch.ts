@@ -1,4 +1,4 @@
-import type { ConnectionId, Project } from '@ariadne/contracts';
+import type { ConnectionId, Project, WebAttachment } from '@ariadne/contracts';
 import { refreshConversationLinks, type Editor } from '@ariadne/editor';
 import type { AriadneBridge } from '../../ipc.ts';
 import { createArtifacts, type Artifacts } from '../artifacts/artifacts.ts';
@@ -119,6 +119,13 @@ export interface ChatSwitchOptions {
   onError(error: unknown): void;
 }
 
+/** Draws the conversation chips of every open editor again. */
+function redrawLinks(options: ChatSwitchOptions): void {
+  for (const editor of options.editors()) {
+    if (editor) refreshConversationLinks(editor);
+  }
+}
+
 /**
  * The assistant in the main window: the Assistant view with its star, the
  * side panel beside pages, the sidebar row and Ctrl+J that open them,
@@ -138,6 +145,7 @@ export function createChatSwitch(options: ChatSwitchOptions): {
   hide(): void;
   /** Ctrl+J: the side panel beside a page, the view elsewhere. */
   toggle(): void;
+  askAboutWebPage(page: WebAttachment): void;
   /** Loads conversation titles again on each new connection. */
   setConnected(connected: boolean): void;
   /** The chosen project, or its model, changed. */
@@ -213,11 +221,7 @@ export function createChatSwitch(options: ChatSwitchOptions): {
   const links = createConversationLinks({
     api: options.api,
     open: (id) => chatSwitch.show(id),
-    redraw: () => {
-      for (const editor of options.editors()) {
-        if (editor) refreshConversationLinks(editor);
-      }
-    },
+    redraw: () => redrawLinks(options),
   });
   const projectChanged = followProjects(options, [view, panel]);
   const loadModels = modelLoader(options, [view, panel]);
@@ -253,6 +257,10 @@ export function createChatSwitch(options: ChatSwitchOptions): {
     },
     hide: () => chatSwitch.hide(),
     toggle,
+    askAboutWebPage(page) {
+      loadModels();
+      panel.askAboutWebPage(page);
+    },
   };
 }
 

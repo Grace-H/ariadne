@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { MAX_CLIP_TITLE } from './clips.ts';
+import { WebUrl } from './links.ts';
 import type { AssistantChoice } from './conversations.ts';
 import { FileId, MAX_UPLOAD_BYTES } from './files.ts';
 
@@ -54,8 +56,20 @@ const AttachmentName = z
   .transform((name) => name.replace(/\p{Cc}+/gu, ' ').trim())
   .pipe(z.string().min(1));
 
+export const MAX_WEB_ATTACHMENT_CHARS = 20_000;
+
+/** The URL identifies a snapshot, so one question carries each site address once. */
+export const WebAttachment = z.object({
+  kind: z.literal('web'),
+  id: WebUrl,
+  title: z.string().max(MAX_CLIP_TITLE),
+  text: z.string().min(1).max(MAX_WEB_ATTACHMENT_CHARS),
+});
+export type WebAttachment = z.infer<typeof WebAttachment>;
+
 /** What `conversations.send` takes for each attachment. */
 export const AttachmentInput = z.discriminatedUnion('kind', [
+  WebAttachment,
   z.object({ kind: z.literal('file'), id: FileId, name: AttachmentName }),
   z.object({ kind: AttachedItemKind, id: z.uuid() }),
 ]);
@@ -63,6 +77,7 @@ export type AttachmentInput = z.infer<typeof AttachmentInput>;
 
 /** An attachment as a question keeps it. */
 export const ConversationAttachment = z.discriminatedUnion('kind', [
+  WebAttachment,
   z.object({
     kind: z.literal('file'),
     id: FileId,

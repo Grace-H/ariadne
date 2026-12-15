@@ -1,4 +1,10 @@
-import type { DailyNote, Page, Project, Task } from '@ariadne/contracts';
+import type {
+  WebAttachment,
+  DailyNote,
+  Page,
+  Project,
+  Task,
+} from '@ariadne/contracts';
 import type { Editor, UpdateBatcher } from '@ariadne/editor';
 import type * as Y from 'yjs';
 import {
@@ -119,6 +125,7 @@ export interface Shell {
   showError(error: unknown): void;
   /** Says something in the notice bar, with a button such as Undo if given. */
   showNotice: ShowNotice;
+  askAboutWebPage(page: WebAttachment): void;
 
   // Pages and the sidebar.
   openPage(id: string): Promise<void>;

@@ -99,6 +99,7 @@ const shell: Shell = {
   run,
   showError,
   showNotice,
+  askAboutWebPage: (page) => chat.askAboutWebPage(page),
   openPage: (id) => sessions.openPage(id),
   closePage: (keepEdits) => sessions.closePage(keepEdits),
   dropSession: (session) => sessions.dropSession(session),

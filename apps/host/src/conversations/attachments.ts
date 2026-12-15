@@ -1,5 +1,6 @@
 import {
   IMAGE_TYPES,
+  MAX_WEB_ATTACHMENT_CHARS,
   MAX_QUESTION_PICTURE_BYTES,
   seesPictures,
   sizeLabel,
@@ -16,6 +17,9 @@ import { storedMarkdown } from '../stored-markdown.ts';
 import { readTask } from '../tasks/mcp.ts';
 import type { TaskStore } from '../tasks/store.ts';
 import { attachedFileTypeOf, type FileText, readText } from '../files/text.ts';
+
+/** The page text one question may carry in all (three full snapshots). */
+const MAX_QUESTION_WEB_CHARS = 3 * MAX_WEB_ATTACHMENT_CHARS;
 
 /** What reads attachments: the stores they come from. */
 export interface AttachmentSources {
@@ -48,7 +52,16 @@ export function attach(
   sources: AttachmentSources,
   inputs: readonly AttachmentInput[],
   ai: AssistantChoice,
+  /** True for what the app stored itself (a retry); a new question says. */
+  fromApp = true,
 ): Attached[] {
+  // The text and address of a web page are what the app read, never what a
+  // tool or agent says: only the app's own window may attach one.
+  if (!fromApp && inputs.some((input) => input.kind === 'web'))
+    throw new RpcError(
+      'bad_request',
+      'A web page can only be attached from the Browser in the app.',
+    );
   const seen = new Set<string>();
   const attached: Attached[] = [];
   for (const input of inputs) {
@@ -57,6 +70,15 @@ export function attach(
     seen.add(key);
     attached.push(attachOne(sources, input, ai));
   }
+  const webChars = attached.reduce(
+    (sum, { attachment: a }) => sum + (a.kind === 'web' ? a.text.length : 0),
+    0,
+  );
+  if (webChars > MAX_QUESTION_WEB_CHARS)
+    throw new RpcError(
+      'bad_request',
+      `The web pages add up to ${webChars.toLocaleString('en')} characters; one question can carry up to ${MAX_QUESTION_WEB_CHARS.toLocaleString('en')}. Remove some and send again.`,
+    );
   const pictureBytes = attached.reduce(
     (sum, { attachment: a }) =>
       sum + (a.kind === 'file' && a.type === 'picture' ? a.size : 0),
@@ -82,6 +104,8 @@ function attachOne(
       `An attached ${what} was deleted. Remove it and send again.`,
     );
   switch (input.kind) {
+    case 'web':
+      return { attachment: input, content: input.text };
     case 'file': {
       const { type, size } = attachedFileTypeOf(
         sources.files,

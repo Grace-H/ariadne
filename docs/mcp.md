@@ -249,3 +249,7 @@ Pages read and write GitHub-flavoured Markdown. Besides headings, lists, to-dos,
 - A file in a page (a PDF, a sound or video clip, or any other file) is `[name](ariadne-file://files/<id>)` alone in its paragraph. Writing that line, as `read_page` showed it, places the same file again, in that page, another page or a task's description, with its viewer, player or card. Only files already in the workspace can be placed this way: a link to an id it does not have stays plain text, and nothing is downloaded.
 
 `ARIADNE_MCP_PORT` changes the port. If the port is taken, Ariadne still starts, without MCP, and the status line at the bottom of the sidebar says "Agent access off: port 47701 is in use" (or the port you set). Another program on this computer could be the one holding the port, and an agent would then send it the token. If agents stop seeing your pages after a restart, check that Ariadne is the program listening on 47701.
+
+## Web page snapshots in questions
+
+The assistant's **Ask about this page** attaches a snapshot of a tab (title, address and up to 20,000 characters, three at most per question) to a question. Only the app's own connection may attach one: `conversations.send` refuses a `web` attachment from any other caller, so an agent can't present text of its choosing as a page the user read. No MCP tool takes attachments. The snapshot is stored in the question's row and is removed with the conversation.

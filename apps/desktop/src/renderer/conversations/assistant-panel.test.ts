@@ -120,6 +120,28 @@ function setUp({ stored = [] as Conversation[] } = {}) {
 }
 
 describe('the assistant panel', () => {
+  it('opens with a removable web snapshot and sends it only after asking', async () => {
+    const t = setUp();
+    t.setPage(undefined);
+    const page = {
+      kind: 'web' as const,
+      id: 'https://example.com/',
+      title: 'Tides',
+      text: 'Spring tides',
+    };
+    t.panel.askAboutWebPage(page);
+    expect(t.panel.visible).toBe(true);
+    expect(document.activeElement).toBe(t.root.querySelector('.chat-input'));
+    expect(t.sent()).toHaveLength(0);
+    t.root
+      .querySelector<HTMLButtonElement>('[aria-label="Remove Tides"]')!
+      .click();
+    expect(t.root.querySelector('.chat-attachment')).toBeNull();
+    t.pressed('Undo');
+    await t.ask('Explain');
+    expect(t.sent()[0]?.[1]).toMatchObject({ attachments: [page] });
+  });
+
   // A textarea takes no combobox role, so it may not say it is expanded
   // (axe's aria-allowed-attr); it points at the list it suggests from.
   it('names the question box and ties it to its mention list', () => {

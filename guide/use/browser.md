@@ -148,6 +148,10 @@ The buttons of a profile's extensions show at the right of the address bar, befo
 
 Ariadne runs extensions with Electron's support, which covers most of what password managers and ad blockers use but not everything Chrome offers. An extension that needs a missing part says so in Settings or doesn't work on some pages. An extension's own settings pages don't open in a tab; a web link from its popup opens in a new tab of the same profile.
 
+## Ask about this page
+
+Choose **Ask about this page** (the chat bubble beside **Clip**) or press **Ctrl+K** and search for **Ask about this page**. The [Assistant](/use/assistant) opens beside the tab. Type your question and press **Enter** to share the title, address and up to 20,000 characters of the main text with the selected model. Choose **×** on the chip to remove the page before sending. The page text is saved with the chat until you delete the conversation, so avoid asking about pages that show private details, such as a bank or a mailbox.
+
 ## Clip to a page
 
 **Clip** at the right of the address bar saves what you read into a page. Pick a page or type a name for a new one, then:

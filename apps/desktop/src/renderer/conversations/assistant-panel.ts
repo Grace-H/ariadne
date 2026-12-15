@@ -3,6 +3,7 @@ import {
   PROMPT_CURSOR,
   type AssistantPrompt,
   type AssistantChoice,
+  type WebAttachment,
   type ConnectionId,
   type ConversationPage,
   type RunModel,
@@ -77,6 +78,7 @@ export interface AssistantPanel {
   show(): void;
   hide(): void;
   toggle(): void;
+  askAboutWebPage(page: WebAttachment): void;
   setConnected(connected: boolean): void;
   catchUp(): Promise<void>;
   /** Who answers in conversations that have not asked anyone yet. */
@@ -110,6 +112,10 @@ export function createAssistantPanel(
     visible: () => !root.hidden,
     renderList: (list, openId) => listPane.render(list, openId),
   });
+  function focusQuestion(): void {
+    showList(false);
+    pane.composer.input.focus();
+  }
   promptLibrary(api).models = pane.composer.choices;
   const listButton = listToggle(() => showList(!listOpen));
   const listVisible = () => !root.hidden && listOpen;
@@ -120,8 +126,7 @@ export function createAssistantPanel(
     listButton,
     projects: options.projects,
     select: (id, messageId) => {
-      showList(false);
-      pane.composer.input.focus();
+      focusQuestion();
       pane.select(id, messageId);
     },
   });
@@ -162,18 +167,13 @@ export function createAssistantPanel(
 
   function show(): void {
     if (!root.hidden) return;
-    const active = document.activeElement;
-    returnFocus =
-      active instanceof HTMLElement && active !== document.body
-        ? active
-        : undefined;
+    returnFocus = focusedControl();
     root.hidden = false;
     document.body.classList.add('ai-open');
     about.render();
     pane.render();
     pane.composer.input.focus();
-    const loads = [pane.loadList(), pane.loadMessages()];
-    void Promise.all(loads).catch(onError);
+    void Promise.all([pane.loadList(), pane.loadMessages()]).catch(onError);
   }
 
   function hide(): void {
@@ -213,6 +213,11 @@ export function createAssistantPanel(
     },
     show,
     hide,
+    askAboutWebPage(page) {
+      show();
+      pane.composer.attachWeb(page);
+      focusQuestion();
+    },
     toggle: () => (root.hidden ? show() : hide()),
     setConnected: (connected) => pane.setConnected(connected),
     catchUp: () => pane.catchUp(),
@@ -221,6 +226,13 @@ export function createAssistantPanel(
     setLocalModels: (models) => pane.composer.setLocalModels(models),
     setToolModels: (tool, models) => pane.composer.setToolModels(tool, models),
   };
+}
+
+function focusedControl(): HTMLElement | undefined {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active !== document.body
+    ? active
+    : undefined;
 }
 
 /** Conversations, which shows and hides the list in the panel. */

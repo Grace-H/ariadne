@@ -136,16 +136,19 @@ export class Conversations {
       projectId = null,
       attachments = [],
       replaces,
+      fromApp = false,
     }: {
       ai?: AssistantChoice;
       page?: ConversationPage;
       projectId?: string | null;
       attachments?: readonly AttachmentInput[];
       replaces?: number | undefined;
+      /** Asked in the app's own window: only then may it carry a web page. */
+      fromApp?: boolean;
     } = {},
   ): Conversation {
     this.#checkCanAsk(id);
-    const attached = attach(this.#sources(), attachments, ai);
+    const attached = attach(this.#sources(), attachments, ai, fromApp);
     const asked = page && askedPage(this.#sources(), page);
     const store = this.#store;
     const { question, history, removed, own } = this.#deps.db.transaction(

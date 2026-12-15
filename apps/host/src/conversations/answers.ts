@@ -88,6 +88,7 @@ export function retried(
 export function attachmentInput(
   attachment: ConversationAttachment,
 ): AttachmentInput {
+  if (attachment.kind === 'web') return attachment;
   return attachment.kind === 'file'
     ? { kind: 'file', id: attachment.id, name: attachment.name }
     : { kind: attachment.kind, id: attachment.id };

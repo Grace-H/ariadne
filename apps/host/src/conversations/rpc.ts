@@ -211,6 +211,8 @@ function conversationHandlers<C>(
         ...(projectId ? { projectId } : {}),
         attachments,
         replaces,
+        // Only the app's own connection (it holds the host token) gets here.
+        fromApp: true,
       }),
     'conversations.retry': ({ answerId, ai, projectId }) =>
       conversations.retry(answerId, {

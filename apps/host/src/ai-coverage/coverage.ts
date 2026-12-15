@@ -364,6 +364,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'conversations.list': tools('find_conversations'),
   'conversations.search': tools('find_conversations'),
   'conversations.get': gap('read a past conversation in full'),
+  // A `web` attachment is the app's alone: send refuses it from other callers.
   'conversations.send': AI,
   'conversations.retry': AI,
   'conversations.showAnswer': AI,

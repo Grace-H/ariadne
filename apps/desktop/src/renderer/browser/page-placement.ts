@@ -44,7 +44,14 @@ export function watchPagePlacement(options: {
         over.bottom > y;
       if (overlaps) bottom = Math.max(y, over.top - FLOATING_GAP);
     }
-    return { x, y, width, height: bottom - y };
+    // At narrow widths the assistant floats over the view. Native web
+    // contents would cover the question box even with a higher CSS z-index.
+    const panel = document.querySelector<HTMLElement>(
+      '#ai-panel:not([hidden])',
+    );
+    const left = panel?.getBoundingClientRect().left;
+    const available = left === undefined ? width : Math.max(0, left - x);
+    return { x, y, width: Math.min(width, available), height: bottom - y };
   }
 
   /** Sends where the page goes, or that nothing should show; once per change. */

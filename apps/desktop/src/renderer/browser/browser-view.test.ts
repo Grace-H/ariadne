@@ -161,9 +161,13 @@ function setUp(initial: BrowserState, answers: Answers = {}) {
     onPageCreated: vi.fn(),
     openPage: vi.fn(),
   };
-  const commands = createCommandRegistry(() => undefined);
+  const assistant = {
+    commands: createCommandRegistry(vi.fn()),
+    askAboutWebPage: vi.fn(),
+    connected: true,
+  };
   const view = createBrowserView({
-    commands,
+    assistant,
     root,
     api,
     clip,
@@ -180,7 +184,8 @@ function setUp(initial: BrowserState, answers: Answers = {}) {
   return {
     root,
     view,
-    commands,
+    assistant,
+    readClip: api.readClip,
     readArticle: api.readArticle,
     sent,
     address,
@@ -214,6 +219,38 @@ afterEach(() => {
 });
 
 describe('browser view', () => {
+  it('reads the active article, caps it, and drops late results after leaving', async () => {
+    const url = 'https://example.com/';
+    const ui = setUp({
+      version: 1,
+      tabs: [tab('one', { url })],
+      activeId: 'one',
+    });
+    const { commands, askAboutWebPage } = ui.assistant;
+    expect(commands.run('browser.ask')).toBe(false);
+    ui.view.show();
+    await flush();
+    ui.readClip.mockResolvedValue({
+      url,
+      title: 'Tides',
+      markdown: 'A'.repeat(20000) + 'SECRET',
+      truncated: false,
+    });
+    ui.buttonNamed('Ask about this page').click();
+    await flush();
+    expect(ui.readClip).toHaveBeenCalledWith({ id: 'one', mode: 'article' });
+    expect(askAboutWebPage).toHaveBeenCalledWith({
+      kind: 'web',
+      id: url,
+      title: 'Tides',
+      text: 'A'.repeat(20000),
+    });
+    expect(commands.run('browser.ask')).toBe(true);
+    ui.view.hide();
+    await flush();
+    expect(askAboutWebPage).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a page’s question under the address bar and sends the answer', async () => {
     const ask = {
       id: 'ask-1',
@@ -1063,7 +1100,7 @@ describe('Reader view', () => {
     ui.readArticle.mockResolvedValue(story);
     ui.view.show();
     await flush();
-    expect(ui.commands.run('browser.reader')).toBe(true);
+    expect(ui.assistant.commands.run('browser.reader')).toBe(true);
     await flush();
     expect(ui.sent.at(-1)).toEqual({ type: 'layout', shown: true });
     const article = ui.root.querySelector('article')!;
@@ -1114,7 +1151,7 @@ describe('Reader view', () => {
     await flush();
     expect(ui.root.textContent).toContain('Couldn’t read this page');
     ui.view.hide();
-    expect(ui.commands.run('browser.reader')).toBe(false);
+    expect(ui.assistant.commands.run('browser.reader')).toBe(false);
   });
   it('stays open on a hash-only change and lists items as a list', async () => {
     const ui = setup();

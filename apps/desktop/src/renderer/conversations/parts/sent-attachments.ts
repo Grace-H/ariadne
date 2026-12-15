@@ -7,6 +7,7 @@ const KIND_WORDS = {
   picture: 'Picture',
   pdf: 'PDF',
   text: 'Text',
+  web: 'Web',
   page: 'Page',
   task: 'Task',
   conversation: 'Chat',
@@ -47,7 +48,9 @@ export function sentAttachments(
         ? fileButton(attachment, () => openFile(attachment))
         : itemLink(
             attachment.title || 'Untitled',
-            { kind: attachment.kind, id: attachment.id },
+            attachment.kind === 'web'
+              ? { kind: 'web', url: attachment.id }
+              : { kind: attachment.kind, id: attachment.id },
             open,
           );
     const item = el(
@@ -59,6 +62,8 @@ export function sentAttachments(
         ? [el('span', { className: 'chat-attachment-note', textContent: note })]
         : []),
     );
+    if (attachment.kind === 'web')
+      item.title = `The page text, as it was when asked, is saved with this chat`;
     if (note) item.dataset['state'] = 'note';
     return item;
   });

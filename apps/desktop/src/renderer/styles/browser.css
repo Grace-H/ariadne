@@ -277,6 +277,7 @@ button.browser-profile-open[aria-current='true'] {
 
 .browser-bar {
   display: flex;
+  /* Keep the address usable beside the assistant and in narrow windows. */
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);

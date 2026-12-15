@@ -5,8 +5,9 @@ import type {
 } from '../../browser-tabs/browser-state.ts';
 import { profileForNewTab } from '../../browser-tabs/profiles.ts';
 import type { AriadneBridge } from '../../ipc.ts';
+import type { Shell } from '../shell.ts';
+import { wireAskPage } from './ask-page.ts';
 import { createReader } from './reader-view.ts';
-import type { CommandRegistry } from '../commands/registry.ts';
 import type { MainViewPlugin } from '../main-view.ts';
 import {
   createBrowserDom,
@@ -20,7 +21,7 @@ import { createBookmarkStar } from './bookmark-star.ts';
 import { createClipPanel, type ClipPanelOptions } from './clip-panel.ts';
 import { createDownloadsMenu, type DownloadsMenu } from './downloads-menu.ts';
 import { createExtensionButtons } from './extension-buttons.ts';
-import { createFindBar } from './find-bar.ts';
+import { createFindBar, type FindBar } from './find-bar.ts';
 import { createNewTabPage, type NewTabPage } from './new-tab-page.ts';
 import type { NoticeAction } from '../notice.ts';
 import { createPermissionBar } from './permission-bar.ts';
@@ -35,7 +36,7 @@ import { createTabStrip } from './tab-strip.ts';
 export interface BrowserViewOptions {
   /** The empty `<section>` the view is drawn in. */
   root: HTMLElement;
-  commands: CommandRegistry;
+  assistant: Pick<Shell, 'commands' | 'askAboutWebPage' | 'connected'>;
   api: Pick<
     AriadneBridge,
     | 'getBrowserState'
@@ -115,21 +116,20 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     api,
     activeTab: () => activeTab(state),
   });
+  const ask = wireAskPage(options, dom.clip, () =>
+    visible ? activeTab(state) : undefined,
+  );
   const findBar = createFindBar({
     root: dom.find,
     act,
     active: () => activeTab(state),
   });
-  const reader = createReader({
-    dom,
-    api,
-    commands: options.commands,
+  const reader = wireReader(options, dom, findBar, {
     visible: () => visible,
     active: () => activeTab(state),
     layout: sendLayout,
-    findBar,
   });
-  const tabs = browserTabs(dom, act);
+  const tabs = wireTabs(dom, act);
 
   /** Opens a tab, in `profile` or else the one main picks for new tabs. */
   function openTab(profile?: string): void {
@@ -176,6 +176,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     reader.render(tab);
     showMessage(dom, tab);
     clipPanel.render();
+    ask.render();
     sendLayout();
   }
 
@@ -210,6 +211,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     hide() {
       if (!visible) return;
       visible = false;
+      ask.render();
       reader.close();
       findBar.close(false);
       sites.newTab.render(undefined, [], false);
@@ -219,7 +221,26 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
   };
 }
 
-function browserTabs(dom: BrowserDom, act: (action: BrowserAction) => void) {
+/** Reader view, with its command in the assistant's registry (Ctrl+K). */
+function wireReader(
+  options: BrowserViewOptions,
+  dom: BrowserDom,
+  findBar: FindBar,
+  view: Pick<
+    Parameters<typeof createReader>[0],
+    'visible' | 'active' | 'layout'
+  >,
+) {
+  return createReader({
+    ...view,
+    dom,
+    api: options.api,
+    commands: options.assistant.commands,
+    findBar,
+  });
+}
+
+function wireTabs(dom: BrowserDom, act: (action: BrowserAction) => void) {
   return createTabStrip({
     root: dom.strip,
     panelId: dom.page.id,
@@ -446,7 +467,7 @@ export const browserView: MainViewPlugin = {
     createBrowserView({
       root,
       api: shell.api,
-      commands: shell.commands,
+      assistant: shell,
       clip: {
         pages: () => shell.pages,
         currentPage: () => shell.current?.id,

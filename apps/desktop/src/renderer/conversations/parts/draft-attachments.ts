@@ -10,6 +10,7 @@ import {
   type AttachedItemKind,
   type AttachmentInput,
   type ConversationAttachment,
+  type WebAttachment,
 } from '@ariadne/contracts';
 import type { AriadneBridge } from '../../../ipc.ts';
 import { button, el } from '../../dom.ts';
@@ -17,6 +18,10 @@ import { errorText } from '../../error-text.ts';
 import { uploadFile } from '../../file-upload.ts';
 import { iconButton } from '../../icons.ts';
 import { shrinkPicture } from './picture-size.ts';
+
+/** What the chip of a page snapshot says it is, since it is kept. */
+const WEB_SAVED_NOTE =
+  'the page text (up to 20,000 characters) is saved with this chat';
 
 /** A file on its way to the host, stored, or refused. */
 interface DraftFile {
@@ -44,13 +49,13 @@ interface SharedPick {
 
 /** A page, task or conversation picked with `@`. */
 interface DraftItem {
-  key: string;
   kind: AttachedItemKind;
   id: string;
   title: string;
 }
 
-type Draft = DraftFile | DraftItem;
+type Item = DraftItem | WebAttachment;
+type Draft = DraftFile | (Item & { key: string });
 
 /** What an attached item is, in words for its chip. */
 const ITEM_WORDS: Record<AttachedItemKind, string> = {
@@ -67,8 +72,8 @@ export interface DraftAttachments {
    * the project's shared folder picked with `@`.
    */
   addFiles(files: readonly (File | SharedPick)[]): void;
-  /** Adds a page, task or conversation picked with `@`. */
-  addItem(item: { kind: AttachedItemKind; id: string; title: string }): void;
+  /** Adds a workspace item or a snapshot of a browser tab. */
+  addItem(item: Item): void;
   /** What goes with the question; undefined while a file is still on its way. */
   inputs(): AttachmentInput[] | undefined;
   /** Whether a file is still on its way to the host. */
@@ -137,14 +142,14 @@ export function createDraftAttachments({
     changed();
   }
 
-  function addItem(item: {
-    kind: AttachedItemKind;
-    id: string;
-    title: string;
-  }): void {
-    if (drafts.some((d) => d.kind === item.kind && d.id === item.id)) return;
-    if (!room()) return;
-    drafts.push({ key: `a${++made}`, ...item });
+  function addItem(item: Item): void {
+    const index = drafts.findIndex(
+      (d) => d.kind === item.kind && d.id === item.id,
+    );
+    if (index < 0 && !room()) return;
+    if (index >= 0 && item.kind !== 'web') return;
+    // Asking again after a page changes refreshes its snapshot in place.
+    drafts[index < 0 ? drafts.length : index] = { key: `a${++made}`, ...item };
     changed();
   }
 
@@ -250,12 +255,7 @@ function storedDraft(attachment: ConversationAttachment, key: string): Draft {
         type: attachment.type,
         id: attachment.id,
       }
-    : {
-        key,
-        kind: attachment.kind,
-        id: attachment.id,
-        title: attachment.title,
-      };
+    : { key, ...attachment };
 }
 
 /** Focus goes to the chip that took a removed one's place, or the box. */
@@ -276,6 +276,7 @@ function nameOf(draft: Draft): string {
 }
 
 function kindWord(draft: Draft): string {
+  if (draft.kind === 'web') return 'Web';
   if (draft.kind !== 'file') return ITEM_WORDS[draft.kind];
   if (!draft.type) return 'File';
   return { picture: 'Picture', pdf: 'PDF', text: 'Text' }[draft.type];
@@ -301,11 +302,13 @@ function chip(
   remover.classList.add('small');
   remover.addEventListener('click', onRemove);
   const note = noteOf(draft, sees);
+  const title =
+    draft.kind === 'web' ? `${draft.id}: ${WEB_SAVED_NOTE}` : nameOf(draft);
   const item = el(
     'li',
     {
       className: 'chat-attachment',
-      title: note ? `${nameOf(draft)}: ${note}` : nameOf(draft),
+      title: note ? `${title}: ${note}` : title,
     },
     ...(draft.kind === 'file' && draft.preview && !draft.error
       ? [
@@ -450,6 +453,10 @@ async function attachShared(
 /** What the drafts send: stored files and picked items, not refused files. */
 function inputsOf(drafts: readonly Draft[]): AttachmentInput[] {
   return drafts.flatMap((draft): AttachmentInput[] => {
+    if (draft.kind === 'web')
+      return [
+        { kind: 'web', id: draft.id, title: draft.title, text: draft.text },
+      ];
     if (draft.kind !== 'file') return [{ kind: draft.kind, id: draft.id }];
     return draft.id && !draft.error
       ? [{ kind: 'file', id: draft.id, name: draft.name }]

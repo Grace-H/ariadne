@@ -36,6 +36,8 @@ const attribute = (text: string) =>
 function openTag(attachment: ConversationAttachment): string {
   if (attachment.kind === 'file')
     return `<attachment name="${attribute(attachment.name)}" type="${TYPE_WORDS[attachment.type]}">`;
+  if (attachment.kind === 'web')
+    return `<attachment web="${attribute(attachment.title)}" url="${attribute(attachment.id)}">`;
   const link = `ariadne:${attachment.kind}/${attachment.id}`;
   return `<attachment ${attachment.kind}="${attribute(attachment.title || 'Untitled')}" link="${link}">`;
 }
@@ -121,9 +123,11 @@ export function attachedNames(
 ): string {
   return attachments
     .map((attachment) =>
-      attachment.kind === 'file'
-        ? attachment.name
-        : `the ${attachment.kind} "${attachment.title || 'Untitled'}"`,
+      attachment.kind === 'web'
+        ? `the web page "${attachment.title || attachment.id}"`
+        : attachment.kind === 'file'
+          ? attachment.name
+          : `the ${attachment.kind} "${attachment.title || 'Untitled'}"`,
     )
     .join(', ');
 }

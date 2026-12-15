@@ -2,7 +2,7 @@ import {
   ConversationAttachment,
   type AttachedFileType,
 } from '@ariadne/contracts';
-import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
 import { conversationAttachments, conversationMessages } from '../db/schema.ts';
 
@@ -34,6 +34,7 @@ export function insertAttachments(
               kind: attachment.kind,
               refId: attachment.id,
               name: attachment.title,
+              text: attachment.kind === 'web' ? attachment.text : null,
             },
       ),
     )
@@ -52,7 +53,7 @@ function attachmentOf(row: Row): ConversationAttachment | undefined {
           size: row.size,
           leftOut: row.leftOut,
         }
-      : { kind: row.kind, id: row.refId, title: row.name },
+      : { kind: row.kind, id: row.refId, title: row.name, text: row.text },
   );
   return found.success ? found.data : undefined;
 }
@@ -74,6 +75,9 @@ export function attachmentsOf(
     type: conversationAttachments.type,
     size: conversationAttachments.size,
     leftOut: conversationAttachments.leftOut,
+    text: sql<
+      string | null
+    >`case when ${conversationAttachments.kind} = 'web' then ${conversationAttachments.text} end`,
   };
   const rows = db
     .select(columns)
@@ -82,7 +86,7 @@ export function attachmentsOf(
     .orderBy(asc(conversationAttachments.id))
     .all();
   for (const row of rows) {
-    const attachment = attachmentOf({ ...row, text: null });
+    const attachment = attachmentOf(row);
     if (!attachment) continue;
     const list = byMessage.get(row.messageId) ?? [];
     list.push(attachment);

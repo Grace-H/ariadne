@@ -104,6 +104,7 @@ Only your last question can be edited, and only its answers asked again, so noth
 Show the assistant what you mean instead of describing it:
 
 - **Attach** under the question box (**Ctrl+U**) picks files from your computer. You can also drop files on the question box, or paste a screenshot into it.
+- In the [Browser](/use/browser#ask-about-this-page), choose **Ask about this page** to attach a snapshot of the tab to your next question. The **Web** chip includes the title, address and up to 20,000 characters of the main text. If the page changes, choose the action again to refresh the snapshot. The text is saved with the chat, like the rest of your question: it stays in the conversation and in backups until you delete the conversation, so skip this on a page that shows private details you don't want kept. One question can carry up to three full snapshots, and only you can attach one, from the Browser; agents can't.
 - Type **@** and a few words to attach a page, task or conversation. **↑** and **↓** move through the matches, **Enter** or **Tab** attaches one and **Esc** closes the list.
 - In a conversation that belongs to a project, **@** also lists the files in the project's [shared folder](/start/projects#shared-files) whose names hold the words you typed, marked **File** with their place in the folder (such as _designs/brief.pdf_). Attaching one sends it as it is now, like a file you picked from your computer: the chip says **Adding…** for a moment, or why it can't go along.
 

@@ -4,6 +4,7 @@ import {
   OWN_CONNECTIONS,
   seesPictures,
   type AssistantChoice,
+  type WebAttachment,
   type AttachmentInput,
   type ConnectionId,
   type ConversationMessage,
@@ -70,6 +71,7 @@ export interface Composer {
   readonly editing: number | undefined;
   /** Stops editing, putting back what was in the box. */
   cancelEdit(): void;
+  attachWeb(page: WebAttachment): void;
   /**
    * The question being edited is no longer the last (another window asked
    * or edited): editing ends, keeping what is typed to send as a new one.
@@ -348,6 +350,7 @@ export function createComposer({
     get editing() {
       return edit.editing;
     },
+    attachWeb: attach.attachments.addItem,
     cancelEdit: () => edit.cancel(),
     questionGone: () => {
       if (!sending) edit.end(false);

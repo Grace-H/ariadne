@@ -82,7 +82,7 @@ export const conversationAttachments = sqliteTable(
       .notNull()
       .references(() => conversationMessages.id, { onDelete: 'cascade' }),
     kind: text('kind', {
-      enum: ['file', 'page', 'task', 'conversation'],
+      enum: ['file', 'page', 'task', 'conversation', 'web'],
     }).notNull(),
     refId: text('ref_id').notNull(),
     name: text('name').notNull(),
