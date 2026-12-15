@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import * as sqliteVec from 'sqlite-vec';
-import { LocalEmbedder } from './embeddings.ts';
+import { localWorkerEmbedder } from './embedder/worker-embedder.ts';
 import { DEFAULT_MIN_SCORE } from './semantic.ts';
 
 const dot = (a: Float32Array, b: Float32Array) =>
@@ -20,7 +20,11 @@ export async function semanticSelfTest(cacheDir: string): Promise<string> {
   } finally {
     db.close();
   }
-  const embedder = new LocalEmbedder({ cacheDir });
+  // The model runs in its own thread, as in the host, so this checks the
+  // thread's bundle too. The thread never keeps a process alive, so a timer
+  // does while the model is downloaded.
+  const embedder = localWorkerEmbedder({ cacheDir });
+  const keepAlive = setInterval(() => {}, 1000);
   try {
     const [query, related, unrelated] = await embedder.embed([
       'enemy spawning',
@@ -37,6 +41,7 @@ export async function semanticSelfTest(cacheDir: string): Promise<string> {
     }
     return `sqlite-vec ${vec}, related ${near.toFixed(3)}, unrelated ${far.toFixed(3)}`;
   } finally {
+    clearInterval(keepAlive);
     await embedder.dispose();
   }
 }

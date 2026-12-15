@@ -6,7 +6,7 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { captureConsole, DiagnosticsLog } from './diagnostics/log.ts';
-import { LocalEmbedder } from './embeddings.ts';
+import { localWorkerEmbedder } from './embedder/worker-embedder.ts';
 import { DEFAULT_MCP_PORT } from './mcp.ts';
 import { mcpToken } from './mcp-token.ts';
 import { Runs } from './runs/tracker.ts';
@@ -182,7 +182,7 @@ const host = await startHost({
   // The model is downloaded into the data folder once, then runs locally.
   ...(semanticOff
     ? {}
-    : { embedder: new LocalEmbedder({ cacheDir: join(dataDir, 'models') }) }),
+    : { embedder: localWorkerEmbedder({ cacheDir: join(dataDir, 'models') }) }),
   ...(version ? { version } : {}),
   ...(documentsDir ? { documentsFolder: documentsDir } : {}),
   runs: new Runs(quietMs === undefined ? {} : { quietMs }),

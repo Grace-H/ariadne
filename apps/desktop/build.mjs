@@ -257,6 +257,19 @@ if (packaging) {
       external: ['better-sqlite3'],
       banner: requireBanner,
     }),
+    // The thread that runs the search model, started from next to main.mjs.
+    // It loads the native runtime that main.mjs leaves out.
+    build({
+      entryPoints: [join(hostRoot, 'src/embedder/worker.ts')],
+      outfile: `${out}/host/embedder-worker.mjs`,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      target: 'node24',
+      external: ['onnxruntime-node', 'onnxruntime-common'],
+      alias: { sharp: `./${noSharp}` },
+      banner: requireBanner,
+    }),
     // The thread that reads attached PDFs, started from next to main.mjs.
     build({
       entryPoints: [join(hostRoot, 'src/files/pdf-text/worker.ts')],

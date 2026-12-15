@@ -22,7 +22,10 @@ export interface Embedder {
  * threshold separates related text from unrelated text. See DECISIONS.md.
  */
 const LOCAL_MODEL = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
-const LOCAL_DIMENSIONS = 384;
+export const LOCAL_DIMENSIONS = 384;
+
+/** Names the local model and its precision; stored with the vectors. */
+export const LOCAL_MODEL_ID = `${LOCAL_MODEL}@q8`;
 
 /**
  * Threads the model may use. Indexing runs in the background and should not
@@ -43,7 +46,7 @@ type FeatureExtractor = (
 export class LocalEmbedder implements Embedder {
   // Not pinned to a commit: transformers.js 4.3 then goes online on every
   // load, even with the files cached, and offline starts would fail.
-  readonly id = `${LOCAL_MODEL}@q8`;
+  readonly id = LOCAL_MODEL_ID;
   readonly dimensions = LOCAL_DIMENSIONS;
   #cacheDir: string;
   #loading:
