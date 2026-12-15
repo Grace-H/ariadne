@@ -7,6 +7,10 @@ directories:
 files:
   - out/**/*
   - package.json
+  # node-pty publishes its own tests; the app never loads them. The packaged
+  # file list is checked against scripts/packaged-files.mjs on every build.
+  - '!out/host/node_modules/**/*.test.js'
+  - '!out/host/node_modules/**/*.test.js.map'
 # The bundled host is started as its own process and loads a native module,
 # so it must sit on disk rather than inside an asar archive.
 asar: false

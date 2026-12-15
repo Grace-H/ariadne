@@ -148,6 +148,10 @@ jobs:
           # The app finds its downloads by this name (update-cleanup.ts), and
           # the uninstaller removes the folder by it (installer/installer.nsh).
           grep -q "^updaterCacheDirName: '@ariadnedesktop-updater'" win-unpacked/resources/app-update.yml
+      # The installer packs only what the allowlist names: no tests, sources,
+      # keys or stray folders (scripts/packaged-files.mjs).
+      - name: Check the packaged file list
+        run: node scripts/packaged-files.mjs apps/desktop/dist/win-unpacked/resources/app
       # Installs the build, breaks the install, then runs the rollback watchdog
       # the way an update does (Electron in Node mode, from a copy of the app
       # with a renamed executable) on a trial whose new build reported a
