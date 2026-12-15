@@ -1,4 +1,4 @@
-import type { RpcMethodName } from '@ariadne/contracts';
+import type { MailReplyDraft, RpcMethodName } from '@ariadne/contracts';
 import { AiService } from '../ai/ai.ts';
 import { connectionEnv } from '../ai/sign-in-folder.ts';
 import { claudeAccess } from '../claude-code/claude-complete.ts';
@@ -13,6 +13,7 @@ import { openImapSession } from './imap.ts';
 import { Mail } from './mail.ts';
 import { MailMoves } from './moves.ts';
 import { MailOutbox } from './outbox.ts';
+import { listenToDrafts } from './draft-listener.ts';
 import { sendWithSmtp } from './smtp.ts';
 import { MailUnsubscriber } from './unsubscribe.ts';
 import { WebFetcher } from '../web-fetch.ts';
@@ -74,6 +75,35 @@ const mailUnsubscriber = (
   });
 
 /**
+ * A draft changes much more often than the inbox. Tell the open readers
+ * directly, without refreshing the folder and message lists on every save,
+ * whoever changed it: a window, the AI, an agent or an undone schedule.
+ */
+function tellReplyChanges(
+  db: HostContext['db'],
+  outbox: MailOutbox,
+  clients: HostContext['clients'],
+): void {
+  const changed = (id: number, reply: MailReplyDraft | null) =>
+    clients.broadcast({
+      type: 'event',
+      event: 'mail.replyChanged',
+      data: { id, reply },
+    });
+  listenToDrafts(db, (id, reply) => {
+    if (reply !== undefined) return changed(id, reply);
+    // A draft with no saved kind or fields: its reply is the default one.
+    void outbox
+      .current(id)
+      .then((current) => {
+        const { kind, to, cc, bcc, subject, draft } = current;
+        if (draft !== null) changed(id, { kind, to, cc, bcc, subject, draft });
+      })
+      .catch(() => undefined);
+  });
+}
+
+/**
  * Mail: one IMAP account's inbox, triage and replies. Every client hears
  * each change, since the app's windows share one connection.
  */
@@ -113,6 +143,7 @@ export function mailFeature({
     files: (id) => attachments.all(id),
     drafts,
   });
+  tellReplyChanges(db, outbox, clients);
   const unsubscriber = mailUnsubscriber(db, mail, clients);
   const later = mailLater({ db, mail, outbox, drafts, clients, restoreState });
   const assistant = mailAssistant(

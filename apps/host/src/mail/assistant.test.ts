@@ -8,6 +8,7 @@ import { TaskStore } from '../tasks/store.ts';
 import { RpcError } from '../rpc.ts';
 import { MailAssistant } from './assistant.ts';
 import type { Mail, OpenedMessage } from './mail.ts';
+import { listenToDrafts } from './draft-listener.ts';
 import { MailStore } from './store.ts';
 
 const AI: AiChoice = { provider: 'claude', model: 'claude-haiku-5-5' };
@@ -202,6 +203,27 @@ describe('writeDraft', () => {
     expect(prompts[0]?.prompt).toContain('Body of Lunch?');
     expect(prompts[0]?.prompt).toContain('Free after 12');
     expect(prompts[0]?.instructions).toContain('Sign off with Cheers.');
+  });
+
+  it('tells the other windows about the AI draft', async () => {
+    const heard: unknown[] = [];
+    listenToDrafts(database.db, (id, reply) => heard.push([id, reply]));
+    const lunch = byId('Lunch?');
+    await assistant(() => 'Friday at noon works.').writeDraft(lunch.id, AI);
+    // No kind or fields saved yet: the listener asks for the default reply.
+    expect(heard).toEqual([[lunch.id, undefined]]);
+    heard.length = 0;
+    const head = { kind: 'forward' as const, to: 'a@b.c', cc: '', bcc: '' };
+    store.setDraft(lunch.id, 'Look', head);
+    store.setDraft(lunch.id, null);
+    expect(heard).toEqual([
+      [lunch.id, { ...head, draft: 'Look', subject: 'Fwd: Lunch?' }],
+      [lunch.id, null],
+    ]);
+    heard.length = 0;
+    store.setDraft(lunch.id, 'Sent text', head);
+    store.markReplied(lunch.id, '2026-12-14T10:00:00.000Z');
+    expect(heard.at(-1)).toEqual([lunch.id, null]);
   });
 
   it('leaves the notes of archived projects out of the draft', async () => {

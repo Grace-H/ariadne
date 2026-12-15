@@ -5,6 +5,7 @@ import {
   type MailMessage,
   type MailReply,
   type MailReplyHead,
+  type MailReplyDraft,
   type MailReplyKind,
   type MailReplySend,
   type MailScheduled,
@@ -53,6 +54,7 @@ export interface ReplyBox {
   start(kind: MailReplyKind, focus: boolean): void;
   /** The reply as the form holds it now, for when the form comes back. */
   reply(): MailReply;
+  follow(reply: MailReplyDraft | null): void;
   /** Has the AI write the reply, as the form's Draft reply does. */
   writeDraft(): void;
   /** Saves what is typed now rather than after the pause. */
@@ -74,8 +76,8 @@ export interface ReplyBoxOptions {
   closed(sent?: MailReply): void;
 }
 
-/** How long typing pauses before a draft is saved. */
-const SAVE_AFTER_MS = 800;
+// Save at most once per interval, even when typing never pauses.
+const SAVE_AFTER_MS = 500;
 /** How long Draft reply waits for the press that replaces typed text. */
 const CONFIRM_MS = 3000;
 
@@ -105,6 +107,13 @@ interface Parts {
    * an answer to `mail.reply`. Until then a start asks for them.
    */
   fetched: boolean;
+  waiting: MailReplyDraft | null | undefined;
+  /**
+   * Saves sent and not answered yet. The host answers a save after it told
+   * every window about it (this one too), so what arrives meanwhile is this
+   * form's own echo or older than the save, and is ignored.
+   */
+  saving: number;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -125,25 +134,37 @@ function draftOf(parts: Parts): { draft: string | null; head: MailReplyHead } {
 
 const signature = (draft: ReturnType<typeof draftOf>) => JSON.stringify(draft);
 
-/** Saves the form when it differs from what the host holds. */
-function save(parts: Parts): void {
+function stopTimer(parts: Parts): void {
   clearTimeout(parts.timer);
   parts.timer = undefined;
+}
+
+/** Saves the form when it differs from what the host holds. */
+function save(parts: Parts): void {
+  stopTimer(parts);
   const now = draftOf(parts);
   const said = signature(now);
   if (said === parts.saved) return;
+  parts.waiting = undefined;
   parts.saved = said;
-  parts.options.actions.saveDraft(parts.message.id, now.draft, now.head).then(
-    () => {
-      if (!parts.gone && now.draft !== null) parts.options.say('Draft saved.');
-    },
-    (error: unknown) => parts.options.say(errorText(error)),
-  );
+  parts.saving += 1;
+  parts.options.actions
+    .saveDraft(parts.message.id, now.draft, now.head)
+    .then(
+      () => {
+        if (!parts.gone && now.draft !== null)
+          parts.options.say('Draft saved.');
+      },
+      (error: unknown) => parts.options.say(errorText(error)),
+    )
+    .finally(() => {
+      parts.saving -= 1;
+    });
 }
 
 const saveSoon = (parts: Parts) => {
-  clearTimeout(parts.timer);
-  parts.timer = setTimeout(() => save(parts), SAVE_AFTER_MS);
+  parts.waiting = undefined;
+  parts.timer ??= setTimeout(() => save(parts), SAVE_AFTER_MS);
 };
 
 /** The words that change with the kind: title, subject and what goes below. */
@@ -272,7 +293,7 @@ function sendLaterMenu(parts: Parts, send: HTMLButtonElement): HTMLElement {
       if (isBusy(send) || isBusy(parts.write)) return;
       const asked = ready(parts);
       if (!asked) return;
-      clearTimeout(parts.timer);
+      stopTimer(parts);
       setBusy(send, true);
       lock(parts, true);
       options.say('Scheduling…');
@@ -306,7 +327,7 @@ function sendButton(parts: Parts): HTMLButtonElement {
       if (isBusy(send) || isBusy(parts.write)) return;
       const asked = ready(parts);
       if (!asked) return;
-      clearTimeout(parts.timer);
+      stopTimer(parts);
       setBusy(send, true);
       lock(parts, true);
       const forward = asked.kind === 'forward';
@@ -363,7 +384,7 @@ function switchKind(
 ): void {
   const { to } = parts.recipients.inputs;
   // A save waiting now would keep the old fields under the new kind.
-  clearTimeout(parts.timer);
+  stopTimer(parts);
   const asked = answers.ask();
   parts.recipients.lock(true);
   parts.options.actions.reply(parts.message.id, kind).then(
@@ -390,6 +411,53 @@ function switchKind(
       parts.options.say(errorText(error));
     },
   );
+}
+
+// A move between fields keeps the form under the user's control. Recheck
+// after focus settles, and let any local edit supersede the waiting draft.
+function followDraft(parts: Parts): ReplyBox['follow'] {
+  function apply() {
+    if (
+      parts.gone ||
+      parts.waiting === undefined ||
+      parts.box.contains(document.activeElement)
+    )
+      return;
+    const reply = parts.waiting;
+    parts.waiting = undefined;
+    if (reply === null) {
+      if (draftOf(parts).draft !== null) {
+        parts.gone = true;
+        parts.options.closed();
+      }
+      return;
+    }
+    parts.kind = reply.kind;
+    parts.fetched = true;
+    parts.text.value = reply.draft;
+    parts.recipients.set(reply);
+    label(parts, { subject: reply.subject, replyTo: parts.shown.replyTo });
+    parts.saved = signature(draftOf(parts));
+  }
+  parts.box.addEventListener('focusout', (event) => {
+    if (
+      event.relatedTarget instanceof Node &&
+      parts.box.contains(event.relatedTarget)
+    )
+      return;
+    queueMicrotask(apply);
+  });
+  return (reply) => {
+    if (
+      parts.text.readOnly ||
+      parts.recipients.inputs.to.readOnly ||
+      parts.saving > 0 ||
+      parts.timer !== undefined
+    )
+      return;
+    parts.waiting = reply;
+    apply();
+  };
 }
 
 /**
@@ -444,6 +512,8 @@ export function createReplyBox(
     }),
     gone: false,
     fetched: reply.draft !== null,
+    waiting: undefined,
+    saving: 0,
     timer: undefined,
   };
   parts.box.setAttribute('aria-labelledby', title.id);
@@ -482,6 +552,7 @@ export function createReplyBox(
   return {
     element: parts.box,
     messageId: message.id,
+    follow: followDraft(parts),
     start(kind, focus) {
       if (kind !== parts.kind || !parts.fetched) switchKind(parts, kind, kinds);
       parts.box.hidden = false;

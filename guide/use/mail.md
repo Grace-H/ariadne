@@ -121,6 +121,8 @@ The form has **To**, **Cc** and **Bcc**, which suggest people as you type, like 
 
 What you type is saved as a draft with the message, also who it goes to, and comes back when you open the conversation again, even after closing Ariadne. **Send**, then **Send now?**, sends it to the addresses in the form and nobody else. A reply quotes the message under your words; a forward puts the whole message, with who sent it and when, under them. The message then notes that you replied or forwarded it from Ariadne. **Discard**, pressed twice, drops the draft. Each message keeps one draft, a reply or a forward.
 
+If you open the same message in two windows, the other window shows your draft as you type. While the cursor is in the reply form, changes from another window wait until you leave the form. If you keep typing, Ariadne saves your edits.
+
 ![A reply to all with To and Cc filled in under the message](/shots/mail-reply-all.png)
 
 ## Write a new mail

@@ -10,12 +10,7 @@ import { eq } from 'drizzle-orm';
 import { mailForwards } from '../db/mail-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { RpcError } from '../rpc.ts';
-import {
-  forwardSubject,
-  forwardText,
-  replySubject,
-  replyText,
-} from './assist.ts';
+import { forwardText, subjectFor, replyText } from './assist.ts';
 import type { MailDrafts } from './drafts.ts';
 import type { Mail, OpenedMessage } from './mail.ts';
 import { onceEach, recipientField, replyRecipients } from './recipients.ts';
@@ -155,9 +150,7 @@ export class MailOutbox {
       mail: {
         from: account.user,
         ...recipientsOf(fields),
-        subject: forward
-          ? forwardSubject(row.subject)
-          : replySubject(row.subject),
+        subject: subjectFor(kind, row.subject),
         text: forward ? forwardText(text, original) : replyText(text, original),
         files,
         inReplyTo: forward ? undefined : thread.messageId,
@@ -283,10 +276,7 @@ export class MailOutbox {
     const asked = thread.replyTo;
     return {
       ...head,
-      subject:
-        head.kind === 'forward'
-          ? forwardSubject(row.subject)
-          : replySubject(row.subject),
+      subject: subjectFor(head.kind, row.subject),
       draft: row.draft,
       replyTo:
         asked && asked.address.toLowerCase() !== row.from.address.toLowerCase()

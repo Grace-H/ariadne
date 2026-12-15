@@ -527,6 +527,8 @@ export function createMailView(options: MailViewOptions): MailView {
   listenForMoveKeys(moveKeys({ root, layout, state, open, compose, options }));
   api.onHostEvent((event) => {
     if (event.event === 'mail.changed') apply(event.data.status);
+    if (event.event === 'mail.replyChanged')
+      layout.reader.replyChanged(event.data.id, event.data.reply);
     if (event.event === 'mail.unsubscribed')
       layout.reader.unsubscribed(event.data);
   });

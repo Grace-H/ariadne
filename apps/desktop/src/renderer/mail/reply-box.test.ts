@@ -302,6 +302,110 @@ describe('reply box', () => {
     expect(write?.hasAttribute('aria-disabled')).toBe(false);
   });
 
+  it('keeps edits made after another window discarded the focused draft', async () => {
+    const app = setUp({ draft: 'Hi' });
+    app.box.start('reply', true);
+    const field = app.text();
+    if (!field) throw new Error('Missing reply');
+    app.box.follow(null);
+    expect(app.closed).not.toHaveBeenCalled();
+    field.value = 'Still writing';
+    field.dispatchEvent(new Event('input'));
+    field.blur();
+    await flush();
+    expect(app.closed).not.toHaveBeenCalled();
+    expect(app.calls.saveDraft).toHaveBeenCalledWith(
+      7,
+      'Still writing',
+      expect.anything(),
+    );
+  });
+
+  it('ignores a discard that arrives while its own save is on the way', async () => {
+    let answer: () => void = () => undefined;
+    const app = setUp(
+      { draft: 'Hi' },
+      {
+        saveDraft: vi.fn(
+          () =>
+            new Promise<null>((resolve) => {
+              answer = () => resolve(null);
+            }),
+        ),
+      },
+    );
+    app.box.start('reply', true);
+    const field = app.text();
+    if (!field) throw new Error('Missing reply');
+    field.value = 'Typed after';
+    field.dispatchEvent(new Event('input'));
+    field.blur();
+    expect(app.calls.saveDraft).toHaveBeenCalledTimes(1);
+    app.box.follow(null);
+    await flush();
+    expect(app.closed).not.toHaveBeenCalled();
+    expect(field.value).toBe('Typed after');
+    answer();
+    await flush();
+    app.box.follow(null);
+    await flush();
+    expect(app.closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not write its own older echo over a newer save', async () => {
+    let answer: () => void = () => undefined;
+    const app = setUp(
+      { draft: 'Hi' },
+      {
+        saveDraft: vi.fn(
+          () =>
+            new Promise<null>((resolve) => {
+              answer = () => resolve(null);
+            }),
+        ),
+      },
+    );
+    app.box.start('reply', true);
+    const field = app.text();
+    if (!field) throw new Error('Missing reply');
+    field.value = 'Second';
+    field.dispatchEvent(new Event('input'));
+    field.blur();
+    // The echo of an earlier save, before the answer to the newer one.
+    app.box.follow({
+      kind: 'reply',
+      to: 'ann@example.com',
+      cc: '',
+      bcc: '',
+      subject: 'Re: Lunch?',
+      draft: 'First',
+    });
+    await flush();
+    field.focus();
+    field.blur();
+    await flush();
+    expect(field.value).toBe('Second');
+    answer();
+  });
+
+  it('saves within a second even while typing continues', () => {
+    vi.useFakeTimers();
+    try {
+      const app = setUp({ draft: 'Hi' });
+      const field = app.text();
+      if (!field) throw new Error('Missing reply');
+      for (let i = 0; i < 10; i++) {
+        field.value += 'a';
+        field.dispatchEvent(new Event('input'));
+        vi.advanceTimersByTime(100);
+      }
+      expect(app.calls.saveDraft).toHaveBeenCalled();
+      app.box.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('saves the text with the kind and fields on blur and when the box goes', () => {
     const app = setUp({ draft: 'Hi Ann' });
     const text = app.text();

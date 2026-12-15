@@ -4,6 +4,7 @@ import type {
   MailMessage,
   MailReply,
   MailReplyKind,
+  MailReplyDraft,
 } from '@ariadne/contracts';
 import { button, el } from '../dom.ts';
 import {
@@ -52,6 +53,7 @@ export interface Reader {
    * under the user.
    */
   grew(id: number, count: number): void;
+  replyChanged(id: number, reply: MailReplyDraft | null): void;
   /** The newest loaded newsletter the palette can act on. */
   unsubscribeId(): number | undefined;
   unsubscribed(change: { key: string; unsubscribedAt: string }): void;
@@ -111,6 +113,15 @@ function placeholder(text: string, role?: string): HTMLElement {
   return p;
 }
 
+function withDraft(
+  message: MailMessage,
+  draft: MailReplyDraft | null,
+): MailMessage {
+  const previous = { ...message.reply };
+  delete previous.writtenBy;
+  return { ...message, reply: { ...previous, ...(draft ?? { draft: null }) } };
+}
+
 /** One conversation as the reader shows it. */
 interface Shown {
   id: number;
@@ -120,6 +131,8 @@ interface Shown {
   cards: Map<number, MessageCard>;
   /** Messages fetched so far, which a reply can start on. */
   loaded: Map<number, MailMessage>;
+  /** Saves that arrived while the message body was loading. */
+  changes: Map<number, MailReplyDraft | null>;
   /** Says new messages came in, once there are. */
   newer: HTMLElement;
   /** Where the reply form goes, under the messages. */
@@ -321,6 +334,7 @@ function drawConversation(
     replyTo: conversation.replyTo,
     cards: new Map(),
     loaded: new Map(),
+    changes: new Map(),
     newer,
     slot: el('div', { className: 'mail-reply-slot' }),
     status,
@@ -330,6 +344,9 @@ function drawConversation(
     openMenu: () => undefined,
   };
   const onLoaded = (loaded: MailMessage) => {
+    const change = shown.changes.get(loaded.id);
+    shown.changes.delete(loaded.id);
+    if (change !== undefined) loaded = withDraft(loaded, change);
     shown.loaded.set(loaded.id, loaded);
     const { pending } = shown;
     if (pending?.id === loaded.id) {
@@ -439,6 +456,26 @@ export function createReader(actions: ReaderActions): Reader {
       }
     },
     flush: () => shown?.box?.flush(),
+    replyChanged(id, reply) {
+      if (!shown?.cards.has(id)) return;
+      const message = shown.loaded.get(id);
+      if (!message) {
+        shown.changes.set(id, reply);
+        return;
+      }
+      if (shown.box?.messageId === id) {
+        shown.box.follow(reply);
+        return;
+      }
+      const updated = withDraft(message, reply);
+      shown.loaded.set(id, updated);
+      if (reply && !shown.box && !shown.pending)
+        startAnswer(shown, updated, {
+          kind: reply.kind,
+          focus: false,
+          actions,
+        });
+    },
     openMenu: (menu) => shown?.openMenu(menu),
     focus() {
       const newest = [...(shown?.cards.values() ?? [])].at(-1);

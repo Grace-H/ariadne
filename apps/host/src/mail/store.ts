@@ -18,6 +18,7 @@ import {
   mailUnsubscribes,
 } from '../db/mail-schema.ts';
 import { TableCache } from '../table-cache.ts';
+import { tellDraftChange } from './draft-listener.ts';
 import { conversationKeys } from './conversations.ts';
 import type { MessagePlace } from './imap.ts';
 import { snoozedUntil, summarize } from './conversation-list.ts';
@@ -373,6 +374,7 @@ export class MailStore {
       .set({ draft, ...(draftHead === undefined ? {} : { draftHead }) })
       .where(eq(mailMessages.id, id))
       .run();
+    tellDraftChange(this.#db, this.find(id));
   }
 
   /** The reply went out: the draft goes and the message counts as answered. */
@@ -385,6 +387,7 @@ export class MailStore {
       })
       .where(eq(mailMessages.id, id))
       .run();
+    if (dropDraft) tellDraftChange(this.#db, this.find(id));
   }
 
   /** The forward went out: the draft goes. */
@@ -397,6 +400,7 @@ export class MailStore {
       })
       .where(eq(mailMessages.id, id))
       .run();
+    if (dropDraft) tellDraftChange(this.#db, this.find(id));
   }
 
   /** The UIDs kept from `folder`. */

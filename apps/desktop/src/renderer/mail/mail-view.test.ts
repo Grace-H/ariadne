@@ -147,6 +147,7 @@ function setUp(
           ...params,
           id: (params as { id?: string }).id ?? DRAFT_ID,
         });
+      case 'mail.saveDraft':
       case 'mail.deleteDraft':
         return Promise.resolve(null);
       case 'pages.create':
@@ -482,6 +483,69 @@ describe('Mail view', () => {
     expect(app.call).toHaveBeenCalledWith('mail.get', { id: 1, peek: true });
     app.emit({ type: 'event', event: 'mail.changed', data: { status: READY } });
     expect(problem?.hidden).toBe(true);
+  });
+
+  it('follows the same reply without taking focus or saving the changes back', async () => {
+    const app = setUp(READY, [summary(1, 'Lunch?')]);
+    await app.view.show(1);
+    await flush();
+    const update = (draft: string | null, id = 1) =>
+      app.emit({
+        type: 'event',
+        event: 'mail.replyChanged',
+        data: {
+          id,
+          reply:
+            draft === null
+              ? null
+              : {
+                  kind: 'replyAll',
+                  subject: 'Re: Lunch?',
+                  to: 'ann@example.com',
+                  cc: 'bob@example.com',
+                  bcc: '',
+                  draft,
+                },
+        },
+      });
+    update('First');
+    app.gets.get(1)?.(message(1));
+    await flush();
+    const field =
+      app.root.querySelector<HTMLTextAreaElement>('#mail-reply-text');
+    if (!field) throw new Error('Missing live reply');
+    expect(field.value).toBe('First');
+    expect(document.activeElement).not.toBe(field);
+    update('Different message', 2);
+    expect(field.value).toBe('First');
+    update('Second');
+    expect(field.value).toBe('Second');
+    field.focus();
+    field.setSelectionRange(1, 3);
+    update('Third');
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('Second');
+    expect(field.selectionStart).toBe(1);
+    const cc = app.root.querySelector<HTMLInputElement>('#mail-reply-cc');
+    expect(cc?.value).toBe('bob@example.com');
+    cc?.focus();
+    update('Fourth');
+    await flush();
+    expect(field.value).toBe('Second');
+    cc?.blur();
+    await flush();
+    expect(field.value).toBe('Fourth');
+    update(null);
+    expect(field.isConnected).toBe(false);
+    update('Started again');
+    expect(
+      app.root.querySelector<HTMLTextAreaElement>('#mail-reply-text')?.value,
+    ).toBe('Started again');
+    app.view.hide();
+    expect(app.call).not.toHaveBeenCalledWith(
+      'mail.saveDraft',
+      expect.anything(),
+    );
   });
 
   it('follows the host: new mail and errors show without a reload', async () => {

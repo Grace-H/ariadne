@@ -90,6 +90,45 @@ it('connects an account, lists its inbox and tells every client', async () => {
   );
 });
 
+it('broadcasts reply edits and discards to another window', async () => {
+  const client = await connectClient(host.url, token);
+  const other = await connectClient(host.url, token);
+  await client.call('mail.connect', {
+    account: {
+      host: '127.0.0.1',
+      port: server.port,
+      user: 'me@example.com',
+      smtp: { host: '127.0.0.1', port: smtp.port },
+    },
+    secret: 'secret',
+  });
+  const [message] = result<MailSummary[]>(await client.call('mail.list'));
+  const id = message?.id;
+  const head = {
+    kind: 'replyAll',
+    to: 'ann@example.com',
+    cc: 'bob@example.com',
+    bcc: '',
+  };
+  for (const draft of ['Noon works.', null])
+    await client.call('mail.saveDraft', { id, head, draft });
+  // Wait for this socket to receive everything sent before its answer.
+  await other.call('mail.status');
+  expect(
+    other.events.filter((event) => event.event === 'mail.replyChanged'),
+  ).toEqual([
+    {
+      type: 'event',
+      event: 'mail.replyChanged',
+      data: {
+        id,
+        reply: { ...head, draft: 'Noon works.', subject: 'Re: Lunch?' },
+      },
+    },
+    { type: 'event', event: 'mail.replyChanged', data: { id, reply: null } },
+  ]);
+});
+
 it('triages the inbox, drafts a reply and sends it only when asked', async () => {
   const client = await connectClient(host.url, token);
   await client.call('mail.connect', {

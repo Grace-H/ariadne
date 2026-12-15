@@ -3,6 +3,7 @@ import {
   MAX_MAIL_REPLY_CHARS,
   MAX_MAIL_SUMMARY_CHARS,
   type MailAddress,
+  type MailReplyKind,
   type MailTriage,
 } from '@ariadne/contracts';
 import type { Completion } from '../ai/ai.ts';
@@ -158,6 +159,11 @@ export function replySubject(subject: string): string {
 /** The subject of a forward: `Fwd:` once, in front of the original. */
 export function forwardSubject(subject: string): string {
   return /^(fwd?|fw):/i.test(subject) ? subject : `Fwd: ${subject}`.trim();
+}
+
+/** The subject of a reply of `kind`: a forward's or a reply's. */
+export function subjectFor(kind: MailReplyKind, subject: string): string {
+  return kind === 'forward' ? forwardSubject(subject) : replySubject(subject);
 }
 
 /** A message's date as a header writes it, or as stored when it won't read. */
