@@ -1,5 +1,7 @@
-import type { LeftOutFiles } from '@ariadne/contracts';
+import { MAX_PDF_BYTES, type LeftOutFiles } from '@ariadne/contracts';
 import { lstat, open, realpath } from 'node:fs/promises';
+import { searchPdfText } from '../../files/search-pdf.ts';
+import { sealLines, openLines } from './pdf-cache.ts';
 import { timed } from '../../project-files/inside.ts';
 import { isInside } from '../../projects.ts';
 
@@ -13,7 +15,7 @@ export type LeftOutReason = keyof LeftOutFiles;
 
 /** A file's size and modified time, and its text or why it has none. */
 export type FileText = { size: number; mtime: number } & (
-  { text: string } | { leftOut: LeftOutReason }
+  { text: string; sealed?: Buffer } | { leftOut: LeftOutReason }
 );
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -23,11 +25,12 @@ const utf8 = new TextDecoder('utf-8', { fatal: true });
  * followed): undefined when it is gone, not a plain file, or really lies
  * outside that folder, as through a folder replaced by a link after Git
  * listed it, or still being written. Reads no more than its size said, so
- * `MAX_TEXT_BYTES` holds even for a growing file. Every disk call is `timed`.
+ * the byte limit holds even for a growing file. Every disk call is `timed`.
  */
 export async function readText(
   path: string,
   realFolder: string,
+  operation: AbortSignal | (() => Buffer | undefined),
 ): Promise<FileText | undefined> {
   const real = await timed(realpath(path), path).catch(() => undefined);
   if (real === undefined || real === realFolder || !isInside(real, realFolder))
@@ -39,15 +42,18 @@ export async function readText(
   try {
     // Size and time from the open file, so they match what is read.
     const { size, mtimeMs: mtime } = await timed(handle.stat(), path);
-    if (size > MAX_TEXT_BYTES) return { size, mtime, leftOut: 'tooLarge' };
+    const pdf = path.toLowerCase().endsWith('.pdf');
+    if (size > (pdf ? MAX_PDF_BYTES : MAX_TEXT_BYTES))
+      return { size, mtime, leftOut: 'tooLarge' };
     // One byte more than its size tells a file still being written.
     const buffer = Buffer.alloc(size + 1);
     const { bytesRead } = await timed(
       handle.read(buffer, 0, buffer.length, 0),
       path,
     );
-    if (bytesRead > size) return undefined;
+    if (bytesRead !== size) return undefined;
     const bytes = buffer.subarray(0, bytesRead);
+    if (pdf) return pdfLines(bytes, { size, mtime }, operation);
     if (bytes.subarray(0, BINARY_CHECK_BYTES).includes(0))
       return { size, mtime, leftOut: 'binary' };
     try {
@@ -61,4 +67,21 @@ export async function readText(
     // A file that hung may never close; nothing waits on it.
     void handle.close().catch(() => {});
   }
+}
+
+/** Only the background update starts a reader. A search checks cached lines. */
+async function pdfLines(
+  bytes: Uint8Array,
+  info: { size: number; mtime: number },
+  operation: AbortSignal | (() => Buffer | undefined),
+): Promise<FileText | undefined> {
+  if (typeof operation === 'function') {
+    const stored = operation();
+    const text = stored && openLines(bytes, stored);
+    return text ? { ...info, text } : undefined;
+  }
+  const text = await searchPdfText(bytes, operation);
+  return text
+    ? { ...info, text, sealed: sealLines(bytes, text) }
+    : { ...info, leftOut: 'binary' };
 }

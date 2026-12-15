@@ -298,6 +298,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'projectFiles.leaveOut': SETTING,
   'projectFiles.linkInPage': gap('link a file from a linked folder in a page'),
   'projectFiles.locate': plumbing('shows a file in the system’s file manager'),
+  'search.attachments': gap('search the text inside PDF attachments'),
   'search.meaning': tools('search_by_meaning'),
 
   // Needs you

@@ -3,6 +3,7 @@ import {
   MATCH_END,
   MATCH_START,
   MIN_TEXT_QUERY,
+  type RpcParams,
   type RpcResult,
   type TextHit,
 } from '@ariadne/contracts';
@@ -46,6 +47,41 @@ export function fileHit(hit: TextHit): PaletteHit {
     path: hit.path,
     tag: FILE_TAG,
   };
+}
+
+function attachmentHits(rows: RpcResult<'search.attachments'>): PaletteHit[] {
+  return rows.map(({ id, name, snippet }) => ({
+    kind: 'file',
+    id,
+    title: name,
+    snippet,
+    tag: 'Attachment',
+  }));
+}
+
+/**
+ * The PDFs attached to pages, tasks and chats whose text holds `query`,
+ * kept to `projectId` when there is one. A failure (an index still
+ * starting) finds nothing, so it never hides a folder's lines.
+ */
+export function searchAttachments(
+  call: (
+    method: 'search.attachments',
+    params: RpcParams<'search.attachments'>,
+  ) => Promise<RpcResult<'search.attachments'>>,
+  {
+    query,
+    most,
+    projectId,
+  }: { query: string; most: number; projectId?: string | undefined },
+): Promise<PaletteHit[]> {
+  return call('search.attachments', {
+    query,
+    limit: most,
+    ...(projectId ? { projectId } : {}),
+  })
+    .then(attachmentHits)
+    .catch(() => []);
 }
 
 /** The first line of each of the first `most` files found. */

@@ -254,6 +254,7 @@ interface Candidate {
   path: string;
   within: string;
   realFolder: string;
+  sealed: () => Buffer | undefined;
 }
 
 /** The lines of one candidate file that really hold the query. */
@@ -261,7 +262,11 @@ async function linesIn(
   candidate: Candidate,
   query: string,
 ): Promise<{ hits: TextHit[]; more: boolean }> {
-  const file = await readText(candidate.path, candidate.realFolder);
+  const file = await readText(
+    candidate.path,
+    candidate.realFolder,
+    candidate.sealed,
+  );
   if (!file || !('text' in file)) return { hits: [], more: false };
   const { lines, more } = findLines(file.text, query, MAX_LINES_PER_FILE);
   const { folder, within } = candidate;

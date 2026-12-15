@@ -57,6 +57,7 @@ const yieldTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
  */
 export class IndexedFolder {
   readonly folder: string;
+  readonly #abort = new AbortController();
   readonly #options: IndexedFolderOptions;
   #file: IndexFile | undefined;
   /** The folder on disk, links followed, as the last check found it. */
@@ -345,7 +346,9 @@ export class IndexedFolder {
       known.mtime === info.mtimeMs
     )
       return false;
-    const text = info?.isFile() ? await readText(path, realFolder) : undefined;
+    const text = info?.isFile()
+      ? await readText(path, realFolder, this.#abort.signal)
+      : undefined;
     if (this.#isClosed()) return false;
     if (text) this.#index().put(within, text);
     else if (known) this.#index().remove([within]);
@@ -358,6 +361,7 @@ export class IndexedFolder {
    */
   async close({ deleteFile }: { deleteFile: boolean }): Promise<void> {
     this.#closed = true;
+    this.#abort.abort();
     this.#changes?.close();
     clearTimeout(this.#checkLater);
     this.#checkLater = undefined;
@@ -388,7 +392,14 @@ export class IndexedFolder {
   async candidates(
     query: string,
     limit: number,
-  ): Promise<{ path: string; within: string; realFolder: string }[]> {
+  ): Promise<
+    {
+      path: string;
+      within: string;
+      realFolder: string;
+      sealed: () => Buffer | undefined;
+    }[]
+  > {
     const real = this.#real ?? (await this.#locate());
     if (real === undefined || this.#isClosed()) return [];
     return this.#index()
@@ -398,6 +409,7 @@ export class IndexedFolder {
         path: join(real, ...within.split('/')),
         within,
         realFolder: real,
+        sealed: () => this.#file?.sealed(within),
       }));
   }
 }

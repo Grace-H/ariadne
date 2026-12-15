@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testPdf } from '../../files/test-pdf.ts';
 import { FolderIndexes } from './indexes.ts';
 import type { WatchFolder } from './watcher.ts';
 
@@ -117,6 +118,21 @@ afterEach(async () => {
 });
 
 describe('FolderIndexes watching folders', () => {
+  it('indexes PDF lines despite a broken PDF and checks the current file before showing them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    write('bad.pdf', '%PDF-1.7 broken');
+    const path = join(linked, 'report.PDF');
+    writeFileSync(path, testPdf(['Orchard']));
+    await indexes.track([linked]);
+    await indexes.settled();
+    expect(warn).toHaveBeenCalledWith('[pdf-search]', expect.any(String));
+    expect(await found('orchard')).toEqual(['report.PDF:1']);
+    writeFileSync(path, testPdf(['Harvest']));
+    expect(await found('orchard')).toEqual([]);
+    changed('report.PDF');
+    await findsWithin5s('harvest', ['report.PDF:1']);
+  });
+
   it('finds a line saved in another editor within 5 s', async () => {
     await indexes.track([linked]);
     await indexes.settled();

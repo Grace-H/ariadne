@@ -1,185 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPageEditor, type Editor } from '@ariadne/editor';
+import { createPageEditor } from '@ariadne/editor';
 import * as Y from 'yjs';
-import { createCommandRegistry } from './commands/registry.ts';
-import { createSearchPalette } from './search-palette.ts';
-import type { OtherTab } from '../browser-tabs/channels.ts';
-import type { Shell } from './shell.ts';
-import type {
-  RecentItem,
-  RecentTarget,
-  SharedFolderState,
-} from '@ariadne/contracts';
-import type {
-  BrowserState,
-  BrowserTab,
-} from '../browser-tabs/browser-state.ts';
-
-/** An open tab: only what search reads. */
-const openTab = (id: string, change: Partial<BrowserTab>) =>
-  ({
-    id,
-    url: '',
-    title: '',
-    audible: false,
-    muted: false,
-    ...change,
-  }) as BrowserTab;
-
-interface StartState {
-  opened: RecentItem[];
-  openNow: RecentTarget | undefined;
-  assistantOpen: boolean;
-}
-
-function setUp(start: Partial<StartState> = {}) {
-  document.body.innerHTML = `
-    <button id="search">Search</button>
-    <div id="palette" hidden><div>
-      <input id="palette-input" /><ul id="palette-results"></ul>
-    </div></div>`;
-  const answers: Record<string, unknown> = {
-    'pages.search': [{ id: 'p1', title: 'New task ideas', snippet: '' }],
-    'tasks.search': [],
-    'search.meaning': { state: 'ready', hits: [] },
-    'browserHistory.suggest': [],
-    'mail.search': [],
-    'calendars.search': [],
-    'conversations.search': [],
-    'runs.search': [],
-    'projectFiles.searchText': { hits: [], truncated: false, folders: [] },
-  };
-  const call = vi.fn(async (method: string) => answers[method]);
-  const commands = createCommandRegistry(() => {});
-  const newTask = vi.fn();
-  commands.add({ id: 'tasks.new', title: 'New task', run: newTask });
-  commands.add({
-    id: 'assistant.toggle',
-    title: 'Ask the assistant',
-    run: () => undefined,
-  });
-  const getOtherTabs = vi.fn(async (): Promise<OtherTab[]> => []);
-  const showOtherTab = vi.fn(async () => true);
-  const browserAction = vi.fn(async () => undefined);
-  const browser: { state: BrowserState; push(state: BrowserState): void } = {
-    state: { version: 1, tabs: [], activeId: undefined },
-    push: () => undefined,
-  };
-  const openProjectFile = vi.fn(async () => undefined);
-  const showView = vi.fn();
-  const openEvent = vi.fn();
-  const openExternal = vi.fn(async () => undefined);
-  let changed: () => void = () => undefined;
-
-  const showTasks = vi.fn();
-  const shell = {
-    showTasks,
-    api: {
-      call,
-      browserAction,
-      getOtherTabs,
-      showOtherTab,
-      openProjectFile,
-      openExternal,
-      onHostEvent: (listener: (event: { event: string }) => void) => {
-        changed = () => listener({ event: 'calendars.changed' });
-      },
-      onHostState: () => () => undefined,
-      getBrowserState: async () => browser.state,
-      onBrowserState: (listener: (state: BrowserState) => void) => {
-        browser.push = listener;
-        return () => undefined;
-      },
-    },
-    projects: [
-      { id: 'game', name: 'Ember Run', folders: [{ path: '/work/ember' }] },
-      { id: 'empty', name: 'Notes', folders: [] },
-    ],
-    archivedProjects: [],
-    selectedProject: 'game',
-    showView,
-    commands,
-    connected: true,
-    pages: [],
-    pagesById: new Map(),
-    taskList: [],
-    // A page is open, so the assistant is offered for it.
-    current: { id: 'p-now' },
-    pendingRenames: new Map(),
-    saveAll: async () => true,
-    showError: vi.fn(),
-  } as unknown as Shell;
-  const button = document.querySelector<HTMLButtonElement>('#search')!;
-  const openMail = vi.fn();
-  const openConversation = vi.fn();
-  const openRun = vi.fn();
-  const state: StartState = {
-    opened: [],
-    openNow: undefined,
-    assistantOpen: false,
-    ...start,
-  };
-  const sharedFolders = new Map<string, SharedFolderState>([
-    ['empty', { projectId: 'empty', state: 'none' }],
-  ]);
-  let description: Editor | undefined;
-  const palette = createSearchPalette(shell, [button], {
-    descriptionEditor: () => description,
-    openMail,
-    openEvent,
-    openConversation,
-    openRun,
-    sharedFolder: (id) => sharedFolders.get(id),
-    shortcuts: () => ({
-      recent: () => state.opened,
-      current: () => state.openNow,
-    }),
-  });
-  document.body.classList.toggle('ai-open', state.assistantOpen);
-  const input = document.querySelector<HTMLInputElement>('#palette-input')!;
-  const type = async (text: string) => {
-    button.click();
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
-    await vi.advanceTimersByTimeAsync(100);
-  };
-  const rows = () =>
-    [...document.querySelectorAll('#palette-results [role=option]')].map(
-      (row) => row.textContent,
-    );
-  const enter = () =>
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-  return {
-    palette,
-    setEditors(page: Editor, task: Editor) {
-      shell.current!.editor = page;
-      description = task;
-    },
-    sharedFolders,
-    openExternal,
-    changed,
-    call,
-    newTask,
-    type,
-    rows,
-    enter,
-    answers,
-    browserAction,
-    getOtherTabs,
-    showOtherTab,
-    showView,
-    showTasks,
-    openMail,
-    openEvent,
-    openConversation,
-    openRun,
-    openProjectFile,
-    shell,
-    state,
-    browser,
-  };
-}
+import {
+  chips,
+  input,
+  methods,
+  offers,
+  openTab,
+  press,
+  setUp,
+} from './search-palette-test-setup.ts';
+import type { RecentItem } from '@ariadne/contracts';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -618,6 +450,20 @@ describe('search palette', () => {
     expect(t.showTasks).toHaveBeenCalledWith(id);
   });
 
+  it('finds an attached PDF without a linked folder and opens the stored file on Enter', async () => {
+    const t = setUp();
+    t.shell.selectedProject = undefined;
+    t.answers['search.attachments'] = [
+      { id: 'pdf', name: 'Report.pdf', snippet: 'A \u0002rare\u0003 bird' },
+    ];
+    await t.type('file: rare');
+    expect(t.rows()).toEqual(['Report.pdfAttachmentA rare bird']);
+    t.enter();
+    await vi.runAllTimersAsync();
+    expect(t.openFile).toHaveBeenCalledWith({ id: 'pdf', name: 'Report.pdf' });
+    expect(t.openProjectFile).not.toHaveBeenCalled();
+  });
+
   it('adds lines inside the chosen project’s files after pages, and opens the file', async () => {
     const t = setUp();
     t.answers['pages.search'] = [
@@ -718,175 +564,6 @@ describe('search palette', () => {
     });
     await t.type('new task');
     expect(t.rows()).toEqual(['New task', 'New task ideas']);
-  });
-});
-
-const input = () => document.querySelector<HTMLInputElement>('#palette-input')!;
-
-const chips = () =>
-  [...document.querySelectorAll('.palette-filters button.filter-chip')].map(
-    (chip) => chip.textContent,
-  );
-const offers = () =>
-  [...document.querySelectorAll('.palette-filters .palette-suggestion')].map(
-    (offer) => offer.textContent,
-  );
-const methods = (call: { mock: { calls: unknown[][] } }) =>
-  call.mock.calls.map(([method]) => method);
-
-async function press(key: string, init: KeyboardEventInit = {}) {
-  input().dispatchEvent(
-    new KeyboardEvent('keydown', { key, bubbles: true, ...init }),
-  );
-  await vi.advanceTimersByTimeAsync(100);
-}
-
-describe('calendar events in search', () => {
-  const review = {
-    calendarId: 'work',
-    id: 'review/1',
-    title: 'Design review',
-    start: new Date(2026, 11, 14, 9, 30).toISOString(),
-    end: new Date(2026, 11, 14, 10).toISOString(),
-    allDay: false,
-    location: 'Studio',
-    callUrl: 'https://zoom.us/j/123456789',
-  };
-
-  it('shows the local day, time and place in mixed results and opens the occurrence', async () => {
-    const t = setUp();
-    t.answers['calendars.search'] = [review];
-    await t.type('design');
-    expect(t.call).toHaveBeenCalledWith('calendars.search', {
-      query: 'design',
-      limit: 5,
-    });
-    expect(t.rows()[1]).toMatch(/Design reviewEvent.*14.*9:30.*Studio/);
-    await press('ArrowDown');
-    await press('Enter');
-    expect(t.openEvent).toHaveBeenCalledWith(review);
-    expect(t.openExternal).not.toHaveBeenCalled();
-  });
-
-  it('narrows to events and joins by key or pointer without opening details', async () => {
-    const t = setUp();
-    t.answers['calendars.search'] = [review];
-    await t.type('events: review');
-    expect(chips()).toEqual(['Events']);
-    expect(methods(t.call)).toEqual(['calendars.search']);
-    expect(t.call).toHaveBeenCalledWith('calendars.search', {
-      query: 'review',
-      limit: 50,
-    });
-    await press('Enter', { altKey: true });
-    expect(t.openExternal).toHaveBeenCalledWith(review.callUrl);
-    await t.type('event:');
-    const join = document.querySelector('.hit-join')!;
-    for (const type of ['mousedown', 'mouseup'])
-      join.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-    expect(t.openExternal).toHaveBeenCalledTimes(2);
-    expect(t.openEvent).not.toHaveBeenCalled();
-  });
-
-  it('drops removed events while open, keeps the selection and ignores older answers', async () => {
-    const t = setUp();
-    const trip = {
-      ...review,
-      id: 'trip',
-      title: 'Trip',
-      allDay: true,
-      start: '2026-12-21',
-      end: '2026-12-22',
-      callUrl: null,
-    };
-    t.answers['calendars.search'] = [review, trip];
-    await t.type('event:');
-    expect(t.rows()[1]).toContain('all day');
-    await press('ArrowDown');
-    const old = Promise.withResolvers<unknown>();
-    t.answers['calendars.search'] = old.promise;
-    t.changed();
-    t.answers['calendars.search'] = [trip];
-    t.changed();
-    await vi.advanceTimersByTimeAsync(1);
-    old.resolve([review, trip]);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(t.rows()).toHaveLength(1);
-    expect(document.querySelector('.hit-join')).toBeNull();
-    expect(document.activeElement).toBe(input());
-    await press('Enter');
-    expect(t.openEvent).toHaveBeenCalledWith(trip);
-    t.call.mockClear();
-    t.changed();
-    expect(t.call).not.toHaveBeenCalled();
-  });
-
-  it('keeps a related page selected when a calendar refreshes', async () => {
-    const t = setUp();
-    t.answers['calendars.search'] = [review];
-    t.answers['search.meaning'] = {
-      state: 'ready',
-      hits: [{ kind: 'page', id: 'notes', title: 'Notes', snippet: '' }],
-    };
-    await t.type('design');
-    await press('ArrowUp');
-    t.call.mockClear();
-    t.answers['calendars.search'] = [];
-    t.changed();
-    await vi.advanceTimersByTimeAsync(100);
-    expect(
-      document.querySelector('[aria-selected=true]')?.textContent,
-    ).toContain('Notes');
-    expect(methods(t.call)).not.toContain('search.meaning');
-  });
-
-  it('refreshes only the event rows, and keeps them when that fails', async () => {
-    const t = setUp();
-    t.answers['calendars.search'] = [review];
-    await t.type('review');
-    t.call.mockClear();
-    t.answers['calendars.search'] = Promise.reject(new Error('host busy'));
-    t.changed();
-    await vi.advanceTimersByTimeAsync(100);
-    expect(methods(t.call)).toEqual(['calendars.search']);
-    expect(
-      t.rows().filter((row) => row.includes('Design review')),
-    ).toHaveLength(1);
-    expect(t.shell.showError).not.toHaveBeenCalled();
-  });
-
-  it('asks again when a calendar changes before the first answer', async () => {
-    const t = setUp();
-    const first = Promise.withResolvers<unknown>();
-    t.answers['calendars.search'] = first.promise;
-    await t.type('event:');
-    t.answers['calendars.search'] = [];
-    t.changed();
-    await vi.advanceTimersByTimeAsync(1);
-    first.resolve([review]);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(t.rows()).toHaveLength(0);
-  });
-
-  it('says when Alt+Enter finds no call to join', async () => {
-    const t = setUp();
-    t.answers['calendars.search'] = [{ ...review, callUrl: null }];
-    await t.type('event:');
-    await press('Enter', { altKey: true });
-    expect(t.openExternal).not.toHaveBeenCalled();
-    expect(document.querySelector('.palette-note')?.textContent).toContain(
-      'no call link',
-    );
-    expect(t.rows()).toHaveLength(1);
-  });
-
-  it('explains why a project excludes calendar events', async () => {
-    const t = setUp();
-    await t.type('event: #ember run review');
-    expect(t.call).not.toHaveBeenCalled();
-    expect(document.querySelector('.palette-empty')?.textContent).toContain(
-      'Events have no project',
-    );
   });
 });
 
@@ -1044,7 +721,7 @@ describe('search palette filters', () => {
     t.shell.selectedProject = undefined;
     await t.type('file: spawn');
     expect(document.querySelector('.palette-empty')?.textContent).toBe(
-      'Choose a project with linked folders, or add #project, to search its files.',
+      'No matching PDF attachments. Choose a project with folders to search its files too.',
     );
     await t.type('#ember run mail: ann');
     expect(document.querySelector('.palette-empty')?.textContent).toBe(

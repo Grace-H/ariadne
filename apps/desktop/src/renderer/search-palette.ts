@@ -24,7 +24,12 @@ import { joinCall } from './calendars/event-details.ts';
 import type { Command } from './commands/registry.ts';
 import { currentView } from './current-view.ts';
 import { didAction } from './tips/actions.ts';
-import { MAX_FILE_HITS, queueFileSearch, wantsFiles } from './palette-files.ts';
+import {
+  searchAttachments,
+  MAX_FILE_HITS,
+  queueFileSearch,
+  wantsFiles,
+} from './palette-files.ts';
 import { hostSpan, searchEventHits, searchHost } from './palette-sources.ts';
 import { recentHits, startOrder, suggestedHits } from './palette-start.ts';
 import { withLocalTitle } from './page-tree/local-title.ts';
@@ -85,6 +90,23 @@ const SHOWS_ITEM = new Map([
   ['runs', 'run'],
 ]);
 
+/** The command that floats the browser's video, while the browser shows a page. */
+function pictureInPicture(
+  tabs: Parameters<typeof activeTab>[0],
+  act: (action: { type: 'picture-in-picture'; id: string }) => void,
+): Command[] {
+  const tab = activeTab(tabs);
+  if (currentView() !== 'browser' || !tab?.url || tab.error) return [];
+  return [
+    {
+      id: `browser.picture-in-picture:${tab.id}`,
+      title: 'Picture in picture',
+      keywords: ['pip', 'video', 'floating'],
+      run: () => act({ type: 'picture-in-picture', id: tab.id }),
+    },
+  ];
+}
+
 /**
  * The search palette (Ctrl K): pages by words and meaning, tasks, chat
  * conversations, agent runs, mail, calendar events, open tabs across windows, sites, lines
@@ -109,18 +131,7 @@ export function createSearchPalette(
   const act = (action: Parameters<typeof api.browserAction>[0]) =>
     void api.browserAction(action).catch(shell.showError);
   commands.addSource(() => tabSoundCommands(openTabs(), act));
-  commands.addSource(() => {
-    const tab = activeTab(openTabs());
-    if (currentView() !== 'browser' || !tab?.url || tab.error) return [];
-    return [
-      {
-        id: `browser.picture-in-picture:${tab.id}`,
-        title: 'Picture in picture',
-        keywords: ['pip', 'video', 'floating'],
-        run: () => act({ type: 'picture-in-picture', id: tab.id }),
-      },
-    ];
-  });
+  commands.addSource(() => pictureInPicture(openTabs(), act));
   const input = $<HTMLInputElement>('#palette-input');
   const filters = createFilterBar({
     input,
@@ -171,12 +182,24 @@ export function createSearchPalette(
       const { kind, after, before } = query.filters;
       // Lines have no date: a date filter leaves them out.
       if ((kind && kind !== 'file') || after || before) return undefined;
-      // Only one project's folders; All projects looks in none.
+      if (!wantsFiles(query.words)) return undefined;
       const project = filesProject(query);
-      if (!project || !hasFiles(project, true) || !wantsFiles(query.words))
-        return undefined;
       const most = kind ? MAX_NARROWED_HITS : MAX_FILE_HITS;
-      return searchFiles({ projectId: project.id, query: query.words, most });
+      // Attached PDFs follow page scope. Only disk searches need a selected folder.
+      const attached = searchAttachments(api.call, {
+        query: query.words,
+        most,
+        projectId: query.filters.project?.id,
+      });
+      if (!project || !hasFiles(project, true)) return attached;
+      const lines = searchFiles({
+        projectId: project.id,
+        query: query.words,
+        most,
+      });
+      return Promise.all([attached, lines.catch(() => [])]).then(
+        ([pdfs, files]) => [...pdfs, ...files].slice(0, most),
+      );
     },
     emptyText: (query) =>
       narrowedEmptyText(query, {
@@ -374,6 +397,10 @@ function openHit(
       if (hit.path)
         void api
           .openProjectFile({ path: hit.path, show: false })
+          .catch(shell.showError);
+      else
+        void api
+          .openFile({ id: hit.id, name: hit.title })
           .catch(shell.showError);
       return;
     case 'event':

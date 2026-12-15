@@ -197,10 +197,10 @@ export function narrowedEmptyText(
   if (kind === 'file') {
     if (after || before)
       return 'Lines in files have no date. Remove the date filter to find them.';
-    if (!hasFolders)
-      return 'Choose a project with linked folders, or add #project, to search its files.';
     if (words.trim().length < MIN_TEXT_QUERY)
       return `Type at least ${MIN_TEXT_QUERY} letters to search inside files.`;
+    if (!hasFolders)
+      return 'No matching PDF attachments. Choose a project with folders to search its files too.';
     return undefined;
   }
   const noProject = kind && NO_PROJECT[kind];

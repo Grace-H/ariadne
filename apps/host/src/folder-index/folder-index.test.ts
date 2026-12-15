@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testPdf } from '../files/test-pdf.ts';
 import { FolderIndex } from './folder-index.ts';
 
 let scratch: string;
@@ -270,7 +271,10 @@ describe('FolderIndex', () => {
   it.runIf(process.platform === 'linux')(
     'reads in a process of its own at a lower priority, which ends on close',
     async () => {
+      write('Brief.pdf', Buffer.from(testPdf(['Marigold'])));
       index.track([linked]);
+      await index.settled();
+      expect(await found('marigold')).toEqual(['Brief.pdf:1']);
       await index.settled();
       const [worker] = childrenOf(process.pid).filter((pid) =>
         readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('entry.ts'),

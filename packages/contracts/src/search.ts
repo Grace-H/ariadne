@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FileId } from './files.ts';
 import { PageId, PageTitle } from './pages.ts';
 import { ProjectId } from './projects.ts';
 import { MAX_NARROWED_HITS, SearchSpan } from './search-scope.ts';
@@ -61,6 +62,16 @@ export const TaskSearchHit = Task.pick({
 export type TaskSearchHit = z.infer<typeof TaskSearchHit>;
 
 export const SearchMethods = {
+  'search.attachments': {
+    params: z.object({
+      query: z.string().max(500),
+      projectId: ProjectId.optional(),
+      limit: z.number().int().min(1).max(MAX_NARROWED_HITS).default(5),
+    }),
+    result: z.array(
+      z.object({ id: FileId, name: z.string(), snippet: z.string() }),
+    ),
+  },
   /**
    * Up to `limit` tasks matching `query`: the task whose key it is (`T-3`, `t3`), then
    * tasks with every typed word starting a word of their title or

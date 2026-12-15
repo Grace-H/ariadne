@@ -97,7 +97,9 @@ describe('narrowedEmptyText', () => {
     narrowedEmptyText({ words, filters }, { hasFolders });
 
   it('says why files, mail, chats and sites can find nothing', () => {
-    expect(text('spawn', { kind: 'file' }, false)).toMatch(/^Choose a project/);
+    expect(text('spawn', { kind: 'file' }, false)).toMatch(
+      /^No matching PDF attachments/,
+    );
     expect(text('sp', { kind: 'file' })).toBe(
       'Type at least 3 letters to search inside files.',
     );

@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import type { FileText, LeftOutReason } from './read-text.ts';
 
 /** Bump to rebuild every index file after a change to its tables. */
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /**
  * The text index of one linked folder. `text` is a contentless FTS5 table
@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS files (
   path TEXT NOT NULL UNIQUE,
   size INTEGER NOT NULL,
   mtime REAL NOT NULL,
+  sealed BLOB,
   left_out TEXT
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS text USING fts5(
@@ -143,11 +144,17 @@ export class IndexFile {
       'leftOut' in file ? file.leftOut : null;
     this.#db.transaction(() => {
       const row = this.#sql(
-        `INSERT INTO files (path, size, mtime, left_out) VALUES (?, ?, ?, ?)
+        `INSERT INTO files (path, size, mtime, left_out, sealed) VALUES (?, ?, ?, ?, ?)
            ON CONFLICT (path) DO UPDATE SET
-             size = excluded.size, mtime = excluded.mtime, left_out = excluded.left_out
+             size = excluded.size, mtime = excluded.mtime, left_out = excluded.left_out, sealed = excluded.sealed
            RETURNING id`,
-      ).get(path, file.size, file.mtime, leftOut) as { id: number } | undefined;
+      ).get(
+        path,
+        file.size,
+        file.mtime,
+        leftOut,
+        'text' in file ? (file.sealed ?? null) : null,
+      ) as { id: number } | undefined;
       if (!row) return;
       this.#sql('DELETE FROM text WHERE rowid = ?').run(row.id);
       if ('text' in file)
@@ -156,6 +163,16 @@ export class IndexFile {
           file.text,
         );
     })();
+  }
+
+  sealed(path: string): Buffer | undefined {
+    const row = this.#sql('SELECT sealed FROM files WHERE path = ?').get(path);
+    return row &&
+      typeof row === 'object' &&
+      'sealed' in row &&
+      Buffer.isBuffer(row.sealed)
+      ? row.sealed
+      : undefined;
   }
 
   /** Forgets files, by path. */

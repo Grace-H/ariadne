@@ -82,6 +82,7 @@ export const RENDERER_METHODS = [
   'pages.load',
   'pages.update',
   'pages.search',
+  'search.attachments',
   'search.meaning',
   'conversations.search',
   'backlinks.list',

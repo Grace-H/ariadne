@@ -19,7 +19,11 @@ Type words to find pages by their title and text (a [database](/use/databases) r
 
 ![Search for lanturn, with a typo: two tasks and a page with Lantern in their titles, the word highlighted](/shots/search-words.png)
 
-When a project is chosen in the sidebar and it has linked folders, lines inside their files show too, after pages and tasks and marked **In files**: the file's name and line number (`Director.cs:42`), then the line with your words highlighted. Type at least three letters; parts of words count, so `wave` finds `SpawnWave`. You see one line from each of up to five files, and Enter opens the file in its app. For more lines, search from the project's [Files](/start/projects#files) instead. Nothing shows from files when **All projects** is chosen.
+Type at least three letters to find words inside PDFs attached to pages, task descriptions and chats. Look for **Attachment** beside the file name. Press **Enter** to open the PDF in its app. Attachments appear even with **All projects** selected. Add a project filter such as `#Cave Game` to see only that project's attachments.
+
+When you choose a project, **In files** also shows matching lines from its linked and shared folders, including PDFs. Each result shows the file name and line number (`Director.cs:42`) with your words highlighted below. For PDFs the number counts lines of extracted text. Parts of words count in project files, so `wave` finds `SpawnWave`. Press **Enter** to open the file. For more lines, search from the project's [Files](/start/projects#files).
+
+Ariadne reads PDFs in the background, so a new file can take a little while to appear. Files it has read stay searchable after a restart; only new ones are read again. It reads up to 100,000 characters or 500 pages per PDF, whichever comes first, in files up to 25 MB. It skips password-protected or broken PDFs and scans without selectable text.
 
 Search also works **by meaning**: a page about "the director sends bigger waves of monsters" shows up, marked **Related**, when you search for "enemy spawning", even across languages. A task can also show up as **Related** when only a comment mentions the idea; its snippet then starts with "Comment:". Ariadne reads the description first, then up to 100 comments, newest first, with room for 32,000 characters of discussion and about 6,000 words overall. The first start downloads the model for this (about 120 MB) in the background. After each start, Ariadne waits a few seconds before it loads the model, so the window is ready first, and then reads again only the pages and tasks that changed since it last looked; until then, words search works as usual and **Related** results may be missing.
 
@@ -51,7 +55,7 @@ When search is narrowed to one kind, it lists up to 50 results instead of five, 
 
 To take a filter off, click its chip, or press **Backspace** at the start of the box to take off the last one. **Ctrl+Z** (**Cmd+Z** on a Mac) puts it back. Each time you open search it starts without filters.
 
-Mail, events, chats, open tabs and sites belong to no project, so a project filter leaves them out. Lines in files and open tabs have no date, so a date filter leaves them out; `file:` searches the project you name with `#`, or else the project chosen in the sidebar.
+Mail, events, chats, open tabs and sites belong to no project, so a project filter leaves them out. A date filter leaves out attachments, lines in files and open tabs. Use `file:` for PDF attachments and lines in project files. For folders, Ariadne searches the project you name with `#`, or else the project chosen in the sidebar.
 
 ## Commands
 

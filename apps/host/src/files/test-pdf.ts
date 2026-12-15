@@ -2,7 +2,7 @@
  * A small, valid PDF with one page per entry of `pages`, each showing its
  * text in Helvetica: enough for the reader's tests to find real text.
  */
-export function testPdf(pages: string[]): Uint8Array {
+export function testPdf(pages: string[], fontSize = 18): Uint8Array {
   const objects: string[] = [];
   const add = (body: string) => objects.push(body) - 1 + 1;
   add('<< /Type /Catalog /Pages 2 0 R >>');
@@ -10,7 +10,7 @@ export function testPdf(pages: string[]): Uint8Array {
   const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   const kids = pages.map((text) => {
     const escaped = text.replace(/[\\()]/g, '\\$&');
-    const stream = `BT /F1 18 Tf 72 700 Td (${escaped}) Tj ET`;
+    const stream = `BT /F1 ${fontSize} Tf 72 700 Td (${escaped}) Tj ET`;
     const contents = add(
       `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
     );
