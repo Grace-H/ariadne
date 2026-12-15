@@ -11,13 +11,12 @@ import {
   type ToldInstructions,
 } from '@ariadne/contracts';
 import { createHash } from 'node:crypto';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import * as Y from 'yjs';
 import { inside } from '../ai/prompt-blocks.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { projectContext } from '../db/project-context-schema.ts';
-import { pages as pageRows } from '../db/schema.ts';
-import { editPage } from '../page-edit.ts';
+import { PageSlot } from './page-slot.ts';
 import type { PageStore } from '../pages.ts';
 import type { ProjectStore } from '../projects.ts';
 import { storedMarkdown } from '../stored-markdown.ts';
@@ -62,6 +61,7 @@ export class ProjectInstructionsStore {
   readonly #pages: PageStore;
   readonly #tasks: TaskStore;
   readonly #projects: ProjectStore;
+  readonly #slot: PageSlot;
 
   constructor({
     db,
@@ -79,83 +79,12 @@ export class ProjectInstructionsStore {
     this.#pages = pages;
     this.#tasks = tasks;
     this.#projects = projects;
-  }
-
-  /** The id of the page project `projectId` keeps, trashed or not. */
-  #storedId(projectId: string): string | undefined {
-    return (
-      this.#db
-        .select({ pageId: projectContext.instructionsPageId })
-        .from(projectContext)
-        .where(eq(projectContext.projectId, projectId))
-        .get()?.pageId ?? undefined
-    );
-  }
-
-  /**
-   * The project's Instructions page, unless it has none or it is in the
-   * trash. One restored from the trash after a new one was made stays an
-   * ordinary page.
-   */
-  page(projectId: string): Page | undefined {
-    const id = this.#storedId(projectId);
-    return id === undefined
-      ? undefined
-      : this.#pages.list().find((page) => page.id === id);
-  }
-
-  /**
-   * The id of the project's Instructions page while it is out of the trash:
-   * one lookup, so each chat and run start stays cheap however many pages
-   * the workspace has.
-   */
-  #liveId(projectId: string): string | undefined {
-    return this.#db
-      .select({ id: pageRows.id })
-      .from(projectContext)
-      .innerJoin(pageRows, eq(pageRows.id, projectContext.instructionsPageId))
-      .where(
-        and(
-          eq(projectContext.projectId, projectId),
-          isNull(pageRows.trashedAt),
-        ),
-      )
-      .get()?.id;
-  }
-
-  /** Every project that keeps an Instructions page, trashed or not. */
-  projectsWithPages(): { projectId: string; pageId: string }[] {
-    return this.#db
-      .select({
-        projectId: projectContext.projectId,
-        pageId: projectContext.instructionsPageId,
-      })
-      .from(projectContext)
-      .where(isNotNull(projectContext.instructionsPageId))
-      .all()
-      .flatMap(({ projectId, pageId }) =>
-        pageId === null ? [] : [{ projectId, pageId }],
-      );
-  }
-
-  /**
-   * The project's Instructions page, made first if there is none: first
-   * among its top-level pages, with the starter headings.
-   */
-  open(projectId: string): Page {
-    // Refuses a project that is gone.
-    this.#projects.get(projectId);
-    const found = this.page(projectId);
-    if (found) return found;
-    return this.#pages.hold(() =>
-      this.#db.transaction(() => {
-        const made = this.#pages.create(
-          null,
-          INSTRUCTIONS_TITLE,
-          undefined,
-          projectId,
-        );
-        editPage(this.#pages, made.id, (doc) => {
+    this.#slot = new PageSlot(
+      { db, pages, projects },
+      {
+        column: 'instructionsPageId',
+        title: INSTRUCTIONS_TITLE,
+        fill: (doc) => {
           doc.getXmlFragment(PAGE_CONTENT_FIELD).insert(
             0,
             INSTRUCTIONS_HEADINGS.flatMap((text) => [
@@ -163,21 +92,31 @@ export class ProjectInstructionsStore {
               new Y.XmlElement('paragraph'),
             ]),
           );
-        });
-        const page = this.#pages
-          .move(made.id, null, 0, undefined, projectId)
-          .find((each) => each.id === made.id);
-        this.#db
-          .insert(projectContext)
-          .values({ projectId, instructionsPageId: made.id })
-          .onConflictDoUpdate({
-            target: projectContext.projectId,
-            set: { instructionsPageId: made.id },
-          })
-          .run();
-        return page ?? made;
-      }),
+        },
+        place: () => 0,
+      },
     );
+  }
+
+  /**
+   * The project's Instructions page, unless it has none or it is in the
+   * trash.
+   */
+  page(projectId: string): Page | undefined {
+    return this.#slot.page(projectId);
+  }
+
+  /** Every project that keeps an Instructions page, trashed or not. */
+  projectsWithPages(): { projectId: string; pageId: string }[] {
+    return this.#slot.projectsWithPages();
+  }
+
+  /**
+   * The project's Instructions page, made first if there is none: first
+   * among its top-level pages, with the starter headings.
+   */
+  open(projectId: string): Page {
+    return this.#slot.open(projectId);
   }
 
   /** The page's Markdown as agents read it, chips named. */
@@ -249,7 +188,7 @@ export class ProjectInstructionsStore {
    * undefined when it says nothing (or is in the trash). Sent or not.
    */
   markdownOf(projectId: string): string | undefined {
-    const pageId = this.#liveId(projectId);
+    const pageId = this.#slot.liveId(projectId);
     if (pageId === undefined) return undefined;
     const markdown = this.#markdown(pageId);
     return saysSomething(markdown) ? markdown : undefined;
@@ -266,7 +205,7 @@ export class ProjectInstructionsStore {
     | { pageId: string; text: string; cut: boolean; told: ToldInstructions }
     | undefined {
     if (this.#fileOnly(projectId)) return undefined;
-    const pageId = this.#liveId(projectId);
+    const pageId = this.#slot.liveId(projectId);
     if (pageId === undefined) return undefined;
     const markdown = this.#markdown(pageId);
     if (!saysSomething(markdown)) return undefined;
@@ -338,10 +277,6 @@ export class ProjectInstructionsStore {
 
   /** The project whose Instructions page `pageId` is, if any. */
   projectOfPage(pageId: string): string | undefined {
-    return this.#db
-      .select({ projectId: projectContext.projectId })
-      .from(projectContext)
-      .where(eq(projectContext.instructionsPageId, pageId))
-      .get()?.projectId;
+    return this.#slot.projectOfPage(pageId);
   }
 }

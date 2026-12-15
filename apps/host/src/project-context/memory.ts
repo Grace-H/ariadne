@@ -7,15 +7,15 @@ import {
   type ProjectMemory,
   type ToldPage,
 } from '@ariadne/contracts';
-import { and, count, eq, gt, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, eq, gt, isNull } from 'drizzle-orm';
 import { inside } from '../ai/prompt-blocks.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { agentNotes, projectContext } from '../db/project-context-schema.ts';
-import { pages as pageRows } from '../db/schema.ts';
 import { appendFact, cutChars, type Memory } from '../memory.ts';
-import { editPage, paragraph } from '../page-edit.ts';
+import { paragraph } from '../page-edit.ts';
 import type { PageStore } from '../pages.ts';
 import type { ProjectStore } from '../projects.ts';
+import { PageSlot } from './page-slot.ts';
 import { storedMarkdown } from '../stored-markdown.ts';
 import type { TaskStore } from '../tasks/store.ts';
 
@@ -69,6 +69,7 @@ export class ProjectMemoryStore {
   readonly #tasks: TaskStore;
   readonly #projects: ProjectStore;
   readonly #personal: Memory;
+  readonly #slot: PageSlot;
 
   constructor({
     db,
@@ -90,6 +91,27 @@ export class ProjectMemoryStore {
     this.#tasks = tasks;
     this.#projects = projects;
     this.#personal = memory;
+    this.#slot = new PageSlot(
+      { db, pages, projects },
+      {
+        column: 'memoryPageId',
+        title: PROJECT_MEMORY_TITLE,
+        fill: (doc) => {
+          doc
+            .getXmlFragment(PAGE_CONTENT_FIELD)
+            .insert(0, [paragraph(PROJECT_MEMORY_INTRO)]);
+        },
+        // After the Instructions page, or first.
+        place: (others, projectId) => {
+          const instructionsId = db
+            .select({ id: projectContext.instructionsPageId })
+            .from(projectContext)
+            .where(eq(projectContext.projectId, projectId))
+            .get()?.id;
+          return others.findIndex((id) => id === instructionsId) + 1;
+        },
+      },
+    );
   }
 
   /** The project's row, if it has one. */
@@ -105,54 +127,19 @@ export class ProjectMemoryStore {
       .get();
   }
 
-  /**
-   * The id of the project's Memory page while it is out of the trash: one
-   * lookup, so each chat and run start stays cheap.
-   */
-  #liveId(projectId: string): string | undefined {
-    return this.#db
-      .select({ id: pageRows.id })
-      .from(projectContext)
-      .innerJoin(pageRows, eq(pageRows.id, projectContext.memoryPageId))
-      .where(
-        and(
-          eq(projectContext.projectId, projectId),
-          isNull(pageRows.trashedAt),
-        ),
-      )
-      .get()?.id;
-  }
-
   /** The project's Memory page, unless it has none or it is in the trash. */
   page(projectId: string): Page | undefined {
-    const id = this.#liveId(projectId);
-    return id === undefined
-      ? undefined
-      : this.#pages.list().find((page) => page.id === id);
+    return this.#slot.page(projectId);
   }
 
   /** Every project that keeps a Memory page, trashed or not. */
   projectsWithPages(): { projectId: string; pageId: string }[] {
-    return this.#db
-      .select({
-        projectId: projectContext.projectId,
-        pageId: projectContext.memoryPageId,
-      })
-      .from(projectContext)
-      .where(isNotNull(projectContext.memoryPageId))
-      .all()
-      .flatMap(({ projectId, pageId }) =>
-        pageId === null ? [] : [{ projectId, pageId }],
-      );
+    return this.#slot.projectsWithPages();
   }
 
   /** The project whose Memory page `pageId` is, if any. */
   projectOfPage(pageId: string): string | undefined {
-    return this.#db
-      .select({ projectId: projectContext.projectId })
-      .from(projectContext)
-      .where(eq(projectContext.memoryPageId, pageId))
-      .get()?.projectId;
+    return this.#slot.projectOfPage(pageId);
   }
 
   /**
@@ -160,63 +147,7 @@ export class ProjectMemoryStore {
    * top-level pages, right after its Instructions page when that is one.
    */
   open(projectId: string): Page {
-    // Refuses a project that is gone.
-    this.#projects.get(projectId);
-    const found = this.page(projectId);
-    if (found) return found;
-    return this.#pages.hold(() =>
-      this.#db.transaction(() => {
-        const made = this.#pages.create(
-          null,
-          PROJECT_MEMORY_TITLE,
-          undefined,
-          projectId,
-        );
-        editPage(this.#pages, made.id, (doc) => {
-          doc
-            .getXmlFragment(PAGE_CONTENT_FIELD)
-            .insert(0, [paragraph(PROJECT_MEMORY_INTRO)]);
-        });
-        const page = this.#pages
-          .move(
-            made.id,
-            null,
-            this.#placeOf(projectId, made.id),
-            undefined,
-            projectId,
-          )
-          .find((each) => each.id === made.id);
-        this.#db
-          .insert(projectContext)
-          .values({ projectId, memoryPageId: made.id })
-          .onConflictDoUpdate({
-            target: projectContext.projectId,
-            set: { memoryPageId: made.id },
-          })
-          .run();
-        return page ?? made;
-      }),
-    );
-  }
-
-  /** Where a new Memory page goes: after the Instructions page, or first. */
-  #placeOf(projectId: string, madeId: string): number {
-    const instructionsId = this.#db
-      .select({ id: projectContext.instructionsPageId })
-      .from(projectContext)
-      .where(eq(projectContext.projectId, projectId))
-      .get()?.id;
-    const top = this.#pages
-      .list()
-      .filter(
-        (page) =>
-          page.projectId === projectId &&
-          page.parentId === null &&
-          page.id !== madeId,
-      )
-      .sort((a, b) => a.position - b.position);
-    const at = top.findIndex((page) => page.id === instructionsId);
-    return at + 1;
+    return this.#slot.open(projectId);
   }
 
   /**
@@ -303,7 +234,7 @@ export class ProjectMemoryStore {
   /** The project's memory and its size, as the app shows them. */
   read(projectId: string): ProjectMemory {
     const usePersonal = this.usesPersonal(projectId);
-    const pageId = this.#liveId(projectId);
+    const pageId = this.#slot.liveId(projectId);
     if (pageId === undefined)
       return {
         projectId,
@@ -333,7 +264,7 @@ export class ProjectMemoryStore {
    * it was told opens.
    */
   #projectPrompt(projectId: string): MemoryPrompt | undefined {
-    const pageId = this.#liveId(projectId);
+    const pageId = this.#slot.liveId(projectId);
     if (pageId === undefined) return undefined;
     const markdown = this.#markdown(pageId);
     if (!markdown) return undefined;
