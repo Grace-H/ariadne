@@ -83,7 +83,7 @@ function senders() {
     outbox: {
       sendNew: (sent: MailNew) => {
         effects.push(`mail: ${sent.subject}`);
-        return Promise.resolve({ sentAt: clock.toISOString() });
+        return Promise.resolve({ sentAt: clock.toISOString(), rejected: [] });
       },
       send: () => Promise.reject(new Error('Only new mail here')),
       snapshot: () => Promise.reject(new Error('Only new mail here')),

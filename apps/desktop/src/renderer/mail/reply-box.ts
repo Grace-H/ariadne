@@ -4,6 +4,7 @@ import {
   type MailAddress,
   type MailMessage,
   type MailReply,
+  type MailReplySent,
   type MailReplyHead,
   type MailReplyDraft,
   type MailReplyKind,
@@ -41,7 +42,7 @@ export interface ReplyActions {
     draft: string | null,
     head: MailReplyHead,
   ): Promise<unknown>;
-  send(asked: MailReplySend): Promise<MailReply>;
+  send(asked: MailReplySend): Promise<MailReplySent>;
   /** Keeps the reply to go out at `sendAt`, in place of its draft. */
   scheduleReply(asked: MailReplySend, sendAt: string): Promise<MailScheduled>;
   /** The addresses To, Cc and Bcc can suggest, newest first. */
@@ -343,6 +344,17 @@ function sendButton(parts: Parts): HTMLButtonElement {
       options.actions
         .send({ ...asked, operationId: parts.operationId })
         .then((next) => {
+          if (next.rejected.length > 0) {
+            // It went to the others: the form stays, addressed only to
+            // those the server refused, so Send never reaches anyone twice.
+            parts.recipients.set(next);
+            parts.operationId = crypto.randomUUID();
+            parts.saver.hostHolds(draftOf(parts));
+            options.say(
+              `Not delivered to ${next.rejected.join(', ')}. It went to everyone else. Press Send to try only them.`,
+            );
+            return;
+          }
           // Said even when the user moved on meanwhile: it went out.
           const who = recipientsPhrase(allRecipients(asked));
           options.say(

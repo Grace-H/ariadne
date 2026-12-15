@@ -4,6 +4,7 @@ import type {
   MailReply,
   MailReplyKind,
   MailReplySend,
+  MailReplySent,
 } from '@ariadne/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mailMessage } from './mail-test-setup.ts';
@@ -77,7 +78,10 @@ function setUp(
     ),
     saveDraft: vi.fn(() => Promise.resolve(null)),
     send: vi.fn(() =>
-      Promise.resolve(reply({ repliedAt: '2026-12-10T10:00:00.000Z' })),
+      Promise.resolve({
+        ...reply({ repliedAt: '2026-12-10T10:00:00.000Z' }),
+        rejected: [],
+      }),
     ),
     scheduleReply: vi.fn(scheduled),
     addresses: () => [
@@ -253,12 +257,43 @@ describe('reply box', () => {
     expect(app.find('Draft reply')).toBeUndefined();
   });
 
+  it('stays open for the addresses the server refused and sends the retry only to them', async () => {
+    const sendMock = vi
+      .fn<(asked: MailReplySend) => Promise<MailReplySent>>()
+      .mockResolvedValueOnce({
+        ...reply({ to: 'Bo <bo@example.com>', draft: 'Friday works.' }),
+        rejected: ['bo@example.com'],
+      })
+      .mockResolvedValue({ ...reply(), rejected: [] });
+    const app = setUp({ draft: 'Friday works.' }, { send: sendMock });
+    app.box.start('reply', true);
+    await flush();
+    app.input('to')!.value = 'Ann Lee <ann@example.com>, Bo <bo@example.com>';
+    send(app);
+    await flush();
+    expect(app.closed).not.toHaveBeenCalled();
+    expect(app.input('to')?.value).toBe('Bo <bo@example.com>');
+    expect(app.text()?.value).toBe('Friday works.');
+    expect(app.status()).toContain('Not delivered to bo@example.com');
+    send(app);
+    await flush();
+    expect(sendMock.mock.calls[1]?.[0].to).toEqual(['Bo <bo@example.com>']);
+    // A new press of Send is a new send, not the first one asked again.
+    expect(sendMock.mock.calls[1]?.[0].operationId).not.toBe(
+      sendMock.mock.calls[0]?.[0].operationId,
+    );
+    expect(app.closed).toHaveBeenCalledTimes(1);
+  });
+
   it('sends a forward without words to To, Cc and Bcc', async () => {
     const app = setUp(
       {},
       {
         send: vi.fn(() =>
-          Promise.resolve(reply({ forwardedAt: '2026-12-10T10:00:00.000Z' })),
+          Promise.resolve({
+            ...reply({ forwardedAt: '2026-12-10T10:00:00.000Z' }),
+            rejected: [],
+          }),
         ),
       },
     );
@@ -528,7 +563,7 @@ describe('reply box', () => {
   it('saves nothing on flush while the reply goes out', async () => {
     const app = setUp(
       { draft: 'Hi' },
-      { send: vi.fn(() => new Promise<MailReply>(() => undefined)) },
+      { send: vi.fn(() => new Promise<MailReplySent>(() => undefined)) },
     );
     app.text()!.value = 'Hi Ann';
     send(app);

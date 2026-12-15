@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatMailRecipient,
+  onlyRejected,
   mailRecipientLabel,
   parseMailRecipient,
 } from './mail-recipient.ts';
@@ -56,5 +57,26 @@ describe('mail recipients', () => {
     expect(mailRecipientLabel(`"Lee, Ann" <${address}>`)).toBe('Lee, Ann');
     expect(mailRecipientLabel(address)).toBe(address);
     expect(mailRecipientLabel('not an address')).toBe('not an address');
+  });
+});
+
+describe('onlyRejected', () => {
+  it('keeps the entries the server refused, case aside', () => {
+    expect(
+      onlyRejected(
+        { to: ['Ann <ann@x.com>', 'Bo <BO@x.com>'], cc: [], bcc: ['cy@x.com'] },
+        ['bo@x.com'],
+      ),
+    ).toEqual({ to: ['Bo <BO@x.com>'], cc: [], bcc: [] });
+  });
+
+  it('names the refused in To when none matches what was typed', () => {
+    expect(
+      onlyRejected({ to: ['ann@x.com'], cc: [], bcc: [] }, ['a@xn--y']),
+    ).toEqual({
+      to: ['a@xn--y'],
+      cc: [],
+      bcc: [],
+    });
   });
 });

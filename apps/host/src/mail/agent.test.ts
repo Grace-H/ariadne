@@ -66,7 +66,7 @@ async function setUp({ connect = true } = {}) {
     mail,
     send: (asked) => {
       sent.push(asked);
-      return Promise.resolve();
+      return Promise.resolve({ accepted: [], rejected: [] });
     },
     files: () => Promise.resolve([]),
     drafts,

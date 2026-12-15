@@ -1,10 +1,11 @@
-import { parseMailRecipient } from '@ariadne/contracts';
+import { onlyRejected, parseMailRecipient } from '@ariadne/contracts';
 import type {
   MailNew,
   MailReply,
   MailReplyHead,
   MailReplyKind,
   MailReplySend,
+  MailReplySent,
 } from '@ariadne/contracts';
 import { eq } from 'drizzle-orm';
 import { mailForwards } from '../db/mail-schema.ts';
@@ -26,8 +27,8 @@ export interface MailOutboxOptions {
   mail: Mail;
   send: SendMail;
   files: ForwardFiles;
-  /** Kept new mail; a sent one's draft goes. */
-  drafts?: Pick<MailDrafts, 'delete'>;
+  /** Kept new mail; a sent one's draft goes, unless someone was refused. */
+  drafts?: Pick<MailDrafts, 'delete' | 'find' | 'save'>;
 }
 
 /** To, Cc and Bcc with each address once, the first field it is in winning. */
@@ -49,6 +50,21 @@ function recipientsOf({ to, cc, bcc }: Pick<MailNew, 'to' | 'cc' | 'bcc'>) {
   return { to: once(to), cc: once(cc), bcc: once(bcc) };
 }
 
+/** The fields as a draft keeps them: one comma-separated line each. */
+const joined = ({
+  to,
+  cc,
+  bcc,
+}: {
+  to: string[];
+  cc: string[];
+  bcc: string[];
+}) => ({
+  to: to.join(', '),
+  cc: cc.join(', '),
+  bcc: bcc.join(', '),
+});
+
 /** One line: a header can't hold a line break. */
 export const oneLineSubject = (subject: string) =>
   subject.replace(/[\r\n]+/g, ' ').trim();
@@ -66,7 +82,7 @@ export class MailOutbox {
   readonly #mail: Mail;
   readonly #send: SendMail;
   readonly #files: ForwardFiles;
-  readonly #drafts: Pick<MailDrafts, 'delete'> | undefined;
+  readonly #drafts: Pick<MailDrafts, 'delete' | 'find' | 'save'> | undefined;
   /** Messages whose reply or forward is going out. */
   readonly #sending = new Set<number>();
   /** A new mail is going out. */
@@ -112,12 +128,18 @@ export class MailOutbox {
    * `keepDraft` false sends without keeping the text as the message's
    * draft first, and leaves a draft written since alone, for scheduled
    * mail, which keeps its own copy. `sent` hears the moment the SMTP
-   * server took it, before anything after that can fail.
+   * server took it, before anything after that can fail, with the
+   * addresses it refused. When it refused some and took the rest, the
+   * reply is marked sent, and the text stays as the message's draft
+   * addressed only to those it refused (unless `keepDraft` is false).
    */
   async send(
     asked: MailReplySend,
-    { keepDraft = true, sent }: { keepDraft?: boolean; sent?: () => void } = {},
-  ): Promise<MailReply> {
+    {
+      keepDraft = true,
+      sent,
+    }: { keepDraft?: boolean; sent?: (rejected: string[]) => void } = {},
+  ): Promise<MailReplySent> {
     const { operationId, ...mail } = asked;
     return this.#once.run(operationId, [mail, keepDraft], () =>
       this.#sendOnce(asked, keepDraft, sent),
@@ -127,8 +149,8 @@ export class MailOutbox {
   async #sendOnce(
     asked: MailReplySend,
     keepDraft: boolean,
-    sent: (() => void) | undefined,
-  ): Promise<MailReply> {
+    sent: ((rejected: string[]) => void) | undefined,
+  ): Promise<MailReplySent> {
     const { id } = asked;
     if (this.#sending.has(id))
       throw new RpcError('bad_request', 'That reply is already being sent.');
@@ -143,8 +165,8 @@ export class MailOutbox {
   async #sendNow(
     { id, kind, text, ...fields }: MailReplySend,
     keepDraft: boolean,
-    sent: (() => void) | undefined,
-  ) {
+    sent: ((rejected: string[]) => void) | undefined,
+  ): Promise<MailReplySent> {
     const account = this.#mail.sender();
     // Keep what the user wrote even if sending fails.
     if (keepDraft)
@@ -159,7 +181,7 @@ export class MailOutbox {
     const forward = kind === 'forward';
     const files = forward ? await this.#files(id) : [];
     const original = { ...row, ...body };
-    await this.#send({
+    const { rejected } = await this.#send({
       ...account,
       mail: {
         from: account.user,
@@ -176,12 +198,25 @@ export class MailOutbox {
             ],
       },
     });
-    sent?.();
+    sent?.(rejected);
     const at = new Date().toISOString();
-    if (forward) this.#store.markForwarded(id, at, keepDraft);
-    else this.#store.markReplied(id, at, keepDraft);
+    // Some refused: it went to the others, so the retry keeps the text
+    // and goes only to those who did not get it.
+    const keep = keepDraft && rejected.length === 0;
+    if (forward) this.#store.markForwarded(id, at, keep);
+    else this.#store.markReplied(id, at, keep);
+    if (keepDraft && rejected.length > 0) {
+      try {
+        this.#store.setDraft(id, text, {
+          kind,
+          ...joined(onlyRejected(fields, rejected)),
+        });
+      } catch {
+        // The mail is out: the result below still names who it missed.
+      }
+    }
     this.#mail.notify();
-    return this.current(id);
+    return { ...(await this.current(id)), rejected };
   }
 
   /** Freeze the same body and bounded set of files as an immediate forward. */
@@ -230,7 +265,7 @@ export class MailOutbox {
   async sendNew(
     asked: MailNew,
     { scheduled }: { scheduled?: string } = {},
-  ): Promise<{ sentAt: string }> {
+  ): Promise<{ sentAt: string; rejected: string[] }> {
     const { operationId, ...mail } = asked;
     return this.#once.run(operationId, mail, () =>
       this.#sendNewOnce(asked, scheduled),
@@ -251,8 +286,9 @@ export class MailOutbox {
       throw new RpcError('bad_request', 'That mail is already being sent.');
     const kept = this.#forward(draftId, scheduled);
     if (!scheduled) this.#sendingNew = true;
+    let rejected: string[];
     try {
-      await this.#send({
+      ({ rejected } = await this.#send({
         ...account,
         mail: {
           from: account.user,
@@ -270,16 +306,40 @@ export class MailOutbox {
           inReplyTo: undefined,
           references: [],
         },
-      });
+      }));
     } finally {
       if (!scheduled) this.#sendingNew = false;
     }
     try {
-      if (draftId !== undefined) this.#drafts?.delete(draftId);
+      if (draftId !== undefined)
+        this.#settleDraft(draftId, { ...fields, subject, text }, rejected);
     } catch {
       // The mail is out: a draft left behind must not let a retry send it again.
     }
-    return { sentAt: new Date().toISOString() };
+    return { sentAt: new Date().toISOString(), rejected };
+  }
+
+  /**
+   * A sent mail's draft goes. When the server refused some addresses the
+   * draft stays, addressed only to them, so a retry never reaches those
+   * who already have it.
+   */
+  #settleDraft(
+    draftId: string,
+    sent: Pick<MailNew, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>,
+    rejected: string[],
+  ): void {
+    if (rejected.length === 0) {
+      this.#drafts?.delete(draftId);
+      return;
+    }
+    const draft = this.#drafts?.find(draftId);
+    if (!draft) return;
+    const { subject, text } = sent;
+    this.#drafts?.save(
+      { subject, text, ...joined(onlyRejected(sent, rejected)) },
+      { id: draftId, writtenBy: draft.writtenBy },
+    );
   }
 
   /** The fields a reply of `kind` starts with, from the message's headers. */

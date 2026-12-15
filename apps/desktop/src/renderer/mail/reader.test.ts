@@ -61,7 +61,9 @@ function setUp() {
       }),
     ),
     saveDraft: vi.fn(() => Promise.resolve(null)),
-    send: vi.fn(() => Promise.resolve(mailMessage(1).reply)),
+    send: vi.fn(() =>
+      Promise.resolve({ ...mailMessage(1).reply, rejected: [] }),
+    ),
     addresses: () => [],
   } as unknown as ReaderActions;
   const reader = createReader(actions);

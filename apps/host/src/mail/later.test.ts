@@ -361,6 +361,47 @@ describe('send later', () => {
     expect(smtp.received).toHaveLength(0);
   });
 
+  it('keeps a scheduled mail for only the addresses the server refused, and sends it to them on Send now', async () => {
+    await connect();
+    smtp.refused.add('bo@example.com');
+    const scheduled = schedule.scheduleNew({
+      mail: {
+        to: ['ann@example.com', 'bo@example.com'],
+        cc: [],
+        bcc: [],
+        subject: 'Plans',
+        text: 'See you there.',
+      },
+      sendAt: later,
+    });
+    at('2026-12-11T12:00:30Z');
+    await schedule.sendDue();
+    expect(smtp.received.map((got) => got.to)).toEqual([['ann@example.com']]);
+    expect(told).toMatchObject([
+      { error: expect.stringContaining('Not delivered to bo@example.com') },
+    ]);
+    expect(schedule.list()).toMatchObject([
+      {
+        id: scheduled.id,
+        state: 'failed',
+        to: ['bo@example.com'],
+        error: expect.stringContaining('Not delivered to bo@example.com'),
+      },
+    ]);
+
+    // Not tried again by itself; Send now goes only to the refused address.
+    smtp.refused.clear();
+    at('2026-12-11T13:00:00Z');
+    await schedule.sendDue();
+    expect(smtp.received).toHaveLength(1);
+    await schedule.sendNow(scheduled.id);
+    expect(smtp.received.map((got) => got.to)).toEqual([
+      ['ann@example.com'],
+      ['bo@example.com'],
+    ]);
+    expect(schedule.list()).toEqual([]);
+  });
+
   it('puts a reply back in its message’s reply box when taken off the schedule', async () => {
     await connect();
     const id = idOf('Report');

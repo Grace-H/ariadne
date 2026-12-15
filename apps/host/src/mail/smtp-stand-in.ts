@@ -18,6 +18,8 @@ interface ReceivedMail {
 
 export interface SmtpStandIn {
   port: number;
+  /** Addresses whose RCPT it refuses, lower case; change them between sends. */
+  readonly refused: Set<string>;
   /** The messages it took, in order. */
   readonly received: ReceivedMail[];
   close(): Promise<void>;
@@ -28,6 +30,8 @@ export interface SmtpStandInOptions {
   /** The password PLAIN and LOGIN take, and the access token XOAUTH2 takes. */
   password: string;
   port?: number;
+  /** Addresses whose RCPT it refuses (550), as a server does for an unknown mailbox. */
+  refuse?: readonly string[];
 }
 
 /** Largest line or message it reads; a client past it is dropped. */
@@ -53,12 +57,13 @@ export async function startSmtpStandIn(
   options: SmtpStandInOptions,
 ): Promise<SmtpStandIn> {
   const received: ReceivedMail[] = [];
+  const refused = new Set((options.refuse ?? []).map((a) => a.toLowerCase()));
   const sockets = new Set<Socket>();
   const server: Server = createServer((socket) => {
     sockets.add(socket);
     socket.on('error', () => undefined);
     socket.on('close', () => sockets.delete(socket));
-    serve(socket, options, received);
+    serve(socket, options, received, refused);
   });
   server.on('error', () => undefined);
   await new Promise<void>((resolve) =>
@@ -68,6 +73,7 @@ export async function startSmtpStandIn(
   return {
     port,
     received,
+    refused,
     close: () =>
       new Promise((resolve) => {
         for (const socket of sockets) socket.destroy();
@@ -80,6 +86,7 @@ function serve(
   socket: Socket,
   { user, password }: SmtpStandInOptions,
   received: ReceivedMail[],
+  refused: ReadonlySet<string>,
 ): void {
   const say = (line: string) => socket.write(`${line}\r\n`);
   let buffer = '';
@@ -131,7 +138,9 @@ function serve(
     },
     RCPT: (line) => {
       if (mail.from === undefined) return say('503 5.5.1 MAIL first');
-      mail.to.push(pathOf(line));
+      const address = pathOf(line);
+      if (refused.has(address.toLowerCase())) return say('550 5.1.1 Refused');
+      mail.to.push(address);
       return say('250 2.1.5 OK');
     },
     DATA: () => {

@@ -446,6 +446,8 @@ export const MailMoved = z.object({
 });
 export type MailMoved = z.infer<typeof MailMoved>;
 
+const Refused = z.string().array();
+
 export const MailMethods = {
   'mail.status': { params: NoParams, result: MailStatus },
   /**
@@ -520,22 +522,20 @@ export const MailMethods = {
   },
   /**
    * Sends the reply or forward through the account's SMTP server, to the
-   * given addresses only; a forward carries the message's files along.
-   * Only the user's press of Send calls it; nothing in the host sends by
-   * itself.
+   * given addresses only, with a forward's files. Only the user's press of
+   * Send calls it. `rejected`: addresses the server refused (its draft stays for them).
    */
   'mail.send': {
     params: MailReplySend,
-    result: MailReply,
+    result: MailReply.extend({ rejected: Refused }),
   },
   /**
-   * Sends a new mail through the account's SMTP server to the given
-   * addresses only, Bcc kept out of its headers. Only the user's press of
-   * Send calls it.
+   * Sends a new mail to the given addresses only, Bcc kept out of its
+   * headers, on the user's press of Send. `rejected` as for `mail.send`.
    */
   'mail.sendNew': {
     params: MailNew,
-    result: z.object({ sentAt: z.iso.datetime() }),
+    result: z.object({ sentAt: z.iso.datetime(), rejected: Refused }),
   },
   /** Turns a message into a task with its sender and text in the description. */
   'mail.makeTask': {

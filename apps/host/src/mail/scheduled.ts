@@ -4,6 +4,7 @@ import {
   MAX_MAIL_FIELD_CHARS,
   MailScheduledKind,
   MailScheduledState,
+  onlyRejected,
   type MailNew,
   type MailReplySend,
   type MailScheduled,
@@ -56,6 +57,11 @@ function addressesOf(json: string): string[] {
 /** Words for the user about why sending failed. */
 function failure(error: unknown): string {
   return error instanceof RpcError ? error.message : 'It could not be sent.';
+}
+
+/** Words for the user about who a partly delivered mail did not reach. */
+function notDelivered(rejected: readonly string[]): string {
+  return `Not delivered to ${rejected.join(', ')}. It went to everyone else. Send now tries only them.`;
 }
 
 const GONE = 'That scheduled mail was sent or taken off the schedule.';
@@ -260,12 +266,16 @@ export class MailSchedule {
     await this.#passing?.catch(() => undefined);
     const row = this.#claim(this.#row(id));
     if (!row) throw new RpcError('bad_request', 'It is being sent right now.');
+    let rejected: string[];
     try {
-      await this.#deliver(row);
+      rejected = await this.#deliver(row);
     } catch (error) {
       this.#failed(row, error, false);
       throw error;
     }
+    // The row already waits for them, as the mail it is now.
+    if (rejected.length > 0)
+      throw new RpcError('bad_request', notDelivered(rejected));
     return { sentAt: this.#now().toISOString() };
   }
 
@@ -315,8 +325,12 @@ export class MailSchedule {
         late,
       };
       try {
-        await this.#deliver(row);
-        this.#sentLater(told);
+        const rejected = await this.#deliver(row);
+        this.#sentLater(
+          rejected.length > 0
+            ? { ...told, error: notDelivered(rejected), retrying: false }
+            : told,
+        );
       } catch (error) {
         const retrying = this.#failed(row, error, true);
         this.#sentLater({ ...told, error: failure(error), retrying });
@@ -356,11 +370,40 @@ export class MailSchedule {
    * took it: what fails after that (marking its message replied) never
    * sends it again.
    */
-  async #deliver(row: ScheduledRow): Promise<void> {
-    const handed = { yes: false };
-    const sent = () => {
+  async #deliver(row: ScheduledRow): Promise<string[]> {
+    const handed = { yes: false, rejected: [] as string[] };
+    const sent = (rejected: string[]) => {
       handed.yes = true;
-      this.#db.delete(mailScheduled).where(eq(mailScheduled.id, row.id)).run();
+      handed.rejected = rejected;
+      if (rejected.length === 0) {
+        this.#db
+          .delete(mailScheduled)
+          .where(eq(mailScheduled.id, row.id))
+          .run();
+        return;
+      }
+      // The server took it for the others: what is left waits, addressed
+      // only to those it refused, for the user to send again or edit.
+      const only = onlyRejected(
+        {
+          to: addressesOf(row.to),
+          cc: addressesOf(row.cc),
+          bcc: addressesOf(row.bcc),
+        },
+        rejected,
+      );
+      this.#db
+        .update(mailScheduled)
+        .set({
+          to: JSON.stringify(only.to),
+          cc: JSON.stringify(only.cc),
+          bcc: JSON.stringify(only.bcc),
+          state: 'failed',
+          error: notDelivered(rejected),
+          nextTry: null,
+        })
+        .where(eq(mailScheduled.id, row.id))
+        .run();
     };
     try {
       await this.#send(row, sent);
@@ -368,6 +411,7 @@ export class MailSchedule {
       if (!handed.yes) throw error;
     }
     this.#mail.notify();
+    return handed.rejected;
   }
 
   #hasForward(id: string): boolean {
@@ -378,18 +422,21 @@ export class MailSchedule {
       .get();
   }
 
-  async #send(row: ScheduledRow, sent: () => void): Promise<void> {
+  async #send(
+    row: ScheduledRow,
+    sent: (rejected: string[]) => void,
+  ): Promise<void> {
     const to = addressesOf(row.to);
     const cc = addressesOf(row.cc);
     const bcc = addressesOf(row.bcc);
     const kind = MailScheduledKind.safeParse(row.kind).data ?? 'new';
     const forwarding = kind === 'forward' && this.#hasForward(row.id);
     if (kind === 'new' || forwarding) {
-      await this.#outbox.sendNew(
+      const { rejected } = await this.#outbox.sendNew(
         { to, cc, bcc, subject: row.subject, text: row.text, forwarding },
         { scheduled: row.id },
       );
-      sent();
+      sent(rejected);
       const answered = forwarding && this.#answered(row);
       if (answered)
         this.#store.markForwarded(

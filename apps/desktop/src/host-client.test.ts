@@ -185,7 +185,7 @@ describe('HostClient', { timeout: 20_000 }, () => {
       hostVersion: '0.0.0',
       startedAt: '2026-12-08T20:00:00Z',
     };
-    const sent = { sentAt: '2026-12-15T10:00:00.000Z' };
+    const sent = { sentAt: '2026-12-15T10:00:00.000Z', rejected: [] };
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     await new Promise((resolve) => server.once('listening', resolve));
     server.on('error', () => undefined);

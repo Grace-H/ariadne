@@ -33,6 +33,15 @@ export interface OutgoingMail {
   references: string[];
 }
 
+/**
+ * Who the SMTP server took the mail for and who it refused, as bare
+ * addresses. A server that refuses everyone fails the send instead.
+ */
+interface SendResult {
+  accepted: string[];
+  rejected: string[];
+}
+
 /** Sends one mail; the account's SMTP server, or a stand-in in tests. */
 export type SendMail = (options: {
   server: SmtpServer;
@@ -41,7 +50,7 @@ export type SendMail = (options: {
   secret: string;
   signIn: MailSignIn;
   mail: OutgoingMail;
-}) => Promise<void>;
+}) => Promise<SendResult>;
 
 /**
  * Port 465 speaks TLS from the start. Any other port must upgrade with
@@ -82,7 +91,7 @@ export const sendWithSmtp: SendMail = async ({
   const named = (list: MailAddress[]) =>
     list.map(({ name, address }) => ({ name, address }));
   try {
-    await transport.sendMail({
+    const info = await transport.sendMail({
       from: mail.from,
       to: named(mail.to),
       ...(mail.cc.length > 0 ? { cc: named(mail.cc) } : {}),
@@ -105,12 +114,28 @@ export const sendWithSmtp: SendMail = async ({
         to: allRecipients(mail).map((to) => to.address),
       },
     });
+    return {
+      accepted: addressesIn(info.accepted),
+      rejected: addressesIn(info.rejected),
+    };
   } catch (error) {
     throw smtpError(error, server.host, signIn);
   } finally {
     transport.close();
   }
 };
+
+/** Bare addresses from nodemailer's lists, which may hold addresses or objects. */
+function addressesIn(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((entry: unknown) => {
+    const address =
+      typeof entry === 'string'
+        ? entry
+        : (entry as { address?: unknown } | null)?.address;
+    return typeof address === 'string' && address ? [address] : [];
+  });
+}
 
 /** An SMTP error in words the user can act on; never the secret. */
 function smtpError(error: unknown, host: string, signIn: MailSignIn): RpcError {

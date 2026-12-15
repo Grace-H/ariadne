@@ -56,6 +56,52 @@ describe('sendWithSmtp', () => {
     );
   });
 
+  it('names who the server took the mail for and who it refused', async () => {
+    await smtp.close();
+    smtp = await startSmtpStandIn({
+      user: 'me@example.com',
+      password: 'pw',
+      refuse: ['bo@example.com'],
+    });
+    const result = await sendWithSmtp({
+      server: { host: '127.0.0.1', port: smtp.port },
+      user: 'me@example.com',
+      secret: 'pw',
+      signIn: 'password',
+      mail: {
+        ...mail,
+        to: [
+          { name: '', address: 'ann@example.com' },
+          { name: '', address: 'bo@example.com' },
+        ],
+      },
+    });
+    expect(result).toEqual({
+      accepted: ['ann@example.com'],
+      rejected: ['bo@example.com'],
+    });
+    expect(smtp.received[0]?.to).toEqual(['ann@example.com']);
+  });
+
+  it('fails when the server refuses every recipient', async () => {
+    await smtp.close();
+    smtp = await startSmtpStandIn({
+      user: 'me@example.com',
+      password: 'pw',
+      refuse: ['ann@example.com'],
+    });
+    await expect(
+      sendWithSmtp({
+        server: { host: '127.0.0.1', port: smtp.port },
+        user: 'me@example.com',
+        secret: 'pw',
+        signIn: 'password',
+        mail,
+      }),
+    ).rejects.toThrow('refused to send to that address');
+    expect(smtp.received).toEqual([]);
+  });
+
   it('says when the server refuses the password', async () => {
     await expect(
       sendWithSmtp({

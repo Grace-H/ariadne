@@ -60,7 +60,7 @@ beforeEach(async () => {
   posts = [];
   const send = (asked: unknown) => {
     sent.push(asked);
-    return Promise.resolve();
+    return Promise.resolve({ accepted: [], rejected: [] });
   };
   const drafts = new MailDrafts({ db: database.db, changed: () => undefined });
   const agent = new MailAgent({

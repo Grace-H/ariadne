@@ -392,6 +392,92 @@ describe('new mail', () => {
   });
 });
 
+describe('partly delivered mail', () => {
+  /** A server that takes mail but refuses one mailbox. */
+  async function refusing(...addresses: string[]) {
+    await smtp.close();
+    smtp = await startSmtpStandIn({
+      user: USER,
+      password: PASSWORD,
+      refuse: addresses,
+    });
+  }
+
+  it('names who a reply did not reach and keeps the text for only them', async () => {
+    await refusing('bo@example.com');
+    const id = await idOf('Lunch?');
+    const sent = await outbox.send({
+      id,
+      kind: 'replyAll',
+      to: ['ann@work.example', 'Bo <bo@example.com>'],
+      cc: [],
+      bcc: [],
+      text: 'Friday works.',
+    });
+    expect(sent.rejected).toEqual(['bo@example.com']);
+    expect(smtp.received).toHaveLength(1);
+    expect(smtp.received[0]?.to).toEqual(['ann@work.example']);
+    // It went to Ann, so it counts as answered; the text waits for Bo alone.
+    expect(sent).toMatchObject({
+      kind: 'replyAll',
+      to: 'Bo <bo@example.com>',
+      cc: '',
+      draft: 'Friday works.',
+    });
+    expect(sent.repliedAt).not.toBeNull();
+
+    // The retry goes only to Bo, and once it lands the draft goes.
+    smtp.refused.clear();
+    const again = await outbox.send({
+      id,
+      kind: 'replyAll',
+      to: ['Bo <bo@example.com>'],
+      cc: [],
+      bcc: [],
+      text: 'Friday works.',
+    });
+    expect(again.rejected).toEqual([]);
+    expect(smtp.received.at(-1)?.to).toEqual(['bo@example.com']);
+    expect(smtp.received).toHaveLength(2);
+    expect(again.draft).toBeNull();
+  });
+
+  it('keeps the draft of a new mail, addressed to those refused', async () => {
+    await refusing('bo@example.com');
+    const drafts = new MailDrafts({
+      db: database.db,
+      changed: () => undefined,
+    });
+    const kept = new MailOutbox({
+      db: database.db,
+      mail,
+      send: sendWithSmtp,
+      files: () => Promise.resolve([]),
+      drafts,
+    });
+    await mail.connect(login());
+    const draft = drafts.save({
+      to: 'ann@example.com, Bo <bo@example.com>',
+      cc: '',
+      bcc: '',
+      subject: 'Hi',
+      text: 'Hello',
+    });
+    const partly = await kept.sendNew({
+      to: ['ann@example.com', 'Bo <bo@example.com>'],
+      cc: [],
+      bcc: [],
+      subject: 'Hi',
+      text: 'Hello',
+      draftId: draft.id,
+    });
+    expect(partly.rejected).toEqual(['bo@example.com']);
+    expect(drafts.list()).toMatchObject([
+      { id: draft.id, to: 'Bo <bo@example.com>', cc: '', text: 'Hello' },
+    ]);
+  });
+});
+
 describe('a send asked again', () => {
   const OPERATION = '7f0f6a52-3c1e-4f43-9d52-6a2f0b3e8d11';
 

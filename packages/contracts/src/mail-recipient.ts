@@ -81,3 +81,32 @@ export const MailRecipientEntry = z
     });
     return z.NEVER;
   });
+
+/**
+ * The entries of To, Cc and Bcc whose address is in `rejected` (case
+ * aside), for a retry that goes only to those the server refused.
+ */
+export function onlyRejected(
+  fields: {
+    to: readonly string[];
+    cc: readonly string[];
+    bcc: readonly string[];
+  },
+  rejected: readonly string[],
+): { to: string[]; cc: string[]; bcc: string[] } {
+  const refused = new Set(rejected.map((address) => address.toLowerCase()));
+  const keep = (entries: readonly string[]) =>
+    entries.filter((entry) => {
+      const address = parseMailRecipient(entry)?.address;
+      return address !== undefined && refused.has(address.toLowerCase());
+    });
+  const only = {
+    to: keep(fields.to),
+    cc: keep(fields.cc),
+    bcc: keep(fields.bcc),
+  };
+  // An address the server wrote differently from the typed one matches
+  // nothing: never lose the refused, name them in To as the server did.
+  const none = !only.to.length && !only.cc.length && !only.bcc.length;
+  return none ? { ...only, to: [...rejected] } : only;
+}

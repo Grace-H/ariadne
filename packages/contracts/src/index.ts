@@ -160,6 +160,7 @@ export * from './mail-folder-key.ts';
 export * from './mail-later.ts';
 export * from './mail-signature.ts';
 export * from './mail-reply-events.ts';
+export { onlyRejected } from './mail-recipient.ts';
 export * from './mail-unsubscribe.ts';
 export * from './mail-urls.ts';
 export * from './memory.ts';

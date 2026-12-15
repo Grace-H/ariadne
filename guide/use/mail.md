@@ -88,6 +88,12 @@ If it doesn't go through, the notice says why, such as the site refusing or the 
 
 A slow mail server can take a minute or more to take a mail. Ariadne waits up to two minutes, and the form stays locked and says **Sending…** until it knows. If it gives up waiting, or the connection to the host drops, the form says it is not known if the mail was sent and tells you to check **Sent**. Pressing **Send** again without changing anything then does not send a second copy, as long as Ariadne has not restarted: if the first one went out, you get its result and the form closes; if it failed, the mail goes out now. Change the words first and it counts as a new mail.
 
+### When it went to some, not all
+
+Sometimes the mail server takes a mail for most people but refuses an address, such as a mailbox that doesn't exist. Ariadne then keeps the form open instead of closing it. A line says **Not delivered to** the addresses it refused, and that the mail went to everyone else. Your words stay, and **To**, **Cc** and **Bcc** now hold only the refused addresses. Fix a typo or press **Send**, then **Send now?**, to try only them: nobody who already got the mail gets a second copy. The reply or forward counts as sent, since it did go out.
+
+If you close the form first, the words wait as the draft, addressed only to the refused addresses. A mail you scheduled stays under **Scheduled** as failed, saying **Not delivered to** the refused addresses. **Send now** or **Edit** reaches only them, and it is not tried again by itself.
+
 ## Send later
 
 **Send later**, beside **Send** on a reply, a forward or a new mail, offers the same times as Snooze. The mail waits under **Scheduled**, under **Inbox** in the folder list, and goes out at that time. Each row there says whom it goes to and when, with:

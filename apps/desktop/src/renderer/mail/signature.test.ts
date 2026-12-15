@@ -67,7 +67,8 @@ describe('signature setting', () => {
 describe('new mail signature', () => {
   it('fills an untouched new mail, never one with words or a recipient', () => {
     const box = createComposeBox({
-      sendNew: () => Promise.resolve({ sentAt: '2026-12-10T10:00:00.000Z' }),
+      sendNew: () =>
+        Promise.resolve({ sentAt: '2026-12-10T10:00:00.000Z', rejected: [] }),
       scheduleNew: () => Promise.reject(new Error('no')),
       saveNewDraft: () => Promise.reject(new Error('no')),
       deleteDraft: () => Promise.resolve(null),

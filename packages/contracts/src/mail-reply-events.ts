@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { MailMessageId, MailReplyHead, MailReplyText } from './mail.ts';
+import {
+  MailMessageId,
+  MailMethods,
+  MailReplyHead,
+  MailReplyText,
+} from './mail.ts';
 
 /** A saved reply or forward as every window shows it. */
 export const MailReplyDraft = MailReplyHead.extend({
@@ -7,6 +12,11 @@ export const MailReplyDraft = MailReplyHead.extend({
   draft: MailReplyText,
 });
 export type MailReplyDraft = z.infer<typeof MailReplyDraft>;
+
+/** A reply or forward that went out, and who the server refused. */
+export type MailReplySent = z.infer<
+  (typeof MailMethods)['mail.send']['result']
+>;
 
 /** Sent to every client. */
 export const MailReplyEvents = [

@@ -5,6 +5,7 @@ import {
   type MailDraft,
   type MailNew,
   type MailScheduled,
+  onlyRejected,
 } from '@ariadne/contracts';
 import { armOnce } from '../armed-button.ts';
 import { button, el } from '../dom.ts';
@@ -22,7 +23,7 @@ import {
 
 /** What the compose box asks of the Mail view. */
 export interface ComposeActions {
-  sendNew(draft: MailNew): Promise<{ sentAt: string }>;
+  sendNew(draft: MailNew): Promise<{ sentAt: string; rejected: string[] }>;
   /** Keeps the new mail to go out at `sendAt`, in place of its draft. */
   scheduleNew(draft: MailNew, sendAt: string): Promise<MailScheduled>;
   /** Keeps what is typed as a draft: a new one without `id`. */
@@ -151,6 +152,29 @@ function ready(fields: Fields): MailNew | undefined {
 }
 
 /**
+ * The mail went to some and the server refused the rest: the fields keep
+ * the words and now name only those it refused, so pressing Send again
+ * never reaches the others twice.
+ */
+function retryOnly(
+  fields: Fields,
+  sent: MailNew,
+  rejected: readonly string[],
+): void {
+  const only = onlyRejected(sent, rejected);
+  fields.recipients.set({
+    to: only.to.join(', '),
+    cc: only.cc.join(', '),
+    bcc: only.bcc.join(', '),
+  });
+  fields.operationId = crypto.randomUUID();
+  fields.keeper.flush();
+  fields.say(
+    `Not delivered to ${rejected.join(', ')}. The mail went to everyone else. Press Send to try only them.`,
+  );
+}
+
+/**
  * Sends or schedules what the fields hold, keeping a draft on its way
  * first so the one that goes takes it along. What was typed stays in the
  * fields when it fails, to try again.
@@ -162,10 +186,13 @@ function goOut<T>(
     saying,
     out,
     done,
+    refused,
   }: {
     saying: string;
     out(draft: MailNew): Promise<T>;
     done(draft: MailNew, answer: T): void;
+    /** Who the server refused while it took the mail for the rest. */
+    refused?(answer: T): string[];
   },
 ): void {
   if (isBusy(send)) return;
@@ -184,6 +211,8 @@ function goOut<T>(
     })
     .then((answer) => {
       lock(fields, false);
+      const rejected = refused?.(answer) ?? [];
+      if (rejected.length > 0) return retryOnly(fields, draft, rejected);
       clear(fields);
       done(draft, answer);
     })
@@ -208,6 +237,7 @@ function sendButton(
         saying: 'Sending…',
         out: (draft) =>
           actions.sendNew({ ...draft, operationId: fields.operationId }),
+        refused: (answer) => answer.rejected,
         done: (draft) =>
           actions.composed([...draft.to, ...draft.cc, ...draft.bcc]),
       }),
