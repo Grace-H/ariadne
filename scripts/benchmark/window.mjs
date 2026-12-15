@@ -2,6 +2,7 @@
 // `evaluate` run there, so they use only what the window has.
 /* global document, getComputedStyle, MouseEvent, MutationObserver, performance, requestAnimationFrame, setTimeout -- the functions handed to `evaluate` run in the app's window */
 
+import { imagesReady } from '../../apps/host/src/benchmark/image-ready.ts';
 import { keySamples } from '../../apps/host/src/benchmark/key-timing.ts';
 
 /** How long one wait for something on screen may take, in milliseconds. */
@@ -14,16 +15,37 @@ const SCROLL_STEP = 200;
  * the milliseconds until `ready` is on screen and the frame after it is
  * drawn. With `changed`, the text there must also differ from before (a
  * page's text after another page's); with `title`, the page title must be
- * that. Gives up after `wait` milliseconds.
+ * that. With `images` (`{ selector, count }`), exactly `count` elements
+ * matching `selector` must also be loaded images with a size
+ * (`imagesReady`), so the time ends when the last one is drawn. The clock
+ * starts once, at the click, in the window. Gives up after `wait`
+ * milliseconds.
  */
-export function openTime(window, options) {
+export async function openTime(window, options) {
+  // Handed over as source: the window's policy refuses `eval`, a protocol
+  // call does not.
+  if (options.images)
+    await window.evaluate(
+      `globalThis.benchmarkImagesReady = ${imagesReady}; undefined`,
+    );
   return window.evaluate(
-    ({ click, mousedown, ready, changed, title, wait }) => {
+    ({ click, mousedown, ready, changed, title, images, wait }) => {
+      const imagesShown = () =>
+        !images ||
+        globalThis.benchmarkImagesReady(
+          [...document.querySelectorAll(images.selector)].map((image) => ({
+            complete: image.complete,
+            naturalWidth: image.naturalWidth,
+            naturalHeight: image.naturalHeight,
+          })),
+          images.count,
+        );
       const text = () =>
         changed ? (document.querySelector(changed)?.textContent ?? '') : '';
       const before = text();
       const isReady = () =>
         document.querySelector(ready)?.checkVisibility() &&
+        imagesShown() &&
         (!changed || text() !== before) &&
         (title === undefined ||
           document.querySelector('#page-title')?.value === title);
@@ -46,7 +68,11 @@ export function openTime(window, options) {
           if (isReady()) {
             requestAnimationFrame(() => resolve(performance.now() - start));
           } else if (performance.now() - start > wait) {
-            reject(new Error(`${ready} did not show within ${wait} ms`));
+            reject(
+              new Error(
+                `${ready}${images ? ` with ${images.count} loaded images` : ''} did not show within ${wait} ms`,
+              ),
+            );
           } else requestAnimationFrame(check);
         };
         check();

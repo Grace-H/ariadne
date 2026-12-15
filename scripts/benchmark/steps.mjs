@@ -36,9 +36,10 @@ export async function openPalette(window) {
 
 /**
  * Opens a page from the search palette and waits for its text, or for
- * what `ready` names (a database's rows).
+ * what `ready` names (a database's rows). With `images`, also until that
+ * many images are loaded and the time reaches the last of them.
  */
-export async function openPage(window, title, { ready } = {}) {
+export async function openPage(window, title, { ready, images } = {}) {
   await openPalette(window);
   await window.fill('#palette-input', title);
   // Other pages can match the same words: choose the one with this title.
@@ -56,6 +57,10 @@ export async function openPage(window, title, { ready } = {}) {
     ready: ready ?? `${EDITOR} p`,
     changed: ready ? undefined : `${EDITOR} p`,
     title,
+    ...(images && {
+      images: { selector: '#editor img', count: images },
+      wait: SLOW_MS,
+    }),
   });
 }
 

@@ -1,18 +1,25 @@
 // The app's memory after the tours, and a leak tour (#1087): every view
 // and a few pages opened and left over and over, garbage collected after
 // each round. Memory that keeps growing round after round is a leak.
+/* global requestAnimationFrame -- the function handed to `evaluate` runs in the app's window */
 import { setTimeout as wait } from 'node:timers/promises';
 import { steadyGrowth } from '../../apps/host/src/benchmark/growth.ts';
-import { LEAK_VIEWS } from '../../apps/host/src/benchmark/leak-views.ts';
+import {
+  LEAK_VIEWS,
+  MEASURED_ROUNDS,
+  roundItem,
+  roundPages,
+  WARM_UP_ROUNDS,
+} from '../../apps/host/src/benchmark/leak-views.ts';
 import { hostMemoryMb, noteProcessMemory, processMemoryKb } from './app.mjs';
 import { ROWS } from './database.mjs';
 import { EDITOR, goHome, openPage, step } from './steps.mjs';
 import { shown } from './window.mjs';
 
 /** Rounds left out while caches fill and code is compiled. */
-const WARM_UP = 8;
+const WARM_UP = WARM_UP_ROUNDS;
 /** Rounds measured after them: enough for `steadyGrowth`. */
-const ROUNDS = 16;
+const ROUNDS = MEASURED_ROUNDS;
 
 /** The window's JavaScript heap in bytes, once its garbage is collected. */
 async function windowHeap(session) {
@@ -57,16 +64,30 @@ export async function appMemory({ app, window, report }, budgets) {
   });
 }
 
-/** One round: every view, two pages, the long page, the database, then Home. */
-async function round(window, seeded) {
-  for (const { click, ready } of LEAK_VIEWS) {
+/**
+ * One round: every view, with another of its rows opened than the round
+ * before, two pages no earlier round opened, the long page, the database,
+ * then Home. Items that differ each round show a cache that keeps one
+ * entry per item, which opening the same ones again would hide (#1481).
+ */
+async function round(window, seeded, at) {
+  for (const { click, ready, item } of LEAK_VIEWS) {
     await window.click(click);
     await shown(window, ready);
+    if (item) {
+      const rows = window.locator(item);
+      await rows.nth(roundItem(await rows.count(), at)).click();
+      // Let its detail start loading before the view is left.
+      await window.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => done())),
+      );
+    }
   }
-  await openPage(window, seeded.pageTitles[0]);
+  const [first, second] = roundPages(seeded.rotatingTitles, at);
+  await openPage(window, first);
   await openPage(window, seeded.titles.longPage);
   await openPage(window, seeded.titles.database, { ready: ROWS });
-  await openPage(window, seeded.pageTitles[1]);
+  await openPage(window, second);
   await shown(window, EDITOR);
   await goHome(window);
 }
@@ -91,7 +112,7 @@ export async function leakTour(
       const host = [];
       const main = [];
       for (let at = 0; at < WARM_UP + ROUNDS; at++) {
-        await round(window, seeded);
+        await round(window, seeded, at);
         // Let closed views finish their timers and late answers.
         await wait(200);
         heap.push(await windowHeap(session));
@@ -101,7 +122,7 @@ export async function leakTour(
       const growth = steadyGrowth(heap, WARM_UP);
       report.amount(
         'leak.window',
-        `window heap growth per round of every view, three pages and the database, over ${ROUNDS} rounds`,
+        `window heap growth per round of every view with a new row and two new pages each round, the long page and the database, over ${ROUNDS} rounds`,
         growth.perRound / 1024,
         budgets.windowLeakKbPerRound,
         'KB',

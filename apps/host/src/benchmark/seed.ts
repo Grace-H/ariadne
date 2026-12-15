@@ -30,6 +30,8 @@ export interface SeededWorkspace {
   longPageId: string;
   /** Titles of a few ordinary pages, to open. */
   pageTitles: string[];
+  /** Titles of other ordinary pages, one fresh set for each round of the leak tour. */
+  rotatingTitles: string[];
   /** The project with the linked folders, the first in the list. */
   filesProjectId: string;
   folders: string[];
@@ -109,6 +111,7 @@ export function seedWorkspace({
   return {
     longPageId: seeded.longPageId,
     pageTitles: seeded.sampleTitles,
+    rotatingTitles: seeded.rotatingTitles,
     filesProjectId: filesProjectId ?? '',
     folders,
     folderFileNames: spread.map((at) => basename(fileAt(at))),

@@ -164,24 +164,16 @@ async function pages({ window, report }, seeded) {
     report.time('open.page', 'open a page', samples, BUDGETS.openPage);
   });
   await step(report, 'imagesLoaded', 'images of a page loaded', async () => {
-    // The first open, before the images are in the window's cache.
-    const opened =
-      Date.now() - (await openPage(window, seeded.titles.imagesPage));
-    await window.waitForFunction(
-      () => {
-        const images = [...document.querySelectorAll('#editor img')];
-        return (
-          images.length > 0 &&
-          images.every((image) => image.complete && image.naturalWidth > 0)
-        );
-      },
-      undefined,
-      { timeout: SLOW_MS, polling: 'raf' },
-    );
+    // The first open, before the images are in the window's cache: from
+    // choosing the page until its last image is drawn, on one clock.
+    const count = seeded.sizes.imagesPerPage;
+    const elapsed = await openPage(window, seeded.titles.imagesPage, {
+      images: count,
+    });
     report.note(
       'imagesLoaded',
-      `all ${seeded.sizes.imagesPerPage} images of a page shown, after opening it`,
-      Date.now() - opened,
+      `all ${count} images of a page shown, after opening it`,
+      elapsed,
       'ms',
     );
   });

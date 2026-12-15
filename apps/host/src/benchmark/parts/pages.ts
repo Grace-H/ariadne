@@ -13,7 +13,12 @@ export interface SeededPages {
   longPageId: string;
   /** Titles of a few pages in the tree that stay out of the trash. */
   sampleTitles: string[];
+  /** Distinct titles of other such pages, for a tour to open a fresh one each round (#1481). */
+  rotatingTitles: string[];
 }
+
+/** Most distinct pages `rotatingTitles` holds. */
+export const ROTATING_PAGES = 64;
 
 interface PagesInput {
   pages: PageStore;
@@ -156,6 +161,16 @@ function addFiles(input: PagesInput, holders: readonly string[]): void {
   }
 }
 
+/** Up to `ROTATING_PAGES` distinct titles, spread over `pages`. */
+function spreadTitles(pages: readonly { title: string }[]): string[] {
+  const titles = [...new Set(pages.map((page) => page.title))];
+  const count = Math.min(ROTATING_PAGES, titles.length);
+  return Array.from(
+    { length: count },
+    (_, at) => titles[Math.floor((at * titles.length) / count)]!,
+  );
+}
+
 /**
  * Pages for a large workspace: the long page and the images page at the
  * top, then the tree with text, links, images and files, and some pages
@@ -178,6 +193,7 @@ export function seedPages(input: PagesInput): SeededPages {
   for (const id of trashed) pages.delete(id);
   return {
     longPageId: longPage.id,
+    rotatingTitles: spreadTitles(made.slice(0, Math.floor(made.length * 0.9))),
     // Spread over the first nine tenths: the trash takes the last pages.
     sampleTitles: [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((share) => {
       const page = made[Math.floor(made.length * share * 0.9)];

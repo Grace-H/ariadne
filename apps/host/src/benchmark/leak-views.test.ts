@@ -1,7 +1,16 @@
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEAK_EXEMPT, LEAK_VIEWS } from './leak-views.ts';
+import { ROTATING_PAGES } from './parts/pages.ts';
+import {
+  LEAK_EXEMPT,
+  LEAK_VIEWS,
+  MEASURED_ROUNDS,
+  PAGES_PER_ROUND,
+  roundItem,
+  roundPages,
+  WARM_UP_ROUNDS,
+} from './leak-views.ts';
 
 const RENDERER = join(import.meta.dirname, '../../../desktop/src/renderer');
 
@@ -76,5 +85,42 @@ describe('leak tour views', () => {
       expect(registered).toContain(name);
     for (const { name } of LEAK_VIEWS)
       expect(LEAK_EXEMPT).not.toHaveProperty(name);
+  });
+});
+
+describe('rotating data (#1481)', () => {
+  it('seeds a page for every round of the tour', () => {
+    expect(ROTATING_PAGES).toBeGreaterThanOrEqual(
+      (WARM_UP_ROUNDS + MEASURED_ROUNDS) * PAGES_PER_ROUND,
+    );
+  });
+
+  const titles = Array.from({ length: 48 }, (_, at) => `Page ${at}`);
+
+  it('gives every round pages no other round opens', () => {
+    const opened = Array.from({ length: 24 }, (_, at) =>
+      roundPages(titles, at),
+    ).flat();
+    expect(opened).toHaveLength(24 * PAGES_PER_ROUND);
+    expect(new Set(opened).size).toBe(opened.length);
+  });
+
+  it('fails when the workspace has too few pages for the rounds', () => {
+    expect(() => roundPages(titles, 24)).toThrow(/distinct pages/);
+  });
+
+  it('opens another row each round and wraps over the rows shown', () => {
+    expect([0, 1, 2, 3, 4].map((at) => roundItem(3, at))).toEqual([
+      0, 1, 2, 0, 1,
+    ]);
+    expect(roundItem(0, 5)).toBe(0);
+  });
+
+  it('names a row for the views that list items', () => {
+    expect(LEAK_VIEWS.filter((view) => view.item).map((v) => v.name)).toEqual([
+      'runs',
+      'chat',
+      'mail',
+    ]);
   });
 });

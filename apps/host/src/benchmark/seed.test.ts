@@ -96,7 +96,12 @@ describe('seedWorkspace', () => {
         SEEDED.longPage,
         SEEDED.imagesPage,
         ...result.pageTitles,
+        ...result.rotatingTitles,
       ]),
+    );
+    expect(result.rotatingTitles.length).toBeGreaterThan(0);
+    expect(new Set(result.rotatingTitles).size).toBe(
+      result.rotatingTitles.length,
     );
     close();
   });
