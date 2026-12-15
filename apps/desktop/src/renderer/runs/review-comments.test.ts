@@ -104,6 +104,8 @@ async function setup(stored: RunComment[] = []) {
         return { run: host.run, events: [], more: false, files: [] };
       case 'runs.workingCopies':
         return { copies: [], more: false, days: 0 };
+      case 'runs.commands':
+        return { scripts: [], last: null };
       case 'runs.review':
         return REVIEW;
       case 'runComments.list':

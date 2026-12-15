@@ -335,6 +335,11 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'runs.workingCopies': tools('list_working_copies'),
   'runs.removeCopy': tools('remove_working_copy'),
   'runs.setCopyDays': SETTING,
+  'runs.commands': userOnly(
+    'shows project scripts and their output to the reviewer',
+  ),
+  'runs.startCommand': userOnly('only the reviewer can run project scripts'),
+  'runs.stopCommand': userOnly('stops the reviewer’s command'),
   'runs.review': userOnly('the user reviews an agent’s changes'),
   'runs.accept': userOnly('the user accepts an agent’s changes'),
   'runs.keep': userOnly('the user keeps an agent’s changes'),

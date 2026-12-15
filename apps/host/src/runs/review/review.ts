@@ -19,6 +19,7 @@ import { gitWork, repositoryFor } from '../git/git-work.ts';
 import type { Env } from '../../ai/sign-in-folder.ts';
 import { pushAs, readGitAs } from '../../identities/git-as.ts';
 import type { RunRecords, RunRow } from '../records/records.ts';
+import { ReviewCommands } from './commands.ts';
 import { RunError } from '../run-error.ts';
 
 /**
@@ -80,6 +81,8 @@ function commandOf(input: string): string {
  * discarding it.
  */
 export class RunReview {
+  /** Project commands run in the working copies under review. */
+  readonly commands: ReviewCommands;
   readonly #records: RunRecords;
   readonly #worktrees: string | undefined;
   readonly #working: (id: string) => boolean;
@@ -94,7 +97,15 @@ export class RunReview {
     working: (id: string) => boolean;
     /** What the run's identity sets over Git and `gh`'s environment. */
     gitEnvOf?: (row: RunRow) => Env;
+    /** Throws unless the run's folder is still fit to work in. */
+    check: (row: RunRow) => Promise<void>;
   }) {
+    this.commands = new ReviewCommands({
+      records: options.records,
+      worktrees: options.worktrees,
+      check: options.check,
+      busy: (id) => this.isSettling(id) || options.working(id),
+    });
     this.#records = options.records;
     this.#worktrees = options.worktrees;
     this.#working = options.working;
@@ -248,6 +259,7 @@ export class RunReview {
         this.#settling.has(other.id))
     )
       throw new RunError('Wait until both runs stop working');
+    this.commands.requireIdle(row.pairedWith);
     const kept = await this.accept(id, false);
     // Only work still waiting for review: the other may already be settled,
     // or have stopped before it had a worktree.
@@ -325,6 +337,7 @@ export class RunReview {
       throw new RunError('This run has no work waiting for review');
     if (this.#settling.has(id))
       throw new RunError('This run is already being handled');
+    this.commands.requireIdle(id);
     this.#settling.add(id);
     try {
       await gitWork(async () => {

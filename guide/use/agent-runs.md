@@ -167,6 +167,14 @@ Keeping a branch, opening a pull request or discarding a run removes its working
 
 To remove several copies or have Ariadne clean up merged runs, open [Settings › AI › Agents › Working copies](/settings/ai#working-copies).
 
+### Run tests or a dev server
+
+On **Changes**, open **Run command…** and choose a script. Use the arrow keys and **Enter**, or click its name. The menu shows the command from the project's `package.json` at the commit the run started from. It lists `test`, `check`, `dev`, `start` and `serve`, including variants such as `test:unit`.
+
+Read the changes first. Ariadne runs the selected command directly in the run's working copy, so it can execute code the agent changed. It ignores scripts the agent added and doesn't automatically run npm's before or after hooks. If a tool is missing, install the project's dependencies in the folder shown under **Working copy**. The command gets your computer's environment without variables that look like credentials (names with `TOKEN`, `SECRET`, `PASSWORD` or `API_KEY`), so a command that needs one fails; run it in a terminal instead. A `test` that hangs runs until you press **Stop**. The menu only offers scripts named `test`, `check`, `dev`, `start` or `serve` (and variants such as `test:unit`), so `build` and `lint` are not offered.
+
+Watch the output as it arrives. You can leave **Changes** and come back while the command runs. Press **Stop** to end it and its child processes before sending a reply, keeping the branch or removing the copy. Quitting the host stops commands and clears their output.
+
 ### Comment on the changes
 
 Each line of the diff shows its number before and after the change. To ask for a change on particular lines, as in a code review:

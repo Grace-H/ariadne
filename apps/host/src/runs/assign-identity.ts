@@ -26,3 +26,13 @@ export function assignIdentity(
     connection: isAddedConnection(connection) ? connection : null,
   });
 }
+
+/** The Git identity a project's runs push and commit as. */
+export function projectGitAs(
+  identities: IdentityStore,
+  projects: ProjectStore,
+  projectId: string,
+) {
+  const identity = identities.resolve(projects.get(projectId).identityId);
+  return gitAsOf(identity, identity.id === identities.setup().defaultId);
+}

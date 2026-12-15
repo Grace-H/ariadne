@@ -214,6 +214,17 @@ export function setup({
           };
         case 'runs.removeCopy':
           return { removed: p['id'] };
+        case 'runs.commands':
+          return { scripts: [{ name: 'dev', command: 'vite' }], last: null };
+        case 'runs.startCommand':
+        case 'runs.stopCommand':
+          return {
+            token: REQUEST,
+            name: 'dev',
+            status: method === 'runs.startCommand' ? 'running' : 'stopped',
+            message: method === 'runs.startCommand' ? 'Running' : 'Stopped',
+            output: '',
+          };
         case 'runs.review':
           return p['id'] === RUN
             ? REVIEW

@@ -80,6 +80,11 @@ export function runFeature({
       (connection) => connection.watchingRuns.has(change.runId),
     );
   });
+  agentRuns.commands.changed = (runId, last) =>
+    clients.broadcast(
+      { type: 'event', event: 'run.command', data: { runId, last } },
+      (connection) => connection.watchingRuns.has(runId),
+    );
   const search = new RunSearch(db);
   return {
     agentRuns,
@@ -169,6 +174,9 @@ function runHandlers<C>(
       await agentRuns.copies.remove(id, confirmLocal ? 'local' : 'clean');
       return { removed: id };
     },
+    'runs.commands': ({ id }) => agentRuns.commands.list(id),
+    'runs.startCommand': ({ id, name }) => agentRuns.commands.start(id, name),
+    'runs.stopCommand': ({ id, token }) => agentRuns.commands.stop(id, token),
     'runs.review': ({ id }) => agentRuns.review(id),
     'runs.accept': ({ id, pullRequest }) => agentRuns.accept(id, pullRequest),
     'runs.discard': ({ id }) => agentRuns.discard(id),

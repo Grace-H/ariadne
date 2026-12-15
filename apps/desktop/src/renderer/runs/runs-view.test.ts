@@ -28,8 +28,102 @@ import {
   resetClock,
 } from './runs-test-setup.ts';
 
+// The project commands menu floats as a popover, which this DOM may lack.
+HTMLElement.prototype.showPopover ??= function show() {};
+HTMLElement.prototype.hidePopover ??= function hide() {};
+
 describe('runs view', () => {
   beforeEach(resetClock);
+
+  it('says when the project commands will not load, and loads them again on Retry or a reconnect', async () => {
+    const t = setup({
+      run: makeRun({
+        status: 'done',
+        branch: 'ariadne/jump',
+        review: 'pending',
+      }),
+    });
+    const real = t.api.call.getMockImplementation()!;
+    let broken = true;
+    t.api.call.mockImplementation(async (method, params) => {
+      if (method === 'runs.commands' && broken)
+        throw new Error('bad_request: no copy');
+      return real(method, params);
+    });
+    await t.view.show();
+    await flush();
+    const menu = t.q('.run-command-menu');
+    const pick = menu.previousElementSibling as HTMLButtonElement;
+    const panel = menu.parentElement!.parentElement!;
+    expect(panel.textContent).toContain('Could not load commands');
+    const retry = [...panel.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Retry',
+    )!;
+    expect(retry.hidden).toBe(false);
+    expect(pick.hidden).toBe(true);
+    broken = false;
+    retry.click();
+    await flush();
+    expect(pick.hidden).toBe(false);
+    expect(retry.hidden).toBe(true);
+    const asked = () =>
+      t.calls.filter((c) => c.method === 'runs.commands').length;
+    const before = asked();
+    // A lost connection asks again when it is back.
+    t.view.setConnected(false);
+    t.view.setConnected(true);
+    await flush();
+    expect(asked()).toBe(before + 1);
+    expect(pick.hidden).toBe(false);
+  });
+
+  it('lets the reviewer pick a command by keyboard, follow output and stop it', async () => {
+    const t = setup({
+      run: makeRun({
+        status: 'done',
+        branch: 'ariadne/jump',
+        review: 'pending',
+      }),
+    });
+    await t.view.show();
+    await flush();
+    const menu = t.q('.run-command-menu');
+    const pick = menu.previousElementSibling as HTMLButtonElement;
+    expect(pick.hidden).toBe(false);
+    pick.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(menu.textContent).toBe('dev · vite');
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await flush();
+    expect(t.calls).toContainEqual({
+      method: 'runs.startCommand',
+      params: { id: RUN, name: 'dev' },
+    });
+    t.emit({
+      type: 'event',
+      event: 'run.command',
+      data: {
+        runId: RUN,
+        last: {
+          token: REQUEST,
+          name: 'dev',
+          status: 'running',
+          message: 'Running',
+          output: 'Ready on localhost',
+        },
+      },
+    });
+    expect(t.q('.run-command-output').textContent).toBe('Ready on localhost');
+    expect(document.activeElement).toBe(t.q('.run-command-menu + button'));
+    t.q('.run-command-menu + button').click();
+    await flush();
+    expect(t.calls).toContainEqual({
+      method: 'runs.stopCommand',
+      params: { id: RUN, token: REQUEST },
+    });
+    expect(menu.parentElement?.textContent).toContain('Stopped');
+    expect(document.activeElement).toBe(pick);
+    expect(pick.hidden).toBe(false);
+  });
 
   it('offers Improve Ariadne in its header only when given', () => {
     expect(setup().root.querySelector('.runs-improve')).toBeNull();

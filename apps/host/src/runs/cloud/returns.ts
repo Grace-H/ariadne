@@ -60,8 +60,10 @@ export class CloudReturns {
   /** Folders whose fetch failed, with the reason, said once per run. */
   readonly #said = new Map<string, string>();
 
+  /** Starts looking for returned work at once, as `schedule` does. */
   constructor(options: CloudReturnsOptions) {
     this.#options = options;
+    this.schedule();
   }
 
   /** Looks now, then every `CLOUD_CHECK_MS`, until `stop`. */

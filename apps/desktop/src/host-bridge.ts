@@ -77,7 +77,7 @@ export function bridgeHost(bridge: Bridge): HostBridge {
       event.event === 'resources.request'
     )
       return;
-    if (event.event === 'run.events') {
+    if (event.event === 'run.events' || event.event === 'run.command') {
       for (const contents of runs.watch.targets(event.data.runId))
         sendTo(contents, event);
     } else {

@@ -3,6 +3,7 @@ import type { RunsContext } from './context.ts';
 import { el } from '../../dom.ts';
 import { createComparePane } from './compare-pane.ts';
 import { createReviewActions } from './review-actions.ts';
+import { reviewCommands } from './review-commands.ts';
 import { reviewCopy } from './review-copy.ts';
 import { createReviewChanges } from './review-changes.ts';
 import type { RunComments } from './run-comments.ts';
@@ -46,20 +47,10 @@ export function createReviewPane({
   comments,
   sendReview,
 }: ReviewPaneOptions): ReviewPane {
-  const changesTab = tabButton('Changes');
-  const compareTab = tabButton('Compare');
-  const conversationTab = tabButton('Conversation');
-  const tabs = el(
-    'div',
-    { className: 'run-tabs' },
-    changesTab,
-    compareTab,
-    conversationTab,
-  );
-  tabs.setAttribute('role', 'group');
-  tabs.setAttribute('aria-label', 'Show');
+  const { tabs, changesTab, compareTab, conversationTab } = reviewTabs();
   const state = el('p', { className: 'run-review-state' });
   state.setAttribute('role', 'status');
+  const commands = reviewCommands(context);
   const copy = reviewCopy(context, changesTab);
   const actions = createReviewActions({ context, runChanged });
   const changes = createReviewChanges(context, {
@@ -73,6 +64,7 @@ export function createReviewPane({
     state,
     actions.element,
     copy.element,
+    commands.element,
     changes.element,
     compare.element,
   );
@@ -121,12 +113,14 @@ export function createReviewPane({
     changes.element.hidden = side !== 'changes';
     compare.element.hidden = side !== 'compare';
     if (!hasChanges) {
+      commands.show();
       copy.load(undefined);
       stateKey = '';
       return;
     }
 
-    actions.element.hidden = !toReview(run) || side !== 'changes';
+    const reviewing = toReview(run) && side === 'changes';
+    actions.element.hidden = !reviewing;
     actions.render();
     // Only when it changed: the pull request link may have the keyboard.
     const key = `${run.id}|${run.review}|${run.status}|${run.pullRequestUrl}`;
@@ -135,6 +129,7 @@ export function createReviewPane({
       copy.load(run);
       state.replaceChildren(...reviewState(run, openUrl));
     }
+    commands.show(run.id, reviewing);
     if (side === 'changes') changes.load(run);
     if (side === 'compare') compare.render(run);
   }
@@ -144,6 +139,7 @@ export function createReviewPane({
     element,
     render,
     reset() {
+      commands.show();
       copy.load(undefined);
       changes.clear();
       comments.show(undefined);
@@ -153,6 +149,7 @@ export function createReviewPane({
       tab = undefined;
     },
     cancel() {
+      commands.show();
       copy.load(undefined);
       stateKey = '';
       changes.cancel();
@@ -163,6 +160,7 @@ export function createReviewPane({
     setConnected() {
       actions.render();
       compare.setConnected();
+      commands.reconnect();
       copy.reconnect();
     },
   };
@@ -228,4 +226,20 @@ function sideFor(
   return toReview(run) || run.review === 'accepted'
     ? 'changes'
     : 'conversation';
+}
+
+function reviewTabs() {
+  const changesTab = tabButton('Changes');
+  const compareTab = tabButton('Compare');
+  const conversationTab = tabButton('Conversation');
+  const tabs = el(
+    'div',
+    { className: 'run-tabs' },
+    changesTab,
+    compareTab,
+    conversationTab,
+  );
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'Show');
+  return { tabs, changesTab, compareTab, conversationTab };
 }

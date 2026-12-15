@@ -29,6 +29,7 @@ import {
 } from './start-run.ts';
 import { RunRecords, type RunChange, type RunRow } from './records/records.ts';
 import { WorkingCopies } from './working-copies.ts';
+import { ReviewCommands } from './review/commands.ts';
 import { RunReview } from './review/review.ts';
 import { RunError } from './run-error.ts';
 import { findClaude } from '../claude-code/claude-program.ts';
@@ -64,11 +65,10 @@ import {
 import type { AgentRunsOptions } from './agent-runs-options.ts';
 import type { AgentKeys } from '../agent-keys.ts';
 import type { IdentityStore } from '../identities/store.ts';
-import { assignIdentity } from './assign-identity.ts';
+import { assignIdentity, projectGitAs } from './assign-identity.ts';
 import { runKey } from './run-key.ts';
 import {
   gitAsEnv,
-  gitAsOf,
   gitHubFolder,
   pushAs,
   readGitAs,
@@ -209,6 +209,7 @@ export class AgentRuns {
       assignIdentity: (id) => this.#assignIdentity(id),
     });
     this.#review = new RunReview({
+      check: (row) => checkFolder(this.#projects, row, this.#shared),
       worktrees,
       records: this.#records,
       gitEnvOf: (row) => this.#gitEnvOf(readGitAs(row.gitAs)),
@@ -231,9 +232,7 @@ export class AgentRuns {
       busy: (id) => this.#sessions.isLive(id) || this.#review.isSettling(id),
       closed: () => this.#closed,
     });
-    this.#returns.schedule();
     this.#sessions.interruptStale();
-    // Runs left in the queue by the last host start when there is room.
     queueMicrotask(() => this.#queue.pump());
   }
 
@@ -388,13 +387,7 @@ export class AgentRuns {
     folder?: string,
   ): Promise<CloudReadiness> {
     const path = await folderFor(this.#projects, projectId, folder);
-    const identity = this.#identities.resolve(
-      this.#projects.get(projectId).identityId,
-    );
-    const as = gitAsOf(
-      identity,
-      identity.id === this.#identities.setup().defaultId,
-    );
+    const as = projectGitAs(this.#identities, this.#projects, projectId);
     return pushForCloud(path, pushAs(as, this.#gitEnvOf(as)));
   }
 
@@ -469,6 +462,11 @@ export class AgentRuns {
     return this.#records.announce(id);
   }
 
+  /** Project commands run in a run's working copy under review. */
+  get commands(): ReviewCommands {
+    return this.#review.commands;
+  }
+
   /** Sends a working run its project's instructions as they are now. */
   sendInstructions(id: string): Promise<AgentRun> {
     this.#refuseIfClosed();
@@ -492,6 +490,7 @@ export class AgentRuns {
 
   /** Refuses a reply to work already settled or being settled. */
   #refuseReply(id: string): void {
+    this.commands.requireIdle(id);
     this.#refuseIfClosed();
     const row = this.#records.require(id);
     if (row.review === 'accepted' || row.review === 'discarded')
@@ -535,6 +534,7 @@ export class AgentRuns {
    */
   async close(): Promise<void> {
     this.#closed = true;
+    this.commands.close();
     await this.copies.stop();
     await this.#returns.stop();
     await this.#sessions.close();

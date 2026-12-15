@@ -71,6 +71,7 @@ import { RewriteEvents, RewriteMethods } from './rewrite.ts';
 import { PromptEvents, PromptMethods } from './prompts.ts';
 import { RunCommentEvents, RunCommentMethods } from './run-comments.ts';
 import { CopyMethods } from './working-copies.ts';
+import { ReviewCommandEvent, ReviewCommandMethods } from './review-command.ts';
 import { RunEvents, RunMethods } from './runs.ts';
 import { NeedsYouEvents, NeedsYouMethods } from './needs-you.ts';
 import { AgentToldMethods } from './agent-told-methods.ts';
@@ -177,6 +178,7 @@ export * from './agent-notes.ts';
 export * from './rewrite.ts';
 export * from './prompts.ts';
 export * from './runs.ts';
+export * from './review-command.ts';
 export * from './run-pictures.ts';
 export * from './run-picture-problem.ts';
 export * from './working-copies.ts';
@@ -410,6 +412,7 @@ export const HostEvent = z.discriminatedUnion('event', [
   ...SampleEvents,
   ...ShortcutEvents,
   ...CommentEvents,
+  ReviewCommandEvent,
   ...RunEvents,
   ...NeedsYouEvents,
   ...RunCommentEvents,
@@ -492,6 +495,7 @@ export const RpcMethods = {
   ...IdentityMethods,
   ...ToolInstallMethods,
   ...CommentMethods,
+  ...ReviewCommandMethods,
   ...RunMethods,
   ...CopyMethods,
   ...NeedsYouMethods,

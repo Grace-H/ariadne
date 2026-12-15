@@ -1,4 +1,4 @@
-import type { RunEvent } from '@ariadne/contracts';
+import type { ReviewOutput, RunEvent } from '@ariadne/contracts';
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
@@ -175,6 +175,79 @@ describe('AgentRuns queue', () => {
     });
     return Object.assign(claude, { state });
   }
+
+  it('runs only original project scripts in the copy, streams output and stops the server', async () => {
+    const test = 'node -e "console.log(process.cwd())"';
+    const dev = 'node -e "console.error(12345); setInterval(()=>{},1000)"';
+    writeFileSync(
+      join(folder, 'package.json'),
+      JSON.stringify({
+        scripts: {
+          test,
+          dev,
+          deploy: 'echo deploy',
+          pretest: 'echo before',
+          check: 42,
+        },
+      }),
+    );
+    git(folder, 'add', '.');
+    git(folder, 'commit', '-qm', 'Project scripts');
+    const runs = create(writer(), { worktrees });
+    const { id } = await runs.start({
+      projectId,
+      prompt: 'Alpha task',
+      permissionMode: 'acceptEdits',
+      queue: true,
+    });
+    await until(runs, () => runs.get(id).status === 'done');
+    const copy = join(worktrees, id);
+    writeFileSync(
+      join(copy, 'package.json'),
+      JSON.stringify({
+        scripts: {
+          test: 'echo changed',
+          serve: 'echo added',
+          pretest: 'echo hook',
+        },
+      }),
+    );
+    const commands = runs.commands;
+    expect(await commands.list(id)).toEqual({
+      scripts: [
+        { name: 'test', command: test },
+        { name: 'dev', command: dev },
+      ],
+      last: null,
+    });
+    await expect(commands.start(id, 'serve')).rejects.toThrow(/Choose/);
+    await expect(commands.start(id, 'pnpm test')).rejects.toThrow(/Choose/);
+    const finished = Promise.withResolvers<ReviewOutput>();
+    const live = Promise.withResolvers<ReviewOutput>();
+    const stopped = Promise.withResolvers<void>();
+    commands.changed = (_, last) => {
+      if (last.name === 'test' && last.status !== 'running')
+        finished.resolve(last);
+      if (last.status === 'running' && last.output.includes('12345'))
+        live.resolve(last);
+      if (last.status === 'stopped') stopped.resolve();
+    };
+    const first = await commands.start(id, 'test');
+    const result = await finished.promise;
+    expect(result.status).toBe('passed');
+    expect(result.output.trim()).toBe(copy);
+    const server = await commands.start(id, 'dev');
+    expect((await live.promise).token).toBe(server.token);
+    expect(() => commands.stop(id, first.token)).toThrow(/current/);
+    await expect(commands.start(id, 'test')).rejects.toThrow(/Stop/);
+    await expect(runs.discard(id)).rejects.toThrow(/Stop/);
+    await expect(runs.reply(id, 'Again')).rejects.toThrow(/Stop/);
+    commands.stop(id, server.token);
+    await stopped.promise;
+    expect((await commands.list(id)).last?.status).toBe('stopped');
+    await runs.discard(id);
+    await expect(commands.start(id, 'test')).rejects.toThrow(/review/);
+  });
 
   it('keeps pictures until launch and removes them on withdrawal', async () => {
     const claude = writer();
