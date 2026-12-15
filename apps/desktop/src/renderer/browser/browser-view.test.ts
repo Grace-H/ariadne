@@ -11,6 +11,7 @@ import type {
   ProfileAction,
 } from '../../browser-tabs/profiles.ts';
 import type { AriadneBridge } from '../../ipc.ts';
+import { createCommandRegistry } from '../commands/registry.ts';
 import { createBrowserView } from './browser-view.ts';
 
 const HEALTH: HealthResponse = {
@@ -117,6 +118,7 @@ function setUp(initial: BrowserState, answers: Answers = {}) {
       return () => undefined;
     },
     readClip: vi.fn(),
+    readArticle: vi.fn<AriadneBridge['readArticle']>(),
     // Downloads have their own tests (downloads-menu.test.ts).
     getDownloads: vi.fn(() =>
       Promise.resolve({
@@ -159,7 +161,9 @@ function setUp(initial: BrowserState, answers: Answers = {}) {
     onPageCreated: vi.fn(),
     openPage: vi.fn(),
   };
+  const commands = createCommandRegistry(() => undefined);
   const view = createBrowserView({
+    commands,
     root,
     api,
     clip,
@@ -176,6 +180,8 @@ function setUp(initial: BrowserState, answers: Answers = {}) {
   return {
     root,
     view,
+    commands,
+    readArticle: api.readArticle,
     sent,
     address,
     buttonNamed,
@@ -1040,5 +1046,118 @@ describe('browser view', () => {
     ui.push({ version: 3, tabs: [tab('tab-1')], activeId: 'tab-1' });
     ui.view.hide();
     expect(page.hidden).toBe(true);
+  });
+});
+
+describe('Reader view', () => {
+  const page = tab('one', { url: 'https://example.org/' });
+  const setup = () => setUp({ version: 1, tabs: [page], activeId: page.id });
+  const story = {
+    title: 'Trees',
+    author: 'Jo',
+    blocks: [{ kind: 'p' as const, text: '<img src=x>' }],
+    truncated: false,
+  };
+  it('opens from the command, hides the native page, resizes and returns with Escape', async () => {
+    const ui = setup();
+    ui.readArticle.mockResolvedValue(story);
+    ui.view.show();
+    await flush();
+    expect(ui.commands.run('browser.reader')).toBe(true);
+    await flush();
+    expect(ui.sent.at(-1)).toEqual({ type: 'layout', shown: true });
+    const article = ui.root.querySelector('article')!;
+    expect(article.textContent).toBe('TreesJo<img src=x>');
+    expect(article.querySelector('img')).toBeNull();
+    ui.buttonNamed('Larger text').click();
+    expect(article.dataset.size).toBe('1');
+    ui.buttonNamed('110%').click();
+    expect(article.dataset.size).toBe('0');
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(ui.buttonNamed('Reader view'));
+    expect(ui.sent.at(-1)).toHaveProperty('bounds');
+    expect(ui.acts()).toEqual([]);
+  });
+  it('releases the article’s picture URLs on return', async () => {
+    const ui = setup();
+    const release = vi.spyOn(URL, 'revokeObjectURL');
+    ui.readArticle.mockResolvedValue({
+      ...story,
+      blocks: [{ kind: 'img', text: 'River', jpeg: 'AQID' }],
+    });
+    ui.view.show();
+    await flush();
+    ui.buttonNamed('Reader view').click();
+    await flush();
+    const picture = ui.root.querySelector<HTMLImageElement>('article img')!;
+    expect(picture.alt).toBe('River');
+    expect(picture.src).toMatch(/^blob:/);
+    ui.buttonNamed('Back to page').click();
+    expect(release).toHaveBeenCalledWith(picture.src);
+  });
+  it('explains empty pages and failed reads and toggles off', async () => {
+    const ui = setup();
+    ui.view.show();
+    await flush();
+    ui.readArticle
+      .mockResolvedValueOnce({ ...story, blocks: [] })
+      .mockRejectedValueOnce(new Error('timeout'));
+    const toggle = ui.buttonNamed('Reader view');
+    toggle.click();
+    await flush();
+    expect(ui.root.textContent).toContain('No article found');
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    await flush();
+    expect(ui.root.textContent).toContain('Couldn’t read this page');
+    ui.view.hide();
+    expect(ui.commands.run('browser.reader')).toBe(false);
+  });
+  it('stays open on a hash-only change and lists items as a list', async () => {
+    const ui = setup();
+    ui.readArticle.mockResolvedValue({
+      ...story,
+      blocks: [
+        { kind: 'li', text: 'One' },
+        { kind: 'li', text: 'Two' },
+        { kind: 'p', text: 'Between' },
+        { kind: 'li', text: 'Three' },
+      ],
+    });
+    ui.view.show();
+    await flush();
+    const toggle = ui.buttonNamed('Reader view');
+    toggle.click();
+    await flush();
+    const lists = [...ui.root.querySelectorAll('article ul')];
+    expect(lists.map((list) => list.children.length)).toEqual([2, 1]);
+    ui.push({
+      version: 2,
+      tabs: [{ ...page, url: 'https://example.org/#section-2' }],
+      activeId: page.id,
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+  it('drops answers after navigation and tab switches', async () => {
+    const ui = setup();
+    ui.view.show();
+    await flush();
+    ui.readArticle.mockResolvedValue(story);
+    const toggle = ui.buttonNamed('Reader view');
+    toggle.click();
+    ui.push({
+      version: 2,
+      tabs: [{ ...page, url: 'https://example.org/next' }],
+      activeId: page.id,
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    ui.push({ version: 3, tabs: [tab('two')], activeId: 'two' });
+    await flush();
+    expect(ui.root.textContent).not.toContain('Trees');
+    expect(toggle.disabled).toBe(true);
   });
 });

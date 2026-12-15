@@ -247,7 +247,10 @@ export class WindowTabs {
     return this.#shown;
   }
 
-  /** Reads the text selected in a tab's page, or its article, for a clip. */
+  article(id: string) {
+    return this.#pageOf(id)?.article();
+  }
+
   clip(id: string, mode: ClipMode): Promise<PageClip> {
     return clipTab(this.#list.get(id), this.#pageOf(id), mode);
   }
@@ -527,10 +530,7 @@ export class WindowTabs {
     return true;
   }
 
-  /**
-   * Shows the tab a key asks for and gives it the keyboard, as other
-   * browsers do: its page, or the address bar of a new tab.
-   */
+  /** Switches tabs by key, focusing the page or a new tab’s address. */
   #switchTo(key: TabSwitch): void {
     if (this.#list.switchTo(key)) this.#focusShown();
   }
@@ -544,7 +544,7 @@ export class WindowTabs {
     else this.#focusAddress();
   }
 
-  /** The page of a tab that shows one, to clip, find in or zoom. */
+  /** Only a live page can be read, searched or zoomed. */
   #pageOf(id: string): TabPage | undefined {
     const tab = this.#list.get(id);
     const page = this.#pages.get(id);
@@ -552,7 +552,6 @@ export class WindowTabs {
     return page;
   }
 
-  /** Ctrl+F: the window opens its find bar, if the tab shows a page. */
   #openFind(id: string): void {
     if (this.#pageOf(id) && this.#focusWindow()) this.#options.openFind();
   }

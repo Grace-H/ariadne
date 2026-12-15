@@ -277,6 +277,7 @@ button.browser-profile-open[aria-current='true'] {
 
 .browser-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
@@ -288,7 +289,7 @@ button.browser-profile-open[aria-current='true'] {
 /* The address field and the suggestions under it (browser-sites.css). */
 .browser-address-box {
   position: relative;
-  flex: 1;
+  flex: 1 1 11em;
   min-width: 0;
   margin-left: var(--space-1);
 }

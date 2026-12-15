@@ -202,14 +202,14 @@ export function setUpBrowserTabs(
   windows.handle(BROWSER_ACTION_CHANNEL, (event, value) => {
     const action = parseBrowserAction(value);
     if (!action) throw new Error('Not a browser action');
-    if (action.type === 'open' && action.profile) {
+    if (action.type === 'open' && action.profile)
       profiles().check(action.profile);
-    }
     tabsOf(event).act(action);
   });
   windows.handle(BROWSER_CLIP_CHANNEL, (event, value) => {
     const request = parseClipRequest(value);
     if (!request) throw new Error('Not a clip request');
+    if (request.mode === 'reader') return tabsOf(event).article(request.id);
     return tabsOf(event).clip(request.id, request.mode);
   });
 

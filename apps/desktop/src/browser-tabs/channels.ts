@@ -1,3 +1,4 @@
+import type { ReaderArticle } from './reader.ts';
 import { listen, type RendererIpc } from '../bridge-ipc.ts';
 import type {
   BrowserAction,
@@ -89,6 +90,8 @@ export interface BrowserApi {
   onBrowserNotice(listener: (message: string) => void): () => void;
   /** Called when Ctrl+F asks for the find bar. */
   onBrowserFind(listener: () => void): () => void;
+  /** Reads the article and pictures for Reader view. */
+  readArticle(id: string): Promise<ReaderArticle | undefined>;
   /** Reads the text selected in a tab's page, or its article, to clip it. */
   readClip(request: ClipRequest): Promise<PageClip>;
   /** The browser profiles, the same in every window. */
@@ -146,6 +149,10 @@ export function browserApi(ipc: RendererIpc): BrowserApi {
       listen(ipc, BROWSER_NOTICE_CHANNEL, listener),
     onBrowserFind: (listener) =>
       listen(ipc, BROWSER_FIND_CHANNEL, () => listener()),
+    readArticle: (id) =>
+      ipc.invoke(BROWSER_CLIP_CHANNEL, { id, mode: 'reader' }) as Promise<
+        ReaderArticle | undefined
+      >,
     readClip: (request) =>
       ipc.invoke(BROWSER_CLIP_CHANNEL, request) as Promise<PageClip>,
     getBrowserProfiles: () =>

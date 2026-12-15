@@ -366,10 +366,14 @@ function parseSignIn(
 }
 
 /** A window's clip request, or undefined when it is not one. */
-export function parseClipRequest(value: unknown): ClipRequest | undefined {
+export function parseClipRequest(
+  value: unknown,
+): ClipRequest | { id: string; mode: 'reader' } | undefined {
   if (!isRecord(value) || !isId(value.id)) return undefined;
   const { id, mode } = value;
-  return mode === 'selection' || mode === 'article' ? { id, mode } : undefined;
+  return mode === 'reader' || mode === 'selection' || mode === 'article'
+    ? { id, mode }
+    : undefined;
 }
 
 /** A site mute names its host; no other action does. */

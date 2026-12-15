@@ -33,6 +33,12 @@ function select(from: Node, to: Node = from): void {
 }
 
 describe('readClip, article', () => {
+  it('passes over a hidden article, even a longer one, for the visible one', () => {
+    page(`<article hidden><p>A much longer hidden article that is never shown at all.</p></article>
+      <article><p>Visible story</p></article>`);
+    expect(article()).toBe('Visible story');
+  });
+
   it('turns headings, paragraphs, lists, quotes, code and rules into Markdown', () => {
     page(`
       <article>

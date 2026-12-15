@@ -60,7 +60,7 @@ export function createSharePicker(
 }
 
 /** A picture's base64 JPEG as an object URL (the window allows `blob:` images only). */
-function thumbnailUrl(base64: string): string | undefined {
+export function thumbnailUrl(base64: string): string | undefined {
   if (!base64) return undefined;
   try {
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));

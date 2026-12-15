@@ -183,6 +183,16 @@ describe('windowKey', () => {
     expect(windowKey(key('d', { control: true }), false)).toBe('d');
   });
 
+  it('passes the Reader view key through from web pages', () => {
+    expect(windowKey(key('Y', { control: true, shift: true }), false)).toBe(
+      'shift+y',
+    );
+    expect(windowKey(key('y', { meta: true, shift: true }), true)).toBe(
+      'shift+y',
+    );
+    expect(windowKey(key('y', { control: true }), false)).toBeUndefined();
+  });
+
   it('reads Ctrl+Shift+U, which opens Needs you', () => {
     expect(windowKey(key('U', { control: true, shift: true }), false)).toBe(
       'shift+u',

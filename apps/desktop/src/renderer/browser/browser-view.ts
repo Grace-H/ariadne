@@ -5,6 +5,8 @@ import type {
 } from '../../browser-tabs/browser-state.ts';
 import { profileForNewTab } from '../../browser-tabs/profiles.ts';
 import type { AriadneBridge } from '../../ipc.ts';
+import { createReader } from './reader-view.ts';
+import type { CommandRegistry } from '../commands/registry.ts';
 import type { MainViewPlugin } from '../main-view.ts';
 import {
   createBrowserDom,
@@ -33,6 +35,7 @@ import { createTabStrip } from './tab-strip.ts';
 export interface BrowserViewOptions {
   /** The empty `<section>` the view is drawn in. */
   root: HTMLElement;
+  commands: CommandRegistry;
   api: Pick<
     AriadneBridge,
     | 'getBrowserState'
@@ -42,6 +45,7 @@ export interface BrowserViewOptions {
     | 'onBrowserNotice'
     | 'onBrowserFind'
     | 'readClip'
+    | 'readArticle'
     | 'getBrowserProfiles'
     | 'onBrowserProfiles'
     | 'browserProfileAction'
@@ -101,6 +105,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
   const sendLayout = watchPagePlacement({
     page: dom.page,
     visible: () => visible,
+    reading: () => reader.open,
     send: act,
   });
   const clipPanel = createClipPanel({
@@ -115,18 +120,16 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     act,
     active: () => activeTab(state),
   });
-  const tabs = createTabStrip({
-    root: dom.strip,
-    panelId: dom.page.id,
-    select: (id) => act({ type: 'select', id }),
-    pick: (id, range) =>
-      act({ type: range ? 'select-range' : 'toggle-tab', id }),
-    close: (id) => act({ type: 'close', id }),
-    move: (id, over, after) => act({ type: 'move', id, over, after }),
-    menu: (id, at) =>
-      act(at ? { type: 'tab-menu', id, at } : { type: 'tab-menu', id }),
-    mute: (id, muted) => act({ type: muted ? 'mute' : 'unmute', id }),
+  const reader = createReader({
+    dom,
+    api,
+    commands: options.commands,
+    visible: () => visible,
+    active: () => activeTab(state),
+    layout: sendLayout,
+    findBar,
   });
+  const tabs = browserTabs(dom, act);
 
   /** Opens a tab, in `profile` or else the one main picks for new tabs. */
   function openTab(profile?: string): void {
@@ -170,6 +173,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     showToolbar(dom, tab);
     sites.render(tab, state, visible);
     findBar.render(tab);
+    reader.render(tab);
     showMessage(dom, tab);
     clipPanel.render();
     sendLayout();
@@ -180,7 +184,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     state = newerState(state, next);
     render();
   });
-  followKeys(api, { findBar, address, visible: () => visible });
+  followKeys(api, { reader, findBar, address, visible: () => visible });
   return {
     get visible() {
       return visible;
@@ -206,6 +210,7 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
     hide() {
       if (!visible) return;
       visible = false;
+      reader.close();
       findBar.close(false);
       sites.newTab.render(undefined, [], false);
       root.hidden = true;
@@ -214,17 +219,35 @@ export function createBrowserView(options: BrowserViewOptions): BrowserView {
   };
 }
 
+function browserTabs(dom: BrowserDom, act: (action: BrowserAction) => void) {
+  return createTabStrip({
+    root: dom.strip,
+    panelId: dom.page.id,
+    select: (id) => act({ type: 'select', id }),
+    pick: (id, range) =>
+      act({ type: range ? 'select-range' : 'toggle-tab', id }),
+    close: (id) => act({ type: 'close', id }),
+    move: (id, over, after) => act({ type: 'move', id, over, after }),
+    menu: (id, at) =>
+      act(at ? { type: 'tab-menu', id, at } : { type: 'tab-menu', id }),
+    mute: (id, muted) => act({ type: muted ? 'mute' : 'unmute', id }),
+  });
+}
+
 /** Ctrl+F and Ctrl+L, which main reads, open the find bar and select the address. */
 function followKeys(
   api: BrowserViewOptions['api'],
   view: {
+    reader: { close(): void };
     findBar: { show(): void };
     address: HTMLInputElement;
     visible(): boolean;
   },
 ): void {
   api.onBrowserFind(() => {
-    if (view.visible()) view.findBar.show();
+    if (!view.visible()) return;
+    view.reader.close();
+    view.findBar.show();
   });
   api.onBrowserFocusAddress(() => {
     if (!view.visible()) return;
@@ -423,6 +446,7 @@ export const browserView: MainViewPlugin = {
     createBrowserView({
       root,
       api: shell.api,
+      commands: shell.commands,
       clip: {
         pages: () => shell.pages,
         currentPage: () => shell.current?.id,

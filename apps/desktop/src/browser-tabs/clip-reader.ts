@@ -64,7 +64,7 @@ export function readClip(mode: ClipMode, limits: ClipLimits): ClipText {
     truncated: false,
     article: mode === 'article',
   };
-  const root = writer.article ? clipArticle() : clipSelection();
+  const root = writer.article ? clipArticle(limits) : clipSelection();
   if (root) clipBlocks(root, writer, 0);
   const clip: ClipText = {
     markdown: writer.blocks.join('\n\n'),
@@ -108,24 +108,48 @@ function clipSelection(): Element | undefined {
 }
 
 /** The page's main article: its longest `article`, then `main`, then the body. */
-function clipArticle(): Element | undefined {
+export function clipArticle(limits: ClipLimits): Element | undefined {
   let best: Element | undefined;
+  let main: Element | undefined;
   let bestLength = 0;
-  for (const article of document.querySelectorAll('article')) {
-    const length = article.textContent.length;
-    if (length > bestLength) {
-      best = article;
+  let left = limits.nodes;
+  // Score nested articles in one bounded walk, without materialising a
+  // subtree's textContent (possibly many times on a deeply nested page).
+  function score(element: Element, depth: number): number {
+    if (!main && element.matches('main, [role="main"]')) main = element;
+    let length = 0;
+    for (const child of element.childNodes) {
+      if (--left < 0) break;
+      if (child instanceof Text) length += child.length;
+      else if (
+        child instanceof Element &&
+        depth < limits.depth &&
+        !child.matches(
+          'script, style, template, [hidden], [aria-hidden="true"]',
+        )
+      ) {
+        length += score(child, depth + 1);
+      }
+    }
+    if (element.matches('article') && length > bestLength) {
+      best = element;
       bestLength = length;
     }
+    return length;
   }
-  return best ?? document.querySelector('main, [role="main"]') ?? document.body;
+  score(document.body, 0);
+  return best ?? main ?? document.body;
 }
 
 /** Whether an element holds no content worth clipping. */
-function clipSkipped(element: Element, writer: ClipWriter): boolean {
+export function clipSkipped(
+  element: Element,
+  writer: { article: boolean; pictures?: boolean },
+): boolean {
+  if (!writer.pictures && element.matches('img, picture')) return true;
   if (
     element.matches(
-      'script, style, noscript, template, svg, canvas, iframe, object, embed, video, audio, img, picture, form, button, input, select, textarea, dialog',
+      'script, style, noscript, template, svg, canvas, iframe, object, embed, video, audio, form, button, input, select, textarea, dialog',
     )
   ) {
     return true;
@@ -234,7 +258,7 @@ function clipChunks(text: string, size: number): string[] {
   return [...parts, rest];
 }
 
-function clipIsBlock(element: Element): boolean {
+export function clipIsBlock(element: Element): boolean {
   return element.matches(
     'address, article, blockquote, center, dd, details, div, dl, dt, figcaption, figure, h1, h2, h3, h4, h5, h6, header, hgroup, hr, li, main, ol, p, pre, section, summary, table, ul',
   );

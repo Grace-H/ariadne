@@ -343,6 +343,7 @@ When you write a [formula](/use/databases#work-values-out-with-formulas), when a
 | Esc                   | Find: close                                                                                       |
 | Ctrl+plus, Ctrl+minus | Zoom in, zoom out                                                                                 |
 | Ctrl+0                | Back to 100%                                                                                      |
+| Ctrl+Shift+Y          | Toggle [Reader view](/use/browser#reader-view). Esc returns to the page.                          |
 | Ctrl+P                | [Print the page](/use/browser#print-and-save-as-pdf)                                              |
 | Shift+← →             | On the tab row, select a range of tabs                                                            |
 | Ctrl+← →, Ctrl+Space  | Move focus along the tab row and add or remove a tab from the selection                           |

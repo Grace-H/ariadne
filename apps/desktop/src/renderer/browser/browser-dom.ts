@@ -3,6 +3,7 @@ import type {
   BrowserTab,
 } from '../../browser-tabs/browser-state.ts';
 import { shortcutLabel } from '../../browser-tabs/shortcuts.ts';
+import { keyLabel } from '../commands/registry.ts';
 import { iconButton, setIcon } from '../icons.ts';
 import { pageMessage, type MessageAction } from './tab-display.ts';
 
@@ -44,6 +45,7 @@ export interface BrowserDom {
   extensions: HTMLElement;
   /** Opens the clip panel. */
   clip: HTMLButtonElement;
+  reader: HTMLButtonElement;
   /** Opens the downloads list; shows progress while files come in. */
   downloads: HTMLButtonElement;
   downloadMenu: HTMLElement;
@@ -133,7 +135,8 @@ export function createBrowserDom(root: HTMLElement): BrowserDom {
   const bar = document.createElement('form');
   bar.className = 'browser-bar';
   bar.append(back, forward, reload, sites.site.group, addressBox);
-  bar.append(star, zoom, extensions, clip);
+  const reader = iconButton('pages', 'Reader view', keyLabel('shift+y', mac));
+  bar.append(star, reader, zoom, extensions, clip);
   bar.append(downloadGroup, sites.history.group, sites.bookmarks.group);
   const find = document.createElement('div');
   find.className = 'browser-find';
@@ -161,7 +164,7 @@ export function createBrowserDom(root: HTMLElement): BrowserDom {
   root.replaceChildren(head, bar, permission, signIn, find, body);
   const dom = { strip, newTab, back, forward, reload, address, clip, bar };
   const tools = { zoom, find, permission, signIn, downloads, downloadMenu };
-  const added = { extensions };
+  const added = { extensions, reader };
   const marks = { suggestions, star, site: sites.site.toggle };
   const parts = { page, clipPanel, message, messageText, messageAction };
   const words = { messageTitle, messageDetail };

@@ -121,6 +121,14 @@ An agent can also forget one visit or every visit to a site in one profile. Chec
 - **Ctrl+plus** and **Ctrl+minus** zoom the page in and out (Ctrl with the mouse wheel works too), and **Ctrl+0** puts it back to 100%. While a page isn't at 100%, the address bar shows its zoom, such as **125%**; click it to go back to 100%.
 - Ariadne remembers the zoom for each site in each profile, so a site you zoomed opens at the same size next time.
 
+## Reader view
+
+Open a story and press **Reader view** beside the bookmark star, press **Ctrl+Shift+Y** (⇧⌘Y on Mac), or choose **Reader view** in **Ctrl+K**. The article opens in your page font and theme, with its title, author and pictures. If a site prevents a picture from being copied, you see its description when available.
+
+![Reader view with a byline, picture and text size controls](/shots/browser-reader.png)
+
+Use **−** and **+** above the article to change the text size. Press the percentage to reset it. Press **Esc**, **Back to page** or **Reader view** again to return to the same spot. If Ariadne can't find an article, it says so and you can go back the same way.
+
 ## Print and save as PDF
 
 - **Ctrl+P** (⌘P on a Mac), or **Print…** in the [right-click menu](#right-click-menu), opens your computer's print dialog for the page. Pick a printer there, or **Microsoft Print to PDF** on Windows.

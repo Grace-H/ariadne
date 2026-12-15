@@ -14,6 +14,7 @@ import {
   type PageClip,
 } from './browser-state.ts';
 import { certificateError } from './certificate-error.ts';
+import { readerScript, parseArticle } from './reader.ts';
 import { clipScript, parseClipText } from './clip-reader.ts';
 import { printPage } from './tab-print.ts';
 import type { TabHistory } from './closed-tabs.ts';
@@ -208,14 +209,22 @@ export class TabPage {
     if (this.alive) this.contents.setZoomFactor(factor);
   }
 
+  async article() {
+    return parseArticle(await this.#read(readerScript()));
+  }
+
+  #read(code: string): Promise<unknown> {
+    const read = this.contents.executeJavaScriptInIsolatedWorld(CLIP_WORLD, [
+      { code },
+    ]) as Promise<unknown>;
+    return withTimeout(read, CLIP_TIMEOUT_MS);
+  }
+
   /** Reads the text selected in the page, or its article, for a clip. */
   async clip(mode: ClipMode): Promise<Omit<PageClip, 'url' | 'title'>> {
     if (!this.alive) throw new Error('This tab shows no page to clip.');
-    const read = this.contents.executeJavaScriptInIsolatedWorld(CLIP_WORLD, [
-      { code: clipScript(mode) },
-    ]) as Promise<unknown>;
     const text = parseClipText(
-      await withTimeout(read, CLIP_TIMEOUT_MS),
+      await this.#read(clipScript(mode)),
       MAX_CLIP_MARKDOWN,
     );
     if (!text) throw new Error('The page did not answer. Try again.');

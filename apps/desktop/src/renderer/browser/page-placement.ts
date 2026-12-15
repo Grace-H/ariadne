@@ -20,6 +20,7 @@ const FLOATING_GAP = 12;
 export function watchPagePlacement(options: {
   page: HTMLElement;
   visible(): boolean;
+  reading(): boolean;
   send(action: BrowserAction): void;
 }): () => void {
   const { page, visible, send } = options;
@@ -60,7 +61,7 @@ export function watchPagePlacement(options: {
       } else overlays.disconnect();
     }
     let action: BrowserAction = { type: 'layout', shown: visible() };
-    if (action.shown && !overlayOpen()) {
+    if (action.shown && !options.reading() && !overlayOpen()) {
       action = { ...action, bounds: clearOfFloating(page) };
     }
     const key = JSON.stringify(action);
