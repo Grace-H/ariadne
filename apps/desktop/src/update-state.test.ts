@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildLabel,
   isNewerVersion,
   isOlderVersion,
   UpdateController,
@@ -754,13 +753,6 @@ describe('UpdateController: size and free space', () => {
     measured();
     await Promise.all([first, second]);
     expect(updater.download).toHaveBeenCalledOnce();
-  });
-});
-
-describe('buildLabel', () => {
-  it('names CI builds by number', () => {
-    expect(buildLabel('0.1.92')).toBe('build 92');
-    expect(buildLabel('1.2.3')).toBe('version 1.2.3');
   });
 });
 

@@ -10,6 +10,7 @@ import { LocalEmbedder } from './embeddings.ts';
 import { DEFAULT_MCP_PORT } from './mcp.ts';
 import { mcpToken } from './mcp-token.ts';
 import { Runs } from './runs/tracker.ts';
+import { NewerWorkspaceError } from './db/schema-version.ts';
 import { startHost, type RunningHost } from './server.ts';
 import {
   createHostToken,
@@ -154,6 +155,17 @@ process.on('message', (message: unknown) => {
     );
   }
 });
+/** Sends the app a message and waits until it has gone, if an app started us. */
+function tellApp(message: { type: string; message: string }): Promise<void> {
+  return new Promise((resolve) => {
+    if (!process.connected || !process.send) {
+      resolve();
+      return;
+    }
+    process.send(message, undefined, undefined, () => resolve());
+  });
+}
+
 let started!: (host: RunningHost) => void;
 const whenStarted = new Promise<RunningHost>((resolve) => {
   started = resolve;
@@ -177,6 +189,13 @@ const host = await startHost({
   // After a restore: the app starts a new host, which swaps the backup in.
   onRestart: () => stop(),
   diagnostics,
+}).catch(async (error: unknown) => {
+  // The app shows why, instead of "exited with code 1" (#1420). Sent before
+  // the process ends, which would drop a message still on its way.
+  if (error instanceof NewerWorkspaceError) {
+    await tellApp({ type: 'start-failed', message: error.message });
+  }
+  throw error;
 });
 running.host = host;
 started(host);

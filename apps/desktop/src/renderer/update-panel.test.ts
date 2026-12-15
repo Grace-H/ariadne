@@ -112,7 +112,7 @@ describe('update panel', () => {
     const note = root.querySelector('.update-rolled-back')!;
     expect(note.getAttribute('role')).toBe('status');
     expect(note.textContent).toBe(
-      'Build 92 did not start (it closed before it was ready), so Ariadne went back to build 89.',
+      'Build 92 did not start (it closed before it was ready), so Ariadne went back to build 89. If the update had changed your workspace, it is back as it was, and Settings › Data › Backups keeps a copy with what you did meanwhile.',
     );
   });
 

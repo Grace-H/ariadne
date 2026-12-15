@@ -12,15 +12,9 @@ import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ModelFactory } from './ai/ai.ts';
-import {
-  applyStagedRestore,
-  forgetSetAsideKeys,
-  pruneSetAside,
-  setAsideFolder,
-} from './backups/restore.ts';
-import { holdRestoredWork } from './backups/restore-holds.ts';
+import { openHostDatabase } from './backups/host-database.ts';
 import { RestoreState } from './backups/restore-state.ts';
-import { openDatabase, type OpenedDatabase } from './db/index.ts';
+import type { OpenedDatabase } from './db/index.ts';
 import { DiagnosticsLog } from './diagnostics/log.ts';
 import { startPhases, timeHandlers } from './diagnostics/slow.ts';
 import type { Embedder } from './embeddings.ts';
@@ -105,34 +99,6 @@ export interface RunningHost {
   runs: Runs;
   /** Stops accepting connections, closes open ones and closes the database. */
   close(): Promise<void>;
-}
-
-/**
- * Applies a staged restore, deletes all but the newest copies restores set
- * aside, opens and migrates the database, then forgets any
- * API keys left in data set aside by a restore and holds the scheduled work
- * a restore brought back.
- */
-function openHostDatabase(options: HostOptions): OpenedDatabase {
-  const onDisk = options.databasePath !== ':memory:';
-  if (onDisk) {
-    const setAside = applyStagedRestore(options.databasePath);
-    if (setAside)
-      console.log(`[host] restored a backup; kept the old data in ${setAside}`);
-    pruneSetAside(options.databasePath, setAside);
-  }
-  const database = openDatabase(
-    options.databasePath,
-    options.migrationsFolder === undefined
-      ? {}
-      : { migrationsFolder: options.migrationsFolder },
-  );
-  if (onDisk) {
-    forgetSetAsideKeys(options.databasePath);
-    // Before anything can send mail or start a scheduled run.
-    holdRestoredWork(database.db, setAsideFolder(options.databasePath));
-  }
-  return database;
 }
 
 /**

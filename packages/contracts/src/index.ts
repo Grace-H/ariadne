@@ -106,6 +106,7 @@ export * from './assistant-prompts.ts';
 export * from './artifacts.ts';
 export * from './backlinks.ts';
 export * from './backups.ts';
+export * from './build-label.ts';
 export * from './browser.ts';
 export * from './browser-history.ts';
 export * from './top-sites.ts';

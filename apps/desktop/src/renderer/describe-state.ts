@@ -43,7 +43,7 @@ export function describeHostState(state: HostConnectionState): HostStateText {
     case 'reconnecting': {
       const retry =
         `retrying in ${Math.ceil(state.retryInMs / 1000)} s (attempt ${state.attempt})` +
-        (state.reason ? `: ${state.reason}` : '');
+        (state.reason ? `: ${state.reason.replace(/\.$/, '')}` : '');
       return {
         word: 'Reconnecting',
         label: `Host unavailable, ${retry}`,

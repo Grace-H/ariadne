@@ -1,5 +1,5 @@
 import { HOST_CONNECTION_FILE, hostSubprotocols } from '@ariadne/contracts';
-import { startHost, type RunningHost } from '@ariadne/host';
+import { openDatabase, startHost, type RunningHost } from '@ariadne/host';
 import { createHostToken, writeConnectionFile } from '@ariadne/host/token';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -62,6 +62,22 @@ describe('HostLauncher', { timeout: 30_000 }, () => {
     await l.stop();
     expect(l.ownsHost).toBe(false);
     expect(existsSync(join(dir, HOST_CONNECTION_FILE))).toBe(false);
+  });
+
+  it('says why a host refused a workspace from a newer build', async () => {
+    // A workspace a newer build migrated: one migration this build lacks.
+    const workspace = openDatabase(join(dir, 'workspace.sqlite'));
+    workspace.db.$client
+      .prepare(
+        "INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('newer', ?)",
+      )
+      .run(Date.now());
+    workspace.close();
+
+    const l = makeLauncher();
+    await expect(l.endpoint()).rejects.toThrow(
+      'Your workspace was last opened by a newer version of Ariadne',
+    );
   });
 
   it('reuses a running host found through host.json', async () => {

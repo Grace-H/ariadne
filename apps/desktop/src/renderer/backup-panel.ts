@@ -174,8 +174,7 @@ export function createBackupPanel({
     const error = errorLine(message || loadProblem);
     if (!status?.folder) {
       return [
-        introLine(),
-        action('choose', 'Choose folder…', chooseFolder, busy),
+        ...noFolderParts(status, { chooseFolder, showCopies }, busy),
         error,
       ];
     }
@@ -241,6 +240,22 @@ export function lastRestoreText(
 
 function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * Before a folder is chosen: what backups do and Choose folder…, and what a
+ * rollback after a failed update put back, which needs no folder (#1420).
+ */
+function noFolderParts(
+  status: BackupStatus | undefined,
+  on: { chooseFolder: () => void; showCopies: () => void },
+  busy: boolean,
+): HTMLElement[] {
+  return [
+    introLine(),
+    action('choose', 'Choose folder…', on.chooseFolder, busy),
+    ...(status ? afterRestoreRows(status, on.showCopies, busy) : []),
+  ];
 }
 
 /**

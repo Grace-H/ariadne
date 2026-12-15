@@ -65,3 +65,11 @@ Ariadne keeps the data from just before the restore in `.ariadne/before-restore/
 Each copy in `before-restore` is a whole workspace, so a few restores can take a lot of space. The shared files a restore replaced are kept there too, in a `files-<date>` folder. Ariadne keeps the copies and files from the last three restores and deletes older ones the next time it starts. The copy from the restore you just made is never deleted.
 
 **Settings › Data › Backups** shows how many copies there are and how much space they take. **Show copies** opens the folder.
+
+## After an update that failed
+
+A new build sometimes changes how your workspace is stored, and the build before it can't read the changed workspace. So just before a new build makes such a change, Ariadne keeps a copy of your workspace for a day, in `.ariadne/before-update`. Like the workspace itself, it is not encrypted, even when your backups are. Restoring a backup deletes it.
+
+If that build then fails to start and Ariadne goes back to the build you had, your workspace goes back to that copy too. Anything you did on the new build while it was being tried is kept: **Settings › Data › Backups** says _Restored from the copy made before the update to build N_, and **Show copies** opens the folder with the workspace as the new build left it. Scheduled mail and schedules are held as after any restore, so nothing goes out twice.
+
+An older build never opens a workspace that a newer build changed without such a copy. Instead, the [status icon](/start/first-start#see-the-app-s-status) on the rail shows **Reconnecting**, saying your workspace was last opened by a newer version of Ariadne. Update Ariadne in **Settings › Ariadne › Updates** to open it again.

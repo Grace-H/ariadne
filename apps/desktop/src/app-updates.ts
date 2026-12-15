@@ -1,4 +1,5 @@
 import { app, net } from 'electron';
+import { buildLabel } from '@ariadne/contracts';
 import type { AppWindows } from './app-windows.ts';
 import type { HostClient, HostConnectionState } from './host-client.ts';
 import type { HostLauncher } from './host-launcher.ts';
@@ -16,11 +17,7 @@ import {
 import type { Notifier } from './notices/shown.ts';
 import { OPEN_SETTINGS_CHANNEL } from './background/channels.ts';
 import type { TrialGuard } from './update-rollback.ts';
-import {
-  buildLabel,
-  isOlderVersion,
-  type UpdateState,
-} from './update-state.ts';
+import { isOlderVersion, type UpdateState } from './update-state.ts';
 import { FEED, startUpdates, type Updates } from './updates.ts';
 
 interface AppUpdatesOptions {

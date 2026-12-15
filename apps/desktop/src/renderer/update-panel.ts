@@ -1,8 +1,8 @@
-import { sizeLabel } from '@ariadne/contracts';
+import { buildLabel, sizeLabel } from '@ariadne/contracts';
 import { paceLabel } from '../download-speed.ts';
 import type { AriadneBridge } from '../ipc.ts';
 import { fitNote, type UpdateFit } from '../update-fit.ts';
-import { buildLabel, type UpdateState } from '../update-state.ts';
+import type { UpdateState } from '../update-state.ts';
 import { button, el } from './dom.ts';
 
 type UpdateApi = Pick<
@@ -176,7 +176,7 @@ export function createUpdatePanel(
     if (state.rolledBack) {
       const note = el('p', { className: 'update-rolled-back' });
       note.setAttribute('role', 'status');
-      note.textContent = `${capitalize(buildLabel(state.rolledBack.version))} did not start (${state.rolledBack.reason}), so Ariadne went back to ${current}.`;
+      note.textContent = `${capitalize(buildLabel(state.rolledBack.version))} did not start (${state.rolledBack.reason}), so Ariadne went back to ${current}. If the update had changed your workspace, it is back as it was, and Settings › Data › Backups keeps a copy with what you did meanwhile.`;
       root.append(note);
     }
     if (state.finishingOn) {

@@ -210,6 +210,28 @@ describe('backup panel', () => {
     expect(panel.root.textContent).toContain('Could not open the folder');
   });
 
+  it('says what a rollback put back before any folder is chosen', async () => {
+    const panel = setup(
+      status({
+        folder: null,
+        backups: [],
+        setAside: { count: 1, bytes: 3 * 1024 ** 2 },
+        lastRestore: {
+          name: 'the copy made before the update to build 447',
+          at: new Date().toISOString(),
+          heldMail: 0,
+          heldSchedules: 0,
+        },
+      }),
+    );
+    await settle();
+    expect(panel.root.textContent).toContain(
+      'Restored from the copy made before the update to build 447',
+    );
+    expect(panel.buttonNamed('Show copies')).toBeDefined();
+    expect(panel.buttonNamed('Choose folder…')).toBeDefined();
+  });
+
   it('offers to choose a folder, then shows it with the backups', async () => {
     const panel = setup(status({ folder: null, backups: [] }));
     await settle();

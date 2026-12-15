@@ -1,5 +1,5 @@
+import { buildLabel } from '@ariadne/contracts';
 import type { PauseState } from '../notices/pause-rules.ts';
-import { buildLabel } from '../update-state.ts';
 import { clockTime, when, type TimeFormat } from '../day-time.ts';
 
 /**

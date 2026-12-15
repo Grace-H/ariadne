@@ -295,7 +295,11 @@ export class HostLauncher {
     const {
       dataDir,
       port,
-      readyTimeoutMs = 15_000,
+      // The first start after an update copies the whole workspace and then
+      // migrates it before it is ready (#1420): about 1.3 s for 470 MB here,
+      // several times that on a slow disk. Killed half-way, it would start
+      // over each time.
+      readyTimeoutMs = 60_000,
       hostOutput = 'inherit',
     } = this.#options;
     const canOutlive = runtime.canOutliveApp === true;
@@ -327,6 +331,14 @@ export class HostLauncher {
       }, readyTimeoutMs);
       const onMessage = (message: unknown) => {
         const { type, url } = message as { type?: unknown; url?: unknown };
+        const failed = startFailure(message);
+        if (failed !== undefined) {
+          // Why the host could not start, in words for the user; it exits next.
+          child.off('message', onMessage);
+          clearTimeout(timer);
+          reject(new Error(failed));
+          return;
+        }
         // Other messages (a hand-over's answer) are not about starting.
         if (type !== 'ready') return;
         child.off('message', onMessage);
@@ -352,6 +364,20 @@ export class HostLauncher {
       });
     });
   }
+}
+
+/** The longest reason a host's start failure may give. */
+const MAX_START_FAILURE = 500;
+
+/** The reason in a host's `start-failed` message, or undefined for any other. */
+function startFailure(message: unknown): string | undefined {
+  if (typeof message !== 'object' || message === null) return undefined;
+  const { type, message: reason } = message as {
+    type?: unknown;
+    message?: unknown;
+  };
+  if (type !== 'start-failed' || typeof reason !== 'string') return undefined;
+  return reason.slice(0, MAX_START_FAILURE);
 }
 
 function readConnectionInfo(dataDir: string): HostConnectionInfo | undefined {

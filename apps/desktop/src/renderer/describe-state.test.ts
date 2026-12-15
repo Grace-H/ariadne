@@ -49,6 +49,19 @@ describe('describeHostState', () => {
     ).toBe('Host unavailable, retrying in 2 s (attempt 3)');
   });
 
+  it('ends a reason given in a sentence only once', () => {
+    expect(
+      describeHostState({
+        status: 'reconnecting',
+        attempt: 1,
+        retryInMs: 1000,
+        reason: 'Update Ariadne to open it.',
+      }).detail,
+    ).toBe(
+      "The background service isn't answering, retrying in 1 s (attempt 1): Update Ariadne to open it. Changes wait until it is back.",
+    );
+  });
+
   it("keeps the status icon's name to one short word", () => {
     expect(describeHostState({ status: 'stopped' }).word).toBe('Offline');
     expect(describeHostState({ status: 'connecting' }).word).toBe('Starting');

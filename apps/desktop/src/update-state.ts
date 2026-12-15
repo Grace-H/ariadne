@@ -459,12 +459,6 @@ export function isNewerVersion(version: string, than: string): boolean {
   return version !== than && !isOlderVersion(version, than);
 }
 
-/** "build 92" for CI builds (0.1.92), the plain version otherwise. */
-export function buildLabel(version: string): string {
-  const build = /^0\.1\.(\d+)$/.exec(version);
-  return build ? `build ${build[1]}` : `version ${version}`;
-}
-
 /**
  * Whether `version` is a real release older than `than` (`0.1.89` before
  * `0.1.92`). A dev host's `0.0.0` and anything unreadable are not.

@@ -7,6 +7,11 @@ import {
 } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { hasKeyTable, wipeFreePages } from './forget-keys.ts';
+import {
+  appliedMigrations,
+  knownMigrations,
+  NewerWorkspaceError,
+} from './schema-version.ts';
 import { withSecureDelete } from './secure-delete.ts';
 import * as browserTables from './browser-schema.ts';
 import * as cloudConsentTables from './cloud-consent-schema.ts';
@@ -69,7 +74,11 @@ export interface OpenedDatabase {
  */
 let migratedEmpty: Buffer | undefined;
 
-/** Opens the workspace database, creating it if needed, and applies pending migrations. */
+/**
+ * Opens the workspace database, creating it if needed, and applies pending
+ * migrations. Throws `NewerWorkspaceError` for a workspace a newer build
+ * migrated, before anything reads it.
+ */
 export function openDatabase(
   path: string,
   { migrationsFolder = MIGRATIONS_FOLDER }: { migrationsFolder?: string } = {},
@@ -90,6 +99,9 @@ export function openDatabase(
       if (sqlite.open) sqlite.close();
     };
     if (copy && migratedEmpty) return { db, close };
+    if (appliedMigrations(sqlite) > knownMigrations(migrationsFolder)) {
+      throw new NewerWorkspaceError();
+    }
     const hadKeys = hasKeyTable(sqlite);
     const migrateAll = () => migrate(db, { migrationsFolder });
     // Migration 0038 drops the old API keys. Zero their pages as it frees

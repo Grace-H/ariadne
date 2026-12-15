@@ -12,6 +12,7 @@ import {
 import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { forgetKeysIn } from '../db/forget-keys.ts';
+import { appliedMigrations } from '../db/schema-version.ts';
 import { RpcError } from '../rpc.ts';
 import { markRestore } from './restore-holds.ts';
 import { keepSecrets } from './secrets.ts';
@@ -337,11 +338,7 @@ export function checkBackup(path: string, knownMigrations: number): void {
         .all(),
     );
     if (tables.size !== 2) throw new Error('Not an Ariadne workspace');
-    const applied = sqlite
-      .prepare('SELECT count(*) FROM __drizzle_migrations')
-      .pluck()
-      .get();
-    if (typeof applied === 'number' && applied > knownMigrations) {
+    if (appliedMigrations(sqlite) > knownMigrations) {
       throw new RpcError(
         'bad_request',
         'This backup is from a newer version of Ariadne. Update Ariadne, then restore it.',
@@ -360,6 +357,6 @@ export function checkBackup(path: string, knownMigrations: number): void {
 }
 
 /** `2026-12-10T07-12-05`: a time that sorts and is safe in a file name. */
-function fileStamp(date: Date): string {
+export function fileStamp(date: Date): string {
   return date.toISOString().slice(0, 19).replaceAll(':', '-');
 }
