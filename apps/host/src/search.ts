@@ -12,6 +12,7 @@ import { rowSearchTexts } from './databases/row-text.ts';
 import type { WorkspaceDb } from './db/index.ts';
 import { scopeTerms, type SearchScope } from './search-scope.ts';
 import {
+  nearLimit,
   rankedAfter,
   typedWords,
   widerQuery,
@@ -208,7 +209,7 @@ export class PageSearch {
     if (!query) return [];
     const exact = this.#matching(query, scope, scope.limit);
     if (exact.length >= scope.limit) return exact;
-    const wider = widerQuery(input, this.#terms.current());
+    const wider = widerQuery(input, this.#terms.current(), nearLimit(scope));
     if (!wider) return exact;
     // The wider query finds the exact hits too, wherever they rank.
     const more = this.#matching(wider, scope, scope.limit + exact.length);

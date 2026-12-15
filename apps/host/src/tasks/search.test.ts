@@ -238,6 +238,26 @@ describe('TaskSearch', () => {
     expect(inGame('T-2')).toEqual([]);
   });
 
+  it('finds a near word of one project that other projects crowd out', () => {
+    const projects = new ProjectStore(
+      database.db,
+      new PageStore(database.db),
+      store,
+    );
+    const small = projects.create('Small').id;
+    const big = projects.create('Big').id;
+    for (let at = 0; at < 60; at++) {
+      for (const copy of [1, 2]) {
+        store.add(`Crowd ${copy} lanterns${at}x`, { projectId: big });
+      }
+    }
+    store.add('One lantern', { projectId: small });
+    const titles = (query: string, projectId?: string) =>
+      search.search(query, { limit: 5, projectId }).map((h) => h.title);
+    expect(titles('lanturn', small)).toEqual(['One lantern']);
+    expect(titles('lantern')).toContain('One lantern');
+  });
+
   it('finds a task among 10,000 without a blow-up', async () => {
     const sqlite = database.db.$client;
     const insert = sqlite.prepare(

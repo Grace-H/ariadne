@@ -521,6 +521,20 @@ describe('host speed in a large workspace', () => {
       expect(tasks.result).toHaveLength(limit);
       expect(tasks.ms).toBeLessThan(LIMIT_MS.search);
     }
+    // Kept to one project, a typed word gets more near words (#1611).
+    const projectId = seeded.filesProjectId;
+    const narrowedPages = await timed<{ id: string }[]>('pages.search', {
+      query: 'rooom',
+      limit,
+      projectId,
+    });
+    expect(narrowedPages.ms).toBeLessThan(LIMIT_MS.search);
+    const narrowedTasks = await timed<{ id: string }[]>('tasks.search', {
+      query: 'tep',
+      limit,
+      projectId,
+    });
+    expect(narrowedTasks.ms).toBeLessThan(LIMIT_MS.search);
   });
 
   it('finds events by a word in all 5,000 descriptions within a keystroke', async () => {

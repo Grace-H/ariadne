@@ -81,6 +81,29 @@ describe('PageStore.search', () => {
       .prepare('UPDATE pages SET updated_at = ? WHERE id = ?')
       .run(at, id);
 
+  it('finds a near word of one project that other projects crowd out', () => {
+    const projects = new ProjectStore(
+      database.db,
+      store,
+      new TaskStore(database.db),
+    );
+    const small = projects.create('Small').id;
+    const big = projects.create('Big').id;
+    // Many more used words, all close to the rare one, in another project.
+    for (let at = 0; at < 60; at++) {
+      for (const copy of [1, 2]) {
+        const page = store.create(null, `Crowd ${at} ${copy}`, undefined, big);
+        store.applyUpdate(page.id, paragraphs(`Notes on lanterns${at}x`));
+      }
+    }
+    const rare = store.create(null, 'Rare', undefined, small);
+    store.applyUpdate(rare.id, paragraphs('One lantern'));
+    const ids = (input: string, projectId?: string) =>
+      store.search(input, { projectId }).map((hit) => hit.id);
+    expect(ids('lanturn', small)).toEqual([rare.id]);
+    expect(ids('lantern')).toContain(rare.id);
+  });
+
   it('finds a page by a word in its body as soon as it is saved', () => {
     const page = store.create(null, 'Game ideas');
     store.applyUpdate(

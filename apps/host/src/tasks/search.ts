@@ -7,7 +7,11 @@ import {
 import type { WorkspaceDb } from '../db/index.ts';
 import { matchQuery, stateText } from '../search.ts';
 import { scopeTerms, type SearchScope } from '../search-scope.ts';
-import { rankedAfter, widerQuery } from '../search-terms/near-words.ts';
+import {
+  nearLimit,
+  rankedAfter,
+  widerQuery,
+} from '../search-terms/near-words.ts';
 import { TermList } from '../search-terms/term-list.ts';
 
 /** Where a task search looks: a project, a span, and how many to return. */
@@ -122,7 +126,7 @@ export class TaskSearch {
     const wider =
       keyed || exact.length >= rest
         ? undefined
-        : widerQuery(input, this.#terms.current());
+        : widerQuery(input, this.#terms.current(), nearLimit(scope));
     // The wider query finds the exact hits too, wherever they rank.
     const byWords = wider
       ? rankedAfter(exact, matching(wider, rest + exact.length), rest)

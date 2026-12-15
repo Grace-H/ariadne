@@ -28,6 +28,18 @@ const NEAR_MAX = 40;
 export const MAX_NEAR = 20;
 
 /**
+ * Most words one typed word stands for in a search kept to one project:
+ * other projects can hold many words close to a word only this one uses,
+ * so the most used 20 may all be theirs. A few hundred keeps the project's
+ * own near words in reach while the query stays small.
+ */
+const MAX_NEAR_IN_PROJECT = 400;
+
+/** How many near words one typed word gets for a search with this scope. */
+export const nearLimit = (scope: { projectId?: string | undefined }): number =>
+  scope.projectId ? MAX_NEAR_IN_PROJECT : MAX_NEAR;
+
+/**
  * The words of a search index, sorted as SQLite sorts them, with how many
  * items hold each. `joined` has every term between newlines and `offsets`
  * where each starts in it, so one `indexOf` pass finds the terms a word
@@ -126,9 +138,13 @@ function termAt(offsets: Uint32Array, at: number): number {
  * those it sits inside, and from `TYPO_MIN` letters those it starts with
  * one typo. A typo in the first letter doesn't count (Algolia counts it as
  * two), which keeps the look to the terms with that letter. At most
- * `MAX_NEAR`, the ones most items hold first.
+ * `max` (`MAX_NEAR`), the ones most items hold first.
  */
-export function nearTerms(word: string, list: Terms): string[] {
+export function nearTerms(
+  word: string,
+  list: Terms,
+  max: number = MAX_NEAR,
+): string[] {
   const found = new Set<number>();
   const { terms, joined, offsets } = list;
   for (let at = joined.indexOf(word); at !== -1;) {
@@ -145,7 +161,7 @@ export function nearTerms(word: string, list: Terms): string[] {
   }
   return [...found]
     .sort((a, b) => (list.docs[b] ?? 0) - (list.docs[a] ?? 0) || a - b)
-    .slice(0, MAX_NEAR)
+    .slice(0, max)
     .map((index) => terms[index] ?? '');
 }
 
@@ -153,15 +169,19 @@ export function nearTerms(word: string, list: Terms): string[] {
  * `input` as an FTS5 query that also finds near words: each typed word as
  * itself or the start of a word, or any of its `nearTerms`. Undefined when
  * no word has a near word, so the plain search already found everything.
+ * `max` is how many near words one typed word gets: more for a search kept
+ * to a project (`MAX_NEAR_IN_PROJECT`), whose own words the most used
+ * ones of the whole index would crowd out.
  */
 export function widerQuery(
   input: string,
   list: Terms | undefined,
+  max: number = MAX_NEAR,
 ): string | undefined {
   if (!list) return undefined;
   const parts = typedWords(input).map((word, index) => {
     const folded = index < MAX_NEAR_WORDS ? foldWord(word) : undefined;
-    const near = folded ? nearTerms(folded, list) : [];
+    const near = folded ? nearTerms(folded, list, max) : [];
     const quoted = near.map((term) => `"${term.replaceAll('"', '""')}"`);
     return near.length === 0
       ? { query: `"${word}"*`, near: false }
