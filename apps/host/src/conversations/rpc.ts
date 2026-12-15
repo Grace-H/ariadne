@@ -73,6 +73,7 @@ export function conversationFeature(
   } = workspace;
   const mail = new MailStore(db);
   const search = new ConversationSearch(db);
+  const answers = new ConversationStore(db, () => new Date());
   const assistantPrompts = new AssistantPromptStore(db);
   /** Stops connection tests that run outside `Conversations`. */
   const closing = new AbortController();
@@ -137,10 +138,7 @@ export function conversationFeature(
       ...conversationHandlers(
         conversations,
         search,
-        {
-          store: new ConversationStore(db, () => new Date()),
-          pages,
-        },
+        { store: answers, pages },
         { assistantPrompts, clients },
       ),
       'connections.test': ({ id }) =>
@@ -160,6 +158,7 @@ export function conversationFeature(
       assistantPrompts,
       conversationSearch: search,
       conversationMoves: conversations,
+      conversationAnswers: answers,
     },
     // Replies on their way keep what they got so far.
     close: () => {

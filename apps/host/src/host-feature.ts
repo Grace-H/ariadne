@@ -97,6 +97,7 @@ export type AgentTools = Pick<
   | 'needsYou'
   | 'conversationSearch'
   | 'conversationMoves'
+  | 'conversationAnswers'
   | 'calendars'
   | 'backlinks'
   | 'settings'

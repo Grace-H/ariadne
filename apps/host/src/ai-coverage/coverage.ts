@@ -372,7 +372,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'conversations.delete': gap('delete a conversation'),
   'conversations.undo': UNDO,
   'conversations.answerMemory': userOnly('the user decides what is remembered'),
-  'conversations.saveToPage': tools('create_page'),
+  'conversations.saveToPage': tools('save_answer_to_page'),
   'rewrite.start': AI,
   'rewrite.stop': AI,
   'memory.open': SYNC,

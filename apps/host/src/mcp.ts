@@ -79,10 +79,12 @@ import {
 import {
   registerConversationTools,
   registerPromptTool,
+  registerSaveAnswerTool,
   type ConversationFinder,
   type ConversationMover,
 } from './conversations/mcp.ts';
 import type { AssistantPromptStore } from './conversations/assistant-prompts.ts';
+import type { SaveAnswerStores } from './conversations/save-answer.ts';
 import type { TaskStore } from './tasks/store.ts';
 import type { UserOnlyPages } from './project-context/user-only-pages.ts';
 import { startMcpHttp, type RunningMcp } from './mcp-http.ts';
@@ -148,6 +150,7 @@ export interface McpOptions {
   assistantPrompts?: Pick<AssistantPromptStore, 'list'>;
   /** Moves conversations between projects; agents get a tool for it when given. */
   conversationMoves?: ConversationMover;
+  conversationAnswers?: SaveAnswerStores['store'];
   /** The user's agenda and meeting notification setting. */
   calendars?: CalendarTools;
   /** Backlinks' passages and unlinked mentions; agents get tools for them when given. */
@@ -231,6 +234,7 @@ export interface WorkspaceTools extends BrowserTools {
   assistantPrompts?: Pick<AssistantPromptStore, 'list'> | undefined;
   /** Moves conversations between projects, for agents and the chat. */
   conversationMoves?: ConversationMover | undefined;
+  conversationAnswers?: SaveAnswerStores['store'] | undefined;
   /** The user's agenda, also read by Upcoming, and meeting notifications. */
   calendars?: CalendarTools | undefined;
   /** Backlinks' passages and unlinked mentions, for agents and the chat. */
@@ -432,6 +436,8 @@ export function workspaceServer({
     change,
   };
   registerPageActions(server, pageActions);
+  if (work.conversationAnswers)
+    registerSaveAnswerTool(server, work.conversationAnswers, pageActions);
   registerPageHistory(server, pageActions);
   registerTrashTools(server, pageActions);
 

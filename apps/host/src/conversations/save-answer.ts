@@ -1,4 +1,5 @@
 import { PAGE_CONTENT_FIELD } from '@ariadne/contracts';
+import type * as Y from 'yjs';
 import { conversationLinkMarkdown } from '../markdown/chips.ts';
 import { fromMarkdown, MarkdownError } from '../markdown/parse.ts';
 import { editPage } from '../page-edit.ts';
@@ -22,20 +23,38 @@ export function saveAnswer(
   { store, pages }: SaveAnswerStores,
   { answerId, pageId }: { answerId: number; pageId: string },
 ): { undo: string } {
+  const append = prepareAnswer(store, answerId);
+  const before = pages.load(pageId);
+  editPage(pages, pageId, append);
+  const undo = reverseUpdate(before, pages.load(pageId));
+  return { undo: Buffer.from(undo ?? new Uint8Array()).toString('base64') };
+}
+
+/** Validate and parse before creating a destination, so a bad answer leaves no page. */
+export function prepareAnswer(
+  store: SaveAnswerStores['store'],
+  answerId: number,
+  expectedConversation?: string,
+) {
   const { conversationId, message } = store.message(answerId);
+  if (
+    expectedConversation !== undefined &&
+    conversationId !== expectedConversation
+  )
+    throw new RpcError(
+      'bad_request',
+      'That message belongs to another conversation.',
+    );
   if (message.role !== 'assistant' || !message.text.trim())
     throw new RpcError('bad_request', 'That answer has no text to save.');
   const { title } = store.require(conversationId);
   const blocks = answerBlocks(
     `From ${conversationLinkMarkdown(conversationId, title)}\n\n${message.text}`,
   );
-  const before = pages.load(pageId);
-  editPage(pages, pageId, (doc) => {
+  return (doc: Y.Doc) => {
     const content = doc.getXmlFragment(PAGE_CONTENT_FIELD);
     content.insert(content.length, blocks);
-  });
-  const undo = reverseUpdate(before, pages.load(pageId));
-  return { undo: Buffer.from(undo ?? new Uint8Array()).toString('base64') };
+  };
 }
 
 /** The answer's Markdown as page blocks; refuses more than a page takes. */

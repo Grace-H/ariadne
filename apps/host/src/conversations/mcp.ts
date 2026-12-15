@@ -1,5 +1,7 @@
 import {
   daySpan,
+  PageId,
+  PageTitle,
   MATCH_END,
   MATCH_START,
   type Project,
@@ -7,11 +9,17 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { DaySpanInput } from '../search-scope.ts';
-import { conversationLinkMarkdown } from '../markdown/chips.ts';
+import {
+  conversationLinkMarkdown,
+  pageLinkMarkdown,
+} from '../markdown/chips.ts';
 import { findProject, ProjectRef, projectName } from '../mcp-projects.ts';
 import type { ProjectStore } from '../projects.ts';
 import { RpcError } from '../rpc.ts';
 import { failure, text } from '../mcp-answer.ts';
+import type { PageActions } from '../mcp-page-create.ts';
+import { placeOf } from '../mcp-page-place.ts';
+import { prepareAnswer, type SaveAnswerStores } from './save-answer.ts';
 import type { Conversations } from './conversations.ts';
 import type { AssistantPromptStore } from './assistant-prompts.ts';
 import type { ConversationSearch } from './search.ts';
@@ -58,7 +66,7 @@ export function registerConversationTools(
     {
       title: 'Find conversations',
       description:
-        'Find past conversations with the Ariadne assistant by words in their titles, questions and answers, title matches first, then the most recently active. Returns each one as a [Title](ariadne:conversation/<id>) link, which a page can hold, with the project it belongs to, when it was last active and the line where the words matched in **bold**. Leave out query to list the latest. Give a project to keep to its conversations, and after and before to keep to conversations last active in those days.',
+        'Find past conversations with the Ariadne assistant by words in their titles, questions and answers, title matches first, then the most recently active. Returns each one as a [Title](ariadne:conversation/<id>) link, which a page can hold, with the project it belongs to, when it was last active and the line where the words matched in **bold** with its message_id. Leave out query to list the latest. Give a project to keep to its conversations, and after and before to keep to conversations last active in those days.',
       inputSchema: {
         query: z.string().trim().max(200).optional(),
         limit: z.number().int().min(1).max(MAX_FOUND).optional(),
@@ -97,7 +105,9 @@ export function registerConversationTools(
           .map(
             (hit) =>
               `- ${conversationLinkMarkdown(hit.id, hit.title)}${inProject(hit.projectId === null ? undefined : named.get(hit.projectId))} · active ${hit.updatedAt}${
-                hit.snippet ? `\n  ${oneLine(bold(hit.snippet))}` : ''
+                hit.messageId !== null
+                  ? `\n  message_id: ${hit.messageId}${hit.snippet ? ` · ${oneLine(bold(hit.snippet))}` : ''}`
+                  : ''
               }`,
           )
           .join('\n'),
@@ -143,6 +153,71 @@ function registerMoveTool(
         throw error;
       }
     },
+  );
+}
+
+/**
+ * Only agents get this tool. Chat uses the Save to page button. Saving the
+ * same answer twice appends it twice, as the button does: an agent that
+ * retries after an error should check the page first.
+ */
+export function registerSaveAnswerTool(
+  server: McpServer,
+  store: SaveAnswerStores['store'],
+  {
+    pages,
+    change,
+    guard,
+    origin,
+    scope,
+    projectById,
+  }: Pick<
+    PageActions,
+    'pages' | 'change' | 'guard' | 'origin' | 'scope' | 'projectById'
+  >,
+): void {
+  const inputSchema = z.object({
+    conversation_id: z.uuid(),
+    message_id: z.number().int().positive(),
+    page_id: PageId.optional(),
+    new_page_title: PageTitle.trim().min(1).optional(),
+    project: ProjectRef.optional(),
+  });
+  server.registerTool(
+    'save_answer_to_page',
+    {
+      title: 'Save answer to page',
+      description:
+        'Append an assistant answer with a link back to its conversation. Search for words in the answer with find_conversations to get conversation_id and message_id. Give either page_id for an existing page or new_page_title for a new top-level page, optionally in a project. Saving the same answer twice adds it twice.',
+      inputSchema,
+      annotations: { destructiveHint: false },
+    },
+    guard((args: z.infer<typeof inputSchema>) => {
+      const { conversation_id, message_id, page_id, new_page_title, project } =
+        args;
+      if ((page_id === undefined) === (new_page_title === undefined))
+        return failure('Give exactly one of page_id and new_page_title.');
+      if (page_id && project !== undefined)
+        return failure('Only give a project for a new page.');
+      const append = prepareAnswer(store, message_id, conversation_id);
+      const id =
+        page_id ??
+        pages.create(null, new_page_title!, origin, scope(project)?.id).id;
+      try {
+        change(id, append);
+      } catch (error) {
+        // A page made for this save must not linger, not even in the Trash.
+        if (!page_id) {
+          pages.delete(id, origin);
+          pages.trash.deleteForever(id);
+        }
+        throw error;
+      }
+      const title = pages.list().find((p) => p.id === id)?.title || 'Untitled';
+      return text(
+        `Saved the answer to ${pageLinkMarkdown(id, title)} (${page_id ? 'existing page' : 'new page'}, ${placeOf(pages, id, projectById)}).`,
+      );
+    }),
   );
 }
 
