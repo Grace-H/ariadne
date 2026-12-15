@@ -4,6 +4,7 @@ import { TaskStore } from '../tasks/store.ts';
 import { MailAttachments } from './attachments.ts';
 import { openImapSession } from './imap.ts';
 import { startImapStandIn, type ImapStandIn } from './imap-stand-in.ts';
+import { MailFolderBrowser } from './folders.ts';
 import { Mail } from './mail.ts';
 import { MailDrafts } from './drafts.ts';
 import { MailOutbox } from './outbox.ts';
@@ -26,6 +27,19 @@ const lunch = [
   'References: <q0@example.com>',
   '',
   'Shall we meet on Friday?',
+  '',
+].join('\n');
+
+/** Mail the user sent from another address of theirs, to Bo and Cy. */
+const sentFromAlias = [
+  'From: Me <me+work@example.com>',
+  'To: Bo <bo@example.com>',
+  `Cc: Cy <cy@example.com>, ${USER}`,
+  'Subject: Plan',
+  'Date: Thu, 10 Dec 2026 10:30:00 +0000',
+  'Message-ID: <s1@example.com>',
+  '',
+  'Here is the plan.',
   '',
 ].join('\n');
 
@@ -161,6 +175,25 @@ describe('replies', () => {
       to: 'Ann at work <ann@work.example>, "Bo, the planner" <bo@example.com>',
       cc: 'Cy <cy@example.com>',
       bcc: '',
+    });
+  });
+
+  it('answers the original recipients of a message in a browsed Sent folder', async () => {
+    server.add({ raw: sentFromAlias }, 'Sent');
+    await mail.connect(login());
+    const sent = mail.folders().find((each) => each.role === 'sent');
+    if (!sent) throw new Error('no Sent folder');
+    await new MailFolderBrowser({ db: database.db, mail }).open(sent.id);
+    expect(sent.key).toMatch(/^folder:/);
+    const id = mail.list(sent.key).find((m) => m.subject === 'Plan')?.id;
+    if (id === undefined) throw new Error('no Plan in the browsed Sent folder');
+    expect(await outbox.reply(id, 'reply')).toMatchObject({
+      to: 'Bo <bo@example.com>',
+      cc: '',
+    });
+    expect(await outbox.reply(id, 'replyAll')).toMatchObject({
+      to: 'Bo <bo@example.com>',
+      cc: 'Cy <cy@example.com>',
     });
   });
 

@@ -127,7 +127,7 @@ Each open message has **Reply**, **Reply all** and **Forward**. A form opens und
 - **Reply all** (A) answers the sender and everyone in **To** and **Cc**, except you.
 - **Forward** (F) sends the message on with its files. **To** starts empty, and a forward can go without words of your own.
 
-The keys answer the message you moved to, or else the newest message in your inbox; you can also run **Reply**, **Reply all** and **Forward** from Ctrl+K. Pressing another of the three on the same message switches the form and keeps what you wrote. Replying to one of your own messages from **Sent** answers the people it went to.
+The keys answer the message you moved to, or else the newest message in your inbox; you can also run **Reply**, **Reply all** and **Forward** from Ctrl+K. Pressing another of the three on the same message switches the form and keeps what you wrote. Replying to one of your own messages, in **Sent** or in a Sent folder you open from the list, answers the people it went to.
 
 The form has **To**, **Cc** and **Bcc**, which suggest people as you type, like a new mail. **Cc** and **Bcc** are buttons beside **To** until you need them. People in **Bcc** get the mail without the others seeing them. **Draft reply**, in the form or above the conversation, has AI write a reply you can edit.
 

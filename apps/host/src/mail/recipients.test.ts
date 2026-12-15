@@ -62,6 +62,22 @@ describe('replyRecipients', () => {
     });
   });
 
+  it('answers the recipients of mail the user sent, wherever it sits', () => {
+    const copy = message({
+      folder: 'folder:7',
+      from: { name: 'Me', address: 'ME@example.com' },
+      thread: { to: [bo], cc: [] },
+    });
+    expect(replyRecipients({ kind: 'reply', message: copy })).toEqual({
+      to: [bo],
+      cc: [],
+    });
+    expect(replyRecipients({ kind: 'replyAll', message: copy })).toEqual({
+      to: [bo],
+      cc: [],
+    });
+  });
+
   it('starts a forward with nobody', () => {
     expect(replyRecipients({ kind: 'forward', message: message() })).toEqual({
       to: [],

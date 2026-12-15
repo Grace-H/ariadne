@@ -38,9 +38,9 @@ export function onceEach(
 /**
  * Who a reply of `kind` goes to, as mail apps do it. Reply answers the
  * Reply-To address, else the sender; Reply all adds everyone in To and Cc
- * but the user. A message the user sent (from Sent) is answered to the
- * people it went to. A forward starts with nobody. Never more than a mail
- * can go to.
+ * but the user. A message the user sent (in Sent, or from the user's own
+ * address anywhere) is answered to the people it went to. A forward
+ * starts with nobody. Never more than a mail can go to.
  */
 export function replyRecipients({
   kind,
@@ -51,7 +51,12 @@ export function replyRecipients({
 }): { to: MailAddress[]; cc: MailAddress[] } {
   if (kind === 'forward') return { to: [], cc: [] };
   const skip = new Set(me ? [me.toLowerCase()] : []);
-  const mine = folder === 'sent';
+  // Mail the user sent is answered to the people it went to, whether it is
+  // opened from Sent, from a browsed folder with the Sent role (the caller
+  // maps that to 'sent'), or sits elsewhere, such as a copy sent to oneself.
+  const mine =
+    folder === 'sent' ||
+    (!!me && from.address.toLowerCase() === me.toLowerCase());
   const first = mine ? thread.to : [thread.replyTo ?? from];
   if (kind === 'reply')
     return { to: onceEach(first, skip, MAX_MAIL_RECIPIENTS), cc: [] };

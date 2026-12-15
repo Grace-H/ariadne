@@ -1,4 +1,9 @@
-import { onlyRejected, parseMailRecipient } from '@ariadne/contracts';
+import {
+  folderIdOf,
+  onlyRejected,
+  parseMailRecipient,
+  type MailFolder,
+} from '@ariadne/contracts';
 import type {
   MailNew,
   MailReply,
@@ -17,6 +22,7 @@ import type { Mail, OpenedMessage } from './mail.ts';
 import { onceEach, recipientField, replyRecipients } from './recipients.ts';
 import type { OutgoingFile, SendMail } from './smtp.ts';
 import { SendOnce } from './send-once.ts';
+import { MailFolderStore } from './folder-store.ts';
 import { MailStore, type StoredMessage } from './store.ts';
 
 /** Fetches every file a message carries, for a forward. */
@@ -87,12 +93,14 @@ export class MailOutbox {
   readonly #sending = new Set<number>();
   /** A new mail is going out. */
   #sendingNew = false;
+  readonly #folders: MailFolderStore;
   /** Sends by operation id: a retry never hands the mail over twice. */
   readonly #once = new SendOnce();
 
   constructor(options: MailOutboxOptions) {
     this.#db = options.db;
     this.#store = new MailStore(options.db);
+    this.#folders = new MailFolderStore(options.db);
     this.#mail = options.mail;
     this.#send = options.send;
     this.#files = options.files;
@@ -342,12 +350,20 @@ export class MailOutbox {
     );
   }
 
+  /** A browsed folder the server marks as Sent counts as Sent. */
+  #folderOrSent(folder: MailFolder): MailFolder {
+    const id = folderIdOf(folder);
+    return id !== undefined && this.#folders.find(id)?.role === 'sent'
+      ? 'sent'
+      : folder;
+  }
+
   /** The fields a reply of `kind` starts with, from the message's headers. */
   #defaults(kind: MailReplyKind, opened: OpenedMessage): MailReplyHead {
     const { to, cc } = replyRecipients({
       kind,
       message: {
-        folder: opened.row.folder,
+        folder: this.#folderOrSent(opened.row.folder),
         from: opened.row.from,
         thread: opened.thread,
         me: this.#mail.status().account?.user ?? '',
