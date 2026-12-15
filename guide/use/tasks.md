@@ -100,6 +100,8 @@ On a task, a letter opens a small menu to change it: **S** for its status, **P**
 
 **X** selects the task, so you can pick several and change them all at once: with tasks selected, the same letters change every one of them. **Ctrl+K** on a task lists these actions too, with their keys.
 
+The first three commands in **Ctrl+K** act on the task with focus, even if you selected other tasks. You can open it, add it to **Today** (or remove it from Today), or delete it and its subtasks. Choose **Undo** in the notice to bring them back.
+
 The keys don't work while you type in a field, such as a task's title. See every key in [Keyboard shortcuts](/reference/shortcuts#tasks).
 
 ## Filter and save views

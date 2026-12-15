@@ -1,8 +1,9 @@
-import type { BulkTaskChange } from '@ariadne/contracts';
+import { plannedOn, type BulkTaskChange, type Task } from '@ariadne/contracts';
 import type { Command } from '../commands/registry.ts';
 import { isTextField } from '../dom.ts';
 import { findTask, type TasksContext } from '../tasks/tasks-context.ts';
 import { shownOrder } from '../task-selection/task-selection.ts';
+import { toggleToday } from '../today/today-toggle.ts';
 import { didAction } from '../tips/actions.ts';
 import { fieldTitle } from './parts/key-choices.ts';
 import { createFieldMenus, type FieldMenus } from './parts/field-menus.ts';
@@ -25,6 +26,7 @@ export interface TaskKeysOptions {
   change(change: BulkTaskChange, ids: readonly string[]): void;
   /** Selects the task, or unselects it (X). */
   toggleSelected(id: string): void;
+  remove(task: Task): void;
 }
 
 export interface TaskKeys {
@@ -91,13 +93,10 @@ function keyAction(event: KeyboardEvent, target: HTMLElement): KeyAction {
 
 /** The Ctrl+K commands for `task` (or the selected tasks, `count`). */
 function taskCommands(
-  context: TasksContext,
-  {
-    task,
-    count,
-  }: { task: { id: string; key: string } | undefined; count: number },
+  { context, toggleSelected, remove }: TaskKeysOptions,
+  task: Task | undefined,
+  count: number,
   menus: FieldMenus,
-  toggleSelected: (id: string) => void,
 ): Command[] {
   const subject = count > 0 ? `the ${count} selected tasks` : (task?.key ?? '');
   const fields = KEY_FIELDS.map((field): Command => ({
@@ -110,7 +109,33 @@ function taskCommands(
   }));
   if (!task) return fields;
   const selected = context.selected.has(task.id);
+  const planned = plannedOn(task, context.today());
+  const subtasks = context.tasks.filter((t) => t.parentId === task.id).length;
   return [
+    {
+      id: 'tasks.key.open',
+      title: `Open ${task.key}`,
+      keywords: ['task', 'details'],
+      letter: 'Enter',
+      run: () => context.run(context.openTask(task.id, 'title')),
+    },
+    {
+      id: 'tasks.key.today',
+      title: planned
+        ? `Remove ${task.key} from Today`
+        : `Add ${task.key} to Today`,
+      keywords: ['task', 'plan', 'day'],
+      run: () => context.run(toggleToday(context, task)),
+    },
+    {
+      id: 'tasks.key.delete',
+      title:
+        subtasks > 0
+          ? `Delete ${task.key} and its ${subtasks} ${subtasks === 1 ? 'subtask' : 'subtasks'}`
+          : `Delete ${task.key}`,
+      keywords: ['task', 'trash'],
+      run: () => remove(task),
+    },
     ...fields,
     {
       id: 'tasks.key.select',
@@ -208,12 +233,7 @@ export function followTaskKeys(options: TaskKeysOptions): TaskKeys {
       const task = hidden ? undefined : findTask(context.tasks, remembered);
       const count = hidden ? 0 : context.selected.size;
       if (!task && count === 0) return [];
-      return taskCommands(
-        context,
-        { task, count },
-        menus,
-        options.toggleSelected,
-      );
+      return taskCommands(options, task, count, menus);
     },
     close: () => menus.menu.close(),
   };

@@ -340,7 +340,7 @@ const TASKS: readonly ShortcutEntry[] = [
   press('Set the due date in the date picker (type fri or 14 dec)', 'd'),
   press('Add or take off a label', 'l'),
   press('Move to a project', 'm'),
-  press('List what you can do with the task', 'Mod-k'),
+  press('Open, add to Today, delete or change the focused task', 'Mod-k'),
   press(
     'Board: move between cards',
     'ArrowUp',

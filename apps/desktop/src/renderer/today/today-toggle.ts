@@ -20,7 +20,10 @@ const toggledWords = (task: Task, on: boolean) =>
   on ? `${task.key} added to Today.` : `${task.key} removed from Today.`;
 
 /** Adds one task to Today, or takes it out, and says so. */
-async function toggleToday(context: TasksContext, task: Task): Promise<void> {
+export async function toggleToday(
+  context: TasksContext,
+  task: Task,
+): Promise<void> {
   const change = todayChange([task], context.today());
   context.changes.drop();
   const { changed } = await context.api.call('tasks.changeMany', {

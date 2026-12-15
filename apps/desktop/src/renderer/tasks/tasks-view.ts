@@ -35,6 +35,7 @@ import {
   type TasksContext,
 } from './tasks-context.ts';
 import { createTasksEmpty } from './parts/tasks-empty.ts';
+import { createRowDelete } from './parts/row-delete.ts';
 import { createTasksList } from './parts/tasks-list.ts';
 import { createDisplayCommands } from './parts/display-commands.ts';
 import { keepFocus } from './parts/keep-focus.ts';
@@ -202,11 +203,15 @@ export function createTasksView({
   const drawWaiting = () => {
     if (renderLater) render();
   };
+  const remove = createRowDelete({
+    context,
+    forget: (id) => detail.descriptions.forget(id),
+    add,
+  });
   const list = createTasksList({
     context,
     controls,
-    forget: (id) => detail.descriptions.forget(id),
-    add,
+    remove,
     addIn: startIn,
     change: (change, ids) => selection.change(change, ids),
     drawWaiting,
@@ -252,6 +257,7 @@ export function createTasksView({
   const keys = followTaskKeys({
     context,
     pane: listPane,
+    remove,
     change: (change, ids) => selection.change(change, ids),
     toggleSelected: (id) => selection.toggle(id),
   });

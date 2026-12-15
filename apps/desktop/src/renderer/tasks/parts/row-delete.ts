@@ -1,13 +1,12 @@
 import type { Task } from '@ariadne/contracts';
-import { listOrder } from '../task-groups.ts';
+import { shownOrder } from '../../task-selection/task-selection.ts';
 import type { TasksContext } from '../tasks-context.ts';
 import { setIcon } from '../../icons.ts';
 
 /**
- * A row's trash icon (`button`): the first press asks "Delete?", a second within
- * three seconds moves the task and its subtasks to the trash, with an Undo,
- * and puts the keyboard on the next row shown, else the one before, else
- * `add`.
+ * The palette deletes directly. The row's trash button asks for a second
+ * press within three seconds. Both move the task and its subtasks to the
+ * trash with Undo and focus the next row, the previous row or `add`.
  */
 export function createRowDelete({
   context,
@@ -18,9 +17,9 @@ export function createRowDelete({
   /** Drops what the view keeps of a deleted task's description. */
   forget(id: string): void;
   add: HTMLElement;
-}): (button: HTMLButtonElement, task: Task) => void {
-  return (button, task) => {
-    if (button.dataset.armed !== 'true') {
+}): (task: Task, button?: HTMLButtonElement) => void {
+  return (task, button) => {
+    if (button && button.dataset.armed !== 'true') {
       button.dataset.armed = 'true';
       button.textContent = 'Delete?';
       button.setAttribute('aria-label', `Press again to delete ${task.key}`);
@@ -40,7 +39,7 @@ export function createRowDelete({
         }
         context.tasksChanged();
         // Keep keyboard users in place: the next row, else the one before.
-        const order = listOrder(context);
+        const order = shownOrder(context);
         const at = order.indexOf(task.id);
         const neighbour = [
           ...order.slice(at + 1),
@@ -56,8 +55,7 @@ export function createRowDelete({
           [task.id],
         );
         // On its key, not its title, so Ctrl+Z reaches the Undo.
-        if (neighbour) context.focusKey(`${neighbour}:open`);
-        else add.focus();
+        if (!neighbour || !context.focusKey(`${neighbour}:open`)) add.focus();
       }),
     );
   };

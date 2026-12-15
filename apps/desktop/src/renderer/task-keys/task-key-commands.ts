@@ -24,8 +24,11 @@ export const fieldOfLetter = (letter: string): KeyField | undefined =>
 /** The palette's command that changes `field` on the task with focus. */
 export const keyCommandId = (field: KeyField) => `tasks.key.${field}`;
 
-/** Those commands and Select (X), in the order the palette suggests them. */
+/** The focused task's actions and field commands, in the order the palette suggests them. */
 export const TASK_KEY_COMMANDS: readonly string[] = [
+  'tasks.key.open',
+  'tasks.key.today',
+  'tasks.key.delete',
   ...KEY_FIELDS.map(keyCommandId),
   'tasks.key.select',
 ];

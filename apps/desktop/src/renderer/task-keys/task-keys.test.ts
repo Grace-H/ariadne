@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { TaskLabel } from '@ariadne/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LAYOUT_KEY } from '../tasks/tasks-context.ts';
 import { setup, task } from '../tasks/tasks-test-setup.ts';
 
@@ -382,6 +382,91 @@ describe('the palette on a task', () => {
   /** The commands on the task, not the Display menu's. */
   const onTask = (t: Harness) =>
     t.view.commands().filter((c) => c.id.startsWith('tasks.key.'));
+  it('opens the focused task on its title', async () => {
+    const t = setup([task('A', 'todo', 0), task('B', 'todo', 1)]);
+    await t.view.show();
+    keyOf(t, 'B').focus();
+    onTask(t)
+      .find((c) => c.id === 'tasks.key.open')!
+      .run();
+    await t.settle();
+    await t.settle();
+    expect(document.activeElement).toBe(
+      t.root.querySelector('.task-detail-title'),
+    );
+    press('Escape');
+    expect(focusedTitle(t)).toBe('B');
+  });
+
+  it('adds and removes just the focused task from Today despite a selection', async () => {
+    const b = task('B', 'todo', 1);
+    const t = setup([task('A', 'todo', 0), b], undefined, {
+      today: () => '2026-12-12',
+    });
+    await t.view.show();
+    keyOf(t, 'A').focus();
+    press('x');
+    keyOf(t, 'B').focus();
+    const today = () => onTask(t).find((c) => c.id === 'tasks.key.today')!;
+    for (const on of [true, false]) {
+      expect(today().title).toBe(
+        on ? `Add ${b.key} to Today` : `Remove ${b.key} from Today`,
+      );
+      today().run();
+      await t.settle();
+      expect(
+        t.calls.filter((c) => c.method === 'tasks.changeMany').at(-1)?.params,
+      ).toEqual({
+        ids: [b.id],
+        change: { field: 'today', on, day: '2026-12-12' },
+      });
+    }
+  });
+
+  it('deletes only the focused task, focuses its neighbour and lets Ctrl+Z restore it', async () => {
+    const t = setup([task('A', 'todo', 0), task('B', 'todo', 1)], undefined, {
+      trash: { notify: vi.fn(), changed: vi.fn() },
+    });
+    await t.view.show();
+    keyOf(t, 'A').focus();
+    press('x');
+    keyOf(t, 'B').focus();
+    onTask(t)
+      .find((c) => c.id === 'tasks.key.delete')!
+      .run();
+    await t.settle();
+    expect(t.rows('todo')).toEqual(['A']);
+    expect(focusedTitle(t)).toBe('A');
+    press('z', { ctrlKey: true });
+    await t.settle();
+    await t.settle();
+    expect(t.rows('todo')).toEqual(['A', 'B']);
+  });
+
+  it('names the subtasks a delete takes along, and Ctrl+Z restores them together', async () => {
+    const parent = task('P', 'todo', 0);
+    const child = { ...task('C', 'todo', 1), parentId: parent.id };
+    const t = setup([parent, child, task('Z', 'todo', 2)], undefined, {
+      trash: { notify: vi.fn(), changed: vi.fn() },
+    });
+    await t.view.show();
+    keyOf(t, 'P').focus();
+    const del = onTask(t).find((c) => c.id === 'tasks.key.delete')!;
+    expect(del.title).toBe(`Delete ${parent.key} and its 1 subtask`);
+    del.run();
+    await t.settle();
+    expect(t.rows('todo')).toEqual(['Z']);
+    press('z', { ctrlKey: true });
+    await t.settle();
+    await t.settle();
+    expect(t.rows('todo')).toEqual(expect.arrayContaining(['P', 'Z']));
+    expect(
+      t.calls.filter((c) => c.method === 'tasks.untrash').at(-1)?.params,
+    ).toEqual({
+      ids: [parent.id],
+    });
+  });
+
   it('lists the actions on the task with focus, and runs them', async () => {
     const t = setup([task('A', 'todo', 0)]);
     await t.view.show();
@@ -390,6 +475,9 @@ describe('the palette on a task', () => {
     key.focus();
     const commands = onTask(t);
     expect(commands.map((c) => [c.title, c.letter])).toEqual([
+      [`Open ${key.textContent}`, 'Enter'],
+      [`Add ${key.textContent} to Today`, undefined],
+      [`Delete ${key.textContent}`, undefined],
       [`Set the status of ${key.textContent}`, 's'],
       [`Set the priority of ${key.textContent}`, 'p'],
       [`Set the due date of ${key.textContent}`, 'd'],
@@ -405,10 +493,12 @@ describe('the palette on a task', () => {
     palette.append(input);
     document.body.append(palette);
     input.focus();
-    expect(onTask(t)).toHaveLength(6);
+    expect(onTask(t)).toHaveLength(9);
     // It gives the focus back before a command runs.
     key.focus();
-    onTask(t)[1]!.run();
+    onTask(t)
+      .find((c) => c.id === 'tasks.key.priority')!
+      .run();
     expect(menu(t).hidden).toBe(false);
     press('Escape');
 

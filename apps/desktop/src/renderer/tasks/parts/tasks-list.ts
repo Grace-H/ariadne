@@ -15,15 +15,11 @@ import {
 } from '../../virtual-list/virtual-list.ts';
 import { createListDrops } from './list-drops.ts';
 import { createListGroupHead, type ListGroupHead } from './list-group-head.ts';
-import { createRowDelete } from './row-delete.ts';
 
 export interface TasksListOptions {
   context: TasksContext;
   controls: TaskControls;
-  /** Drops what the view keeps of a deleted task's description. */
-  forget(id: string): void;
-  /** The field that adds tasks; focus goes there when no row is left. */
-  add: HTMLElement;
+  remove(task: Task, button: HTMLButtonElement): void;
   /** Starts adding a task in a group, from its +. */
   addIn(target: TaskStatus | NewTaskTarget): void;
   /** Changes tasks as the selection's bar does, so Ctrl+Z takes it back. */
@@ -76,7 +72,6 @@ export function createTasksList(options: TasksListOptions): TasksList {
   /** The group each task shows in first; a label grouping repeats some. */
   let firstGroup = new Map<string, string>();
 
-  const remove = createRowDelete(options);
   const drops = createListDrops({
     context,
     root: element,
@@ -167,7 +162,7 @@ export function createTasksList(options: TasksListOptions): TasksList {
 
     const del = iconButton('trash', `Delete ${task.key}`);
     del.dataset.focusKey = `${task.id}:delete`;
-    del.addEventListener('click', () => remove(del, task));
+    del.addEventListener('click', () => options.remove(task, del));
 
     const { priority, due, labelButton } = controls.fieldControls(
       task,
