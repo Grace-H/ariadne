@@ -47,7 +47,7 @@ export function projectFileFeature({
     projects,
     pages,
     index,
-    searched: () => new Set(searched()),
+    searched: () => new Set(searchedFolders(db)),
     rules: () => searchRules(db),
     shared: sharedFolders,
   });

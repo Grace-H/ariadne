@@ -96,4 +96,79 @@ describe('IndexedFolder', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(requested).toEqual([]);
   });
+
+  it('reads the folder whole soon after an ignore file changes', async () => {
+    await folder.close({ deleteFile: true });
+    let onChange: ((name: string | undefined) => void) | undefined;
+    let requested = 0;
+    folder = new IndexedFolder({
+      folder: join(scratch, 'notes'),
+      file: join(scratch, 'index.sqlite'),
+      pauseMs: 0,
+      now: () => now,
+      watch: ({ onChange: change }) => {
+        onChange = change;
+        return { close: () => {} };
+      },
+      quietMs: 0,
+      freshMs: 0,
+      requestCheck: () => requested++,
+      rules: NO_RULES,
+    });
+    await folder.check();
+    onChange?.('3.md');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requested).toBe(0);
+    writeFileSync(join(scratch, 'notes', '.gitignore'), '3.md\n');
+    onChange?.('.gitignore');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requested).toBe(1);
+  });
+
+  it('never drops files or reads as complete from a listing that was cut short', async () => {
+    await folder.close({ deleteFile: true });
+    const options = {
+      folder: join(scratch, 'notes'),
+      file: join(scratch, 'index.sqlite'),
+      pauseMs: 0,
+      now: () => now,
+      watch: undefined,
+      quietMs: 0,
+      freshMs: 1000,
+      requestCheck: () => {},
+      rules: NO_RULES,
+    };
+    // A first read that is cut short is not complete.
+    // Exactly as many files as the limit is a whole listing.
+    folder = new IndexedFolder({ ...options, maxFiles: 120 });
+    await folder.check();
+    expect(folder.state()).not.toHaveProperty('partial');
+    await folder.close({ deleteFile: true });
+    folder = new IndexedFolder({ ...options, maxFiles: 3 });
+    await folder.check();
+    expect(folder.state()).toMatchObject({
+      state: 'ready',
+      files: 3,
+      partial: true,
+    });
+    const index = new IndexFile(options.file);
+    try {
+      expect(index.complete).toBe(false);
+    } finally {
+      index.close();
+    }
+    await folder.close({ deleteFile: false });
+    // A whole read completes it; a later cut one keeps what the whole read found.
+    folder = new IndexedFolder(options);
+    await folder.check();
+    expect(folder.state()).toMatchObject({ state: 'ready', files: 120 });
+    await folder.close({ deleteFile: false });
+    folder = new IndexedFolder({ ...options, maxFiles: 3 });
+    await folder.check();
+    expect(folder.state()).toMatchObject({
+      state: 'ready',
+      files: 120,
+      partial: true,
+    });
+  });
 });

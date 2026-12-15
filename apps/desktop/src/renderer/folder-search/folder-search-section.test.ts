@@ -36,6 +36,20 @@ describe('folder words', () => {
         ...ready('/work/Ember'),
         index: {
           folder: '/work/Ember',
+          state: 'ready',
+          files: 1234,
+          leftOut: NONE,
+          partial: true,
+        },
+      }),
+    ).toBe(
+      '1,234 files read (the folder has more than search reads), 3.0 MB on disk.',
+    );
+    expect(
+      indexText({
+        ...ready('/work/Ember'),
+        index: {
+          folder: '/work/Ember',
           state: 'reading',
           read: 40_000,
           total: 150_000,

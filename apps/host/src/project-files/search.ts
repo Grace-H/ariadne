@@ -65,14 +65,19 @@ export async function noteMarkers(options: {
  * links and never opening version-control or left-out folders. Throws
  * when the folder itself can't be read.
  */
-async function walk(root: string, rules: SearchRules): Promise<FolderFiles> {
+async function walk(
+  root: string,
+  rules: SearchRules,
+  limit: number,
+): Promise<FolderFiles> {
   const files: string[] = [];
   const leftOut = new LeftOutFolders(rules);
   const queue = [''];
   let opened = 0;
+  let cut = false;
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    if (++opened > MAX_WALKED_FOLDERS || files.length >= MAX_INDEXED_FILES)
-      return { files: files.slice(0, MAX_INDEXED_FILES), cut: true, leftOut };
+    if (cut || ++opened > MAX_WALKED_FOLDERS)
+      return { files, cut: true, leftOut };
     const folder = join(root, next);
     const dirents = await timed(
       readdir(folder, { withFileTypes: true }),
@@ -88,7 +93,9 @@ async function walk(root: string, rules: SearchRules): Promise<FolderFiles> {
     for (const dirent of dirents) {
       const path = childPath(next, dirent.name);
       if (dirent.isFile()) {
-        if (!leftOut.matchesRule(path)) files.push(path);
+        if (leftOut.matchesRule(path)) continue;
+        if (files.length < limit) files.push(path);
+        else cut = true;
       } else if (
         dirent.isDirectory() &&
         !HIDDEN_FOLDERS.has(dirent.name) &&
@@ -97,7 +104,7 @@ async function walk(root: string, rules: SearchRules): Promise<FolderFiles> {
         queue.push(path);
     }
   }
-  return { files, cut: false, leftOut };
+  return { files, cut, leftOut };
 }
 
 /**
@@ -109,15 +116,16 @@ async function walk(root: string, rules: SearchRules): Promise<FolderFiles> {
 export async function filesOf(
   real: string,
   rules: SearchRules = NO_RULES,
+  limit = MAX_INDEXED_FILES,
 ): Promise<FolderFiles> {
   const fromGit = await unignoredFiles(real);
-  if (fromGit === 'outside') return walk(real, rules);
+  if (fromGit === 'outside') return walk(real, rules, limit);
   if (fromGit === 'failed')
     return { files: [], cut: true, leftOut: new LeftOutFolders(rules) };
   const { files, leftOut } = withoutLeftOut(fromGit, rules);
   return {
-    files: files.slice(0, MAX_INDEXED_FILES),
-    cut: files.length > MAX_INDEXED_FILES,
+    files: files.slice(0, limit),
+    cut: files.length > limit,
     leftOut,
   };
 }

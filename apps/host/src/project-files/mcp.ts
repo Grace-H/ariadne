@@ -36,6 +36,10 @@ export function textHitsText(
       return [
         `${folder.folder} is still being read (${folder.read.toLocaleString('en')} of ${folder.total.toLocaleString('en')} files): search again later for more.`,
       ];
+    if (folder.state === 'ready' && folder.partial)
+      return [
+        `${folder.folder} has more files than search reads: some files are not searched.`,
+      ];
     if (folder.state === 'off')
       return [
         `${folder.folder} is not searched: search inside files is off for it in Settings.`,

@@ -41,9 +41,15 @@ export interface IndexedFolderOptions {
   quietMs: number;
   /** Shortest time between two whole checks a watch asks for. */
   freshMs: number;
+  /** Most files one listing keeps; a larger folder is cut short. */
+  maxFiles?: number;
   /** Queues a whole check of this folder behind the other folders' reads. */
   requestCheck: () => void;
 }
+
+/** Whether a changed path is a file of Git's ignore rules. */
+const isIgnoreFile = (within: string) =>
+  within.slice(within.lastIndexOf('/') + 1) === '.gitignore';
 
 const yieldTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -77,6 +83,8 @@ export class IndexedFolder {
   #closed = false;
   /** When the last check ended; 0 before the first. */
   #checkedUntil = 0;
+  /** The last listing held more files than were kept: part of the folder is unread. */
+  #partial = false;
 
   constructor(options: IndexedFolderOptions) {
     this.folder = options.folder;
@@ -167,7 +175,15 @@ export class IndexedFolder {
     if (this.#failed) return { folder, state: 'failed', message: this.#failed };
     const index = this.#index();
     const { files, leftOut } = index.counts();
-    if (index.complete) return { folder, state: 'ready', files, leftOut };
+    // A cut listing is read as far as it goes but never counts as complete.
+    if (index.complete || this.#partial)
+      return {
+        folder,
+        state: 'ready',
+        files,
+        leftOut,
+        ...(this.#partial ? { partial: true as const } : {}),
+      };
     return { folder, state: 'reading', ...this.#progress, leftOut };
   }
 
@@ -184,7 +200,8 @@ export class IndexedFolder {
   async #apply({ paths, whole }: ChangeBatch): Promise<void> {
     const real = this.#real;
     if (this.#isClosed() || real === undefined) return;
-    let wholeCheck = whole;
+    // New ignore rules change which files the folder holds: read it whole.
+    let wholeCheck = whole || paths.some(isIgnoreFile);
     try {
       const index = this.#index();
       for (const within of paths) {
@@ -284,7 +301,11 @@ export class IndexedFolder {
     this.#real = realFolder;
     // Watched before listing, so nothing changed meanwhile is missed.
     if (!this.#isClosed()) this.#changes?.start(realFolder);
-    const listed = await filesOf(realFolder, this.rules);
+    const listed = await filesOf(
+      realFolder,
+      this.rules,
+      this.#options.maxFiles,
+    );
     // A listing that failed outright must not empty the index.
     if (listed.cut && listed.files.length === 0)
       throw new Error(`${folder} could not be listed.`);
@@ -294,7 +315,9 @@ export class IndexedFolder {
     const index = this.#index();
     const known = index.known();
     const kept = new Set(listed.files);
-    index.remove([...known.keys()].filter((path) => !kept.has(path)));
+    // A cut listing doesn't show every file: only a whole one can say a file is gone.
+    if (!listed.cut)
+      index.remove([...known.keys()].filter((path) => !kept.has(path)));
     this.#progress = { read: 0, total: listed.files.length };
     let read = 0;
     // Files read between two rests are written in one transaction: a
@@ -322,7 +345,8 @@ export class IndexedFolder {
     }
     index.commit();
     if (this.#isClosed()) return;
-    index.markComplete();
+    this.#partial = listed.cut;
+    if (!listed.cut) index.markComplete();
     await this.#unlisted.settle(
       {
         knows: (within) => index.knownFile(within) !== undefined,

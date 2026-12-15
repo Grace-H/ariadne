@@ -163,6 +163,8 @@ export const FolderIndexState = z.discriminatedUnion('state', [
     /** Files whose text is in the index. */
     files: z.number().int().nonnegative(),
     leftOut: LeftOutFiles,
+    /** The folder holds more files than are read: only part of it is searched. */
+    partial: z.literal(true).optional(),
   }),
   z.object({
     folder: FolderPath,

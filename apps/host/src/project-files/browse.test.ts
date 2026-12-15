@@ -264,6 +264,7 @@ describe('a project’s shared folder', () => {
       shared: {
         pathOf: (id) => (id === projectId ? shared : null),
         allPaths: () => [shared],
+        searches: () => false,
       },
     });
     const found = await withShared.search(projectId, 'weekly-r');
@@ -359,5 +360,114 @@ describe('ProjectFiles.linkInPage', () => {
     await expect(
       files.linkInPage(projectId, join(scratch, 'other.txt'), page.id),
     ).rejects.toThrow('not in this project');
+  });
+});
+
+describe('searching inside files', () => {
+  /** An index that records which folders each search asked for. */
+  function recording() {
+    const asked: string[][] = [];
+    const index = {
+      search: (folders: readonly string[]) => {
+        asked.push([...folders]);
+        return Promise.resolve({
+          hits: [],
+          truncated: false,
+          folders: folders.map((folder) => ({
+            folder,
+            state: 'ready' as const,
+            files: 1,
+            leftOut: { tooLarge: 0, binary: 0, notText: 0 },
+          })),
+        });
+      },
+    };
+    return { asked, index };
+  }
+
+  it('follows each project’s own choice for the same shared folder', async () => {
+    const shared = join(scratch, 'Shared');
+    write(join(shared, 'a.md'));
+    const other = projects.create('Other', '', []).id;
+    // Both projects share the folder; only Other's search is on.
+    const on = new Set([other]);
+    const { asked, index } = recording();
+    const both = new ProjectFiles({
+      projects,
+      pages,
+      index,
+      searched: () => new Set(),
+      now: () => clock,
+      shared: {
+        pathOf: () => shared,
+        allPaths: () => [shared],
+        searches: (id) => on.has(id),
+      },
+    });
+    const off = await both.searchText(projectId, 'lantern');
+    expect(asked).toEqual([]);
+    expect(off.folders).toContainEqual({ folder: shared, state: 'off' });
+    await both.searchText(other, 'lantern');
+    expect(asked).toEqual([[shared]]);
+    // Toggling each project's own switch moves only its own search.
+    on.add(projectId);
+    on.delete(other);
+    await both.searchText(projectId, 'lantern');
+    await both.searchText(other, 'lantern');
+    expect(asked).toEqual([[shared], [shared]]);
+  });
+
+  it('searches a folder that is both linked and shared once', async () => {
+    const { asked, index } = recording();
+    const both = new ProjectFiles({
+      projects,
+      pages,
+      index,
+      searched: () => new Set([repo]),
+      now: () => clock,
+      shared: {
+        pathOf: () => repo,
+        allPaths: () => [repo],
+        searches: () => true,
+      },
+    });
+    const found = await both.searchText(projectId, 'lantern');
+    expect(asked).toEqual([[repo]]);
+    expect(found.folders.every((state) => state.state === 'ready')).toBe(true);
+    // A linked folder that is switched off is searched through the shared choice.
+    const sharedOnly = new ProjectFiles({
+      projects,
+      pages,
+      index,
+      searched: () => new Set(),
+      now: () => clock,
+      shared: {
+        pathOf: () => repo,
+        allPaths: () => [repo],
+        searches: () => true,
+      },
+    });
+    await sharedOnly.searchText(projectId, 'lantern');
+    expect(asked).toEqual([[repo], [repo]]);
+  });
+
+  it('searches a linked folder once however it is reached', async () => {
+    const alias = join(scratch, 'alias');
+    symlinkSync(repo, alias, 'dir');
+    const { asked, index } = recording();
+    const both = new ProjectFiles({
+      projects,
+      pages,
+      index,
+      searched: () => new Set([repo, alias]),
+      now: () => clock,
+      shared: {
+        pathOf: () => alias,
+        allPaths: () => [alias],
+        searches: () => true,
+      },
+    });
+    await both.searchText(projectId, 'lantern');
+    expect(asked).toEqual([[repo]]);
   });
 });

@@ -197,6 +197,12 @@ export class SharedFolders {
     return this.#row(projectId)?.path ?? null;
   }
 
+  /** Whether text search reads inside project `projectId`'s shared folder. */
+  searches(projectId: string): boolean {
+    const row = this.#row(projectId);
+    return row?.path != null && row.search;
+  }
+
   #row(projectId: string) {
     return this.#db
       .select({

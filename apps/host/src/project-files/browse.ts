@@ -6,6 +6,7 @@ import {
   type FoundFile,
   type GeneratedFolder,
 } from '@ariadne/contracts';
+import { realpath } from 'node:fs/promises';
 import * as Y from 'yjs';
 import type {
   FolderIndex,
@@ -33,7 +34,10 @@ export interface ProjectFilesOptions {
   pages: PageStore;
   /** The text inside the linked folders. */
   index: Pick<FolderIndex, 'search'>;
-  /** The linked folders search inside files reads. */
+  /**
+   * The linked folders search inside files reads (Settings, one switch per
+   * folder). A project's shared folder follows that project's own switch.
+   */
   searched: () => ReadonlySet<string>;
   /** What search leaves out of each linked folder, by its path; none by default. */
   rules?: () => ReadonlyMap<string, SearchRules>;
@@ -41,8 +45,27 @@ export interface ProjectFilesOptions {
    * Each project's shared folder (#1182), browsed and searched like a
    * linked folder; none when left out.
    */
-  shared?: Pick<SharedFolders, 'pathOf' | 'allPaths'>;
+  shared?: Pick<SharedFolders, 'pathOf' | 'allPaths' | 'searches'>;
   now?: () => number;
+}
+
+/**
+ * The folders without repeats of one real folder (a linked folder that is
+ * also shared, or reached through a link), and which kept path stands for
+ * each folder given.
+ */
+async function uniqueByRealPath(
+  folders: string[],
+): Promise<[string[], Map<string, string>]> {
+  const kept = new Map<string, string>();
+  const stands = new Map<string, string>();
+  for (const folder of folders) {
+    const real = await realpath(folder).catch(() => folder);
+    const first = kept.get(real) ?? folder;
+    kept.set(real, first);
+    stands.set(folder, first);
+  }
+  return [[...kept.values()], stands];
 }
 
 /** A folder inside a linked folder, and why search leaves it out. */
@@ -205,17 +228,25 @@ export class ProjectFiles {
   ): Promise<TextSearchResult> {
     const folders = this.#foldersOf(projectId);
     const on = this.#searched();
-    const searched = folders.filter((folder) => on.has(folder));
+    const shared = this.#shared?.pathOf(projectId) ?? null;
+    const sharedOn = shared !== null && this.#shared?.searches(projectId);
+    // Each folder reads once, however it is reached: the project's own
+    // switches decide, not another project's choice for the same path.
+    const eligible = folders.filter(
+      (folder) => on.has(folder) || (sharedOn && folder === shared),
+    );
+    const [paths, real] = await uniqueByRealPath(eligible);
     const found =
-      searched.length > 0
-        ? await this.#index.search(searched, query)
+      paths.length > 0
+        ? await this.#index.search(paths, query)
         : { hits: [], truncated: false, folders: [] };
     const states = new Map(found.folders.map((each) => [each.folder, each]));
     return {
       ...found,
-      folders: folders.map(
-        (folder) => states.get(folder) ?? { folder, state: 'off' },
-      ),
+      folders: folders.map((folder) => {
+        const state = states.get(real.get(folder) ?? folder);
+        return state ? { ...state, folder } : { folder, state: 'off' };
+      }),
     };
   }
 

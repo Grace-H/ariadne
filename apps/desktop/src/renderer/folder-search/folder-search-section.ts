@@ -40,7 +40,7 @@ export function indexText(folder: FolderSearchFolder): string {
         ? `Reading files: ${count(index.read)} of ${count(index.total)}.`
         : 'Reading files…';
     case 'ready':
-      return `${count(index.files)} ${index.files === 1 ? 'file' : 'files'} read, ${sizeText(bytes)} on disk.`;
+      return `${count(index.files)} ${index.files === 1 ? 'file' : 'files'} read${index.partial ? ' (the folder has more than search reads)' : ''}, ${sizeText(bytes)} on disk.`;
   }
 }
 
