@@ -147,9 +147,11 @@ const sliceColumns = () => ({
  * (imported use of a session Ariadne turns out to have run). Entries are
  * never changed, and `at` is always as `toISOString` writes it (UTC, with
  * milliseconds), which the triggers cut into quarters. A quarter of an
- * hour, since every time zone's midnight falls on one. Rows keep the
- * project's id after the project is deleted: the tokens were spent all
- * the same.
+ * hour, since every time zone's midnight falls on one. Deleting a project
+ * nulls `project_id` on its entries, so the `usage_slices_project_delete`
+ * trigger (migration 0135) moves its sums to no project in step: the sums
+ * always match the entries, and a deleted import is taken out of the right
+ * row.
  */
 export const usageSlices = sqliteTable(
   'usage_slices',

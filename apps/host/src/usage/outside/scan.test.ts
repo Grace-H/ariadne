@@ -186,4 +186,63 @@ describe('reading the tools’ logs', () => {
     expect(again.files).toEqual([]);
     expect(again.done).toEqual({ type: 'done', problem: null });
   });
+
+  describe('a file read in several parts', () => {
+    const claude = () =>
+      join(
+        home,
+        '.claude',
+        'projects',
+        '-home-me-game',
+        `${CLAUDE_SESSION}.jsonl`,
+      );
+    /** Turn `n` of a long log: about 1,023 bytes, so parts end mid-chunk. */
+    const turn = (n: number) => {
+      const line = JSON.stringify({
+        type: 'assistant',
+        sessionId: CLAUDE_SESSION,
+        timestamp: '2026-12-11T09:00:00.000Z',
+        requestId: `req_${n}`,
+        message: {
+          id: `msg_${n}`,
+          model: 'claude-opus-5-5',
+          usage: { input_tokens: 1, output_tokens: 2, pad: '' },
+        },
+      });
+      return line.replace(
+        '"pad":""',
+        `"pad":"${'p'.repeat(1_023 - line.length + 8)}"`,
+      );
+    };
+
+    it('says a file is read only once its last whole line is, and resumes otherwise', () => {
+      const count = Math.ceil((20 * 1024 * 1024) / 1_024);
+      writeFileSync(
+        claude(),
+        Array.from({ length: count }, (_, n) => turn(n)).join('\n') +
+          '\n{"partial":',
+      );
+      roots = roots.slice(0, 1);
+      const first = scan();
+      const parts = first.files.filter((file) => file.turns.length > 0);
+      expect(parts.length).toBeGreaterThan(2);
+      for (const part of parts)
+        expect(part.turns.length).toBeLessThan(8 * 1_024 + 2);
+      expect(parts.reduce((sum, part) => sum + part.turns.length, 0)).toBe(
+        count,
+      );
+      // Parts before the last carry no size and time to stop a resume on.
+      const progress = first.files.map((file) => file.progress);
+      for (const each of progress.slice(0, -1)) expect(each.size).toBe(-1);
+      const last = progress.at(-1);
+      expect(last?.size).toBeGreaterThan(0);
+      // Stopped after the first part: the unchanged file is read on.
+      const resumed = scan([progress[0] as FileProgress]);
+      expect(
+        resumed.files.reduce((sum, part) => sum + part.turns.length, 0),
+      ).toBe(count - (parts[0]?.turns.length ?? 0));
+      // Read to its last whole line: nothing more until it changes.
+      expect(scan([last as FileProgress]).files).toEqual([]);
+    });
+  });
 });

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { RunQuery } from '../claude-code/claude-code.ts';
-import { MAX_REPLY_CHARS, reply, ReplyText } from './reply.ts';
+import { openDatabase } from '../db/index.ts';
+import { UsageStore } from '../usage/store.ts';
+import { MAX_REPLY_CHARS, reply, ReplyText, type Reply } from './reply.ts';
+import { recordReplyUsage } from './reply-usage.ts';
 
 const streamed = (text: string) =>
   ({
@@ -67,5 +70,114 @@ describe('the text of a reply', () => {
     expect(text.value()).toHaveLength(MAX_REPLY_CHARS);
     text.confirm('d'.repeat(100));
     expect(text.value()).toHaveLength(MAX_REPLY_CHARS);
+  });
+});
+
+describe('the tokens of a reply that ends early', () => {
+  const told = (session = 's1', id = 'msg_1') =>
+    ({
+      type: 'assistant',
+      session_id: session,
+      parent_tool_use_id: null,
+      message: {
+        id,
+        model: 'claude-opus-5-5',
+        content: [{ type: 'text', text: 'Hello' }],
+        usage: { input_tokens: 300, output_tokens: 40 },
+      },
+    }) as unknown as SDKMessage;
+  const result = (input: number, output: number) =>
+    ({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      session_id: 's1',
+      result: 'Hello',
+      modelUsage: {
+        'claude-opus-5-5': { inputTokens: input, outputTokens: output },
+      },
+    }) as unknown as SDKMessage;
+
+  const ask = (messages: SDKMessage[], end?: () => never) =>
+    reply({
+      query: () =>
+        (async function* () {
+          yield* messages;
+          end?.();
+        })(),
+      claudePath: '/claude',
+      env: {},
+      cwd: '/tmp',
+      server: {} as McpServer,
+      system: '',
+      prompt: 'Hello',
+      abort: new AbortController(),
+      refOf: () => undefined,
+      onText: () => {},
+      onStep: () => {},
+    });
+  const threw = () => {
+    throw new Error('broke');
+  };
+
+  it('keeps what its messages told, as an unfinished turn', async () => {
+    const closed = await ask([told()]);
+    const broke = await ask([told()], threw);
+    for (const got of [closed, broke]) {
+      expect(got.error).toBeDefined();
+      expect(got.usage).toMatchObject({
+        cumulative: 'model',
+        unfinished: true,
+        sessionId: 's1',
+        reports: [
+          {
+            model: 'claude-opus-5-5',
+            tokens: { input: 300, output: 40 },
+            reported: true,
+          },
+        ],
+      });
+    }
+  });
+
+  it('records a reply that finishes as its result counted it, nothing more', async () => {
+    const got = await ask([told(), result(310, 45)]);
+    expect(got.error).toBeUndefined();
+    expect(got.usage?.unfinished).toBeUndefined();
+    expect(got.usage?.reports[0]?.tokens).toMatchObject({
+      input: 310,
+      output: 45,
+    });
+  });
+
+  it('says nothing when no message told of tokens', async () => {
+    expect((await ask([])).usage).toBeUndefined();
+  });
+
+  it('never counts the same tokens twice, whether it is retried or counted later', async () => {
+    const database = openDatabase(':memory:');
+    try {
+      const usage = new UsageStore(database.db, () => new Date());
+      const keep = (got: Reply) =>
+        recordReplyUsage(usage, got, {
+          ai: { provider: 'claude' },
+          conversationId: null,
+          projectId: null,
+          identityId: null,
+        });
+      const total = () =>
+        database.db.$client
+          .prepare(
+            'SELECT sum(input) AS input, sum(output) AS output FROM usage_entries',
+          )
+          .get();
+      keep(await ask([told()]));
+      expect(total()).toMatchObject({ input: 300, output: 40 });
+      // Retried: the same session spent more, and says so at the end.
+      keep(await ask([told(), result(500, 70)]));
+      expect(total()).toMatchObject({ input: 500, output: 70 });
+    } finally {
+      database.close();
+    }
   });
 });

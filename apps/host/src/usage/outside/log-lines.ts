@@ -23,8 +23,9 @@ export interface LogPart {
 }
 
 /**
- * The whole lines of `path` from `from`, stopping after about `budget`
- * bytes (at a line's end) or at the end of the file.
+ * The whole lines of `path` from `from`, stopping at the first line's end
+ * past `budget` bytes, or at the end of the file: a part is at most the
+ * budget plus one line.
  */
 export function readLogPart(
   path: string,
@@ -57,7 +58,7 @@ function readLines(
   /** True while passing over a line that is too long. */
   let skipping = false;
   let position = from;
-  while (position - from < budget || pendingBytes > 0 || skipping) {
+  for (;;) {
     const read = readSync(fd, chunk, 0, CHUNK_BYTES, position);
     if (read === 0) break;
     let start = 0;
@@ -78,6 +79,10 @@ function readLines(
       start = newline + 1;
       lineStart = position + start;
       part.end = lineStart;
+      // The budget is met at a line's end, even in the middle of a chunk:
+      // reading on to the end of the next line after it never ends in a
+      // log whose lines don't line up with the chunks.
+      if (part.end - from >= budget) return part;
     }
     if (!skipping && start < read) {
       // Copied: the chunk is read into again.

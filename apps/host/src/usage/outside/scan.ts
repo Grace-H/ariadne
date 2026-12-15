@@ -146,6 +146,8 @@ function readFile(
     return;
   }
   const session = basename(path, '.jsonl');
+  /** Whether the last part sent carried the file's real size and time. */
+  let finished = false;
   while (progress.offset < progress.size) {
     let part;
     try {
@@ -165,17 +167,34 @@ function readFile(
       else if (result) turns.push(result);
     }
     // Only a line still being written: it waits for the next read.
-    if (part.end === progress.offset) return;
+    if (part.end === progress.offset) break;
     progress.offset = part.end;
+    // A part that is not the last says no size and time, so a read cut
+    // short (quit, timeout, error) resumes at its offset next time.
+    finished = progress.offset >= progress.size;
     // Sent even with no turns, so the next read starts past these lines.
     send({
       type: 'file',
       root,
-      progress: { ...progress, state: progress.state && { ...progress.state } },
+      progress: {
+        ...progress,
+        ...(finished ? {} : { size: -1, mtimeMs: -1 }),
+        state: progress.state && { ...progress.state },
+      },
       turns,
       skipped,
     });
   }
+  // Read to the last whole line (a line still being written waits), or
+  // nothing to read: the file as it is now needs no read until it changes.
+  if (!finished)
+    send({
+      type: 'file',
+      root,
+      progress: { ...progress, state: progress.state && { ...progress.state } },
+      turns: [],
+      skipped: 0,
+    });
 }
 
 /** Reads a chat kept whole in one file (older Gemini CLI) at once. */

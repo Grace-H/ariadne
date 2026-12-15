@@ -45,9 +45,13 @@ describe('reading log lines', () => {
       budget: 100,
       maxLine: 1_000,
     });
-    expect(texts(done)).toEqual([['after', 5_008]]);
+    // The skipped line meets the budget: the next part has what follows.
+    expect(done.lines).toEqual([]);
     expect(done.tooLong).toBe(1);
-    expect(done.end).toBe(5_014);
+    expect(done.end).toBe(5_008);
+    const next = readLogPart(file, { from: done.end, budget: 100 });
+    expect(texts(next)).toEqual([['after', 5_008]]);
+    expect(next.end).toBe(5_014);
   });
 
   it('stops near its budget, at the end of a line', () => {
@@ -56,5 +60,44 @@ describe('reading log lines', () => {
     // One chunk is read whole, so both lines come; the end is a line's.
     expect(part.end % 100).toBe(0);
     expect(part.lines.length).toBeGreaterThan(0);
+  });
+
+  it.each([1_022, 1_023, 1_024, 1_500])(
+    'ends a part at its budget plus one line, with lines of %i bytes',
+    (size) => {
+      const budget = 8 * 1024 * 1024;
+      const line = 'x'.repeat(size - 1) + '\n';
+      const lines = Math.ceil((budget * 2.5) / size);
+      writeFileSync(file, line.repeat(lines));
+      let from = 0;
+      let read = 0;
+      let parts = 0;
+      while (from < size * lines) {
+        const part = readLogPart(file, { from, budget });
+        expect(part.end - from).toBeLessThan(budget + size);
+        // Only the last part may fall short of the budget.
+        if (part.end < size * lines)
+          expect(part.end - from).toBeGreaterThanOrEqual(budget);
+        read += part.lines.length;
+        from = part.end;
+        parts += 1;
+        if (parts > 4) break;
+      }
+      // Every line was read once, in a few parts, none unbounded.
+      expect(read).toBe(lines);
+      expect(parts).toBeLessThanOrEqual(3);
+    },
+  );
+
+  it('stops at the budget with a long line and a partial last line', () => {
+    const long = 'y'.repeat(900);
+    writeFileSync(file, `${long}\n${long}\n${long}\nunfinished`);
+    const part = readLogPart(file, { from: 0, budget: 1_000, maxLine: 1_000 });
+    expect(part.lines).toHaveLength(2);
+    expect(part.end).toBe(1_802);
+    const rest = readLogPart(file, { from: part.end, budget: 1_000 });
+    expect(rest.lines.map((line) => line.text)).toEqual([long]);
+    // Only the line still being written is left.
+    expect(rest.end).toBe(2_703);
   });
 });

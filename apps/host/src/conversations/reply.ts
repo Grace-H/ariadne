@@ -13,6 +13,7 @@ import {
   type RunQuery,
 } from '../claude-code/claude-code.ts';
 import { InputQueue } from '../claude-code/input-queue.ts';
+import { ClaudeTurnUsage } from '../usage/claude-turn.ts';
 import { claudeLimit, type LimitReport } from '../usage/limit-reports.ts';
 import { claudeUsage, type UsageBatch } from '../usage/reports.ts';
 import type { Picture } from './attachments.ts';
@@ -176,6 +177,9 @@ const qualified = (name: string) => `mcp__ariadne__${name}`;
 class ReplyState {
   error: string | undefined;
   usage: ReplyUsage | undefined;
+  /** What the replies told they spent, for a turn that ends unfinished. */
+  readonly #spent = new ClaudeTurnUsage();
+  #sessionId: string | null = null;
   /** The latest report of each window Claude Code sent. */
   readonly #limits = new Map<string, LimitReport>();
   readonly #request: ReplyRequest;
@@ -242,7 +246,13 @@ class ReplyState {
       text: this.#text.value(),
       reads: [...this.#reads.values()],
       error: this.error,
-      usage: this.usage,
+      // A reply stopped or failed before Claude Code counted it spent
+      // what its messages told: kept as it is, and never added twice.
+      usage:
+        this.usage ??
+        (this.#spent.spent
+          ? { ...this.#spent.unfinished(), sessionId: this.#sessionId }
+          : undefined),
       limits: [...this.#limits.values()],
     };
   }
@@ -266,6 +276,8 @@ class ReplyState {
 
   #assistant(message: Extract<SDKMessage, { type: 'assistant' }>): void {
     if (message.parent_tool_use_id !== null) return;
+    if (this.#spent.add(message.message))
+      this.#sessionId = message.session_id || this.#sessionId;
     if (message.error) this.error = claudeErrorText(message.error);
     if (message.error && SIGN_IN_ERRORS.has(message.error)) {
       // Its text is the tool's own line about the error, meant for an

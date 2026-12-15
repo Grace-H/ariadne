@@ -336,4 +336,60 @@ describe('UsageStore', () => {
       expect(usage.totals(chat).cost.usd).toBeCloseTo(1);
     });
   });
+
+  describe('after a project is deleted', () => {
+    const outside = (
+      sessionId: string,
+      projectId: string | null,
+      input = 1_234,
+    ) => ({
+      tool: 'claude' as const,
+      at: '2026-12-11T09:05:00.000Z',
+      model: 'claude-opus-5-5',
+      connection: 'claude',
+      projectId,
+      sessionId,
+      requestId: `req-${sessionId}`,
+      tokens: tokens(input, input / 10),
+    });
+    const sums = (table: string) =>
+      database.db.$client
+        .prepare(
+          `SELECT project, sum(input) AS input, sum(output) AS output,
+             sum(turns) AS turns FROM ${table} GROUP BY 1 ORDER BY 1`,
+        )
+        .all();
+    /** Raw entries grouped as the sums are: the project's id, '' for none. */
+    const raw = () =>
+      database.db.$client
+        .prepare(
+          `SELECT coalesce(project_id, '') AS project, sum(input) AS input,
+             sum(output) AS output, count(*) AS turns
+           FROM usage_entries GROUP BY 1 ORDER BY 1`,
+        )
+        .all();
+
+    it('keeps the sums as the entries are, through a later deduplication', () => {
+      const game = projects.create('Game');
+      usage.addOutside([
+        outside('gone', game.id),
+        outside('kept', game.id, 500),
+        outside('none', null, 70),
+      ]);
+      projects.delete(game.id);
+      // Ariadne ran the session the log told of: its use is counted here.
+      usage.record({
+        owner: owner('c1'),
+        sessionId: 'gone',
+        cumulative: false,
+        reports: [report(40)],
+      });
+      // Both tables agree with the entries, project by project.
+      expect(sums('usage_slices')).toEqual(raw());
+      expect(sums('usage_session_slices')).toEqual(raw());
+      expect(raw()).toEqual([
+        { project: '', input: 70 + 500 + 40, output: 7 + 50 + 4, turns: 3 },
+      ]);
+    });
+  });
 });
