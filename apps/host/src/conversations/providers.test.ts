@@ -446,50 +446,56 @@ describe('the assistant with a local model', () => {
     );
   });
 
-  it('answers a memory question from a live reading even without a desktop', async () => {
-    const model = new MockLanguageModelV4({
-      doStream: [
-        step('', [{ name: 'app_resource_use', input: {} }]),
-        step('Only the background service and its programs are available.'),
-      ],
-    });
-    const token = createHostToken();
-    const host = await startHost({
-      databasePath: ':memory:',
-      port: 0,
-      token,
-      aiModel: () => model,
-    });
-    const client = await connectClient(host.url, token);
-    try {
-      await client.call('conversations.send', {
-        id: ID,
-        text: 'What is using memory?',
-        ai: LOCAL,
+  it(
+    'answers a memory question from a live reading even without a desktop',
+    async () => {
+      const model = new MockLanguageModelV4({
+        doStream: [
+          step('', [{ name: 'app_resource_use', input: {} }]),
+          step('Only the background service and its programs are available.'),
+        ],
       });
-      await expect
-        .poll(
-          () =>
-            client.events.find(
-              (event) =>
-                event.event === 'conversation.message' &&
-                event.data.message.role === 'assistant',
-            ),
-          { timeout: 6000 },
-        )
-        .toMatchObject({ data: { message: { changes: [], error: null } } });
-      const names = model.doStreamCalls[0]!.tools?.map((tool) => tool.name);
-      expect(names).toContain('app_resource_use');
-      expect(names).not.toContain('recent_diagnostics');
-      const prompt = JSON.stringify(model.doStreamCalls[1]!.prompt);
-      expect(prompt).toContain('Background service:');
-      expect(prompt).toContain('Desktop figures unavailable');
-      expect(prompt).toContain('Partial total:');
-    } finally {
-      client.socket.close();
-      await host.close();
-    }
-  });
+      const token = createHostToken();
+      const host = await startHost({
+        databasePath: ':memory:',
+        port: 0,
+        token,
+        aiModel: () => model,
+      });
+      const client = await connectClient(host.url, token);
+      try {
+        await client.call('conversations.send', {
+          id: ID,
+          text: 'What is using memory?',
+          ai: LOCAL,
+        });
+        await expect
+          .poll(
+            () =>
+              client.events.find(
+                (event) =>
+                  event.event === 'conversation.message' &&
+                  event.data.message.role === 'assistant',
+              ),
+            // The reading starts PowerShell on Windows, which can take
+            // seconds on a busy machine.
+            { timeout: process.platform === 'win32' ? 20_000 : 6000 },
+          )
+          .toMatchObject({ data: { message: { changes: [], error: null } } });
+        const names = model.doStreamCalls[0]!.tools?.map((tool) => tool.name);
+        expect(names).toContain('app_resource_use');
+        expect(names).not.toContain('recent_diagnostics');
+        const prompt = JSON.stringify(model.doStreamCalls[1]!.prompt);
+        expect(prompt).toContain('Background service:');
+        expect(prompt).toContain('Desktop figures unavailable');
+        expect(prompt).toContain('Partial total:');
+      } finally {
+        client.socket.close();
+        await host.close();
+      }
+    },
+    process.platform === 'win32' ? 30_000 : 15_000,
+  );
 
   it('offers the same tools as Claude, without the hidden ones', async () => {
     const model = new MockLanguageModelV4({ doStream: [step('Hi')] });

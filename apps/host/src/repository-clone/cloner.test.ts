@@ -67,6 +67,7 @@ function serve(name: string, files: Record<string, string>): void {
   git(dir, 'clone', '-q', '--bare', work, join(dir, 'server', `${name}.git`));
 }
 
+// Eight Git commands, each several times slower on Windows.
 beforeAll(() => {
   mkdirSync(join(dir, 'server'));
   serve('game', { 'README.md': '# Game\n' });
@@ -74,7 +75,7 @@ beforeAll(() => {
     '.gitattributes': '*.psd filter=lfs diff=lfs merge=lfs -text\n',
     'cover.psd': 'version https://git-lfs.github.com/spec/v1\n',
   });
-});
+}, 60_000);
 
 /** The machine's own Git LFS, which its Git config may run as a filter. */
 const REAL_LFS = (() => {
@@ -84,6 +85,9 @@ const REAL_LFS = (() => {
     return '';
   }
 })();
+
+/** Tests with a stand-in `git-lfs`, a shell script Windows can't run. */
+const itWithStandIn = it.skipIf(process.platform === 'win32');
 
 /**
  * Puts a stand-in `git-lfs` first on PATH: `cases` (shell `case` arms) for
@@ -199,7 +203,10 @@ describe('RepositoryCloner', () => {
       problem: null,
       warning: null,
     });
-    expect(readFileSync(join(folder, 'README.md'), 'utf8')).toBe('# Game\n');
+    // Git for Windows checks text out with CRLF (`core.autocrlf`).
+    expect(
+      readFileSync(join(folder, 'README.md'), 'utf8').replaceAll('\r\n', '\n'),
+    ).toBe('# Game\n');
     expect(state.linked).toEqual([
       {
         path: folder,
@@ -213,51 +220,142 @@ describe('RepositoryCloner', () => {
     expect(state.ended).toBe(1);
   });
 
-  it('fetches Git LFS files after the checkout, as a phase of its own', async () => {
-    fakeLfs(
-      'pull) echo "Downloading LFS objects:  50% (1/2), 1.0 MB | 512 KB/s" >&2 ;;\nversion|install) exit 0 ;;',
-    );
-    const state = setup();
-    const started = await state.cloner.start(
-      PROJECT_ID,
-      'https://example.test/team/art',
-      join(state.code, 'art'),
-    );
-    const clone = await ended(state, started.id);
-    expect(clone.problem).toBeNull();
-    expect(clone).toMatchObject({ state: 'done', warning: null });
-    expect(phasesTold(state, started.id)).toContain('lfs');
-    const lfs = state.told
-      .flat()
-      .find(
-        (each) =>
-          each.id === started.id &&
-          each.phase === 'lfs' &&
-          each.percent !== null,
+  itWithStandIn(
+    'fetches Git LFS files after the checkout, as a phase of its own',
+    async () => {
+      fakeLfs(
+        'pull) echo "Downloading LFS objects:  50% (1/2), 1.0 MB | 512 KB/s" >&2 ;;\nversion|install) exit 0 ;;',
       );
-    expect(lfs).toMatchObject({ percent: 50, detail: '1.0 MB, 512 KB/s' });
-  });
+      const state = setup();
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/art',
+        join(state.code, 'art'),
+      );
+      const clone = await ended(state, started.id);
+      expect(clone.problem).toBeNull();
+      expect(clone).toMatchObject({ state: 'done', warning: null });
+      expect(phasesTold(state, started.id)).toContain('lfs');
+      const lfs = state.told
+        .flat()
+        .find(
+          (each) =>
+            each.id === started.id &&
+            each.phase === 'lfs' &&
+            each.percent !== null,
+        );
+      expect(lfs).toMatchObject({ percent: 50, detail: '1.0 MB, 512 KB/s' });
+    },
+  );
 
-  it('warns when the repository uses Git LFS and it is not installed', async () => {
-    fakeLfs('version) exit 1 ;;');
-    const state = setup();
-    const started = await state.cloner.start(
-      PROJECT_ID,
-      'https://example.test/team/art',
-      join(state.code, 'art'),
-    );
-    const clone = await ended(state, started.id);
-    expect(clone.state).toBe('done');
-    expect(clone.warning).toMatch(/Git LFS, which is not installed/);
-  });
+  itWithStandIn(
+    'warns when the repository uses Git LFS and it is not installed',
+    async () => {
+      fakeLfs('version) exit 1 ;;');
+      const state = setup();
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/art',
+        join(state.code, 'art'),
+      );
+      const clone = await ended(state, started.id);
+      expect(clone.state).toBe('done');
+      expect(clone.warning).toMatch(/Git LFS, which is not installed/);
+    },
+  );
 
-  it('cancels a clone and removes the folder it made, but keeps an empty folder that was there', async () => {
-    fakeLfs('pull) sleep 30 ;;\nversion|install) exit 0 ;;');
-    const state = setup();
-    const made = join(state.code, 'made', 'art');
-    const kept = join(state.code, 'kept');
-    mkdirSync(kept);
-    for (const folder of [made, kept]) {
+  itWithStandIn(
+    'cancels a clone and removes the folder it made, but keeps an empty folder that was there',
+    async () => {
+      fakeLfs('pull) sleep 30 ;;\nversion|install) exit 0 ;;');
+      const state = setup();
+      const made = join(state.code, 'made', 'art');
+      const kept = join(state.code, 'kept');
+      mkdirSync(kept);
+      for (const folder of [made, kept]) {
+        const started = await state.cloner.start(
+          PROJECT_ID,
+          'https://example.test/team/art',
+          folder,
+        );
+        await vi.waitFor(
+          () =>
+            expect(
+              state.cloner.list().find((c) => c.id === started.id)?.phase,
+            ).toBe('lfs'),
+          { timeout: 10_000 },
+        );
+        const cancelled = await state.cloner.cancel(started.id);
+        expect(cancelled).toMatchObject({ state: 'cancelled', problem: null });
+      }
+      expect(existsSync(made)).toBe(false);
+      expect(readdirSync(kept)).toEqual([]);
+      expect(state.linked).toEqual([]);
+      expect(state.ended).toBe(2);
+    },
+  );
+
+  itWithStandIn(
+    'keeps a file added to the destination during the transfer, when cancelled or failed',
+    async () => {
+      const gate = join(dir, 'gate');
+      fakeLfs(
+        `pull) while [ ! -e '${gate}' ]; do sleep 0.1; done; exit 1 ;;\nversion|install) exit 0 ;;`,
+      );
+      const state = setup();
+      const kept = join(state.code, 'kept');
+      const cases = [
+        { target: join(state.code, 'made', 'art'), empty: false, cancel: true },
+        {
+          target: join(state.code, 'made2', 'art'),
+          empty: false,
+          cancel: false,
+        },
+        { target: kept, empty: true, cancel: true },
+        { target: join(state.code, 'kept2'), empty: true, cancel: false },
+      ];
+      for (const { target, empty, cancel } of cases) {
+        rmSync(gate, { force: true });
+        if (empty) mkdirSync(target, { recursive: true });
+        const started = await state.cloner.start(
+          PROJECT_ID,
+          'https://example.test/team/art',
+          target,
+        );
+        await vi.waitFor(
+          () =>
+            expect(
+              state.cloner.list().find((c) => c.id === started.id)?.phase,
+            ).toBe('lfs'),
+          { timeout: 10_000 },
+        );
+        mkdirSync(target, { recursive: true });
+        writeFileSync(join(target, 'mine.txt'), 'mine');
+        if (cancel) await state.cloner.cancel(started.id);
+        else writeFileSync(gate, '');
+        const clone = await ended(state, started.id);
+        expect(clone.state).toBe(cancel ? 'cancelled' : 'failed');
+        expect(readdirSync(target)).toEqual(['mine.txt']);
+        expect(
+          readdirSync(join(target, '..')).filter((n) =>
+            n.endsWith('.ariadne-clone'),
+          ),
+        ).toEqual([]);
+      }
+      expect(state.linked).toEqual([]);
+    },
+  );
+
+  itWithStandIn(
+    'drops a finished clone rather than cover files added to the destination',
+    async () => {
+      const gate = join(dir, 'gate-finish');
+      rmSync(gate, { force: true });
+      fakeLfs(
+        `pull) while [ ! -e '${gate}' ]; do sleep 0.1; done; exit 0 ;;\nversion|install) exit 0 ;;`,
+      );
+      const state = setup();
+      const folder = join(state.code, 'art');
       const started = await state.cloner.start(
         PROJECT_ID,
         'https://example.test/team/art',
@@ -270,89 +368,17 @@ describe('RepositoryCloner', () => {
           ).toBe('lfs'),
         { timeout: 10_000 },
       );
-      const cancelled = await state.cloner.cancel(started.id);
-      expect(cancelled).toMatchObject({ state: 'cancelled', problem: null });
-    }
-    expect(existsSync(made)).toBe(false);
-    expect(readdirSync(kept)).toEqual([]);
-    expect(state.linked).toEqual([]);
-    expect(state.ended).toBe(2);
-  });
-
-  it('keeps a file added to the destination during the transfer, when cancelled or failed', async () => {
-    const gate = join(dir, 'gate');
-    fakeLfs(
-      `pull) while [ ! -e '${gate}' ]; do sleep 0.1; done; exit 1 ;;\nversion|install) exit 0 ;;`,
-    );
-    const state = setup();
-    const kept = join(state.code, 'kept');
-    const cases = [
-      { target: join(state.code, 'made', 'art'), empty: false, cancel: true },
-      { target: join(state.code, 'made2', 'art'), empty: false, cancel: false },
-      { target: kept, empty: true, cancel: true },
-      { target: join(state.code, 'kept2'), empty: true, cancel: false },
-    ];
-    for (const { target, empty, cancel } of cases) {
-      rmSync(gate, { force: true });
-      if (empty) mkdirSync(target, { recursive: true });
-      const started = await state.cloner.start(
-        PROJECT_ID,
-        'https://example.test/team/art',
-        target,
-      );
-      await vi.waitFor(
-        () =>
-          expect(
-            state.cloner.list().find((c) => c.id === started.id)?.phase,
-          ).toBe('lfs'),
-        { timeout: 10_000 },
-      );
-      mkdirSync(target, { recursive: true });
-      writeFileSync(join(target, 'mine.txt'), 'mine');
-      if (cancel) await state.cloner.cancel(started.id);
-      else writeFileSync(gate, '');
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, 'mine.txt'), 'mine');
+      writeFileSync(gate, '');
       const clone = await ended(state, started.id);
-      expect(clone.state).toBe(cancel ? 'cancelled' : 'failed');
-      expect(readdirSync(target)).toEqual(['mine.txt']);
-      expect(
-        readdirSync(join(target, '..')).filter((n) =>
-          n.endsWith('.ariadne-clone'),
-        ),
-      ).toEqual([]);
-    }
-    expect(state.linked).toEqual([]);
-  });
-
-  it('drops a finished clone rather than cover files added to the destination', async () => {
-    const gate = join(dir, 'gate-finish');
-    rmSync(gate, { force: true });
-    fakeLfs(
-      `pull) while [ ! -e '${gate}' ]; do sleep 0.1; done; exit 0 ;;\nversion|install) exit 0 ;;`,
-    );
-    const state = setup();
-    const folder = join(state.code, 'art');
-    const started = await state.cloner.start(
-      PROJECT_ID,
-      'https://example.test/team/art',
-      folder,
-    );
-    await vi.waitFor(
-      () =>
-        expect(
-          state.cloner.list().find((c) => c.id === started.id)?.phase,
-        ).toBe('lfs'),
-      { timeout: 10_000 },
-    );
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, 'mine.txt'), 'mine');
-    writeFileSync(gate, '');
-    const clone = await ended(state, started.id);
-    expect(clone.state).toBe('failed');
-    expect(clone.problem?.kind).toBe('folder');
-    expect(clone.problem?.message).toMatch(/Something was added/);
-    expect(readdirSync(folder)).toEqual(['mine.txt']);
-    expect(state.linked).toEqual([]);
-  });
+      expect(clone.state).toBe('failed');
+      expect(clone.problem?.kind).toBe('folder');
+      expect(clone.problem?.message).toMatch(/Something was added/);
+      expect(readdirSync(folder)).toEqual(['mine.txt']);
+      expect(state.linked).toEqual([]);
+    },
+  );
 
   it('says plainly when the identity can’t get the repository, and cleans up', async () => {
     const state = setup();
@@ -426,50 +452,56 @@ describe('RepositoryCloner', () => {
     );
   });
 
-  it('refuses a second clone into a folder another clone is filling', async () => {
-    fakeLfs('pull) sleep 30 ;;\nversion|install) exit 0 ;;');
-    const state = setup();
-    const folder = join(state.code, 'art');
-    const [first, second] = await Promise.allSettled([
-      state.cloner.start(PROJECT_ID, 'https://example.test/team/art', folder),
-      state.cloner.start(PROJECT_ID, 'https://example.test/team/art', folder),
-    ]);
-    expect(first.status).toBe('fulfilled');
-    expect(second.status).toBe('rejected');
-    await expect(
-      state.cloner.start(
-        PROJECT_ID,
-        'https://example.test/team/game',
-        join(folder, 'inside'),
-      ),
-    ).rejects.toThrow(/Another clone is going into that folder/);
-    await state.cloner.close();
-    expect(existsSync(folder)).toBe(false);
-  });
+  itWithStandIn(
+    'refuses a second clone into a folder another clone is filling',
+    async () => {
+      fakeLfs('pull) sleep 30 ;;\nversion|install) exit 0 ;;');
+      const state = setup();
+      const folder = join(state.code, 'art');
+      const [first, second] = await Promise.allSettled([
+        state.cloner.start(PROJECT_ID, 'https://example.test/team/art', folder),
+        state.cloner.start(PROJECT_ID, 'https://example.test/team/art', folder),
+      ]);
+      expect(first.status).toBe('fulfilled');
+      expect(second.status).toBe('rejected');
+      await expect(
+        state.cloner.start(
+          PROJECT_ID,
+          'https://example.test/team/game',
+          join(folder, 'inside'),
+        ),
+      ).rejects.toThrow(/Another clone is going into that folder/);
+      await state.cloner.close();
+      expect(existsSync(folder)).toBe(false);
+    },
+  );
 
-  it('cancels every clone and cleans up when the host closes', async () => {
-    fakeLfs('pull) sleep 30 ;;\nversion|install) exit 0 ;;');
-    const state = setup();
-    const folder = join(state.code, 'closing');
-    const started = await state.cloner.start(
-      PROJECT_ID,
-      'https://example.test/team/art',
-      folder,
-    );
-    await vi.waitFor(
-      () =>
-        expect(
-          state.cloner.list().find((c) => c.id === started.id)?.phase,
-        ).toBe('lfs'),
-      { timeout: 10_000 },
-    );
-    await state.cloner.close();
-    expect(existsSync(folder)).toBe(false);
-    expect(state.ended).toBe(1);
-    await expect(
-      state.cloner.start(PROJECT_ID, 'team/game', join(state.code, 'late')),
-    ).rejects.toThrow(/closing/);
-  });
+  itWithStandIn(
+    'cancels every clone and cleans up when the host closes',
+    async () => {
+      fakeLfs('pull) sleep 30 ;;\nversion|install) exit 0 ;;');
+      const state = setup();
+      const folder = join(state.code, 'closing');
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/art',
+        folder,
+      );
+      await vi.waitFor(
+        () =>
+          expect(
+            state.cloner.list().find((c) => c.id === started.id)?.phase,
+          ).toBe('lfs'),
+        { timeout: 10_000 },
+      );
+      await state.cloner.close();
+      expect(existsSync(folder)).toBe(false);
+      expect(state.ended).toBe(1);
+      await expect(
+        state.cloner.start(PROJECT_ID, 'team/game', join(state.code, 'late')),
+      ).rejects.toThrow(/closing/);
+    },
+  );
 
   it('refuses a clone when the project already links as many folders as it can', async () => {
     const state = setup();

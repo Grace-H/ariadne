@@ -323,7 +323,7 @@ export type RunEvent = z.infer<typeof RunEvent>;
 
 /** A file a run wrote or edited, as seen in its tool calls. */
 export const RunFile = z.object({
-  /** Relative to the run's folder, or absolute when outside it. */
+  /** Relative to the run's folder with `/`s, or absolute when outside it. */
   path: z.string(),
   change: z.enum(['written', 'edited']),
   /** When the run last touched it. */

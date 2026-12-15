@@ -190,7 +190,7 @@ describe('AgentRuns', () => {
     });
     expect(files.map(({ path, change }) => ({ path, change }))).toEqual([
       { path: join(dir, 'outside.txt'), change: 'edited' },
-      { path: join('src', 'jump.ts'), change: 'written' },
+      { path: 'src/jump.ts', change: 'written' },
     ]);
 
     // Listeners heard every event, in order, and the end of the run.

@@ -102,7 +102,10 @@ describe('savedFile', () => {
     const saved = await savedFile(root, 'Use tabs.');
     await saved.write();
     expect(readFileSync(join(root, 'RULES.md'), 'utf8')).toContain('Use tabs.');
-    expect(statSync(join(root, 'RULES.md')).mode & 0o777).toBe(0o600);
+    // Windows keeps no permission bits beyond read-only (it reads 0o666).
+    expect(statSync(join(root, 'RULES.md')).mode & 0o777).toBe(
+      process.platform === 'win32' ? 0o666 : 0o600,
+    );
     rmSync(file());
     const outside = mkdtempSync(join(tmpdir(), 'ariadne-outside-'));
     try {

@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GEMINI_CLI } from '../acp/acp-agents.ts';
 import {
@@ -473,7 +473,8 @@ describe('ACP runs', () => {
     // Only the edit outside the folder asks.
     await until(runs, () => runs.get(id).pending.length === 1);
     expect(JSON.parse(runs.get(id).pending[0]!.input)).toMatchObject({
-      file_path: '/etc/hosts',
+      // As this system writes it: on the folder's drive on Windows.
+      file_path: resolve(folder, '/etc/hosts'),
     });
     runs.answer(id, runs.get(id).pending[0]!.requestId, false);
     await settled(runs, id);

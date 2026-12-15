@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { joinFor } from '../installed-program.ts';
 import { fieldsOf, inTime, objectOf, readSmall } from './settings-file.ts';
 
 /**
@@ -33,7 +34,7 @@ const systemFolder = (platform: NodeJS.Platform): string =>
 /** Gemini CLI's system defaults file, its lowest settings layer. */
 const defaultsFile = (platform: NodeJS.Platform, env: NodeJS.ProcessEnv) =>
   env['GEMINI_CLI_SYSTEM_DEFAULTS_PATH'] ||
-  join(systemFolder(platform), 'system-defaults.json');
+  joinFor(platform)(systemFolder(platform), 'system-defaults.json');
 
 /** Gemini CLI's settings files, lowest precedence first. */
 export function settingsFiles(
@@ -43,11 +44,12 @@ export function settingsFiles(
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
   const system = systemFolder(platform);
+  const joinPath = joinFor(platform);
   return [
     defaultsFile(platform, env),
-    join(home, '.gemini', 'settings.json'),
-    join(cwd, '.gemini', 'settings.json'),
-    env['GEMINI_CLI_SYSTEM_SETTINGS_PATH'] || join(system, 'settings.json'),
+    joinPath(home, '.gemini', 'settings.json'),
+    joinPath(cwd, '.gemini', 'settings.json'),
+    env['GEMINI_CLI_SYSTEM_SETTINGS_PATH'] || joinPath(system, 'settings.json'),
   ];
 }
 

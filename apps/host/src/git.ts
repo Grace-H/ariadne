@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { constants, existsSync } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, resolve as resolvePath } from 'node:path';
 import type { Env } from './ai/sign-in-folder.ts';
 
 /**
@@ -234,7 +234,14 @@ export async function repositoryOf(folder: string): Promise<
         () => '',
       )
     ).trim();
-    return { root, prefix: prefix ?? '', head, branch: branch || null };
+    // Git writes `C:/Users/…` on Windows; the app compares and shows paths
+    // as the system writes them.
+    return {
+      root: resolvePath(root),
+      prefix: prefix ?? '',
+      head,
+      branch: branch || null,
+    };
   } catch (error) {
     if (error instanceof GitError && error.message === MISSING.git) throw error;
     return undefined;

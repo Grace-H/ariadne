@@ -558,47 +558,54 @@ describe('mail links', () => {
 });
 
 describe('file links', () => {
+  // A `file:///` link holds an absolute path as this system writes it: one
+  // with a drive on Windows.
+  const windows = process.platform === 'win32';
+  const url = (path: string) => `file://${windows ? '/C:' : ''}${path}`;
+  const local = (path: string) =>
+    windows ? `C:${path.replaceAll('/', '\\')}` : path;
+
   it('reads only absolute file: links as file chips', () => {
     const doc = pageFrom(
-      '[a](file:///work/game/a.md) [b](file:relative.md) [c](file://server/share/c.md) [d](file:///x%00y) [e](file:///%zz)',
+      `[a](${url('/work/game/a.md')}) [b](file:relative.md) [c](file://server/share/c.md) [d](${url('/x%00y')}) [e](${url('/%zz')})`,
     );
     const parts = (doc.getXmlFragment('content').get(0) as Y.XmlElement)
       .toArray()
       .filter((part): part is Y.XmlElement => part instanceof Y.XmlElement);
     expect(parts.map((part) => part.getAttributes())).toEqual([
-      { path: '/work/game/a.md', title: 'a' },
+      { path: local('/work/game/a.md'), title: 'a' },
     ]);
   });
 
   it('reads a line after the path, and writes it back the same', () => {
     const markdown = [
-      '[Director.cs:42](file:///work/game/Director.cs:42)',
-      '[at line 7](file:///work/game/a%20b.md:7)',
-      '[Notes:2026](file:///work/Notes:2026/)',
-      '[zero](file:///work/z.md:0)',
-      '[a:42](file:///work/a%3A42)',
-      '[a:42:7](file:///work/a%3A42:7)',
+      `[Director.cs:42](${url('/work/game/Director.cs:42')})`,
+      `[at line 7](${url('/work/game/a%20b.md:7')})`,
+      `[Notes:2026](${url('/work/Notes:2026/')})`,
+      `[zero](${url('/work/z.md:0')})`,
+      `[a:42](${url('/work/a%3A42')})`,
+      `[a:42:7](${url('/work/a%3A42:7')})`,
     ].join(' ');
     const doc = pageFrom(markdown);
     const parts = (doc.getXmlFragment('content').get(0) as Y.XmlElement)
       .toArray()
       .filter((part): part is Y.XmlElement => part instanceof Y.XmlElement);
     expect(parts.map((part) => part.getAttributes())).toEqual([
-      { path: '/work/game/Director.cs', title: 'Director.cs', line: 42 },
-      { path: '/work/game/a b.md', title: 'at line 7', line: 7 },
-      { path: '/work/Notes:2026/', title: 'Notes:2026' },
-      { path: '/work/z.md:0', title: 'zero' },
-      { path: '/work/a:42', title: 'a:42' },
-      { path: '/work/a:42', title: 'a:42', line: 7 },
+      { path: local('/work/game/Director.cs'), title: 'Director.cs', line: 42 },
+      { path: local('/work/game/a b.md'), title: 'at line 7', line: 7 },
+      { path: local('/work/Notes:2026/'), title: 'Notes:2026' },
+      { path: local('/work/z.md:0'), title: 'zero' },
+      { path: local('/work/a:42'), title: 'a:42' },
+      { path: local('/work/a:42'), title: 'a:42', line: 7 },
     ]);
     expect(toMarkdown(doc)).toBe(
       [
-        '[Director.cs:42](file:///work/game/Director.cs:42)',
-        '[at line 7](file:///work/game/a%20b.md:7)',
-        '[Notes:2026](file:///work/Notes:2026/)',
-        '[zero](file:///work/z.md%3A0)',
-        '[a:42](file:///work/a%3A42)',
-        '[a:42:7](file:///work/a%3A42:7)',
+        `[Director.cs:42](${url('/work/game/Director.cs:42')})`,
+        `[at line 7](${url('/work/game/a%20b.md:7')})`,
+        `[Notes:2026](${url('/work/Notes:2026/')})`,
+        `[zero](${url('/work/z.md%3A0')})`,
+        `[a:42](${url('/work/a%3A42')})`,
+        `[a:42:7](${url('/work/a%3A42:7')})`,
       ].join(' '),
     );
   });

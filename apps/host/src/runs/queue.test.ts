@@ -300,6 +300,9 @@ describe('AgentRuns queue', () => {
         pictures: [{ mediaType: 'image/png', data: 'iVBORw0KGgo=' }],
       });
     const first = await start('First');
+    // On a busy machine the first run may still be setting up its folder:
+    // the restart below must find it working, not queued.
+    await until(runs, () => runs.get(first.id).status === 'running');
     const second = await start('Second');
     // The host stopped after the row left the queue but before the agent got it.
     database.db

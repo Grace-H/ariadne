@@ -1,6 +1,6 @@
 import type { BookmarkImport } from '@ariadne/contracts';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, join, posix, win32 } from 'node:path';
 import {
   BOOKMARK_FILE,
   type BookmarkImportResult,
@@ -45,9 +45,11 @@ export function browserFolders({
   /** `$XDG_CONFIG_HOME` on Linux, which Chrome and Edge follow. */
   configHome?: string | undefined;
 }): BrowserFolder[] {
+  // Paths as `platform` writes them, whatever system this runs on.
+  const path = platform === 'win32' ? win32 : posix;
   const folders = (chrome: string[], edge: string[]): BrowserFolder[] => [
-    { browser: 'chrome', name: 'Chrome', folder: join(...chrome) },
-    { browser: 'edge', name: 'Edge', folder: join(...edge) },
+    { browser: 'chrome', name: 'Chrome', folder: path.join(...chrome) },
+    { browser: 'edge', name: 'Edge', folder: path.join(...edge) },
   ];
   if (platform === 'win32') {
     if (!localAppData) return [];
@@ -57,10 +59,10 @@ export function browserFolders({
     );
   }
   if (platform === 'darwin') {
-    const support = join(home, 'Library', 'Application Support');
+    const support = path.join(home, 'Library', 'Application Support');
     return folders([support, 'Google', 'Chrome'], [support, 'Microsoft Edge']);
   }
-  const config = configHome || join(home, '.config');
+  const config = configHome || path.join(home, '.config');
   return folders([config, 'google-chrome'], [config, 'microsoft-edge']);
 }
 

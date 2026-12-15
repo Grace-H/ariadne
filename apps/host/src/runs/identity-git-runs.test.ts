@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IdentityStore } from '../identities/store.ts';
 import {
@@ -24,10 +31,7 @@ useRunsFixture();
  * `login` file of its `GH_CONFIG_DIR`, `pr create` notes which folder it
  * opened the pull request from.
  */
-const bin = join(
-  execFileSync('mktemp', ['-d'], { encoding: 'utf8' }).trim(),
-  'bin',
-);
+const bin = join(mkdtempSync(join(tmpdir(), 'ariadne-gh-')), 'bin');
 mkdirSync(bin);
 writeFileSync(
   join(bin, 'gh'),
@@ -40,7 +44,7 @@ esac
 `,
 );
 chmodSync(join(bin, 'gh'), 0o755);
-process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
+process.env['PATH'] = `${bin}${delimiter}${process.env['PATH'] ?? ''}`;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync(

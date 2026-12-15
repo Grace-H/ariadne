@@ -64,6 +64,37 @@ jobs:
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
           fi
+  # The tests on Windows, the platform Ariadne ships for, beside the
+  # installer: pull requests run them on Linux only (check.yml), so this is
+  # where a Windows-only regression in files, paths, Git or processes shows.
+  # It turns the run red but doesn't hold back the prerelease: a flaky test
+  # must not cost Thomas a night's build. Read its result each morning.
+  tests:
+    name: Tests on Windows
+    needs: changed
+    if: needs.changed.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Tests never launch Electron; skip its ~100 MB binary download.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Starting Git and other programs is several times slower here, so a
+      # test that runs many of them can pass Linux's 15 s limit: a longer
+      # limit still fails a test that hangs.
+      - run: pnpm test --testTimeout=60000 --hookTimeout=60000
   build:
     name: Build installer
     needs: changed
@@ -290,21 +321,18 @@ jobs:
           if reg_has "$run_key" /v "$login_item"; then exit 1; fi
           if reg_has "$approved_key" /v "$login_item"; then exit 1; fi
           echo "Uninstalling stopped the host, removed the update and host folders, the browser registration and the login item, and kept the workspace."
+      # The host must stay up, publish host.json and answer health; on
+      # failure the check prints why and the host's output, and it always
+      # stops the host (apps/host/src/smoke). A host that died after creating
+      # its database used to pass.
       - name: Check the packaged host starts
-        working-directory: apps/desktop/dist/win-unpacked
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
         run: |
-          data="$RUNNER_TEMP/ariadne-smoke"
-          host=resources/app/out/host
-          ELECTRON_RUN_AS_NODE=1 ARIADNE_DATA_DIR="$data" ARIADNE_HOST_PORT=0 \
-            ARIADNE_MIGRATIONS_DIR="$host/drizzle" ./ariadne.exe "$host/main.mjs" &
-          pid=$!
-          for _ in $(seq 1 30); do
-            [ -f "$data/host.json" ] && break
-            sleep 1
-          done
-          kill "$pid" || true
-          test -f "$data/workspace.sqlite"
-          echo "Packaged host started and wrote its database."
+          app=$(cygpath -w "$PWD/apps/desktop/dist/win-unpacked")
+          host="$app\\resources\\app\\out\\host"
+          ARIADNE_MIGRATIONS_DIR="$host\\drizzle" ARIADNE_HOST_VERSION="0.1.$BUILD" node apps/host/src/smoke/smoke-main.ts \
+            "$RUNNER_TEMP\\ariadne-smoke" -- "$app\\ariadne.exe" "$host\\main.mjs"
       - name: Check search by meaning works in the package
         working-directory: apps/desktop/dist/win-unpacked
         # Loads sqlite-vec and onnxruntime, downloads the model and checks

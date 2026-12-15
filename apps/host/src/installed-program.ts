@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, realpath, stat } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
+import { delimiter, posix } from 'node:path';
 
 /**
  * Finding a program the user installed (Claude Code, Codex, Gemini CLI), the
@@ -19,13 +19,16 @@ export interface ProgramSearch {
 /** Longest a search may take; a stale network folder on PATH can hang. */
 const SEARCH_TIMEOUT_MS = 5_000;
 
-/** Joins a path the way `platform` writes them. */
+/**
+ * Joins a path the way `platform` writes them, whatever system this runs on
+ * (tests on Windows ask for macOS and Linux paths).
+ */
 export function joinFor(
   platform: NodeJS.Platform,
 ): (...parts: string[]) => string {
   return platform === 'win32'
     ? (...parts) => parts.join('\\').replace(/[\\/]+/g, '\\')
-    : (...parts) => join(...parts);
+    : (...parts) => posix.join(...parts);
 }
 
 /** `name` (with `.exe` on Windows) in every absolute folder on PATH. */

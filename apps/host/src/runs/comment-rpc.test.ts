@@ -18,6 +18,9 @@ import {
 } from './runs-test-setup.ts';
 import type { AgentRuns } from './runs.ts';
 
+/** Longer on Windows only, where starting Git is several times slower. */
+const WINDOWS_GIT_MS = process.platform === 'win32' ? 60_000 : 15_000;
+
 useRunsFixture();
 
 const git = (cwd: string, ...args: string[]) =>
@@ -269,18 +272,24 @@ describe('run review comments', () => {
     });
   });
 
-  it('keeps at most 100 drafts on a run', async () => {
-    const runs = create(editor(), { worktrees });
-    const { id, call } = await reviewed(runs);
-    const add = () =>
-      call('runComments.add', {
-        runId: id,
-        path: 'game.ts',
-        from: { side: 'new', line: 2 },
-        to: { side: 'new', line: 2 },
-        text: 'Again',
-      });
-    for (let i = 0; i < 100; i += 1) await add();
-    await expect(add()).rejects.toThrow(/at most 100 comments/);
-  });
+  it(
+    'keeps at most 100 drafts on a run',
+    async () => {
+      const runs = create(editor(), { worktrees });
+      const { id, call } = await reviewed(runs);
+      const add = () =>
+        call('runComments.add', {
+          runId: id,
+          path: 'game.ts',
+          from: { side: 'new', line: 2 },
+          to: { side: 'new', line: 2 },
+          text: 'Again',
+        });
+      for (let i = 0; i < 100; i += 1) await add();
+      await expect(add()).rejects.toThrow(/at most 100 comments/);
+      // Each comment reads the run's diff with Git, which starts slowly on
+      // Windows: 101 of them took longer than the usual 15 s there.
+    },
+    WINDOWS_GIT_MS,
+  );
 });

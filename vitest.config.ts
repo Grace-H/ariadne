@@ -47,7 +47,8 @@ export default defineConfig({
   // Tests run the development build's renderer (apps/desktop/build.mjs).
   define: { ARIADNE_DEV_BUILD: 'true' },
   test: {
-    setupFiles: ['./vitest.setup.ts'],
+    // One time zone, locale and temp folder on every machine (#1485).
+    setupFiles: ['./test-fixtures/test-environment.ts', './vitest.setup.ts'],
     // `pnpm check` runs lint and typecheck beside the tests, so a test can
     // take a few times as long as it does alone.
     testTimeout: 15_000,
