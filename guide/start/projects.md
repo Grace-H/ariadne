@@ -201,6 +201,17 @@ Many repositories carry their own instructions for anyone working on their code:
 
 **Due this week** lists the open tasks due by Sunday, soonest first. Tasks whose day has passed come first, marked **Overdue**. Click one to open it.
 
+### Milestones
+
+**Milestones** is where you plan what has to be done by when. Each milestone has a name, a day it is due and, if you like, a description of what reaching it means. They are listed in date order, with a bar and a count such as _3/8_ of its tasks done. A milestone whose day has passed and that isn't completed says **Overdue** in red beside its day; a completed one says **Completed** and moves below the open ones.
+
+- **Add milestone** opens a short form: the name, **Target date** (the same date field as everywhere, so `fri` or `14 dec` works) and a description. A new one is due in two weeks until you pick another day. Enter saves, **Esc** cancels. You can also press Ctrl+K and choose **Add a milestone to this project**.
+- **Edit** changes a milestone's name, day or description, and **Delete** in that form removes it. Its tasks stay in the project, in no milestone.
+- **Complete** marks it reached, and **Reopen** takes that back. Completing a milestone doesn't change its tasks.
+- Every change shows a notice with **Undo**: it takes back an add, an edit, a completion or a delete (a deleted milestone comes back with the tasks it held).
+
+Put a task in a milestone with **Milestone** in the open task, or in the table's **Milestone** column. A task is in one milestone of its own project: if you move it to another project it leaves the milestone. See [Milestones in the task list](/use/tasks#milestones).
+
 ### Activity
 
 **Activity** lists what happened in the project over the last seven days, newest first, with who did it: **You**, **The assistant**, or the agent by name (such as _Claude Code_).

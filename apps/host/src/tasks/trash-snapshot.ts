@@ -15,6 +15,7 @@ import {
   agentRuns,
   projects,
   sprints,
+  milestones,
   taskBlocks,
   taskDocs,
   taskLabelLinks,
@@ -54,6 +55,7 @@ const TaskRowShape = z.object({
   doneAt: z.string().nullable(),
   projectId: z.string().nullable(),
   sprintId: z.string().nullable(),
+  milestoneId: z.string().nullable().default(null),
   repeat: TaskRepeat.nullable(),
   remindAt: z.string().nullable(),
   todayOn: z.string().nullable().default(null),
@@ -226,10 +228,22 @@ function insertTasks(tx: Tx, snapshot: TrashSnapshot): TaskRow[] {
           row,
           tx.select().from(sprints).where(eq(sprints.id, row.sprintId)).get(),
         );
+  // A milestone that is gone, or of a project the task no longer is in,
+  // is left behind.
+  const milestone = (row: TaskRow) => {
+    if (row.milestoneId === null) return null;
+    const kept = tx
+      .select({ projectId: milestones.projectId })
+      .from(milestones)
+      .where(eq(milestones.id, row.milestoneId))
+      .get();
+    return kept?.projectId === place.projectId ? row.milestoneId : null;
+  };
   const rows: TaskRow[] = [root, ...inside].map((row) => ({
     ...row,
     projectId: place.projectId,
     sprintId: sprint(row),
+    milestoneId: milestone(row),
     fromRun:
       row.fromRun !== null && exists(tx, agentRuns, row.fromRun)
         ? row.fromRun

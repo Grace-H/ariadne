@@ -22,6 +22,8 @@ it('marks only tasks with comments for a new read when a workspace upgrades', ()
     const old = openDatabase(file, {
       migrationsFolder: migrationsBefore(dir, '0126_task_comment_meaning'),
     });
+    // The store reads columns added after this build; the real migration adds it again below.
+    old.db.$client.exec('ALTER TABLE tasks ADD COLUMN milestone_id text');
     let talked: string, deleted: string, quiet: string;
     try {
       const tasks = new TaskStore(old.db);
@@ -38,6 +40,7 @@ it('marks only tasks with comments for a new read when a workspace upgrades', ()
         )
         .run();
     } finally {
+      old.db.$client.exec('ALTER TABLE tasks DROP COLUMN milestone_id');
       old.close();
     }
 

@@ -14,7 +14,12 @@ describe('task table settings', () => {
   it('start with every built-in column, the rarely used ones hidden', () => {
     expect(tableSettingsFrom(null)).toEqual(DEFAULT_TABLE);
     expect(DEFAULT_TABLE.order).toEqual([...TASK_COLUMNS]);
-    expect(DEFAULT_TABLE.hidden).toEqual(['sprint', 'created', 'updated']);
+    expect(DEFAULT_TABLE.hidden).toEqual([
+      'sprint',
+      'milestone',
+      'created',
+      'updated',
+    ]);
   });
 
   it('read settings saved before the shared table as they meant', () => {
@@ -29,7 +34,7 @@ describe('task table settings', () => {
     expect(read.order).toContain('gone');
     // Columns added since come after, hidden when hidden by default.
     expect(read.order).toEqual(expect.arrayContaining([...TASK_COLUMNS]));
-    expect(read.hidden).toEqual(['created', 'sprint', 'updated']);
+    expect(read.hidden).toEqual(['created', 'sprint', 'milestone', 'updated']);
     expect(read.sorts).toEqual([{ property: 'due', direction: 'descending' }]);
   });
 

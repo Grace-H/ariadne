@@ -43,6 +43,8 @@ export const SavedViewSettings = z.object({
     label: SettingKey,
     epic: SettingKey,
     sprint: SettingKey,
+    /** `any`, `none` or a milestone's id; views saved before #1034 have none. */
+    milestone: SettingKey.optional(),
     field: SettingKey,
     sort: SettingKey,
     group: z.enum(['none', 'epic']),
@@ -82,6 +84,7 @@ export const DEFAULT_VIEW_FILTERS = {
   label: 'any',
   epic: 'any',
   sprint: 'any',
+  milestone: 'any',
   field: 'any',
   sort: 'manual',
   group: 'none',

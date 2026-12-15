@@ -18,6 +18,7 @@ function contextOf(tasks: Task[], table = DEFAULT_TABLE): TasksContext {
     project: undefined,
     archivedProjects: () => [],
     sprints: [],
+    milestones: [],
     labels: [],
     properties: [],
     filters: NO_FILTERS,

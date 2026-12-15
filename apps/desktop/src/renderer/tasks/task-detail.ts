@@ -30,6 +30,7 @@ import { statusMark, statusPicker } from '../task-marks/task-marks.ts';
 import { isFiltered } from './task-fields.ts';
 import type { TaskFocus, TasksContext } from './tasks-context.ts';
 import { keepOnOneLine, showSaveState } from '../view-head.ts';
+import { milestonePicker } from '../milestones/milestone-field.ts';
 import { sprintPicker } from '../sprints/sprint-field.ts';
 import { createTaskTime } from '../time/task-time.ts';
 import { createTaskActivity } from '../task-activity/task-activity.ts';
@@ -479,16 +480,13 @@ export function createTaskDetail({
       task,
       'detail',
     );
-    const named = (text: string, control: HTMLElement) => {
-      const label = el('label');
-      const name = el('span', { textContent: text });
-      label.append(name, control);
-      return label;
-    };
+    const named = (text: string, control: HTMLElement) =>
+      el('label', {}, el('span', { textContent: text }), control);
     const labelsField = el('div', { className: 'task-labels-field' });
     const labelsName = el('span', { textContent: 'Labels' });
     labelsField.append(labelsName, labelButton);
     const { kind, parent } = controls.treeControls(task, 'detail');
+    const milestone = milestonePicker(context, task);
     detailFields.replaceChildren(
       named('Project', controls.projectPicker(task)),
       named('Type', kind),
@@ -497,6 +495,7 @@ export function createTaskDetail({
       ...(task.kind === 'epic'
         ? []
         : [named('Sprint', sprintPicker(context, task))]),
+      ...(milestone ? [named('Milestone', milestone)] : []),
       named('Priority', priority),
       named('Due', due),
       createRepeatField({

@@ -54,6 +54,7 @@ export function settingsOf({
       label: filters.label,
       epic: filters.epic,
       sprint: filters.sprint,
+      milestone: filters.milestone,
       field: filters.field,
       sort: filters.sort,
       group: filters.group,

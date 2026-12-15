@@ -1,5 +1,6 @@
 import {
   CustomField,
+  Milestone,
   PropertyChoice,
   SavedView,
   Sprint,
@@ -41,6 +42,12 @@ const Change = z.discriminatedUnion('type', [
     moved: z.array(Assignment),
   }),
   z.object({
+    type: z.literal('milestone'),
+    before: Milestone.nullable(),
+    after: Milestone,
+    moved: z.array(Assignment),
+  }),
+  z.object({
     type: z.literal('time'),
     added: TimeEntry.nullable(),
     stopped: TimeEntry.nullable(),
@@ -74,7 +81,10 @@ function watch<T extends { id: string; name: string }>(
     const result = change(was, after);
     if (
       isDeepStrictEqual(was, after) &&
-      !(result.type === 'sprint' && result.moved.length)
+      !(
+        (result.type === 'sprint' || result.type === 'milestone') &&
+        result.moved.length
+      )
     )
       return undefined;
     return {
@@ -134,6 +144,24 @@ const sprint: Watcher = ({ tasks }, args) => {
   );
 };
 
+const milestone: Watcher = ({ tasks }, args) => {
+  const was = tasks.milestones.assignments();
+  return watch(
+    () => tasks.milestones.list(),
+    'milestone',
+    (before, after) => {
+      const moved = [];
+      for (const [id, now] of tasks.milestones.assignments()) {
+        const old = was.get(id);
+        if (old !== undefined && old !== now)
+          moved.push({ id, before: old, after: now });
+      }
+      return { type: 'milestone', before, after, moved };
+    },
+    field(args, 'id'),
+  );
+};
+
 /** A timer switch both adds an entry and stops another task's timer. */
 const time: Watcher = ({ tasks }, args) => {
   const { time } = tasks;
@@ -177,6 +205,8 @@ export const PLANNING_WATCHERS: Record<string, Watcher | undefined> = {
   create_sprint: sprint,
   update_sprint: sprint,
   close_sprint: sprint,
+  create_milestone: milestone,
+  update_milestone: milestone,
   create_saved_view: ({ tasks }) =>
     watch(
       () => tasks.views.list(),
@@ -201,6 +231,14 @@ export function undoPlanning(tasks: TaskStore, change: Change): void {
       return;
     case 'sprint':
       tasks.sprints.undo(
+        change.before,
+        change.after,
+        change.moved,
+        USER_ORIGIN,
+      );
+      return;
+    case 'milestone':
+      tasks.milestones.undo(
         change.before,
         change.after,
         change.moved,

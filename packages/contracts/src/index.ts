@@ -90,6 +90,7 @@ import { TaskTemplateEvents, TaskTemplateMethods } from './task-templates.ts';
 import { SavedViewEvents, SavedViewMethods } from './saved-views.ts';
 import { ScheduleEvents, ScheduleMethods } from './schedules.ts';
 import { ShortcutEvents, ShortcutMethods } from './shortcuts.ts';
+import { MilestoneMethods } from './milestones.ts';
 import { SprintMethods } from './sprints.ts';
 import { TaskActivityMethods } from './task-activity.ts';
 import { TaskBulkMethods } from './task-bulk.ts';
@@ -200,6 +201,8 @@ export * from './task-templates.ts';
 export * from './saved-views.ts';
 export * from './schedules.ts';
 export * from './shortcuts.ts';
+export * from './milestones.ts';
+export * from './task-days.ts';
 export * from './sprints.ts';
 export * from './tasks.ts';
 export {
@@ -469,6 +472,7 @@ export const RpcMethods = {
   ...TaskActivityMethods,
   ...TaskCommentMethods,
   ...TaskTrashMethods,
+  ...MilestoneMethods,
   ...SprintMethods,
   ...CustomFieldMethods,
   ...DatabaseMethods,

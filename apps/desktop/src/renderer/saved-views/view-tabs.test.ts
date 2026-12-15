@@ -113,7 +113,7 @@ describe('saved views', () => {
           filters: expect.objectContaining({ priority: 'urgent' }),
           table: expect.objectContaining({
             order: expect.any(Array),
-            hidden: ['sprint', 'created', 'updated'],
+            hidden: ['sprint', 'milestone', 'created', 'updated'],
             sorts: [],
           }),
         },

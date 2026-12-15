@@ -201,3 +201,111 @@ div.home-item {
 .project-overview pre {
   overflow: auto;
 }
+
+/* Milestones: points the project works towards, by day, with progress. */
+.home-milestones-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0 0 var(--space-2);
+}
+
+.home-milestones-head h2 {
+  margin: 0;
+}
+
+.home-milestones-head button {
+  margin-left: auto;
+}
+
+.home-milestone {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 4px 8px;
+}
+
+.home-milestone[data-completed='true'] .home-milestone-name {
+  color: var(--text-2);
+}
+
+.home-milestone-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-milestone-name {
+  overflow-wrap: anywhere;
+}
+
+.home-milestone-description {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.home-milestone progress.task-progress-bar {
+  width: 96px;
+}
+
+.milestone-form {
+  margin: 0 0 var(--space-3);
+}
+
+.milestone-form fieldset {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.milestone-form legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.milestone-form label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.milestone-form .milestone-day {
+  justify-self: start;
+}
+
+.milestone-form-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.milestone-form-actions .danger {
+  margin-left: auto;
+  color: var(--danger);
+}
+
+.milestone-problem {
+  margin: var(--space-2) 0 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.milestone-problem:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .home-milestone {
+    flex-wrap: wrap;
+  }
+
+  .home-milestone-text {
+    flex-basis: 100%;
+  }
+}

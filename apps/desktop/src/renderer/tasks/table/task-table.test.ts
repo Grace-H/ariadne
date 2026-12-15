@@ -330,6 +330,7 @@ describe('task table', () => {
     expect(headings(t)).toContain('status');
     expect(headings(t)).toContain('sprint');
     expect(JSON.parse(stored.get(TABLE_KEY)!).hidden).toEqual([
+      'milestone',
       'created',
       'updated',
     ]);

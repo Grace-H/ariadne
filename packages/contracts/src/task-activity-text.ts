@@ -83,6 +83,10 @@ const PHRASES: {
     to === null
       ? `moved it to the backlog from ${from?.name ?? 'its sprint'}`
       : `put it in ${to.name}`,
+  milestone: ({ from, to }) =>
+    to === null
+      ? `took it out of ${from?.name ?? 'its milestone'}`
+      : `put it in the milestone ${to.name}`,
   parent: ({ from, to }) =>
     to === null
       ? `took it out of ${from ? taskRefText(from) : 'its parent'}`

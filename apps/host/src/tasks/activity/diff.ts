@@ -6,7 +6,7 @@ type Change<F extends TaskActivityChange['field']> = Extract<
   { field: F }
 >;
 type ScalarField = 'title' | 'status' | 'priority' | 'dueDate' | 'kind';
-type RefField = 'project' | 'sprint' | 'parent';
+type RefField = 'project' | 'sprint' | 'milestone' | 'parent';
 
 const SCALARS: readonly ScalarField[] = [
   'title',
@@ -15,7 +15,7 @@ const SCALARS: readonly ScalarField[] = [
   'dueDate',
   'kind',
 ];
-const REFS: readonly RefField[] = ['project', 'sprint', 'parent'];
+const REFS: readonly RefField[] = ['project', 'sprint', 'milestone', 'parent'];
 
 /** The order fields show in within one entry. */
 const ORDER: readonly TaskActivityChange['field'][] = [
@@ -26,6 +26,7 @@ const ORDER: readonly TaskActivityChange['field'][] = [
   'project',
   'parent',
   'sprint',
+  'milestone',
   'priority',
   'dueDate',
   'repeat',

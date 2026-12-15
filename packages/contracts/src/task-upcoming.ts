@@ -1,5 +1,6 @@
 import { addDays } from './task-repeat.ts';
-import { weekOf, type Task } from './tasks.ts';
+import { weekOf } from './task-days.ts';
+import type { Task } from './tasks.ts';
 
 // Upcoming: what is coming, day by day. The next seven days each list the
 // tasks due that day, then Later lists the tasks due after, a week at a

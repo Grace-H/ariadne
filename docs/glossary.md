@@ -196,6 +196,12 @@ leaves its next **copy** in To do, due on the repeat's next day; the copy
 takes the repeat over.
 _Avoid_: Recurrence, recurring task, schedule
 
+**Milestone**: A point a project works towards, with a name, a target day
+and a description. A task is in one milestone at most, always one of its own
+project's, and leaves it when it changes project. A milestone is completed by
+hand, and is overdue while open once its day has passed. Its progress is the
+tasks done of the tasks in it, epics aside.
+
 **Sprint**: A time box with a first and a last day that tasks are pulled
 into. It stays open until it is closed; closing it moves its unfinished tasks
 to another open sprint or back to the backlog. The current sprint is the open

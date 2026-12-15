@@ -85,6 +85,7 @@ const task = (
   doneAt: status === 'done' ? NOW : null,
   projectId,
   sprintId: null,
+  milestoneId: null,
   fieldValues: {},
   blockedBy: [],
   repeat: null,

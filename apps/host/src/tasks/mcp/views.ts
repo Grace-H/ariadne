@@ -18,7 +18,7 @@ const Create = {
     .partial()
     .optional()
     .describe(
-      'Use ids for label and epic, a sprint id, current or none for sprint, or any for no filter. Default sort is manual.',
+      'Use ids for label and epic, a sprint id, current or none for sprint, a milestone id or none for milestone, or any for no filter. Default sort is manual.',
     ),
   table: SavedViewSettings.shape.table.optional(),
 };
@@ -42,6 +42,9 @@ function unknownIds(
   const sprint = open(filters.sprint);
   if (sprint && !tasks.sprints.list().some((s) => s.id === sprint))
     return `No sprint has id ${sprint}. Get ids from list_sprints.`;
+  const milestone = open(filters.milestone);
+  if (milestone && !tasks.milestones.list().some((m) => m.id === milestone))
+    return `No milestone has id ${milestone}. Get ids from list_milestones.`;
   const epic = open(filters.epic);
   if (epic)
     try {

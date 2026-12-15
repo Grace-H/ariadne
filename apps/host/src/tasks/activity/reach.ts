@@ -29,7 +29,8 @@ export function reachOfFields(
   id: string,
   { blockedBy = [], blocks = [], projectId, parentId, sprintId }: FieldsReach,
 ): string[] {
-  // A new place carries the tasks inside along (project, sprint).
+  // A new place carries the tasks inside along (project, sprint), and a
+  // new project takes them out of their milestones.
   const placement = [projectId, parentId, sprintId].some(
     (value) => value !== undefined,
   );
@@ -64,6 +65,16 @@ export function inSprint(tx: Tx, sprintId: string): string[] {
     .select({ id: tasks.id })
     .from(tasks)
     .where(eq(tasks.sprintId, sprintId))
+    .all()
+    .map((row) => row.id);
+}
+
+/** The tasks in milestone `milestoneId`. */
+export function inMilestone(tx: Tx, milestoneId: string): string[] {
+  return tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(eq(tasks.milestoneId, milestoneId))
     .all()
     .map((row) => row.id);
 }

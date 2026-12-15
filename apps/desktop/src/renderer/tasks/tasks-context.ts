@@ -5,6 +5,7 @@ import {
   type Property,
   type PropertyValue,
   type Project,
+  type Milestone,
   type Sprint,
   type SubtasksOnDone,
   type Task,
@@ -44,6 +45,7 @@ export interface TaskFieldChange {
   parentId?: string | null;
   projectId?: string | null;
   sprintId?: string | null;
+  milestoneId?: string | null;
   /** Its labels' ids, all of them. */
   labels?: string[];
   /** Property values by property id; null clears one. */
@@ -81,6 +83,8 @@ export interface TasksContext {
   labels: TaskLabel[];
   /** Every sprint, open and closed, by first day. */
   sprints: Sprint[];
+  /** Every project's milestones, by target day. */
+  milestones: Milestone[];
   /** Every project's custom fields. */
   fields: CustomField[];
   /**
@@ -342,7 +346,8 @@ export function sendFields(
       // Tasks inside it moved along, and its parent may have changed.
       if (
         changed.projectId !== task.projectId ||
-        changed.sprintId !== task.sprintId
+        changed.sprintId !== task.sprintId ||
+        changed.milestoneId !== task.milestoneId
       )
         context.run(context.refresh());
     },
@@ -381,7 +386,7 @@ export function followTasks(
 /** What the view lists again on every refresh. */
 type Listed = Pick<
   TasksContext,
-  'tasks' | 'labels' | 'sprints' | 'fields' | 'properties'
+  'tasks' | 'labels' | 'sprints' | 'milestones' | 'fields' | 'properties'
 >;
 
 /**
@@ -399,14 +404,16 @@ export async function listAll(
   let before: Asked;
   do {
     before = context.changes.last();
-    const [tasks, labels, sprints, fields, properties] = await Promise.all([
-      follower.load(() => api.call('tasks.list', { includeArchived: true })),
-      api.call('taskLabels.list'),
-      api.call('sprints.list'),
-      api.call('customFields.list'),
-      api.call('tasks.properties'),
-    ]);
-    listed = { tasks, labels, sprints, fields, properties };
+    const [tasks, labels, sprints, milestones, fields, properties] =
+      await Promise.all([
+        follower.load(() => api.call('tasks.list', { includeArchived: true })),
+        api.call('taskLabels.list'),
+        api.call('sprints.list'),
+        api.call('milestones.list'),
+        api.call('customFields.list'),
+        api.call('tasks.properties'),
+      ]);
+    listed = { tasks, labels, sprints, milestones, fields, properties };
     // A change of ours landed while the list was on its way: it may be stale.
   } while (before.stale() && !asked.stale());
   return asked.stale() ? undefined : listed;

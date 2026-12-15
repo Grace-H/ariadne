@@ -1,10 +1,12 @@
 import {
+  byTargetDate,
   TASK_PRIORITIES,
   TASK_STATUS_LABELS,
   TASK_STATUSES,
   epicOf,
   placementProblem,
   type DatabaseRow,
+  type Milestone,
   type Property,
   type PropertyChoice,
   type PropertyValue,
@@ -28,7 +30,7 @@ import {
 /*
  * A project's tasks as rows of the shared database table (#1172): what a
  * task holds of its own (its key, status, priority, due day, labels, type,
- * epic, sprint, progress, and when it was made and changed) reads as
+ * epic, sprint, milestone, progress, and when it was made and changed) reads as
  * properties built into tasks, beside the task properties its project
  * added. The table draws, sorts and totals them all alike; a value set on a
  * built-in one goes to the task as the list and board set it.
@@ -44,6 +46,7 @@ export const TASK_COLUMNS = [
   'type',
   'epic',
   'sprint',
+  'milestone',
   'progress',
   'created',
   'updated',
@@ -53,6 +56,7 @@ export type TaskColumn = (typeof TASK_COLUMNS)[number];
 /** Built-in columns hidden until shown. */
 export const HIDDEN_BY_DEFAULT: readonly TaskColumn[] = [
   'sprint',
+  'milestone',
   'created',
   'updated',
 ];
@@ -77,6 +81,8 @@ interface ColumnSources {
   databaseId: string;
   labels: readonly TaskLabel[];
   sprints: readonly Sprint[];
+  /** The milestones of the project shown (every project's for all tasks). */
+  milestones: readonly Milestone[];
   /** The epics a task can go into. */
   epics: readonly Task[];
 }
@@ -150,6 +156,13 @@ function taskColumns(sources: ColumnSources): Property[] {
     property('sprint', 'Sprint', 'select', {
       choices: sprintChoices(sources.sprints),
     }),
+    property('milestone', 'Milestone', 'select', {
+      choices: byTargetDate(sources.milestones).map((milestone) => ({
+        id: milestone.id,
+        name: milestone.name,
+        color: milestone.completedAt ? 'green' : 'blue',
+      })),
+    }),
     property('progress', 'Progress', 'number', {
       numberFormat: 'progress',
     }),
@@ -187,6 +200,7 @@ function ownValues(
   if (task.labels.length > 0) values.labels = [...task.labels];
   if (epic) values.epic = epic;
   if (task.sprintId) values.sprint = task.sprintId;
+  if (task.milestoneId) values.milestone = task.milestoneId;
   if (count && count.total > 0) {
     values.progress = Math.round((count.done / count.total) * 100);
   }
@@ -328,6 +342,8 @@ export function columnChange(
       return placed(task, tasks, task.kind, asText(value));
     case 'sprint':
       return { kind: 'fields', fields: { sprintId: asText(value) } };
+    case 'milestone':
+      return { kind: 'fields', fields: { milestoneId: asText(value) } };
     default:
       return { kind: 'refused', why: 'Ariadne sets this one itself.' };
   }
@@ -385,6 +401,9 @@ export function tableProperties(context: TasksContext): Property[] {
       databaseId: context.project ?? '',
       labels: context.labels,
       sprints: context.sprints,
+      milestones: context.milestones.filter(
+        (m) => context.project === undefined || m.projectId === context.project,
+      ),
       epics: scoped(context).filter((task) => task.kind === 'epic'),
     }),
     ...context.properties.filter(

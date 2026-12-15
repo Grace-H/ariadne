@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dueText,
   filterTasks,
+  filtersFrom,
   isFiltered,
   isOverdue,
   laneOf,
@@ -28,6 +29,7 @@ function task(fields: Partial<Task> = {}): Task {
     doneAt: null,
     projectId: null,
     sprintId: null,
+    milestoneId: null,
     fieldValues: {},
     blockedBy: [],
     repeat: null,
@@ -185,6 +187,7 @@ describe('parseFilters', () => {
       label: 'any',
       epic: 'any',
       sprint: 'any',
+      milestone: 'any',
       field: 'any',
       sort: 'due',
       group: 'none',
@@ -215,5 +218,27 @@ describe('due dates', () => {
       isOverdue(task({ dueDate: '2026-12-08', status: 'done' }), TODAY),
     ).toBe(false);
     expect(isOverdue(task({ dueDate: TODAY }), TODAY)).toBe(false);
+  });
+});
+
+describe('the milestone filter', () => {
+  const inAlpha = task({ title: 'In Alpha', milestoneId: 'alpha' });
+  const loose = task({ title: 'Loose' });
+
+  it('keeps the tasks of a milestone, or those in none', () => {
+    const tasks = [inAlpha, loose];
+    const only = (milestone: string) =>
+      filterTasks(tasks, { ...NO_FILTERS, milestone }, '2026-12-11').map(
+        (t) => t.title,
+      );
+    expect(only('any')).toEqual(['In Alpha', 'Loose']);
+    expect(only('alpha')).toEqual(['In Alpha']);
+    expect(only('none')).toEqual(['Loose']);
+    expect(isFiltered({ ...NO_FILTERS, milestone: 'alpha' })).toBe(true);
+  });
+
+  it('is read from stored filters, and is any for views saved without it', () => {
+    expect(filtersFrom({ milestone: 'alpha' }).milestone).toBe('alpha');
+    expect(filtersFrom({ sprint: 'current' }).milestone).toBe('any');
   });
 });

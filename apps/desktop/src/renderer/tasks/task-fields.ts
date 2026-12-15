@@ -112,6 +112,8 @@ export interface TaskFilters {
    * `none` (the backlog: tasks in no sprint) or a sprint's id.
    */
   sprint: string;
+  /** `any`, `none` (tasks in no milestone) or a milestone's id. */
+  milestone: string;
   /** `any`, or a custom field and what it holds (see `matchesFieldFilter`). */
   field: string;
   sort: TaskSort;
@@ -137,6 +139,7 @@ export const LIST_GROUPINGS = [
   'label',
   'epic',
   'sprint',
+  'milestone',
   'due',
   'none',
 ] as const;
@@ -149,6 +152,7 @@ export const GROUPING_LABELS: Record<BuiltInGrouping, string> = {
   label: 'Label',
   epic: 'Epic',
   sprint: 'Sprint',
+  milestone: 'Milestone',
   due: 'Due date',
   none: 'No grouping',
 };
@@ -175,6 +179,7 @@ export function isFiltered(filters: TaskFilters): boolean {
     filters.label !== 'any' ||
     filters.epic !== 'any' ||
     filters.sprint !== 'any' ||
+    filters.milestone !== 'any' ||
     filters.field !== 'any'
   );
 }
@@ -206,6 +211,7 @@ export function filtersFrom(parsed: unknown): TaskFilters {
     label: id(raw.label),
     epic: id(raw.epic),
     sprint: id(raw.sprint),
+    milestone: id(raw.milestone),
     field: isFieldFilter(raw.field) ? raw.field : 'any',
     sort: isFieldKey(raw.sort)
       ? raw.sort
@@ -252,6 +258,14 @@ function matchesSprint(
   return id !== undefined && task.sprintId === id;
 }
 
+/** Whether `task` is in the milestone `filter` names (`none`: in no milestone). */
+function matchesMilestone(task: Task, filter: string): boolean {
+  if (filter === 'any') return true;
+  return filter === 'none'
+    ? task.milestoneId === null
+    : task.milestoneId === filter;
+}
+
 /**
  * The tasks the filters let through, in the order given. `currentSprint` is
  * the id of the current sprint, if any.
@@ -266,6 +280,7 @@ export function filterTasks(
     (task) =>
       (filters.epic === 'any' || laneOf(tasks, task) === filters.epic) &&
       matchesSprint(task, filters.sprint, currentSprint) &&
+      matchesMilestone(task, filters.milestone) &&
       matchesPriority(task.priority, filters.priority) &&
       matchesDue(task, filters.due, today) &&
       matchesFieldFilter(task, filters.field) &&

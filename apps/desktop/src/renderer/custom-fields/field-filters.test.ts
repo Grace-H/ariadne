@@ -46,6 +46,7 @@ function task(title: string, fieldValues: Task['fieldValues'] = {}): Task {
     doneAt: null,
     projectId: GAME,
     sprintId: null,
+    milestoneId: null,
     fieldValues,
     blockedBy: [],
     repeat: null,

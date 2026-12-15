@@ -136,6 +136,7 @@ export function createTasksView({
     tasks: [],
     labels: [],
     sprints: [],
+    milestones: [],
     fields: [],
     properties: [],
     labelsLoaded: false,

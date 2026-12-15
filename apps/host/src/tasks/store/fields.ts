@@ -14,6 +14,8 @@ export interface TaskFields extends PlacementFields {
   labels?: readonly string[] | undefined;
   /** The sprint, which must be open; null puts it back in the backlog. */
   sprintId?: string | null | undefined;
+  /** The milestone, which must be one of the task's project; null takes it out. */
+  milestoneId?: string | null | undefined;
   /** Property values by property id; null clears one. */
   fieldValues?: Readonly<Record<string, PropertyValue | null>> | undefined;
   /** Every task that blocks it; replaces the whole set. */

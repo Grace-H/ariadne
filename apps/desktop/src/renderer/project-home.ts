@@ -21,6 +21,10 @@ import {
   createActivityFeed,
   type ActivityFeed,
 } from './project-progress/activity-feed.ts';
+import {
+  createMilestonesSection,
+  type MilestonesSectionOptions,
+} from './milestones/milestones-section.ts';
 import { projectProgress } from './project-progress/progress.ts';
 import { progressSection } from './project-progress/progress-section.ts';
 import { createRunLinks, type RunLinks } from './runs/run-links.ts';
@@ -94,6 +98,8 @@ export interface ProjectHomeOptions {
   /** Left out, the home offers no Improve Ariadne. */
   improve?: ProjectHomeImprove;
   overview?: OverviewOptions;
+  /** Reads and changes the project's milestones; left out, the home has none. */
+  milestones?: Pick<MilestonesSectionOptions, 'api' | 'showNotice'>;
   /** Reads the project's activity; left out, the home has no Activity. */
   activity?: Pick<AriadneBridge, 'call' | 'onHostEvent'>;
   onError: (error: unknown) => void;
@@ -109,6 +115,8 @@ export interface ProjectHome {
   catchUp(): Promise<void>;
   /** Moves the keyboard to the Activity section, if the home has one. */
   focusActivity(): void;
+  /** Opens the form for a new milestone, if the home has Milestones. */
+  addMilestone(): void;
 }
 
 /** Open tasks first by how far along they are, then in board order. */
@@ -154,6 +162,7 @@ export function createProjectHome({
   runs,
   improve,
   overview,
+  milestones: milestoneApi,
   activity,
   onError,
 }: ProjectHomeOptions): ProjectHome {
@@ -163,6 +172,15 @@ export function createProjectHome({
         openPage,
         openTask,
         ...(runs ? { openRun: (id: string) => runs.open(id) } : {}),
+      })
+    : undefined;
+  const milestones = milestoneApi
+    ? createMilestonesSection({
+        ...milestoneApi,
+        tasks,
+        tasksReady,
+        today: () => localDay(),
+        onError,
       })
     : undefined;
   const summary = overview
@@ -410,6 +428,20 @@ export function createProjectHome({
     identity.title = 'Change it in the project’s settings';
   }
 
+  /** The sections the host lets this home show, in order. */
+  function sectionElements(): HTMLElement[] {
+    return [milestones?.element, feed?.element].filter(
+      (section) => section !== undefined,
+    );
+  }
+
+  /** Points the project's milestones and activity at `projectId`. */
+  function showSections(projectId: string | undefined): void {
+    feed?.show(projectId);
+    milestones?.show(projectId);
+    milestones?.render();
+  }
+
   function render(): void {
     if (root.hidden) return;
     if (pressing) {
@@ -420,7 +452,7 @@ export function createProjectHome({
     const p = project();
     summary?.show(p);
     if (!p) {
-      feed?.show(undefined);
+      showSections(undefined);
       heading.textContent = 'Project';
       body.replaceChildren(hint('Choose a project to see its home.'));
       workspace.element.hidden = true;
@@ -441,7 +473,7 @@ export function createProjectHome({
         today,
         openTask,
       }),
-      ...(feed ? [feed.element] : []),
+      ...sectionElements(),
       pagesSection(p.id),
       tasksSection(p.id),
       ...(runs ? [runsSection(p)] : []),
@@ -454,7 +486,7 @@ export function createProjectHome({
     fileBrowser.update(p);
     // A failed load shows nothing new; a reconnect loads again.
     void runLinks?.show({ projectId: p.id }).catch(() => {});
-    feed?.show(p.id);
+    showSections(p.id);
     if (focus) {
       const again = body.querySelector<HTMLElement>(
         `[data-focus-key="${CSS.escape(focus)}"]`,
@@ -489,6 +521,7 @@ export function createProjectHome({
       renderLater = false;
       void runLinks?.show(undefined);
       feed?.show(undefined);
+      milestones?.show(undefined);
     },
     get visible() {
       return !root.hidden;
@@ -502,10 +535,14 @@ export function createProjectHome({
         runLinks?.refresh(),
         summary?.refresh(),
         feed?.refresh(),
+        milestones?.refresh(),
       ]);
     },
     focusActivity() {
       feed?.heading.focus();
+    },
+    addMilestone() {
+      milestones?.add();
     },
   };
 }

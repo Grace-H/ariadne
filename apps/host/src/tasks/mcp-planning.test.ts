@@ -270,3 +270,69 @@ describe('task planning through the agent server, seen by the open app', () => {
     ).toHaveLength(5);
   });
 });
+
+describe('milestones through the agent server, seen by the open app', () => {
+  it('plans a project’s milestones, moves tasks between them and keeps them in their project', async () => {
+    const { id: projectId } = await project();
+    const other = result<{ id: string }>(
+      await app.call('projects.create', { name: 'Other' }),
+    );
+    const a = await task('Build', { projectId });
+    const b = await task('Ship', { projectId, status: 'done' });
+    const stray = await task('Stray', { projectId: other.id });
+    await call(
+      'create_milestone',
+      {
+        project: 'Game',
+        name: 'Alpha',
+        target_date: '2020-01-31',
+        description: 'Playable',
+        tasks: [a.key, stray.key],
+      },
+      true,
+    );
+    expect(await list('milestones.list')).toEqual([]);
+
+    await call('create_milestone', {
+      project: 'Game',
+      name: 'Alpha',
+      target_date: '2020-01-31',
+      description: 'Playable',
+      tasks: [a.key, b.key],
+    });
+    const milestones = await list<{ id: string }>('milestones.list');
+    const id = milestones[0]!.id;
+    const listed = await call('list_milestones', { project: 'Game' });
+    expect(listed).toContain(
+      'Alpha (due 2020-01-31, overdue, 1 of 2 tasks done',
+    );
+    expect(listed).toContain(`Tasks: ${a.key}, ${b.key}`);
+
+    await call('create_milestone', {
+      project: 'Game',
+      name: 'Beta',
+      target_date: '2020-06-01',
+    });
+    const beta = (
+      await list<{ id: string; name: string }>('milestones.list')
+    ).find((m) => m.name === 'Beta')!;
+    await call('update_milestone', { id: beta.id, tasks: [a.key] });
+    expect(
+      (await list<Task>('tasks.list')).find((t) => t.id === a.id)?.milestoneId,
+    ).toBe(beta.id);
+    await call('update_milestone', { id, remove_tasks: [a.key] }, true);
+    await call('update_milestone', { id, completed: true });
+    expect(await call('list_milestones')).toContain(
+      'Alpha (due 2020-01-31, completed',
+    );
+    expect(await call('list_milestones', { project: 'Other' })).toContain(
+      'No milestones',
+    );
+
+    await call('update_milestone', { id, tasks: [stray.key] }, true);
+    await call('update_milestone', { id }, true);
+    expect(
+      app.events.filter((e) => e.event === 'tasks.changed').length,
+    ).toBeGreaterThan(3);
+  });
+});

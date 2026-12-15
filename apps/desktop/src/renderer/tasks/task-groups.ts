@@ -1,8 +1,10 @@
 import {
+  byTargetDate,
   TASK_PRIORITIES,
   weekOf,
   TASK_STATUSES,
   type CustomField,
+  type Milestone,
   type Project,
   type Sprint,
   type Task,
@@ -28,7 +30,7 @@ import {
 
 /*
  * How the list groups its tasks (#820), as Linear's display options do: by
- * status, priority, project, label, epic, sprint, due date or a custom
+ * status, priority, project, label, epic, sprint, milestone, due date or a custom
  * choice field, or not at all. Pure, so the list, the keys that step
  * through it and the selection agree on what shows where.
  */
@@ -66,6 +68,7 @@ export interface GroupSource {
   inScope: readonly Task[];
   labels: readonly TaskLabel[];
   sprints: readonly Sprint[];
+  milestones: readonly Milestone[];
   /** The custom fields of the project shown. */
   fields: readonly CustomField[];
   projects: readonly Project[];
@@ -280,6 +283,50 @@ function bySprint(source: GroupSource): Grouping {
 }
 
 /**
+ * A group per milestone of the projects shown, by day, and one for tasks in
+ * none. A task can only go to a milestone of its own project. Among several
+ * projects a milestone is named with its project.
+ */
+function byMilestone(source: GroupSource): Grouping {
+  const shown = new Map(
+    byTargetDate(
+      source.milestones.filter((milestone) =>
+        source.projects.some((project) => project.id === milestone.projectId),
+      ),
+    ).map((milestone) => [milestone.id, milestone]),
+  );
+  const several = source.project === undefined;
+  const nameOf = (milestone: Milestone) => {
+    const project = source.projects.find((p) => p.id === milestone.projectId);
+    return several && project
+      ? `${milestone.name} (${project.name})`
+      : milestone.name;
+  };
+  return {
+    heads: [
+      ...[...shown.values()].map((milestone) => ({
+        key: milestone.id,
+        name: nameOf(milestone),
+        moveIn: (task: Task) =>
+          task.projectId === milestone.projectId
+            ? setFields({ milestoneId: milestone.id })
+            : undefined,
+      })),
+      {
+        key: 'none',
+        name: 'No milestone',
+        moveIn: () => setFields({ milestoneId: null }),
+      },
+    ],
+    keysOf: (task) => [
+      task.milestoneId && shown.has(task.milestoneId)
+        ? task.milestoneId
+        : 'none',
+    ],
+  };
+}
+
+/**
  * Due dates by how soon: overdue, today, the rest of this week, later,
  * past ones on finished tasks, and none. Only Today and No due date name
  * one date a moved task can take.
@@ -373,6 +420,8 @@ function groupingOf(grouping: ListGrouping, source: GroupSource): Grouping {
       return byEpic(source);
     case 'sprint':
       return bySprint(source);
+    case 'milestone':
+      return byMilestone(source);
     case 'due':
       return byDue(source);
     case 'none':
@@ -435,6 +484,7 @@ function cacheInputs(context: TasksContext): readonly unknown[] {
     context.project,
     context.labels,
     context.sprints,
+    context.milestones,
     context.fields,
     context.today(),
     context.projects(),
@@ -452,6 +502,7 @@ function groupsOf(context: TasksContext, tasks: readonly Task[]): ListGroup[] {
     inScope,
     labels: context.labels,
     sprints: context.sprints,
+    milestones: context.milestones,
     fields: fieldsInScope(context.fields, context.project),
     projects:
       context.project === undefined

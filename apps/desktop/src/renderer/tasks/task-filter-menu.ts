@@ -6,7 +6,7 @@ import { createPopoverMenu, type PopoverMenu } from '../popover-menu.ts';
 
 /** The filters the Filter button holds; each is `any` when off. */
 export type FilterKey =
-  'priority' | 'due' | 'label' | 'epic' | 'sprint' | 'field';
+  'priority' | 'due' | 'label' | 'epic' | 'sprint' | 'milestone' | 'field';
 
 export interface FilterControl<K extends string = FilterKey> {
   key: K;

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { localDay, weekOf } from './task-days.ts';
 import {
-  localDay,
   matchesDue,
   matchesPriority,
   Task,
   TaskDueDate,
   TaskLabelName,
-  weekOf,
 } from './tasks.ts';
 
 describe('task fields', () => {

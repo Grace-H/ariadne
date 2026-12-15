@@ -21,6 +21,7 @@ type TaskMethod = Extract<
   | `tasks.${string}`
   | `taskLabels.${string}`
   | `sprints.${string}`
+  | `milestones.${string}`
   | `customFields.${string}`
   | `timeEntries.${string}`
 >;
@@ -130,6 +131,36 @@ export function taskFeature(
   };
 }
 
+/** The `sprints.*` and `milestones.*` methods: thin adapters over their stores. */
+function planningHandlers<C>(
+  tasks: TaskStore,
+): Pick<
+  RpcHandlers<C>,
+  Extract<TaskMethod, `sprints.${string}` | `milestones.${string}`>
+> {
+  return {
+    'sprints.list': () => tasks.sprints.list(),
+    'sprints.create': (fields, connection) =>
+      tasks.sprints.create(fields, connection),
+    'sprints.update': ({ id, ...fields }, connection) =>
+      tasks.sprints.update(id, fields, connection),
+    'sprints.close': ({ id, carryTo }, connection) =>
+      tasks.sprints.close(id, carryTo, connection),
+    'sprints.delete': ({ id }, connection) => ({
+      deleted: tasks.sprints.delete(id, connection),
+    }),
+    'milestones.list': (params) => tasks.milestones.list(params?.projectId),
+    'milestones.create': ({ projectId, ...fields }, connection) =>
+      tasks.milestones.create(projectId, fields, connection),
+    'milestones.update': ({ id, ...fields }, connection) =>
+      tasks.milestones.update(id, fields, connection),
+    'milestones.delete': ({ id }, connection) =>
+      tasks.milestones.delete(id, connection),
+    'milestones.restore': ({ milestone, taskIds }, connection) =>
+      tasks.milestones.restore(milestone, taskIds, connection),
+  };
+}
+
 /**
  * The `tasks.*`, `taskLabels.*`, `sprints.*`, `customFields.*` and
  * `timeEntries.*` RPC methods: thin adapters over the task, sprint, custom
@@ -227,16 +258,7 @@ function taskHandlers<C>({
     'taskLabels.delete': ({ id }, connection) => ({
       deleted: tasks.deleteLabel(id, connection),
     }),
-    'sprints.list': () => tasks.sprints.list(),
-    'sprints.create': (fields, connection) =>
-      tasks.sprints.create(fields, connection),
-    'sprints.update': ({ id, ...fields }, connection) =>
-      tasks.sprints.update(id, fields, connection),
-    'sprints.close': ({ id, carryTo }, connection) =>
-      tasks.sprints.close(id, carryTo, connection),
-    'sprints.delete': ({ id }, connection) => ({
-      deleted: tasks.sprints.delete(id, connection),
-    }),
+    ...planningHandlers(tasks),
     'customFields.list': () => tasks.fields.list(),
     'tasks.properties': () => tasks.fields.properties(),
     'customFields.create': (field, connection) =>

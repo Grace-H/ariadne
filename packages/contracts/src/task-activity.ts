@@ -59,6 +59,7 @@ export const TaskActivityChange = z.discriminatedUnion('field', [
   z.object({ field: z.literal('repeat'), ...from(TaskRepeat.nullable()) }),
   z.object({ field: z.literal('project'), ...from(ActivityRef.nullable()) }),
   z.object({ field: z.literal('sprint'), ...from(ActivityRef.nullable()) }),
+  z.object({ field: z.literal('milestone'), ...from(ActivityRef.nullable()) }),
   z.object({
     field: z.literal('parent'),
     ...from(ActivityTaskRef.nullable()),

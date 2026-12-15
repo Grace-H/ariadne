@@ -11,6 +11,7 @@ import {
   type Property,
   type PropertyValue,
   type SavedView,
+  type Milestone,
   type Sprint,
   type Task,
   type TaskLabel,
@@ -49,6 +50,7 @@ export function task(
     doneAt: null,
     projectId: null,
     sprintId: null,
+    milestoneId: null,
     fieldValues: {},
     blockedBy: [],
     repeat: null,
@@ -70,6 +72,7 @@ export function setup(
   let tasks = [...initial];
   let labels: TaskLabel[] = [];
   let sprints: Sprint[] = [];
+  let milestones: Milestone[] = [];
   let fields: CustomField[] = [];
   /** Properties the host works out, and what it works out for tasks. */
   let workedProperties: Property[] = [];
@@ -151,6 +154,8 @@ export function setup(
           return labels;
         case 'sprints.list':
           return sprints;
+        case 'milestones.list':
+          return milestones;
         case 'tasks.properties':
           return [...fieldProperties(fields), ...workedProperties];
         case 'tasks.workedOut': {
@@ -439,6 +444,7 @@ export function setup(
     setTasks: (list: Task[]) => (tasks = list),
     setLabels: (list: TaskLabel[]) => (labels = list),
     setSprints: (list: Sprint[]) => (sprints = list),
+    setMilestones: (list: Milestone[]) => (milestones = list),
     setFields: (list: CustomField[]) => (fields = list),
     setWorkedOut: (properties: Property[], values: WorkedOutTask[]) => {
       workedProperties = properties;

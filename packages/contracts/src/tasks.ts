@@ -6,6 +6,8 @@ import { listChange } from './list-changes.ts';
 import { NoParams } from './no-params.ts';
 import { ProjectId } from './projects.ts';
 import { PageRef, YjsState, YjsUpdate } from './pages.ts';
+import { MilestoneId } from './milestones.ts';
+import { weekOf } from './task-days.ts';
 import { SprintId } from './sprints.ts';
 import { MAX_BLOCKERS } from './task-blocks.ts';
 import { TaskRepeat } from './task-repeat.ts';
@@ -149,6 +151,8 @@ export const Task = z.object({
   projectId: ProjectId.nullable(),
   /** The sprint it is pulled into, or null while it waits in the backlog. */
   sprintId: SprintId.nullable(),
+  /** The milestone of its project it counts towards, or null. */
+  milestoneId: MilestoneId.nullable(),
   /**
    * Its values for its project's task properties, by property id, in the
    * shapes a database row's take (#1162): a date is `{ start }`.
@@ -226,7 +230,9 @@ export const TaskMethods = {
    * open sprint takes tasks, and never an epic; the open tasks inside a task
    * follow it into a sprint, and an epic leaves its sprint. `fieldValues`
    * sets the custom fields named (null clears one); each must be a field of
-   * the task's project. A task that changes project loses the values of its
+   * the task's project. `milestoneId` puts it in a milestone of its own
+   * project (null takes it out); a task that changes project leaves its
+   * milestone. A task that changes project loses the values of its
    * old project's fields. `repeat` sets how it repeats (null stops it).
    * `remindAt` sets when to remind the user (null clears it).
    */
@@ -240,6 +246,7 @@ export const TaskMethods = {
       parentId: TaskId.nullable().optional(),
       projectId: ProjectId.nullable().optional(),
       sprintId: SprintId.nullable().optional(),
+      milestoneId: MilestoneId.nullable().optional(),
       fieldValues: z
         .record(CustomFieldId, PropertyValue.nullable())
         .refine((values) => Object.keys(values).length <= MAX_PROJECT_FIELDS, {
@@ -401,23 +408,6 @@ export const DUE_FILTERS = [
   'none',
 ] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
-
-/** A day as `YYYY-MM-DD` in local time. */
-export function localDay(date: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** The Monday and Sunday of the week that holds `today` (`YYYY-MM-DD`). */
-export function weekOf(today: string): { start: string; end: string } {
-  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
-  // Noon UTC keeps the arithmetic clear of daylight saving changes.
-  const day = new Date(Date.UTC(y, m - 1, d, 12));
-  const fromMonday = (day.getUTCDay() + 6) % 7;
-  const shift = (days: number) =>
-    new Date(day.getTime() + days * 86_400_000).toISOString().slice(0, 10);
-  return { start: shift(-fromMonday), end: shift(6 - fromMonday) };
-}
 
 export function matchesPriority(
   priority: TaskPriority,

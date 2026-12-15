@@ -747,6 +747,9 @@ describe('planning in the assistant', () => {
       'list_task_fields',
       'list_task_templates',
       'list_sprints',
+      'list_milestones',
+      'create_milestone',
+      'update_milestone',
       'read_time',
       'list_saved_views',
       'list_labels',
@@ -766,7 +769,12 @@ describe('planning in the assistant', () => {
       expect(names).toContain(name);
       expect(offered(name)).toBe(true);
     }
-    for (const name of ['delete_sprint', 'delete_label', 'delete_task_field']) {
+    for (const name of [
+      'delete_sprint',
+      'delete_milestone',
+      'delete_label',
+      'delete_task_field',
+    ]) {
       expect(names).not.toContain(name);
       expect(offered(name)).toBe(false);
       expect(gate.refusal(name, {})).toBeDefined();
@@ -821,6 +829,36 @@ describe('planning in the assistant', () => {
     undoLast();
     expect(tasks.sprints.list()).toEqual([later]);
     expect(tasks.get(a.id).sprintId).toBeNull();
+  });
+
+  it('undoes milestone edits and the tasks put in them, leaving a later move alone', async () => {
+    const project = new ProjectStore(database.db, pages, tasks).create('Game');
+    const a = tasks.add('Build', { projectId: project.id });
+    const b = tasks.add('Ship', { projectId: project.id });
+    await call('create_milestone', {
+      project: project.id,
+      name: 'Alpha',
+      target_date: '2026-03-01',
+      tasks: [a.key],
+    });
+    const id = tasks.milestones.list()[0]!.id;
+    expect(tasks.get(a.id).milestoneId).toBe(id);
+    await call('update_milestone', { id, completed: true, tasks: [b.key] });
+    expect(tasks.milestones.get(id).completedAt).not.toBeNull();
+    const later = tasks.milestones.create(project.id, {
+      name: 'Beta',
+      targetDate: '2026-04-01',
+      description: '',
+    });
+    tasks.setFields(a.id, { milestoneId: later.id });
+
+    undoLast();
+    expect(tasks.milestones.get(id).completedAt).toBeNull();
+    expect(tasks.get(b.id).milestoneId).toBeNull();
+    expect(tasks.get(a.id).milestoneId).toBe(later.id);
+    recorded.pop();
+    undoLast();
+    expect(tasks.milestones.list()).toEqual([later]);
   });
 
   it('undoes a sprint close that carried tasks to the next sprint', async () => {

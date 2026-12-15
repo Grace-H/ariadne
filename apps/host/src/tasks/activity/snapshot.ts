@@ -12,6 +12,7 @@ import { properties } from '../../db/databases-schema.ts';
 import {
   projects,
   sprints,
+  milestones,
   taskBlocks,
   taskLabels,
   tasks,
@@ -42,6 +43,7 @@ export interface TaskSnapshot {
   repeat: TaskRepeat | null;
   project: ActivityRef | null;
   sprint: ActivityRef | null;
+  milestone: ActivityRef | null;
   parent: ActivityTaskRef | null;
   labels: ActivityRef[];
   blockedBy: ActivityTaskRef[];
@@ -62,6 +64,7 @@ export function blankSnapshot(task: TaskSnapshot): TaskSnapshot {
     repeat: null,
     project: null,
     sprint: null,
+    milestone: null,
     parent: null,
     labels: [],
     blockedBy: [],
@@ -73,7 +76,8 @@ export function blankSnapshot(task: TaskSnapshot): TaskSnapshot {
 /** Names by id, for the rows of `table` with ids in `ids`. */
 function namesOf(
   tx: Tx,
-  table: typeof projects | typeof sprints | typeof taskLabels,
+  table:
+    typeof projects | typeof sprints | typeof milestones | typeof taskLabels,
   ids: ReadonlySet<string>,
 ): Map<string, ActivityRef> {
   if (ids.size === 0) return new Map();
@@ -192,6 +196,11 @@ export function snapshotTasks(
     sprints,
     new Set(rows.flatMap((row) => row.sprintId ?? [])),
   );
+  const milestoneNames = namesOf(
+    tx,
+    milestones,
+    new Set(rows.flatMap((row) => row.milestoneId ?? [])),
+  );
   const refs = taskRefsOf(
     tx,
     new Set([
@@ -213,6 +222,7 @@ export function snapshotTasks(
       repeat: row.repeat,
       project: lookup(projectNames, row.projectId),
       sprint: lookup(sprintNames, row.sprintId),
+      milestone: lookup(milestoneNames, row.milestoneId),
       parent: lookup(refs, row.parentId),
       labels: pick(labelNames, labels.get(row.id) ?? []),
       blockedBy: pick(refs, blockers.get(row.id) ?? []),

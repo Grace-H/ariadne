@@ -86,7 +86,7 @@ export function projectSettingsCommand(
 export function addHomeCommands(
   shell: Shell,
   showHome: () => void,
-  projectHome: { focusActivity(): void },
+  projectHome: { focusActivity(): void; addMilestone(): void },
 ) {
   shell.commands.add({
     id: 'projects.status',
@@ -96,6 +96,16 @@ export function addHomeCommands(
     run: () => {
       showHome();
       document.getElementById('project-status')?.focus();
+    },
+  });
+  shell.commands.add({
+    id: 'projects.milestone',
+    title: 'Add a milestone to this project',
+    keywords: ['plan', 'date', 'deadline', 'target', 'release', 'project home'],
+    enabled: () => shell.connected && shell.selectedProject !== undefined,
+    run: () => {
+      showHome();
+      projectHome.addMilestone();
     },
   });
   shell.commands.add({

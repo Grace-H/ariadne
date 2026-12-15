@@ -516,6 +516,7 @@ export function createSidebarProjects(
       openPage: openFromHome,
       openTask: (id) => shell.showTasks(id),
     },
+    milestones: { api, showNotice: shell.showNotice },
     activity: api,
     onError: shell.showError,
   });

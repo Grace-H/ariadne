@@ -57,7 +57,8 @@ export function placementChange(
     const inside = descendantsOf(nodes(tx), before.id).map((n) => n.id);
     if (inside.length > 0) {
       tx.update(tasks)
-        .set({ projectId, updatedAt: now() })
+        // A milestone belongs to one project, so they leave theirs.
+        .set({ projectId, milestoneId: null, updatedAt: now() })
         .where(inArray(tasks.id, inside))
         .run();
     }

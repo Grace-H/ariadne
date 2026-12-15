@@ -32,9 +32,12 @@ import {
   leaveClosedSprints,
   sprintChange,
 } from './store/sprint.ts';
+import { milestoneChange } from './store/milestone.ts';
+import { detachFromProject } from './store/project.ts';
 import { TimeEntryStore } from './time.ts';
 import { TaskTemplates } from './templates.ts';
 import { SavedViewStore } from './saved-views.ts';
+import { MilestoneStore } from './milestones.ts';
 import { SprintStore } from './sprints.ts';
 import { CustomFieldStore } from './custom-fields.ts';
 import { TaskArchive } from './archive.ts';
@@ -106,6 +109,8 @@ export class TaskStore {
   #listeners = new Set<(change: TaskChange) => void>();
   /** The sprints tasks are pulled into; their changes are task changes. */
   readonly sprints: SprintStore;
+  /** The milestones of projects, which tasks count towards. */
+  readonly milestones: MilestoneStore;
   readonly time: TimeEntryStore;
   readonly templates: TaskTemplates;
   readonly views: SavedViewStore;
@@ -133,6 +138,7 @@ export class TaskStore {
     this.templates = new TaskTemplates(db, this);
     this.views = new SavedViewStore(db);
     this.sprints = new SprintStore(db, changed, this.activity);
+    this.milestones = new MilestoneStore(db, changed, this.activity);
     this.fields = new CustomFieldStore(db, changed, this.activity);
     this.trash = new TaskTrash(db, changed, this.activity);
     this.comments = new TaskComments(db, changed, this.activity);
@@ -270,7 +276,11 @@ export class TaskStore {
               : inheritedSprint(tx, placement.parentId),
         }),
       };
-      Object.assign(set, plainChanges(before, fields));
+      Object.assign(
+        set,
+        milestoneChange(tx, before, set, fields.milestoneId),
+        plainChanges(before, fields),
+      );
       const labelsChanged =
         fields.labels !== undefined && replaceLabels(tx, id, fields.labels);
       const valuesChanged =
@@ -402,7 +412,7 @@ export class TaskStore {
         parentId !== null ? requireTask(tx, parentId).projectId : projectId;
       if (parentId === null) requireProject(tx, project);
       requireRun(tx, fromRun);
-      const row: TaskRow = {
+      const row: Omit<TaskRow, 'milestoneId'> = {
         id,
         number: takeNumber(tx),
         title,
@@ -432,7 +442,7 @@ export class TaskStore {
         })
         .run();
       this.activity.created(tx, [id], origin);
-      return toTask(row);
+      return toTask({ ...row, milestoneId: null });
     });
     this.#emit({ kind: 'list', origin });
     return task;
@@ -583,17 +593,7 @@ export class TaskStore {
 
   /** Detach tasks in the transaction deleting their project. */
   releaseProject(projectId: string, tx: Tx, origin?: unknown): void {
-    const inProject = eq(tasks.projectId, projectId);
-    const ids = tx.select({ id: tasks.id }).from(tasks).where(inProject).all();
-    const watched = this.activity.watch(
-      tx,
-      ids.map((row) => row.id),
-    );
-    tx.update(tasks)
-      .set({ projectId: null, updatedAt: now() })
-      .where(inProject)
-      .run();
-    this.activity.record(tx, watched, origin);
-    if (ids.length > 0) this.#emit({ kind: 'list', origin });
+    if (detachFromProject(tx, this.activity, projectId, origin))
+      this.#emit({ kind: 'list', origin });
   }
 }

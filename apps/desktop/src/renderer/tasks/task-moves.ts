@@ -140,7 +140,7 @@ function addedTasks(tasks: readonly Task[], changed: readonly Task[]): Task[] {
 
 /**
  * `task` with the fields a change of fields set on the host (`changed`):
- * priority, due date, labels, kind, parent, sprint, custom fields,
+ * priority, due date, labels, kind, parent, sprint, milestone, custom fields,
  * blockers, repeat and reminder, and only those. Its status may have moved
  * since, in a call still on its way.
  */
@@ -153,6 +153,7 @@ export function withFields(task: Task, changed: Task): Task {
     kind: changed.kind,
     parentId: changed.parentId,
     sprintId: changed.sprintId,
+    milestoneId: changed.milestoneId,
     fieldValues: changed.fieldValues,
     blockedBy: changed.blockedBy,
     repeat: changed.repeat,

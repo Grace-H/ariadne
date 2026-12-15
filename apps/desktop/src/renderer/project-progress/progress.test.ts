@@ -21,6 +21,7 @@ function task(fields: Partial<Task> & { title: string }): Task {
     doneAt: null,
     projectId: P,
     sprintId: null,
+    milestoneId: null,
     fieldValues: {},
     blockedBy: [],
     repeat: null,

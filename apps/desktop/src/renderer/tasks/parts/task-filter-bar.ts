@@ -3,6 +3,7 @@ import {
   fieldFilterOptions,
   fieldsInScope,
 } from '../../custom-fields/field-filters.ts';
+import { milestoneFilterOptions } from '../../milestones/milestone-text.ts';
 import { sprintFilterOptions } from '../../sprints/sprint-text.ts';
 import {
   DUE_FILTER_LABELS,
@@ -35,7 +36,7 @@ export interface TaskFilterBar {
 
 /**
  * Filters and order, shared by the list, the board and the table: priority,
- * due date, label, epic and sprint, and the Display menu (grouping and
+ * due date, label, epic, sprint and milestone, and the Display menu (grouping and
  * ordering, or the table's columns).
  */
 export function createTaskFilterBar(context: TasksContext): TaskFilterBar {
@@ -59,6 +60,7 @@ export function createTaskFilterBar(context: TasksContext): TaskFilterBar {
   const labelFilter = menu('Filter by label');
   const epicFilter = menu('Filter by epic');
   const sprintFilter = menu('Filter by sprint');
+  const milestoneFilter = menu('Filter by milestone');
   const fieldFilter = menu('Filter by custom field');
   const onFilter = (change: Partial<TaskFilters>) => {
     context.filters = { ...context.filters, ...change };
@@ -78,6 +80,12 @@ export function createTaskFilterBar(context: TasksContext): TaskFilterBar {
       { key: 'label', name: 'Label', picker: labelFilter, named: true },
       { key: 'epic', name: 'Epic', picker: epicFilter, named: true },
       { key: 'sprint', name: 'Sprint', picker: sprintFilter, named: true },
+      {
+        key: 'milestone',
+        name: 'Milestone',
+        picker: milestoneFilter,
+        named: true,
+      },
       { key: 'field', name: 'Custom field', picker: fieldFilter, named: false },
     ],
     onFilter,
@@ -94,6 +102,7 @@ export function createTaskFilterBar(context: TasksContext): TaskFilterBar {
     [labelFilter, 'label'],
     [epicFilter, 'epic'],
     [sprintFilter, 'sprint'],
+    [milestoneFilter, 'milestone'],
     [fieldFilter, 'field'],
   ];
   for (const [picker, key] of pickers) {
@@ -159,6 +168,7 @@ export function createTaskFilterBar(context: TasksContext): TaskFilterBar {
     fillOptions(epicFilter, epics);
     epicFilter.value = context.filters.epic;
     renderSprintFilter();
+    renderMilestoneFilter();
     renderFieldFilter();
     display.render();
     filterMenu.render(context.filters);
@@ -180,6 +190,26 @@ export function createTaskFilterBar(context: TasksContext): TaskFilterBar {
     }
     fillOptions(sprintFilter, options);
     sprintFilter.value = context.filters.sprint;
+  }
+
+  /** The milestone filter, for the projects shown; a gone milestone's goes too. */
+  function renderMilestoneFilter(): void {
+    const { milestone } = context.filters;
+    let options = milestoneFilterOptions(
+      context.milestones,
+      context.projects(),
+      context.project,
+    );
+    if (!options.some(([value]) => value === milestone)) {
+      if (context.tasksLoaded) {
+        context.filters = { ...context.filters, milestone: 'any' };
+        saveFilters(context);
+      } else options = [...options, [milestone, 'Milestone']];
+    }
+    fillOptions(milestoneFilter, options);
+    milestoneFilter.value = context.filters.milestone;
+    // Nothing to filter by until a project has one.
+    milestoneFilter.hidden = options.length === 2 && milestone === 'any';
   }
 
   /**

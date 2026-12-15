@@ -60,7 +60,7 @@ The switch under the title changes the layout. Each project remembers the one yo
 
 **Display**, at the right of the toolbar, sets how the list and board show tasks:
 
-- **Grouping** groups the list by **Status**, **Priority**, **Project**, **Label**, **Epic**, **Sprint**, **Due date** or one of your own choice fields (such as **Engine**), or **No grouping** for one plain list. A task with several labels shows under each of them. Due dates fall into **Overdue**, **Today**, **This week**, **Later**, **Past** (finished tasks that were due before today) and **No due date**. On the board, **Grouping** puts each epic in its own row, or not.
+- **Grouping** groups the list by **Status**, **Priority**, **Project**, **Label**, **Epic**, **Sprint**, **Milestone**, **Due date** or one of your own choice fields (such as **Engine**), or **No grouping** for one plain list. A task with several labels shows under each of them. Due dates fall into **Overdue**, **Today**, **This week**, **Later**, **Past** (finished tasks that were due before today) and **No due date**. On the board, **Grouping** puts each epic in its own row, or not.
 - **Ordering** orders the tasks in each group: **Manual order** (the order you drag them in), **Priority**, **Due date**, **Created** (newest first), **Updated** (latest first), **Title** or one of your own fields.
 - **Show empty groups** shows groups with no tasks in them, so you can drop or add a task there.
 
@@ -72,7 +72,7 @@ Drag a task by its key onto another group to give it that group's value: drop it
 
 ## The table
 
-The table shows each task's title, then its **Key**, **Status**, **Priority**, **Due** date, **Labels**, **Type**, **Epic** and **Progress**, and a column for each of the project's [properties](#properties). **Sprint**, **Created** and **Updated** are there too, hidden until you show them. It works like a [database's table](/use/databases#the-table):
+The table shows each task's title, then its **Key**, **Status**, **Priority**, **Due** date, **Labels**, **Type**, **Epic** and **Progress**, and a column for each of the project's [properties](#properties). **Sprint**, **Milestone**, **Created** and **Updated** are there too, hidden until you show them. It works like a [database's table](/use/databases#the-table):
 
 ![The task table with Key, Status, Priority, Due and Labels columns](/shots/task-table.png)
 
@@ -106,7 +106,7 @@ The keys don't work while you type in a field, such as a task's title. See every
 
 ## Filter and save views
 
-**Filter** opens the filters: priority, due date, label, epic, sprint and your own fields. The button shows how many are on, and each one in use shows as a chip beside it, such as **Priority: Urgent**. Click a chip to remove that filter, or **Clear** to remove them all. Filters are kept when you restart.
+**Filter** opens the filters: priority, due date, label, epic, sprint, milestone and your own fields. The button shows how many are on, and each one in use shows as a chip beside it, such as **Priority: Urgent**. Click a chip to remove that filter, or **Clear** to remove them all. Filters are kept when you restart.
 
 **Save view** stores the layout, filters, grouping, ordering and columns as a tab, such as "Bugs this sprint". When you change a saved view, its tab says **Edited**: **Save changes** keeps it and **Revert** goes back.
 
@@ -140,6 +140,15 @@ At that time Ariadne shows a desktop notification with the task's key and title.
 
 **Sprints** at the top right plans sprints with **Add sprint**. Set a task's **Sprint** when it is open, and filter by **Current sprint** or **Backlog** (tasks in no sprint). **Close sprint…** moves unfinished tasks to a new sprint or the backlog.
 
+## Milestones
+
+A [project's milestones](/start/projects#milestones) are the dates it works towards. Open a task in a project that has milestones and choose one under **Milestone**, or choose **No milestone** to take it out. A task is in one milestone, always one of its own project's. Epics only group other tasks, so the milestone's count of tasks done leaves them out.
+
+- **Filter** has **Milestone**: **Any milestone**, **No milestone** or one milestone. With every project showing, each milestone's name has its project beside it.
+- **Grouping** can group the list by **Milestone**, in date order, with **No milestone** last. Drag a task onto a milestone to put it there; a milestone of another project doesn't take it.
+- The table has a **Milestone** column, hidden until you show it.
+- **Activity** on a task notes when it was put in or taken out of a milestone.
+
 ## Properties
 
 A project's tasks can have properties of your own, every kind a [database](/use/databases) has: text, a number, a select or multi-select (such as an **Engine** of Unity or Godot), a status, a date (a day or a range, with or without a time), a checkbox, a URL, an email, a phone, a person, and a relation to other tasks, pages or a database's rows. Ariadne also works some out for you, as on a database row: a **Rollup** over a relation, a **Formula**, the created or edited time, **Created by** and **Edited by** (you, the assistant or an agent, from the task's activity), and an **ID**, which is the number in the task's key (12 for T-12).
@@ -166,7 +175,7 @@ When a project has a linked Git folder, commits whose message mentions a task's 
 
 ![Activity set to Everyone, showing changes by Codex, the assistant and you](/shots/task-activity.png)
 
-At the bottom of an open task, **Activity** lists what happened to it, newest first: when it was made, renamed or moved, and each change to its priority, due date, project, sprint, labels, type, parent, blocking links, repeat and properties, with who did it and when. **You** are you, **The assistant** is the chat, and an agent run shows its agent's name, such as **Claude Code**; click the name to open the run. Hover a time to see the exact date.
+At the bottom of an open task, **Activity** lists what happened to it, newest first: when it was made, renamed or moved, and each change to its priority, due date, project, sprint, milestone, labels, type, parent, blocking links, repeat and properties, with who did it and when. **You** are you, **The assistant** is the chat, and an agent run shows its agent's name, such as **Claude Code**; click the name to open the run. Hover a time to see the exact date.
 
 Choose **Everyone** beside **Activity** to filter changes and comments by **You**, **Assistant** or **Agents**. With the keyboard, focus the filter, press Enter, use the arrow keys and press Enter again. Each window remembers your choice as you switch tasks. If none of the entries loaded so far match, older ones load by themselves until one does. Choose **Everyone** again to see the full list.
 
@@ -186,11 +195,11 @@ Agents and the assistant can comment too, with the `add_task_comment` tool; thei
 
 ## Plan and track work with AI
 
-Ask the [assistant](/use/assistant) or an agent to “Start a sprint called Launch next week with T-12 and T-13” or “Save a board called Bugs for this sprint with the Bug label”. When you close a sprint, say which sprint should take unfinished tasks. If you leave that out, they return to the backlog.
+Ask the [assistant](/use/assistant) or an agent to “Start a sprint called Launch next week with T-12 and T-13” or “Save a board called Bugs for this sprint with the Bug label” or “Add a milestone called Alpha to Game, due 31 January, with T-12 and T-13”. When you close a sprint, say which sprint should take unfinished tasks. If you leave that out, they return to the backlog.
 
 You can also ask to “Add a Platform field to Game with Windows and Mac as choices”, “Make the Bug label red”, “Start a timer on T-12”, “Stop the timer” or “Log two hours on T-12”. A manual entry ends now unless you give a time.
 
-Use **Undo** under the assistant's reply to take back a change. The assistant can rename labels, sprints and fields. Only you or an agent can delete them. Deleting a field removes its values from every task.
+Use **Undo** under the assistant's reply to take back a change. The assistant can add and change milestones, put tasks in them and complete them, and rename labels, sprints and fields. Only you or an agent can delete them. Deleting a field removes its values from every task.
 
 ## Agent runs on a task
 

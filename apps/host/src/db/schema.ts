@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
+import { milestones } from './milestones-schema.ts';
 import { projects } from './projects-schema.ts';
 
 /** Small key/value facts about the workspace itself, such as when it was created. */
@@ -23,6 +24,7 @@ export const workspaceMeta = sqliteTable('workspace_meta', {
 
 // Projects, in their own file so the chat's tables can point at them.
 export { projects };
+export { milestones } from './milestones-schema.ts';
 export { projectUpdates } from './projects-schema.ts';
 
 /** Folders on disk linked to a project. Ariadne only keeps the path. */
@@ -197,6 +199,10 @@ export const tasks = sqliteTable(
     sprintId: text('sprint_id').references(() => sprints.id, {
       onDelete: 'set null',
     }),
+    /** The milestone it counts towards; deleting the milestone leaves it in none. */
+    milestoneId: text('milestone_id').references(() => milestones.id, {
+      onDelete: 'set null',
+    }),
     /**
      * How it repeats once done (a `TaskRepeat`, checked when it is set), or
      * null. The copy made when it is done takes it over.
@@ -220,6 +226,7 @@ export const tasks = sqliteTable(
     index('tasks_parent').on(table.parentId),
     index('tasks_project').on(table.projectId),
     index('tasks_sprint').on(table.sprintId),
+    index('tasks_milestone').on(table.milestoneId),
     index('tasks_remind_at').on(table.remindAt),
   ],
 );

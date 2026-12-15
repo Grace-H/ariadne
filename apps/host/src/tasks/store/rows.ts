@@ -85,6 +85,7 @@ export function toTask(
     doneAt: row.doneAt,
     projectId: row.projectId,
     sprintId: row.sprintId,
+    milestoneId: row.milestoneId,
     fieldValues: { ...fieldValues },
     blockedBy: [...blockedBy],
     repeat: row.repeat,

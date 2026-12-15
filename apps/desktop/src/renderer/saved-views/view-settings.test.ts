@@ -23,7 +23,13 @@ describe('saved view settings', () => {
     // others, hidden if hidden by default.
     expect(read.table.order.slice(0, 2)).toEqual(['gone', 'key']);
     expect(read.table.order).toHaveLength(DEFAULT_TABLE.order.length + 1);
-    expect(read.table.hidden).toEqual(['key', 'sprint', 'created', 'updated']);
+    expect(read.table.hidden).toEqual([
+      'key',
+      'sprint',
+      'milestone',
+      'created',
+      'updated',
+    ]);
   });
 
   it('keeps the grouping and empty groups, and reads views saved before them', () => {
