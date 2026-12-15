@@ -62,7 +62,7 @@ You can also ask the assistant to send the latest project instructions to a work
 
 ### What it remembered
 
-An agent in a project's run can save a note to the project's [Memory page](/start/projects#memory), under **From agents**, for later chats and runs. The run shows each one as a **Remembered** row with the note's words: **Edit** changes them on the page (**Enter** saves, **Esc** cancels), and **Undo** takes the note off the page, after which the row says **Removed from memory**. If you changed the note on the page in the meantime, **Edit** says so and leaves the page alone, and **Undo** keeps your changed line as it is. Runs outside a project have no project memory to save to.
+An agent in a project's run can save a note to the project's [Memory page](/start/projects#memory), under **From agents**, for later chats and runs. The run shows each one as a **Remembered** row with the note's words: **Edit** changes them on the page (**Enter** saves, **Esc** cancels), and **Undo** takes the note off the page, after which the row says **Removed from memory**. If you changed the note on the page in the meantime, **Edit** says so and leaves the page alone, and **Undo** keeps your changed line as it is; the row then says **Left on the page: you changed it**. That goes for any change to the line: words added before or after, formatting, a bullet nested under it, or a second copy of the note. **Undo** only takes off a line that is exactly as the agent wrote it. Runs outside a project have no project memory to save to.
 
 A run opens at its latest messages, however long it is. Scroll up to read what came before: older messages load as you go. A tool call you opened stays open while you scroll.
 

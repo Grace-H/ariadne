@@ -33,6 +33,11 @@ export const AgentNote = z.object({
   /** The note as it reads now, after any Edit. */
   text: z.string().max(MAX_NOTE_CHARS),
   state: z.enum(['kept', 'removed']),
+  /**
+   * Set on a `removed` note whose line is still on the Memory page, because
+   * the user changed it or more than one line matched: it is theirs now.
+   */
+  leftOnPage: z.boolean().optional(),
   createdAt: z.iso.datetime(),
 });
 export type AgentNote = z.infer<typeof AgentNote>;

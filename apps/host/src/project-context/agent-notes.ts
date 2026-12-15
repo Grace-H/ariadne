@@ -46,12 +46,13 @@ function oneLine(text: string): string {
 /** The note's day, as its line shows it after the text. */
 const dayOf = (iso: string) => iso.slice(0, 10);
 
-const toNote = (row: NoteRow): AgentNote => ({
+const toNote = (row: NoteRow, leftOnPage = false): AgentNote => ({
   id: row.id,
   projectId: row.projectId,
   runId: row.runId,
   text: row.text,
   state: row.removedAt === null ? 'kept' : 'removed',
+  ...(leftOnPage ? { leftOnPage } : {}),
   createdAt: row.createdAt,
 });
 
@@ -187,23 +188,49 @@ export class AgentNotes {
   }
 
   /**
-   * Undo: takes the note's line off the page. A line the user changed or
-   * deleted there is theirs now and stays as it is; either way the note no
-   * longer counts as the agent's.
+   * Whether a line that looks like the note's is still on the page, so it
+   * was left there: the user changed it, or it was not the only match.
+   */
+  #leftOnPage(row: NoteRow): boolean {
+    const page = this.#memory.page(row.projectId);
+    if (!page) return false;
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc, this.#pages.load(page.id));
+      return findNotes(doc, row, false, true).length > 0;
+    } finally {
+      doc.destroy();
+    }
+  }
+
+  /**
+   * Undo: takes the note's line off the page, but only when the whole line
+   * is exactly what the agent wrote and nothing else on the page matches
+   * it. A line the user changed (text added, formatting, a nested bullet)
+   * or deleted there is theirs now and stays as it is; either way the note
+   * no longer counts as the agent's, and the result says when the line was
+   * left on the page.
    */
   remove(id: string): AgentNote {
     const row = this.#row(id);
-    if (row.removedAt !== null) return toNote(row);
+    if (row.removedAt !== null) return toNote(row, this.#leftOnPage(row));
     return this.#pages.hold(() =>
       this.#db.transaction(() => {
-        this.#onPage(row, removeItem);
+        const page = this.#memory.page(row.projectId);
+        if (page)
+          editPage(this.#pages, page.id, (doc) => {
+            // Every line that looks like the note must be this one, untouched.
+            const [only, ...others] = findNotes(doc, row, false, true);
+            if (only && others.length === 0 && isUntouched(only, row))
+              removeItem(only);
+          });
         const removedAt = this.#now().toISOString();
         this.#db
           .update(agentNotes)
           .set({ removedAt })
           .where(eq(agentNotes.id, id))
           .run();
-        return toNote({ ...row, removedAt });
+        return toNote({ ...row, removedAt }, this.#leftOnPage(row));
       }),
     );
   }
@@ -240,7 +267,9 @@ export class AgentNotes {
       .where(eq(agentNotes.runId, runId))
       .orderBy(asc(agentNotes.createdAt))
       .all()
-      .map(toNote);
+      .map((row) =>
+        toNote(row, row.removedAt !== null && this.#leftOnPage(row)),
+      );
   }
 }
 
@@ -309,18 +338,41 @@ function addNote(doc: Y.Doc, item: Y.XmlElement): void {
   content.insert(at + 1, [list]);
 }
 
+interface Span {
+  insert?: unknown;
+  attributes?: object;
+}
+
+/** A text run's spans: its text, and the marks on each. */
+const spans = (text: Y.XmlText): Span[] => text.toDelta() as Span[];
+
 /** The text of a note's line before its date, and its run link's id. */
-function lineOf(item: Y.XmlElement): { lead: string; runId: string | null } {
+function lineOf(item: Y.XmlElement): {
+  lead: string;
+  text: string;
+  runId: string | null;
+} {
   const paragraph = item.get(0);
-  if (!isElement(paragraph, 'paragraph')) return { lead: '', runId: null };
+  if (!isElement(paragraph, 'paragraph'))
+    return { lead: '', text: '', runId: null };
   const parts = paragraph.toArray();
   const first = parts[0];
   const link = parts.find((part): part is Y.XmlElement =>
     isElement(part, RUN_LINK_NODE),
   );
   const runId = link?.getAttribute('runId') as unknown;
+  const text = parts
+    .map((part) =>
+      part instanceof Y.XmlText
+        ? spans(part)
+            .map((span) => (typeof span.insert === 'string' ? span.insert : ''))
+            .join('')
+        : '',
+    )
+    .join('');
   return {
     lead: first instanceof Y.XmlText ? String(first) : '',
+    text,
     runId: link ? (typeof runId === 'string' ? runId : '') : null,
   };
 }
@@ -347,16 +399,57 @@ function listItems(
 }
 
 /**
- * The note's line, wherever the user moved it: a list item that starts
- * with the note's text and date and links to its run. Undefined once the
- * user changed or deleted it.
+ * Whether `item` is exactly what `noteLine` wrote for `row`: one paragraph
+ * with the note's text and date (then the run's link and the closing
+ * bracket), no marks, no text before or after, no nested list.
  */
-function findNote(doc: Y.Doc, row: NoteRow): Y.XmlElement | undefined {
+function isUntouched(item: Y.XmlElement, row: NoteRow): boolean {
+  if (item.length !== 1) return false;
+  const paragraph = item.get(0);
+  if (!isElement(paragraph, 'paragraph')) return false;
+  const parts = paragraph.toArray();
+  const plain = (part: unknown, text: string): boolean =>
+    part instanceof Y.XmlText &&
+    spans(part).every((span) => !span.attributes) &&
+    part.toString() === text;
   const start = `${row.text} (${dayOf(row.createdAt)}`;
-  return listItems(doc.getXmlFragment(PAGE_CONTENT_FIELD)).find((item) => {
-    const { lead, runId } = lineOf(item);
-    return lead.startsWith(start) && runId === row.runId;
+  if (row.runId === null)
+    return parts.length === 1 && plain(parts[0], `${start})`);
+  const link = parts[1];
+  return (
+    parts.length === 3 &&
+    plain(parts[0], `${start}, `) &&
+    isElement(link, RUN_LINK_NODE) &&
+    link.getAttribute('runId') === row.runId &&
+    plain(parts[2], ')')
+  );
+}
+
+/**
+ * The lines on the page that are the note's, wherever the user moved them:
+ * list items that start with the note's text and date and link to its run,
+ * or with `exact`, only those left exactly as the agent wrote them, or
+ * with `anywhere`, those that hold the note's words anywhere in the line.
+ */
+function findNotes(
+  doc: Y.Doc,
+  row: NoteRow,
+  exact: boolean,
+  anywhere = false,
+): Y.XmlElement[] {
+  const start = `${row.text} (${dayOf(row.createdAt)}`;
+  return listItems(doc.getXmlFragment(PAGE_CONTENT_FIELD)).filter((item) => {
+    if (exact) return isUntouched(item, row);
+    const { lead, text, runId } = lineOf(item);
+    if (runId !== row.runId) return false;
+    // Anywhere: the user may have put words or marks before the note.
+    return anywhere ? text.includes(start) : lead.startsWith(start);
   });
+}
+
+/** The first line of the note, as the user may have changed it. */
+function findNote(doc: Y.Doc, row: NoteRow): Y.XmlElement | undefined {
+  return findNotes(doc, row, false)[0];
 }
 
 /** Takes a note's line out, and its list and heading once they are empty. */

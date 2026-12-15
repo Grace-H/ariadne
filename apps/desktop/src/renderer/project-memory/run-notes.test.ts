@@ -91,6 +91,22 @@ describe('notes a run saved, in its timeline', () => {
     expect(document.activeElement).toBe(row);
   });
 
+  it('says so when Undo left a line the user changed on the page', async () => {
+    const left = note({ state: 'removed', leftOnPage: true });
+    const { row, call, named } = setup();
+    call.mockImplementation((method: string) =>
+      method === 'projects.runNotes'
+        ? Promise.resolve([left])
+        : Promise.resolve(left),
+    );
+    await settle();
+    named('Undo')!.click();
+    await settle();
+    expect(row.querySelector('.run-who')?.textContent).toBe(
+      'Left on the page: you changed it',
+    );
+  });
+
   it('keeps an Undo made while the run’s notes still load', async () => {
     let answer: (notes: AgentNote[]) => void = () => {};
     const { notes, row, call, named } = setup();

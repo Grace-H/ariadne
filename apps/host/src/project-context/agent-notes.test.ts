@@ -10,9 +10,10 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { agentRuns } from '../db/schema.ts';
+import { agentNotes } from '../db/project-context-schema.ts';
 import { fromMarkdown } from '../markdown/parse.ts';
 import { workspaceServer } from '../mcp.ts';
-import { editPage, replaceText } from '../page-edit.ts';
+import { editPage, formatText, replaceText } from '../page-edit.ts';
 import { storedMarkdown } from '../stored-markdown.ts';
 import { openWorkspace, type Workspace } from '../workspace.ts';
 import { agentNoteFeature } from './agent-notes-rpc.ts';
@@ -98,6 +99,30 @@ async function agent(runId: string | null) {
     },
     close: () => client.close(),
   };
+}
+
+/** The first paragraph of the note's list item, and its first or last text. */
+function noteParagraph(doc: Y.Doc): Y.XmlElement {
+  const list = doc
+    .getXmlFragment(PAGE_CONTENT_FIELD)
+    .toArray()[2] as Y.XmlElement;
+  return (list.get(0) as Y.XmlElement).get(0) as Y.XmlElement;
+}
+
+function addToLine(doc: Y.Doc, where: 'start' | 'end', text: string): void {
+  const parts = noteParagraph(doc).toArray();
+  const run = (where === 'start' ? parts[0] : parts.at(-1)) as Y.XmlText;
+  run.insert(where === 'start' ? 0 : run.length, text);
+}
+
+function nestBullet(doc: Y.Doc): void {
+  const nested = new Y.XmlElement('bulletList');
+  const item = new Y.XmlElement('listItem');
+  const paragraph = new Y.XmlElement('paragraph');
+  paragraph.insert(0, [new Y.XmlText('Sam knows more')]);
+  item.insert(0, [paragraph]);
+  nested.insert(0, [item]);
+  (noteParagraph(doc).parent as Y.XmlElement).insert(1, [nested]);
 }
 
 const memoryPage = () => workspace.projectMemory.page(gameId)!;
@@ -221,6 +246,134 @@ describe('agents remember what they learn', () => {
     expect(markdown()).toContain('Our tests need xvfb-run.');
     expect(newNotes()).toBe(0);
     await run.close();
+  });
+
+  describe('Undo only removes a line left exactly as the agent wrote it', () => {
+    /** Each user change to the one note's line, as the page would hold it. */
+    const changes: [string, (doc: Y.Doc) => void][] = [
+      [
+        'text added after the link',
+        (doc) => addToLine(doc, 'end', ' Ask Sam.'),
+      ],
+      ['text added before it', (doc) => addToLine(doc, 'start', 'Note: ')],
+      [
+        'formatting applied',
+        (doc) => formatText(doc, 'xvfb-run', { bold: true }),
+      ],
+      ['a nested bullet added', (doc) => nestBullet(doc)],
+    ];
+    for (const [name, change] of changes)
+      it(`keeps the line when the user made ${name}`, async () => {
+        const run = await agent(RUN);
+        await run.call({ fact: 'Tests need xvfb-run.' });
+        const [note] = await handlers()['projects.runNotes'](
+          { runId: RUN },
+          never,
+        );
+        editPage(workspace.pages, memoryPage().id, change);
+        const before = markdown();
+        const removed = await handlers()['projects.removeNote'](
+          { id: note!.id },
+          never,
+        );
+        expect(removed).toMatchObject({ state: 'removed', leftOnPage: true });
+        expect(markdown()).toBe(before);
+        expect(newNotes()).toBe(0);
+        // After a relaunch the run still says the line was left.
+        expect(
+          (await handlers()['projects.runNotes']({ runId: RUN }, never))[0],
+        ).toMatchObject({ state: 'removed', leftOnPage: true });
+        await run.close();
+      });
+
+    it('keeps every copy when the note appears twice', async () => {
+      const run = await agent(RUN);
+      await run.call({ fact: 'Tests need xvfb-run.' });
+      const [note] = await handlers()['projects.runNotes'](
+        { runId: RUN },
+        never,
+      );
+      editPage(workspace.pages, memoryPage().id, (doc) => {
+        const list = doc
+          .getXmlFragment(PAGE_CONTENT_FIELD)
+          .toArray()[2] as Y.XmlElement;
+        list.insert(1, [(list.get(0) as Y.XmlElement).clone()]);
+      });
+      const before = markdown();
+      expect(
+        await handlers()['projects.removeNote']({ id: note!.id }, never),
+      ).toMatchObject({ state: 'removed', leftOnPage: true });
+      expect(markdown()).toBe(before);
+      await run.close();
+    });
+
+    it('keeps both lines when one copy is untouched and one is edited', async () => {
+      const run = await agent(RUN);
+      await run.call({ fact: 'Tests need xvfb-run.' });
+      const [note] = await handlers()['projects.runNotes'](
+        { runId: RUN },
+        never,
+      );
+      editPage(workspace.pages, memoryPage().id, (doc) => {
+        const list = doc
+          .getXmlFragment(PAGE_CONTENT_FIELD)
+          .toArray()[2] as Y.XmlElement;
+        list.insert(1, [(list.get(0) as Y.XmlElement).clone()]);
+        const copy = (list.get(1) as Y.XmlElement).get(0) as Y.XmlElement;
+        (copy.toArray().at(-1) as Y.XmlText).insert(1, ' Ask Sam.');
+      });
+      const before = markdown();
+      expect(
+        await handlers()['projects.removeNote']({ id: note!.id }, never),
+      ).toMatchObject({ state: 'removed', leftOnPage: true });
+      expect(markdown()).toBe(before);
+      await run.close();
+    });
+
+    it('treats a note outside a run the same way', async () => {
+      const mine = await agent(null);
+      await mine.call({ fact: 'Art is in /assets.', project: 'Game' });
+      await mine.call({ fact: 'Keep me.', project: 'Game' });
+      const rows = database.db.select().from(agentNotes).all();
+      editPage(workspace.pages, memoryPage().id, (doc) => {
+        const list = doc
+          .getXmlFragment(PAGE_CONTENT_FIELD)
+          .toArray()[2] as Y.XmlElement;
+        const para = (list.get(1) as Y.XmlElement).get(0) as Y.XmlElement;
+        (para.get(0) as Y.XmlText).insert(0, 'Note: ');
+      });
+      const plain = rows.find((row) => row.text === 'Art is in /assets.')!;
+      const edited = rows.find((row) => row.text === 'Keep me.')!;
+      expect(
+        await handlers()['projects.removeNote']({ id: edited.id }, never),
+      ).toMatchObject({ state: 'removed', leftOnPage: true });
+      expect(markdown()).toContain('Note: Keep me.');
+      expect(
+        (await handlers()['projects.removeNote']({ id: plain.id }, never))
+          .leftOnPage,
+      ).toBeUndefined();
+      expect(markdown()).not.toContain('/assets');
+      await mine.close();
+    });
+
+    it('removes an untouched line, with no notice', async () => {
+      const run = await agent(RUN);
+      await run.call({ fact: 'Tests need xvfb-run.' });
+      await run.call({ fact: 'Port is 4000.' });
+      const [first] = await handlers()['projects.runNotes'](
+        { runId: RUN },
+        never,
+      );
+      const removed = await handlers()['projects.removeNote'](
+        { id: first!.id },
+        never,
+      );
+      expect(removed.state).toBe('removed');
+      expect(removed.leftOnPage).toBeUndefined();
+      expect(markdown()).not.toContain('xvfb-run');
+      expect(markdown()).toContain('Port is 4000.');
+      await run.close();
+    });
   });
 
   it('lets the user’s own agents name the project, and refuses what it can’t save', async () => {

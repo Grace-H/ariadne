@@ -14,7 +14,16 @@ export type RememberedEvent = Extract<RunEvent, { kind: 'remembered' }>;
 interface Shown {
   text: string;
   state: AgentNote['state'];
+  /** The line stays on the Memory page: it is the user's now. */
+  left?: boolean | undefined;
 }
+
+/** Where a note stands, as its row needs it. */
+const shownOf = ({ text, state, leftOnPage }: AgentNote): Shown => ({
+  text,
+  state,
+  left: leftOnPage,
+});
 
 /** An edit the user is typing in a note's row. */
 interface Editing {
@@ -80,7 +89,7 @@ export function createRunNotes({ api, onError }: RunNotesOptions): RunNotes {
   }
 
   function take(note: AgentNote): void {
-    shown.set(note.id, { text: note.text, state: note.state });
+    shown.set(note.id, shownOf(note));
   }
 
   /** Takes where a note stands, redrawing its row unless it is edited. */
@@ -198,7 +207,7 @@ export function createRunNotes({ api, onError }: RunNotesOptions): RunNotes {
 /** Draws a note's row: Remembered with Edit and Undo, the edit, or removed. */
 function drawNote(
   row: HTMLLIElement,
-  { text, state }: Shown,
+  { text, state, left }: Shown,
   edit: Editing | undefined,
   actions: RowActions,
 ): void {
@@ -209,7 +218,12 @@ function drawNote(
   }
   const who = el('span', {
     className: 'run-who',
-    textContent: state === 'removed' ? 'Removed from memory' : 'Remembered',
+    textContent:
+      state !== 'removed'
+        ? 'Remembered'
+        : left
+          ? 'Left on the page: you changed it'
+          : 'Removed from memory',
   });
   const words = el('p', { textContent: text });
   if (state === 'removed') {
