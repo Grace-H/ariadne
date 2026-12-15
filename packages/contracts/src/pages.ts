@@ -22,7 +22,8 @@ export const MATCH_END = '\u0003';
 export const PageId = z.uuid();
 export type PageId = z.infer<typeof PageId>;
 
-export const PageTitle = z.string().max(500);
+export const MAX_PAGE_TITLE_CHARS = 500;
+export const PageTitle = z.string().max(MAX_PAGE_TITLE_CHARS);
 
 /** A short mark shown before the title, usually one emoji. Empty for none. */
 export const PageIcon = ProjectIcon;

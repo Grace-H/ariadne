@@ -614,6 +614,7 @@ main {
 }
 
 #notice {
+  overflow-wrap: anywhere;
   margin: 8px 12px var(--space-2);
   padding: 6px 8px;
   border-radius: var(--radius);

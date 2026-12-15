@@ -11,6 +11,7 @@ import {
 import { MAX_PAGE_UPDATE_BYTES } from '@ariadne/contracts';
 import * as Y from 'yjs';
 import { isTooLarge, saveUntilClean } from './save-until-clean.ts';
+import { bindPageTitle } from './page-title.ts';
 import { openingView } from './diagnostics/slow-window.ts';
 import {
   $,
@@ -257,18 +258,20 @@ export function createPageSessions(
     );
   }
 
+  const saveTitle = bindPageTitle(
+    shell,
+    titleInput,
+    onTitleTyped,
+    onTitleStored,
+  );
+
   /** One round of `saveNow`: sends what is pending now. */
   async function saveRound(): Promise<boolean> {
     const { pendingRenames, unsaved } = shell;
     clearTimeout(renameTimer);
-    const renames = [...pendingRenames];
-    const work: Promise<unknown>[] = renames.map(async ([id, title]) => {
-      await api.call('pages.rename', { id, title });
-      shell.renames.drop();
-      onTitleStored();
-      // Keep a newer title typed while this one was on its way.
-      if (pendingRenames.get(id) === title) pendingRenames.delete(id);
-    });
+    const work: Promise<unknown>[] = [...pendingRenames].map(([id, title]) =>
+      saveTitle(id, title),
+    );
     if (shell.current) work.push(shell.current.batcher.flush());
     for (const session of unsaved) {
       work.push(
