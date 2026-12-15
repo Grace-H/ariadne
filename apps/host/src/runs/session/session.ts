@@ -18,9 +18,11 @@ import {
   MAX_TOOL_CHARS,
   thrownText,
 } from '../records/text.ts';
+import type { RunInput } from '../start-run.ts';
 import type { Runs } from '../tracker.ts';
 import { tell, type RunSources } from './told.ts';
 import {
+  INTERRUPTED_TEXT,
   type InstructionsOf,
   type MemoriesOf,
   NO_MEMORIES,
@@ -38,8 +40,6 @@ import type { UsageStore } from '../../usage/store.ts';
 const SHUTDOWN_WAIT_MS = 3_000;
 /** How long `stop` waits for the agent to exit before it answers. */
 const STOP_WAIT_MS = 5_000;
-const INTERRUPTED_TEXT =
-  'Ariadne stopped while this run was working. Reply to resume it.';
 
 interface PendingRequest {
   request: RunPermissionRequest;
@@ -158,7 +158,8 @@ export class Sessions {
   }
 
   /** Starts the run's agent, resuming `sessionId` when given. */
-  launch(row: RunRow, text: string, sessionId?: string): void {
+  launch(row: RunRow, input: RunInput, sessionId?: string): void {
+    const { prompt: text, pictures } = input;
     const live: Live = {
       id: row.id,
       harness: this.#harnessOf(row),
@@ -198,6 +199,7 @@ export class Sessions {
                 model: row.model,
                 permissionMode: row.permissionMode,
                 text: telling?.text ?? text,
+                pictures,
                 instructions: telling?.instructions,
                 sharedFolder: telling?.sharedFolder,
                 resume: sessionId,
@@ -321,6 +323,8 @@ export class Sessions {
       this.#records.note(id, INTERRUPTED_TEXT);
       this.#records.announce(id);
     }
+    // A launch the host did not finish leaves its pictures behind.
+    this.#records.dropStalePictures();
   }
 
   async #follow(live: Live, process: HarnessProcess): Promise<void> {

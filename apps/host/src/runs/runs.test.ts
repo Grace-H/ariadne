@@ -66,6 +66,48 @@ describe('runTitle', () => {
 });
 
 describe('AgentRuns', () => {
+  it('sends pictures as Claude Code content without putting their bytes in the transcript', async () => {
+    const claude = fakeClaude(() => []);
+    const runs = create(claude);
+    const pictures = [
+      { mediaType: 'image/png' as const, data: 'iVBORw0KGgo=' },
+    ];
+    const params = {
+      projectId,
+      prompt: 'Look',
+      permissionMode: 'ask' as const,
+      pictures,
+    };
+    await expect(runs.start({ ...params, harness: 'gemini' })).rejects.toThrow(
+      'Gemini CLI',
+    );
+    await expect(runs.start({ ...params, where: 'cloud' })).rejects.toThrow(
+      'Cloud runs',
+    );
+    await expect(
+      runs.start({ ...params, queue: true, alsoRun: { harness: 'copilot' } }),
+    ).rejects.toThrow('Copilot');
+    const run = await runs.start(params);
+    await settled(runs, run.id);
+    expect(claude.contents).toEqual([
+      [
+        {
+          type: 'image',
+          source: {
+            type: 'base64',
+            media_type: 'image/png',
+            data: 'iVBORw0KGgo=',
+          },
+        },
+        { type: 'text', text: 'Look' },
+      ],
+    ]);
+    expect(JSON.stringify(runs.read(run.id))).not.toContain('iVBORw0KGgo=');
+    expect(JSON.stringify(runs.read(run.id))).toContain(
+      '1 picture sent with the prompt.',
+    );
+  });
+
   it('runs Claude Code in the folder and stores what it did', async () => {
     const claude = fakeClaude(function* () {
       yield assistant(

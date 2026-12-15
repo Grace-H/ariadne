@@ -1,4 +1,6 @@
 import {
+  RunPictures,
+  type RunPicture,
   isAddedConnection,
   MAX_RUN_EVENTS_PAGE,
   type AgentRun,
@@ -26,8 +28,10 @@ import {
   agentRuns,
   tasks,
 } from '../../db/schema.ts';
+import { queuedRunPictures } from '../../db/run-pictures-schema.ts';
 import { readGitAs, shownGit } from '../../identities/git-as.ts';
 import { RunError } from '../run-error.ts';
+import type { RunInput, StartRun } from '../start-run.ts';
 import { readTold } from '../../project-context/told-json.ts';
 
 export type RunRow = typeof agentRuns.$inferSelect;
@@ -281,8 +285,28 @@ export class RunRecords {
     );
   }
 
-  insert(row: typeof agentRuns.$inferInsert): void {
-    this.#db.insert(agentRuns).values(row).run();
+  /** Stores a run; a queued one keeps its pictures until its turn. */
+  insert(row: typeof agentRuns.$inferInsert, input?: StartRun): void {
+    const pictures = input?.queue ? input.pictures : undefined;
+    if (!pictures?.length) {
+      this.#db.insert(agentRuns).values(row).run();
+      return;
+    }
+    this.#db.transaction((tx) => {
+      tx.insert(agentRuns).values(row).run();
+      tx.insert(queuedRunPictures)
+        .values({ runId: row.id, pictures: JSON.stringify(pictures) })
+        .run();
+    });
+  }
+
+  queuedPictures(id: string): RunPicture[] | undefined {
+    const row = this.#db
+      .select()
+      .from(queuedRunPictures)
+      .where(eq(queuedRunPictures.runId, id))
+      .get();
+    return row && RunPictures.parse(JSON.parse(row.pictures));
   }
 
   exists(id: string): boolean {
@@ -311,6 +335,42 @@ export class RunRecords {
       .set({ updatedAt: this.#now().toISOString(), ...fields })
       .where(eq(agentRuns.id, id))
       .run();
+  }
+
+  /**
+   * Discards a run's pending pictures once the input they belong to is sent,
+   * withdrawn or failed. Kept apart from `update` so a launch that does not
+   * get as far as the agent still has them.
+   */
+  dropPictures(id: string): void {
+    this.#db
+      .delete(queuedRunPictures)
+      .where(eq(queuedRunPictures.runId, id))
+      .run();
+  }
+
+  /** Pictures of runs that left the queue when the host stopped mid-launch. */
+  dropStalePictures(): void {
+    this.#db
+      .delete(queuedRunPictures)
+      .where(
+        sql`${queuedRunPictures.runId} in (select id from agent_runs where status != 'queued')`,
+      )
+      .run();
+  }
+
+  /**
+   * A run's first message. The pictures stay out of the transcript, so say
+   * that they went with the prompt.
+   */
+  appendPrompt(id: string, { prompt, pictures }: RunInput): void {
+    this.append(id, [{ kind: 'user', text: prompt }]);
+    const count = pictures?.length ?? 0;
+    if (count > 0)
+      this.note(
+        id,
+        `${count === 1 ? '1 picture' : `${count} pictures`} sent with the prompt.`,
+      );
   }
 
   /** Stores events and files, then tells listeners. */

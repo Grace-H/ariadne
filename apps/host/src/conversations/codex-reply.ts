@@ -1,3 +1,4 @@
+import { codexInput } from '../ai/picture-input.ts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ConversationRef } from '@ariadne/contracts';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -206,13 +207,7 @@ class CodexTurn {
     this.#model = modelName(model) ?? this.#request.model ?? null;
     await server.request('turn/start', {
       threadId: thread.id,
-      input: [
-        ...(this.#request.pictures ?? []).map((picture) => ({
-          type: 'image',
-          url: `data:${picture.mediaType};base64,${picture.data}`,
-        })),
-        { type: 'text', text: this.#request.prompt, text_elements: [] },
-      ],
+      input: codexInput(this.#request.prompt, this.#request.pictures),
     });
   }
 

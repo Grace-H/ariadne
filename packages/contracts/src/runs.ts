@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RunPictures } from './run-pictures.ts';
 import { Told } from './agent-told.ts';
 import {
   CloudContext,
@@ -430,6 +431,7 @@ export const RunMethods = {
       folder: FolderPath.optional(),
       taskId: TaskId.optional(),
       prompt: RunPrompt,
+      pictures: RunPictures.optional(),
       /**
        * The agent; it signs in with the connection the project's identity
        * picks for it, when the run starts.

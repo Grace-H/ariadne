@@ -1,5 +1,6 @@
 import {
   ModelId,
+  type RunPicture,
   type RunModel,
   type RunPermissionMode,
 } from '@ariadne/contracts';
@@ -96,6 +97,7 @@ export interface HarnessStart {
   cwd: string;
   model: string | null;
   permissionMode: RunPermissionMode;
+  pictures?: RunPicture[] | undefined;
   /** The first message. */
   text: string;
   /**

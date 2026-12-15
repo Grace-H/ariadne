@@ -156,6 +156,7 @@ export class RunQueue {
       // Work from an earlier turn still waits for review.
       review: row.worktree === null ? null : 'pending',
     });
+    this.#records.dropPictures(row.id);
     return this.#records.announce(row.id);
   }
 
@@ -220,6 +221,7 @@ export class RunQueue {
     }
     if (this.#closed()) return;
     const prompt = row.queuedPrompt ?? '';
+    const pictures = this.#records.queuedPictures(id);
     this.#assignIdentity(id);
     this.#records.update(id, {
       status: 'running',
@@ -230,9 +232,12 @@ export class RunQueue {
     });
     this.#sessions.launch(
       this.#records.require(id),
-      prompt,
+      { prompt, pictures },
       row.sessionId ?? undefined,
     );
+    // Only now are the pictures with the agent; a stop before this keeps them
+    // for the sweep at start-up, never for a second send.
+    this.#records.dropPictures(id);
     this.#records.announce(id);
   }
 
@@ -253,6 +258,7 @@ export class RunQueue {
       endedAt: this.#now().toISOString(),
       review: row.worktree === null ? null : 'pending',
     });
+    this.#records.dropPictures(id);
     this.#records.announce(id);
   }
 }

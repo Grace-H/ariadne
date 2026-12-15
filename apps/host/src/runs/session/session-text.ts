@@ -29,6 +29,9 @@ export async function within(
   clearTimeout(timer);
 }
 
+export const INTERRUPTED_TEXT =
+  'Ariadne stopped while this run was working. Reply to resume it.';
+
 export const CUT_TEXT = `The project’s instructions are longer than ${MAX_INSTRUCTIONS_BYTES / 1024} KB, so the agent got only their start. Shorten the Instructions page to send all of it.`;
 
 /** A project's instructions as a run gets them. */

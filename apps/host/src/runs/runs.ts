@@ -23,7 +23,12 @@ import {
   type RunQuery,
 } from '../claude-code/claude-code.ts';
 import { RunQueue } from './queue/queue.ts';
-import { newRunRow, type RunMade, type StartRun } from './start-run.ts';
+import {
+  checkStart,
+  newRunRow,
+  type RunMade,
+  type StartRun,
+} from './start-run.ts';
 import { RunRecords, type RunChange, type RunRow } from './records/records.ts';
 import { WorkingCopies } from './working-copies.ts';
 import { RunReview } from './review/review.ts';
@@ -288,6 +293,7 @@ export class AgentRuns {
   /** Starts an agent in one of the project's folders. */
   async start(params: StartRun): Promise<AgentRun> {
     this.#refuseIfClosed();
+    checkStart(params);
     const folder = await folderFor(
       this.#projects,
       params.projectId,
@@ -301,8 +307,6 @@ export class AgentRuns {
       if (task.projectId !== null && task.projectId !== params.projectId)
         throw new RunError('The task is in another project');
     }
-    if (params.alsoRun && !params.queue)
-      throw new RunError('Only queued runs can run on two agents');
     let cloudBase: CloudBase | undefined;
     if (params.where === 'cloud') {
       cloudBase = await checkCloudStart(
@@ -330,9 +334,8 @@ export class AgentRuns {
         },
         { folder, pairedWith: id },
       );
-    this.#records.append(id, [{ kind: 'user', text: params.prompt }]);
-    if (partner !== null)
-      this.#records.append(partner, [{ kind: 'user', text: params.prompt }]);
+    this.#records.appendPrompt(id, params);
+    if (partner !== null) this.#records.appendPrompt(partner, params);
     if (params.queue) {
       const run = this.#records.announce(id);
       if (partner !== null) this.#records.announce(partner);
@@ -340,7 +343,7 @@ export class AgentRuns {
       return run;
     }
     this.#assignIdentity(id);
-    this.#sessions.launch(this.#records.require(id), params.prompt);
+    this.#sessions.launch(this.#records.require(id), params);
     return this.#records.announce(id);
   }
 
@@ -460,7 +463,7 @@ export class AgentRuns {
     ]);
     this.#sessions.launch(
       this.#records.require(id),
-      text,
+      { prompt: text },
       row.sessionId ?? undefined,
     );
     return this.#records.announce(id);
@@ -537,7 +540,7 @@ export class AgentRuns {
 
   /** Stores a new run, queued or about to start, maybe one of a pair. */
   #insert(id: string, params: StartRun, made: RunMade): void {
-    this.#records.insert(newRunRow(id, params, made, this.#now()));
+    this.#records.insert(newRunRow(id, params, made, this.#now()), params);
   }
 
   /**

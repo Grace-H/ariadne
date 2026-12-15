@@ -1,0 +1,48 @@
+.run-pictures,
+.run-picture {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.run-picture {
+  max-width: 100%;
+  background: var(--sunken);
+  border-radius: var(--radius);
+  padding-left: var(--space-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.run-picture span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-picture-error,
+.run-picture-note {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.new-run[data-dropping] .new-run-prompt {
+  border-color: var(--accent);
+}
+
+/* Leave the prompt, its tools and picture chips room beside the run list. */
+.runs-columns:has(.new-run) {
+  grid-template-columns: clamp(180px, 32%, 260px) minmax(0, 1fr);
+}
+
+@media (max-width: 900px) {
+  .new-run {
+    padding: var(--space-3);
+  }
+
+  .prompt-tools,
+  .new-run-actions {
+    flex-wrap: wrap;
+  }
+}

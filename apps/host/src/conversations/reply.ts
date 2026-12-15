@@ -1,3 +1,4 @@
+import { claudeContent } from '../ai/picture-input.ts';
 import type {
   CanUseTool,
   Options,
@@ -121,7 +122,10 @@ export async function reply(request: ReplyRequest): Promise<Reply> {
   const input = new InputQueue();
   input.push({
     type: 'user',
-    message: { role: 'user', content: userContent(request) },
+    message: {
+      role: 'user',
+      content: claudeContent(request.prompt, request.pictures),
+    },
     parent_tool_use_id: null,
     uuid: randomUUID(),
     origin: { kind: 'human' },
@@ -167,25 +171,6 @@ export async function reply(request: ReplyRequest): Promise<Reply> {
 }
 
 const qualified = (name: string) => `mcp__ariadne__${name}`;
-
-/** The prompt, after the pictures that go with it when there are any. */
-function userContent({
-  prompt,
-  pictures = [],
-}: Pick<ReplyRequest, 'prompt' | 'pictures'>) {
-  if (pictures.length === 0) return prompt;
-  return [
-    ...pictures.map((picture) => ({
-      type: 'image' as const,
-      source: {
-        type: 'base64' as const,
-        media_type: picture.mediaType,
-        data: picture.data,
-      },
-    })),
-    { type: 'text' as const, text: prompt },
-  ];
-}
 
 /** What one reply has gathered so far from Claude Code's messages. */
 class ReplyState {

@@ -55,6 +55,31 @@ const start = (
   });
 
 describe('Codex runs', () => {
+  it('sends a picture with the first turn only', async () => {
+    const { codex, runs } = withCodex((_text, tools) =>
+      said(tools, 'answer', 'Done'),
+    );
+    const run = await runs.start({
+      projectId,
+      prompt: 'Look',
+      permissionMode: 'ask',
+      harness: 'codex',
+      pictures: [{ mediaType: 'image/png', data: 'iVBORw0KGgo=' }],
+    });
+    await settled(runs, run.id);
+    await runs.reply(run.id, 'Again');
+    await settled(runs, run.id);
+    expect(
+      codex.sent('turn/start').map((turn) => turn.params['input']),
+    ).toMatchObject([
+      [
+        { type: 'image', url: 'data:image/png;base64,iVBORw0KGgo=' },
+        { type: 'text', text: 'Look' },
+      ],
+      [{ type: 'text', text: 'Again' }],
+    ]);
+  });
+
   it('works in the folder on the ChatGPT sign-in and records what Codex did', async () => {
     const { codex, runs } = withCodex((_text, tools) => {
       tools.notify('item/started', {

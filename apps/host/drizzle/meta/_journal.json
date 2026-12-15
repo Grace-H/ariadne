@@ -911,6 +911,13 @@
       "when": 1797286361087,
       "tag": "0129_steady_madame_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "6",
+      "when": 1797290768642,
+      "tag": "0130_high_wasp",
+      "breakpoints": true
     }
   ]
 }

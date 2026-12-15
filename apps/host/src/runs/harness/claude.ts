@@ -1,3 +1,4 @@
+import { claudeContent } from '../../ai/picture-input.ts';
 import type {
   Options,
   PermissionMode,
@@ -101,7 +102,7 @@ class ClaudeProcess implements HarnessProcess {
   constructor(harness: ClaudeOptions, params: HarnessStart, sink: HarnessSink) {
     this.#sink = sink;
     this.#cwd = params.cwd;
-    this.send(params.text);
+    this.send(params.text, params.pictures);
     const options: Options = {
       cwd: params.cwd,
       abortController: this.#abort,
@@ -136,11 +137,11 @@ class ClaudeProcess implements HarnessProcess {
     this.done = this.#run(harness, options);
   }
 
-  send(text: string): boolean {
+  send(text: string, pictures?: HarnessStart['pictures']): boolean {
     const uuid = randomUUID();
     const message: SDKUserMessage = {
       type: 'user',
-      message: { role: 'user', content: text },
+      message: { role: 'user', content: claudeContent(text, pictures) },
       parent_tool_use_id: null,
       uuid,
       origin: { kind: 'human' },

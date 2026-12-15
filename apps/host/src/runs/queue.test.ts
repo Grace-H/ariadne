@@ -8,8 +8,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IdentityStore } from '../identities/store.ts';
+import { agentRuns } from '../db/schema.ts';
+import { queuedRunPictures } from '../db/run-pictures-schema.ts';
 import { RunError } from './run-error.ts';
 import { lastTestRun } from './review/review.ts';
 import {
@@ -172,6 +175,78 @@ describe('AgentRuns queue', () => {
     });
     return Object.assign(claude, { state });
   }
+
+  it('keeps pictures until launch and removes them on withdrawal', async () => {
+    const claude = writer();
+    claude.state.hold = true;
+    const runs = create(claude, { worktrees });
+    runs.setQueueLimit(1);
+    const start = (prompt: string) =>
+      runs.start({
+        projectId,
+        prompt,
+        permissionMode: 'ask',
+        queue: true,
+        pictures: [{ mediaType: 'image/png', data: 'iVBORw0KGgo=' }],
+      });
+    const first = await start('First');
+    const second = await start('Second');
+    const pending = () => database.db.select().from(queuedRunPictures).all();
+    await until(runs, () => runs.get(first.id).status === 'running');
+    expect(pending().map((row) => row.runId)).toEqual([second.id]);
+    await runs.stop(second.id);
+    expect(pending()).toEqual([]);
+    claude.state.release();
+    await until(runs, () => runs.get(first.id).status === 'done');
+    expect(claude.contents).toEqual([
+      [
+        {
+          type: 'image',
+          source: {
+            type: 'base64',
+            media_type: 'image/png',
+            data: 'iVBORw0KGgo=',
+          },
+        },
+        { type: 'text', text: 'First' },
+      ],
+    ]);
+  });
+
+  it('drops pictures left by a launch the host did not finish', async () => {
+    const claude = writer();
+    claude.state.hold = true;
+    const runs = create(claude, { worktrees });
+    runs.setQueueLimit(1);
+    const start = (prompt: string) =>
+      runs.start({
+        projectId,
+        prompt,
+        permissionMode: 'ask',
+        queue: true,
+        pictures: [{ mediaType: 'image/png', data: 'iVBORw0KGgo=' }],
+      });
+    const first = await start('First');
+    const second = await start('Second');
+    // The host stopped after the row left the queue but before the agent got it.
+    database.db
+      .update(agentRuns)
+      .set({ status: 'running', queuedPrompt: null })
+      .where(eq(agentRuns.id, second.id))
+      .run();
+    create(claude, { worktrees });
+    // Let the new host's first pump finish before the database closes.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(
+      database.db
+        .select()
+        .from(queuedRunPictures)
+        .all()
+        .map((row) => row.runId),
+    ).not.toContain(second.id);
+    claude.state.release();
+    await until(runs, () => runs.get(first.id).status === 'done');
+  });
 
   it('takes a queued run’s identity when its turn comes, not when it was queued', async () => {
     const claude = writer();

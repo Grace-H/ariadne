@@ -1,3 +1,4 @@
+import { attachFiles } from '../../attach-files.ts';
 import type { AriadneBridge } from '../../../ipc.ts';
 import { button, el } from '../../dom.ts';
 import { commandKey, isMac } from '../../shell.ts';
@@ -23,10 +24,6 @@ export interface ComposerAttach {
   /** Handles a key in the question box; true when it was used. */
   key(event: KeyboardEvent): boolean;
 }
-
-/** Whether a drag carries files from outside the window. */
-const carriesFiles = (event: DragEvent) =>
-  event.dataTransfer?.types.includes('Files') === true;
 
 /**
  * Attaching to a question: Attach (Ctrl+U) picks files, files and pictures
@@ -87,31 +84,7 @@ export function createComposerAttach({
   });
   attach.setAttribute('aria-keyshortcuts', isMac() ? 'Meta+U' : 'Control+U');
 
-  input.addEventListener('paste', (event) => {
-    const data = event.clipboardData;
-    if (!data || data.getData('text/plain')) return;
-    const files = [...data.files];
-    if (files.length === 0) return;
-    event.preventDefault();
-    attachments.addFiles(files);
-  });
-  area.addEventListener('dragover', (event) => {
-    if (!carriesFiles(event)) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    area.dataset['dropping'] = '';
-  });
-  area.addEventListener('dragleave', (event) => {
-    if (!area.contains(event.relatedTarget as Node | null))
-      delete area.dataset['dropping'];
-  });
-  area.addEventListener('drop', (event) => {
-    delete area.dataset['dropping'];
-    if (!carriesFiles(event)) return;
-    event.preventDefault();
-    attachments.addFiles([...(event.dataTransfer?.files ?? [])]);
-    input.focus();
-  });
+  attachFiles(input, area, (files) => attachments.addFiles(files));
 
   return {
     attachments,

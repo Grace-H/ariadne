@@ -44,8 +44,9 @@ export function fakeClaude(
     cost?: number;
     isError?: boolean | ((text: string) => boolean);
   } = {},
-): RunQuery & { calls: Options[] } {
+): RunQuery & { calls: Options[]; contents: unknown[] } {
   const calls: Options[] = [];
+  const contents: unknown[] = [];
   // A resumed session's results count on from what it spent before.
   const spent = new Map<string, number>();
   const query: RunQuery = ({ prompt, options }) => {
@@ -63,7 +64,14 @@ export function fakeClaude(
       let total = 0;
       let turns = options.resume ? (spent.get(sessionId) ?? 0) : 0;
       for await (const message of prompt) {
-        const text = message.message.content as string;
+        const content = message.message.content;
+        contents.push(content);
+        const text =
+          typeof content === 'string'
+            ? content
+            : content
+                .map((block) => (block.type === 'text' ? block.text : ''))
+                .join('');
         for await (const out of turn(text, options)) {
           if (signal.aborted) throw new Error('aborted');
           yield out;
@@ -80,7 +88,7 @@ export function fakeClaude(
     }
     return run();
   };
-  return Object.assign(query, { calls });
+  return Object.assign(query, { calls, contents });
 }
 
 export function assistant(...content: unknown[]): SDKMessage {

@@ -166,7 +166,9 @@ class FakeProcess {
     if (method === 'turn/start') {
       const turnId = `turn-${++this.#turns}`;
       this.out({ id, result: { turn: { id: turnId, status: 'inProgress' } } });
-      const input = (params['input'] as { text: string }[])[0];
+      const input = (params['input'] as { text?: string }[]).find(
+        (item) => item.text !== undefined,
+      );
       void this.#play(String(params['threadId']), turnId, input?.text ?? '');
       return;
     }

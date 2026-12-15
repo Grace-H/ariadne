@@ -1,19 +1,40 @@
-import type {
-  RunHarness,
-  RunPermissionMode,
-  RunWhere,
+import {
+  runPictureProblem,
+  type RunPicture,
+  type RunHarness,
+  type RunPermissionMode,
+  type RunWhere,
 } from '@ariadne/contracts';
 import type { agentRuns } from '../db/schema.ts';
 import { branchName } from '../git.ts';
 import type { CloudBase } from './cloud/readiness.ts';
+import { RunError } from './run-error.ts';
 import { runTitle } from './records/text.ts';
 
+export interface RunInput {
+  prompt: string;
+  pictures?: RunPicture[] | undefined;
+}
+
+/** Refuses what a run can't do, before any work is done for it. */
+export function checkStart(params: StartRun): void {
+  if (params.alsoRun && !params.queue)
+    throw new RunError('Only queued runs can run on two agents');
+  if (params.pictures?.length) {
+    const problem = runPictureProblem(
+      params.harness ?? 'claude',
+      params.where ?? 'computer',
+      params.alsoRun?.harness,
+    );
+    if (problem) throw new RunError(problem);
+  }
+}
+
 /** What starting a run asks for. */
-export interface StartRun {
+export interface StartRun extends RunInput {
   projectId: string;
   folder?: string | undefined;
   taskId?: string | undefined;
-  prompt: string;
   harness?: RunHarness | undefined;
   model?: string | undefined;
   permissionMode: RunPermissionMode;

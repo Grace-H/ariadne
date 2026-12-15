@@ -1,3 +1,4 @@
+import { codexInput } from '../../ai/picture-input.ts';
 import {
   MAX_MODEL_LABEL_CHARS,
   MAX_RUN_MODELS,
@@ -158,7 +159,7 @@ class CodexProcess implements HarnessProcess {
   readonly #params: HarnessStart;
   readonly #sink: HarnessSink;
   /** Messages waiting for a turn: Codex reads one when a turn ends. */
-  readonly #queue: string[] = [];
+  readonly #queue: ReturnType<typeof codexInput>[] = [];
   /** Tool calls by item, for the approvals Codex asks about them. */
   readonly #calls = new Map<string, ReturnType<typeof toolCall>>();
   /** Approvals Codex is waiting on, by its request id. */
@@ -189,13 +190,13 @@ class CodexProcess implements HarnessProcess {
     this.#options = options;
     this.#params = params;
     this.#sink = sink;
-    this.#queue.push(params.text);
+    this.#queue.push(codexInput(params.text, params.pictures));
     this.done = this.#run();
   }
 
   send(text: string): boolean {
     if (!this.#accepting) return false;
-    this.#queue.push(text);
+    this.#queue.push(codexInput(text));
     this.#next();
     return true;
   }
@@ -332,15 +333,15 @@ class CodexProcess implements HarnessProcess {
     const server = this.#server;
     const threadId = this.#threadId;
     if (!server || !threadId || this.#turn || this.#aborted) return;
-    const text = this.#queue.shift();
-    if (text === undefined) return;
+    const input = this.#queue.shift();
+    if (input === undefined) return;
     const turn: { id: string | undefined } = { id: undefined };
     this.#turn = turn;
     this.#lastText = '';
     server
       .request<{ turn?: { id?: unknown } }>('turn/start', {
         threadId,
-        input: [{ type: 'text', text, text_elements: [] }],
+        input,
       })
       .then(
         (answer) => {

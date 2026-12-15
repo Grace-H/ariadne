@@ -1,4 +1,5 @@
 import {
+  runPictureProblem,
   RUN_HARNESSES,
   RunPermissionMode,
   type AgentRun,
@@ -10,6 +11,7 @@ import type { RunsContext } from './context.ts';
 import { el } from '../../dom.ts';
 import { labelled } from '../../picker/choices.ts';
 import { createPicker } from '../../picker/picker.ts';
+import { createRunPictures } from './run-pictures.ts';
 import { createAgentChoice } from './agent-choice.ts';
 import { createAlsoChoice } from './also-choice.ts';
 import { createCloudChoice } from './cloud-choice.ts';
@@ -69,10 +71,14 @@ export function createNewRunForm({
   const parts = layout(context, { editProjects, openSettings });
   const { element, choice, promptInput } = parts;
   const { startButton, queueButton, task, agent, also, cloud } = parts;
+  const pictures = createRunPictures(promptInput, element, renderButtons);
+  parts.prompts.field.append(pictures.element);
+  const picturesReady = () =>
+    pictures.ready(
+      runPictureProblem(agent.harness, cloud.where, also.agent?.harness),
+    );
   /** Dropped whenever the form is filled in or cleared. */
   const fills = latestAnswer();
-  /** Projects changed while the user was in the form: redraw on leaving. */
-  let renderLater = false;
   let starting = false;
 
   function render(): void {
@@ -88,7 +94,8 @@ export function createNewRunForm({
   }
 
   function renderButtons(): void {
-    startButton.disabled = !context.connected || !choice.any;
+    startButton.disabled =
+      !picturesReady() || starting || !context.connected || !choice.any;
     queueButton.disabled = startButton.disabled;
     showPairButtons(parts);
     showCloudFields(parts);
@@ -96,12 +103,6 @@ export function createNewRunForm({
   }
   also.onChange(renderButtons);
   cloud.onChange(renderButtons);
-  element.addEventListener('focusout', (event) => {
-    if (!renderLater || element.contains(event.relatedTarget as Node | null))
-      return;
-    renderLater = false;
-    if (context.selected === undefined) render();
-  });
 
   async function start(asked: boolean): Promise<void> {
     const prompt = promptInput.value.trim();
@@ -109,7 +110,8 @@ export function createNewRunForm({
     const [forTask, where] = [task.value, cloud.where];
     // Ctrl+Enter with a second agent queues both: they never start at once.
     const queue = where === 'computer' && (asked || also.agent !== undefined);
-    if (!prompt || !projectId || starting || !context.connected) return;
+    if (!prompt || !projectId || startButton.disabled) return;
+    const sent = pictures.values();
     starting = true;
     startButton.disabled = true;
     queueButton.disabled = true;
@@ -117,10 +119,11 @@ export function createNewRunForm({
       if (where === 'cloud' && !(await cloud.allowed(projectId))) return;
       // A description arriving now must not refill the form being sent.
       fills.drop();
-      const run = await context.api.call(
-        'runs.start',
-        startParams(parts, { projectId, prompt, queue, where }),
-      );
+      const run = await context.api.call('runs.start', {
+        ...startParams(parts, { projectId, prompt, queue, where }),
+        ...(sent.length ? { pictures: sent } : {}),
+      });
+      pictures.clear(sent);
       // Clear only what was sent; the user may have changed it meanwhile.
       if (promptInput.value.trim() === prompt) {
         promptInput.value = '';
@@ -142,6 +145,8 @@ export function createNewRunForm({
       const mine = fills.ask();
       task.set(draft.task);
       // An empty draft (from a project's home) keeps what the user typed.
+      if (draft.prompt || draft.projectId !== choice.projectId)
+        pictures.clear();
       if (draft.prompt) promptInput.value = draft.prompt;
       choice.pick(draft.projectId);
       agent.rename();
@@ -166,32 +171,48 @@ export function createNewRunForm({
       fills.drop();
       task.set(undefined);
       promptInput.value = '';
+      pictures.clear();
+      renderButtons();
     },
     focus() {
       promptInput.focus();
     },
-    projectsChanged() {
-      // Not under the user: a choice they are making waits until they leave.
-      if (
-        context.selected === undefined &&
-        !element.contains(document.activeElement)
-      )
-        render();
-      else renderLater = true;
-    },
+    projectsChanged: deferProjectChanges(element, context, render),
     load() {
       agent.load();
       also.load();
       parts.askCloud();
     },
-    setConnected() {
-      renderButtons();
-    },
+    setConnected: renderButtons,
     cancel() {
       agent.cancel();
       also.cancel();
       cloud.cancel();
     },
+  };
+}
+
+function deferProjectChanges(
+  element: HTMLElement,
+  context: RunsContext,
+  render: () => void,
+) {
+  /** Projects changed while the user was in the form: redraw on leaving. */
+  let renderLater = false;
+  element.addEventListener('focusout', (event) => {
+    if (!renderLater || element.contains(event.relatedTarget as Node | null))
+      return;
+    renderLater = false;
+    if (context.selected === undefined) render();
+  });
+
+  return () => {
+    if (
+      context.selected === undefined &&
+      !element.contains(document.activeElement)
+    )
+      render();
+    else renderLater = true;
   };
 }
 

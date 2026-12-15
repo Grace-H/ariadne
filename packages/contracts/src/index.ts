@@ -171,6 +171,8 @@ export * from './agent-notes.ts';
 export * from './rewrite.ts';
 export * from './prompts.ts';
 export * from './runs.ts';
+export * from './run-pictures.ts';
+export * from './run-picture-problem.ts';
 export * from './working-copies.ts';
 export * from './run-cloud.ts';
 export * from './agent-told.ts';
