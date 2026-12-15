@@ -10,6 +10,7 @@ Press **Ctrl+/** in Ariadne for the full list, which always matches your build. 
 | Ctrl+J          | Open or close the assistant                                                                                                                   |
 | Ctrl+D          | Open today's note                                                                                                                             |
 | Ctrl+/          | Show every shortcut                                                                                                                           |
+| Ctrl+Shift+M    | [Join a call](/use/calendars#join-a-call) under way or starting in the next 10 minutes                                                        |
 | Ctrl+Shift+D    | Open [Upcoming](/use/upcoming) (⇧⌘D on macOS)                                                                                                 |
 | Ctrl+Shift+U    | Open [Needs you](/use/needs-you) (⇧⌘U on macOS)                                                                                               |
 | Ctrl+\\         | Hide or show the sidebar                                                                                                                      |

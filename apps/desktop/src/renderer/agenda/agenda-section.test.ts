@@ -148,8 +148,32 @@ describe('agenda', () => {
     expect(joins.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Join the Google Meet call for Review',
     ]);
+    expect(joins[0]?.title).toBe('Open the Google Meet call (Ctrl Shift M)');
     joins[0]?.click();
     expect(t.openExternal).toHaveBeenCalledWith(meet);
+  });
+
+  it('shows the Join key only on the call the key opens', async () => {
+    const t = setup({
+      events: [
+        event('First', at(10), at(11), { callUrl: 'https://zoom.us/j/1' }),
+        event('Second', at(10, 15), at(11, 30), {
+          callUrl: 'https://zoom.us/j/2',
+        }),
+      ],
+    });
+    t.agenda.show();
+    await flush();
+    await flush();
+    const joins = [
+      ...t.agenda.element.querySelectorAll<HTMLButtonElement>('.agenda-join'),
+    ];
+    const titled = (name: string) =>
+      joins.find((b) => b.getAttribute('aria-label')?.endsWith(name))?.title;
+    expect(titled('Second')).toContain('(Ctrl Shift M)');
+    // Under way too, but the key joins the one that started last.
+    expect(joins).toHaveLength(2);
+    expect(titled('First')).not.toContain('Ctrl');
   });
 
   it('opens an event in its details, with its description and links', async () => {

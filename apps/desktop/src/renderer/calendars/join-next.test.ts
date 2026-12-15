@@ -2,6 +2,7 @@
 import type { Calendar, CalendarEvent } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createCommandRegistry } from '../commands/registry.ts';
+import { onCommandKey } from '../shell.ts';
 import { addJoinCommand, callToJoin } from './join-next.ts';
 
 const work: Calendar = {
@@ -53,12 +54,12 @@ describe('callToJoin', () => {
     expect(callToJoin(events, [work], NOW)?.title).toBe('Short');
   });
 
-  it('takes the next call today when none is under way', () => {
+  it('takes a call exactly ten minutes away when none is under way', () => {
     const events = [
       event('Past', at(9), at(10)),
-      event('Room only', at(10, 45), at(11), null),
-      event('Elsewhere', at(11), at(12), 'https://zoom.us/j/1', hidden.id),
-      event('Next', at(14), at(15)),
+      event('Room only', at(10, 32), at(11), null),
+      event('Elsewhere', at(10, 35), at(12), 'https://zoom.us/j/1', hidden.id),
+      event('Next', at(10, 40), at(11)),
       event(
         'Tomorrow',
         new Date(2026, 11, 11, 9).toISOString(),
@@ -73,7 +74,16 @@ describe('callToJoin', () => {
 describe('the Join command', () => {
   it('opens the call, or says there is none', async () => {
     let events = [event('Sync', at(10), at(11))];
-    const commands = createCommandRegistry(() => {});
+    const commands = createCommandRegistry(onCommandKey);
+    const pressJoin = () =>
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'M',
+          ctrlKey: true,
+          shiftKey: true,
+        }),
+      );
+    let now = NOW;
     const api = {
       call: vi.fn((method: string) =>
         Promise.resolve(method === 'calendars.list' ? [work] : events),
@@ -89,17 +99,28 @@ describe('the Join command', () => {
       onError: (error) => {
         throw error;
       },
-      now: () => NOW,
+      now: () => now,
     });
     commands.run('calendar.join');
     await vi.waitFor(() => expect(notices).toHaveLength(1));
     expect(api.openExternal).toHaveBeenCalledWith('https://zoom.us/j/Sync');
     expect(notices[0]).toBe('Opening the Zoom call for Sync.');
-    events = [];
-    commands.run('calendar.join');
+    events = [event('Later', at(10, 41), at(11))];
+    pressJoin();
     await vi.waitFor(() => expect(notices).toHaveLength(2));
     expect(notices[1]).toBe(
-      'No meeting with a call link is under way or later today.',
+      'No meeting with a call link now or in the next 10 minutes.',
     );
+    expect(api.openExternal).toHaveBeenCalledTimes(1);
+
+    now = new Date(at(23, 55));
+    events = [event('Late', at(24, 5), at(25))];
+    pressJoin();
+    await vi.waitFor(() => expect(notices).toHaveLength(3));
+    expect(api.call).toHaveBeenCalledWith('calendars.events', {
+      from: '2026-12-10',
+      to: '2026-12-11',
+    });
+    expect(api.openExternal).toHaveBeenLastCalledWith('https://zoom.us/j/Late');
   });
 });

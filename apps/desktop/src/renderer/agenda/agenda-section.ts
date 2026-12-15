@@ -10,6 +10,9 @@ import {
   type EventApi,
 } from '../calendars/event-details.ts';
 import { callName } from '../calendars/event-facts.ts';
+import { callToJoin, JOIN_KEY } from '../calendars/join-next.ts';
+import { keyLabel } from '../commands/registry.ts';
+import { isMac } from '../shell.ts';
 import { localDay } from '../daily-note.ts';
 import { button, el, keepingFocus } from '../dom.ts';
 import { createEmptyState } from '../empty-state.ts';
@@ -106,11 +109,13 @@ export function createAgenda(options: AgendaOptions): Agenda {
     // A new day's events are on their way: keep the rows (and focus) until
     // they arrive, rather than flash "Loading…".
     if (!ready && drawn !== undefined && drawn !== LOADING) return;
+    const current = now();
     const rows = ready
-      ? agendaRows(events, calendars, { day, now: now() })
+      ? agendaRows(events, calendars, { day, now: current })
       : [];
+    const target = callToJoin(events, calendars, current);
     const key = drawKey(
-      { ready, failed, calendars: calendars.length, rows },
+      { ready, failed, calendars: calendars.length, rows, target },
       making,
     );
     if (key === drawn) return;
@@ -123,6 +128,7 @@ export function createAgenda(options: AgendaOptions): Agenda {
       retry: () => source.retry(),
       none,
       rows,
+      target,
       addCalendar: options.addCalendar,
       busy: (row) => making.has(noteKey(row)),
       openNote: (row) => void openNote(row),
@@ -194,6 +200,7 @@ function drawKey(
     failed: boolean;
     calendars: number;
     rows: AgendaRow[];
+    target: AgendaRow['event'] | undefined;
   },
   making: ReadonlySet<string>,
 ): string {
@@ -210,6 +217,7 @@ function drawKey(
       r.calendar.color,
       r.when,
       r.mark,
+      r.event === shown.target,
       r.past,
       r.event.notePageId,
       making.has(noteKey(r)),
@@ -228,6 +236,7 @@ interface ContentState {
   /** No calendar is added. */
   none: boolean;
   rows: AgendaRow[];
+  target: AgendaRow['event'] | undefined;
   addCalendar: (() => void) | undefined;
   busy(row: AgendaRow): boolean;
   openNote(row: AgendaRow): void;
@@ -320,6 +329,8 @@ function joinButton(row: AgendaRow, state: ContentState): HTMLButtonElement {
     className: 'small agenda-join',
     title: `Open the ${service} call`,
   });
+  if (row.event === state.target)
+    join.title += ` (${keyLabel(JOIN_KEY, isMac())})`;
   join.dataset.focusKey = `join:${noteKey(row)}`;
   join.setAttribute(
     'aria-label',

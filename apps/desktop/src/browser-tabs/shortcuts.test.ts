@@ -165,6 +165,14 @@ describe('windowKey', () => {
     ).toBeUndefined();
   });
 
+  it('passes the Join shortcut through a focused web page', () => {
+    for (const mac of [false, true]) {
+      const input = key('M', { control: !mac, meta: mac, shift: true });
+      expect(browserShortcut(input, mac)).toBeUndefined();
+      expect(windowKey(input, mac)).toBe('shift+m');
+    }
+  });
+
   it('opens Upcoming with Shift+D and the command key, leaving D for Today', () => {
     expect(windowKey(key('D', { control: true, shift: true }), false)).toBe(
       'shift+d',
