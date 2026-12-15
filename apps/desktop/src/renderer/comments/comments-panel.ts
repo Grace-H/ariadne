@@ -42,7 +42,7 @@ export function createCommentsPanel(options: CommentsPanelOptions) {
     composer: undefined,
     showResolved: false,
     drafts: new Map(),
-    busy: new Set(),
+    busy: new Map(),
     visible: () => !root.hidden,
     redraw: createRedrawGate(root, () =>
       renderBody(ctx, body, {
@@ -71,7 +71,7 @@ export function createCommentsPanel(options: CommentsPanelOptions) {
   function hide(): void {
     if (!ctx.visible()) return;
     // A comment with text waits for the panel to open again.
-    if (!ctx.composer?.draft.trim()) composing.cancel(false);
+    if (!ctx.composer?.draft.text.trim()) composing.cancel(false);
     else if (root.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
     }
@@ -94,19 +94,15 @@ export function createCommentsPanel(options: CommentsPanelOptions) {
     },
     show,
     hide,
-    /**
-     * Follows the page that is open now, or none. Drops what was being
-     * written for the last one.
-     */
+    /** Follows the page that is open now, or none. */
     setPage(id: string | undefined): void {
       if (id === ctx.pageId) return;
-      ctx.composer = undefined;
+      composing.leave();
       ctx.pageId = id;
       ctx.threads = [];
       ctx.loaded = false;
       ctx.active = null;
-      // Reply drafts stay: thread ids are unique, so they wait for their page.
-      ctx.busy.clear();
+      // Drafts and pending writes wait for their page. Thread ids are unique.
       sync.forgetSeen();
       ctx.showResolved = false;
       ctx.answers.drop();

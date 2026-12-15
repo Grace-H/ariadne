@@ -171,6 +171,109 @@ describe('comments panel', () => {
     expect(t.states.at(-1)).toEqual({ visible: true, open: 0 });
   });
 
+  it('restores each passage draft on its own page', async () => {
+    const t = setup([T1, T2, T3]);
+    t.panel.setPage(PAGE);
+    await flush();
+    const open = (word: string) => {
+      t.select(word);
+      t.panel.startComment();
+      return t.q<HTMLTextAreaElement>('.comment-composer textarea');
+    };
+    t.type(open('spawn'), 'First');
+    t.type(open('waves'), 'Second');
+    expect(open('spawn').value).toBe('First');
+    t.panel.setPage(OTHER);
+    expect(open('waves').value).toBe('');
+    t.panel.setPage(PAGE);
+    expect(open('waves').value).toBe('Second');
+    t.q<HTMLFormElement>('.comment-composer').requestSubmit();
+    await flush();
+    expect(t.threads()[0]).toMatchObject({
+      quote: 'waves',
+      comments: [{ body: 'Second' }],
+    });
+    expect(open('waves').value).toBe('');
+  });
+
+  it('keeps edits on the submitted thread while another composer is open', async () => {
+    const t = setup([T1, T2]);
+    t.panel.setPage(PAGE);
+    await flush();
+    t.select('spawn');
+    t.panel.startComment();
+    t.type(t.q('.comment-composer textarea'), 'First');
+    t.hold(true);
+    t.q<HTMLFormElement>('.comment-composer').requestSubmit();
+    t.type(t.q('.comment-composer textarea'), 'Follow-up');
+    t.select('waves');
+    t.panel.startComment();
+    const other = t.q<HTMLTextAreaElement>('.comment-composer textarea');
+    t.type(other, 'Other draft');
+    t.hold(false);
+    t.release();
+    await flush();
+    expect(t.q('.comment-composer textarea')).toBe(other);
+    expect(other.value).toBe('Other draft');
+    other.blur();
+    await flush();
+    expect(
+      t.q<HTMLTextAreaElement>(`li[data-thread="${T1}"] textarea`).value,
+    ).toBe('Follow-up');
+    expect(t.threads()[0]).toMatchObject({
+      quote: 'spawn',
+      comments: [{ body: 'First' }],
+    });
+  });
+
+  it('waits for creation before offering a second place to type on the same thread', async () => {
+    const t = setup();
+    t.panel.setPage(PAGE);
+    await flush();
+    t.select('waves');
+    t.panel.startComment();
+    t.type(t.q('.comment-composer textarea'), 'First');
+    t.hold(true);
+    t.q<HTMLFormElement>('.comment-composer').requestSubmit();
+    t.type(t.q('.comment-composer textarea'), 'Next');
+    t.hold(false);
+    t.panel.refresh(PAGE);
+    t.panel.hide();
+    await flush();
+    t.panel.show();
+    expect(t.root.querySelector('.comment-thread textarea')).toBeNull();
+    t.release();
+    await flush();
+    expect(t.q<HTMLTextAreaElement>('.comment-thread textarea').value).toBe(
+      'Next',
+    );
+  });
+
+  it('keeps a new revision even when the same words are typed again', async () => {
+    const t = setup();
+    t.panel.setPage(PAGE);
+    await flush();
+    t.select('spawn');
+    t.panel.startComment();
+    t.type(t.q('.comment-composer textarea'), 'Again');
+    t.hold(true);
+    t.q<HTMLFormElement>('.comment-composer').requestSubmit();
+    t.type(t.q('.comment-composer textarea'), '');
+    t.type(t.q('.comment-composer textarea'), 'Again');
+    t.release();
+    await flush();
+    const reply = t.q<HTMLTextAreaElement>('.comment-thread textarea');
+    expect(document.activeElement).toBe(reply);
+    expect(reply.value).toBe('Again');
+    t.q<HTMLButtonElement>('.comment-thread .comment-actions button').click();
+    t.type(t.q('.comment-thread textarea'), 'Again ');
+    t.release();
+    await flush();
+    expect(t.q<HTMLTextAreaElement>('.comment-thread textarea').value).toBe(
+      'Again ',
+    );
+  });
+
   it('keeps a reply being typed when the host sends news', async () => {
     const t = setup();
     t.panel.setPage(PAGE);
@@ -425,6 +528,40 @@ describe('comments panel', () => {
     vi.advanceTimersByTime(250);
     vi.useRealTimers();
     expect(t.q('.comment-show').textContent).toBe('wilaves');
+  });
+
+  it('makes the new thread active once it is sent', async () => {
+    const t = setup([T1, T2]);
+    t.panel.setPage(PAGE);
+    await flush();
+    t.select('spawn');
+    t.panel.startComment();
+    t.type(t.q('.comment-composer textarea'), 'First');
+    t.q<HTMLFormElement>('.comment-composer').requestSubmit();
+    await flush();
+    t.select('waves');
+    t.panel.startComment();
+    t.type(t.q('.comment-composer textarea'), 'Second');
+    t.q<HTMLFormElement>('.comment-composer').requestSubmit();
+    await flush();
+    const active = t.root.querySelector(`li[data-thread="${T2}"]`);
+    expect(active?.classList.contains('is-active')).toBe(true);
+  });
+
+  it('drops the composer when no passage is selected any more', async () => {
+    const t = setup();
+    t.panel.setPage(PAGE);
+    await flush();
+    t.select('spawn');
+    t.panel.startComment();
+    t.type(t.q('.comment-composer textarea'), 'Unsent');
+    t.editor.commands.setTextSelection(1);
+    expect(t.panel.startComment()).toBe(false);
+    t.select('spawn');
+    t.panel.startComment();
+    expect(t.q<HTMLTextAreaElement>('.comment-composer textarea').value).toBe(
+      'Unsent',
+    );
   });
 
   it('starts no comment without a selection', async () => {

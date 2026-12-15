@@ -7,12 +7,11 @@ export interface CommentSync {
   load(): Promise<void>;
   /**
    * Sends a change to one thread and shows its answer; true once stored.
-   * `force` redraws even while a reply is typed (the composer's own send).
    */
   write(
     threadId: string,
     send: () => Promise<CommentThread>,
-    force?: boolean,
+    kind?: 'create' | 'update',
   ): Promise<boolean>;
   reply(threadId: string): Promise<void>;
   toggleResolved(thread: CommentThread): void;
@@ -57,13 +56,12 @@ export function createCommentSync(
   async function write(
     threadId: string,
     send: () => Promise<CommentThread>,
-    force = false,
+    kind: 'create' | 'update' = 'update',
   ): Promise<boolean> {
     const id = ctx.pageId;
     const mine = ctx.answers.ask();
-    ctx.busy.add(threadId);
-    // Waits while another reply is being typed, unless it is the composer's.
-    ctx.redraw(force);
+    ctx.busy.set(threadId, kind);
+    ctx.redraw();
     try {
       const thread = await send();
       if (ctx.pageId !== id) return true;
@@ -77,7 +75,7 @@ export function createCommentSync(
       if (ctx.pageId === id) {
         ctx.highlight();
         ctx.notify();
-        ctx.redraw(force);
+        ctx.redraw();
         // A later load may have been dropped by this write's number.
         if (mine.stale()) void load().catch(ctx.onError);
       }
@@ -85,13 +83,14 @@ export function createCommentSync(
   }
 
   async function reply(threadId: string): Promise<void> {
-    const text = (ctx.drafts.get(threadId) ?? '').trim();
+    const draft = ctx.drafts.get(threadId);
+    const text = draft?.text.trim();
     if (!text || ctx.busy.has(threadId)) return;
     const sent = await write(threadId, () =>
       ctx.api.call('comments.reply', { threadId, body: text }),
     );
     // Keep anything typed after sending.
-    if (sent && ctx.drafts.get(threadId)?.trim() === text) {
+    if (sent && ctx.drafts.get(threadId) === draft) {
       ctx.drafts.delete(threadId);
       const field = ctx.root.querySelector<HTMLTextAreaElement>(
         `li[data-thread="${threadId}"] textarea`,

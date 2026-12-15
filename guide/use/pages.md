@@ -165,6 +165,8 @@ Both lists follow changes as you and the assistant write, in every window. **Sho
 
 Select text and choose **Comment** (or press **Ctrl+Alt+M**), write, and press **Ctrl+Enter**. The passage is highlighted and the **Comments** panel shows the thread. Agents and the assistant can read and answer comments. **Resolve** closes a thread; resolved ones stay under **Resolved**.
 
+To pick up an unfinished comment in the same window, select the same passage again and choose **Comment**. You can work on other passages or pages in between. If you keep typing while a comment is sending, the updated text waits in **Reply** on that thread. Press **Ctrl+Enter** to send it.
+
 ## History
 
 **History** in the header lists the last 100 versions, including the one from before each change an agent or the assistant made. **Compare with now** shows what changed, and **Restore this version** puts it back. You can restore even the oldest version listed. Ariadne saves your latest edits first, so you can get them back from History. Ctrl+Z undoes a restore.

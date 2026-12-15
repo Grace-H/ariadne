@@ -19,13 +19,18 @@ export function renderComposer(
     className: 'field',
     rows: 3,
     placeholder: 'Add a comment…',
-    value: state.draft,
+    value: state.draft.text,
   });
   input.setAttribute('aria-label', 'Comment');
   input.dataset.focusKey = 'composer';
-  input.addEventListener('input', () => (state.draft = input.value));
+  input.addEventListener('input', () => (state.draft = { text: input.value }));
   const cancel = button('Cancel', () => actions.cancel());
-  const submit = el('button', { type: 'submit', textContent: 'Comment' });
+  cancel.disabled = state.sending;
+  const submit = el('button', {
+    type: 'submit',
+    textContent: state.sending ? 'Sending…' : 'Comment',
+  });
+  submit.dataset.focusKey = 'composer-submit';
   submit.setAttribute('aria-disabled', String(state.sending));
   const row = el('div', { className: 'comment-actions' }, cancel, submit);
   form.append(quote, input, row);

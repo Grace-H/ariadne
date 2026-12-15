@@ -51,10 +51,22 @@ const marked = (editor: Editor, id: string) => {
 };
 
 describe('comments', () => {
+  it('distinguishes identical passages and keeps their keys after earlier edits', () => {
+    const { editor } = setup('two and two');
+    select(editor, 'two');
+    const first = beginComment(editor)!.anchor;
+    editor.commands.setTextSelection({ from: 9, to: 12 });
+    const second = beginComment(editor)!.anchor;
+    expect(second).not.toBe(first);
+    editor.commands.insertContentAt(1, 'One, ');
+    editor.commands.setTextSelection({ from: 14, to: 17 });
+    expect(beginComment(editor)!.anchor).toBe(second);
+  });
+
   it('marks the selected passage once the comment is saved', () => {
     const { editor } = setup();
     select(editor, 'spawn');
-    expect(beginComment(editor)).toEqual({ quote: 'spawn' });
+    expect(beginComment(editor)?.quote).toBe('spawn');
     expect(commentPending(editor)).toBe(true);
     expect(commitComment(editor, A)).toBe(true);
     expect(commentPending(editor)).toBe(false);

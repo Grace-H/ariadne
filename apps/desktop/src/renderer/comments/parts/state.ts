@@ -20,13 +20,19 @@ export const AUTHORS: Record<CommentAuthor, string> = {
   agent: 'Agent',
 };
 
+/** Each input produces a distinct revision, even when the words repeat. */
+interface Draft {
+  text: string;
+}
+
 /** A comment being written for a new thread. */
 export interface Composer {
   id: string;
   quote: string;
   /** The passage carries the thread's mark already. */
   marked: boolean;
-  draft: string;
+  key: string;
+  draft: Draft;
   sending: boolean;
 }
 
@@ -50,9 +56,9 @@ export interface CommentsContext {
   composer: Composer | undefined;
   showResolved: boolean;
   /** Replies typed but not sent, by thread. They survive redraws. */
-  readonly drafts: Map<string, string>;
+  readonly drafts: Map<string, Draft>;
   /** Threads with a write on its way, so their buttons wait. */
-  readonly busy: Set<string>;
+  readonly busy: Map<string, 'create' | 'update'>;
   visible(): boolean;
   /** Redraws now, or with `force` false once the user is done typing. */
   redraw(force?: boolean): void;

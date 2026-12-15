@@ -26,6 +26,8 @@ export function renderThread(
   list.append(...thread.comments.map(renderComment));
   item.append(list);
 
+  // A refresh can show the new thread before its composer hands over the draft.
+  if (ctx.busy.get(thread.id) === 'create') return item;
   const pending = ctx.busy.has(thread.id);
   const buttons = el('div', { className: 'comment-actions' });
   if (!thread.resolvedAt) {
@@ -98,13 +100,13 @@ function renderReplyField(
     className: 'field',
     rows: 1,
     placeholder: 'Reply…',
-    value: ctx.drafts.get(thread.id) ?? '',
+    value: ctx.drafts.get(thread.id)?.text ?? '',
   });
   const about = (now ?? thread.quote).slice(0, 40);
   reply.setAttribute('aria-label', `Reply to the comment on “${about}”`);
   reply.dataset.focusKey = `${thread.id}:reply`;
   reply.addEventListener('input', () => {
-    if (reply.value) ctx.drafts.set(thread.id, reply.value);
+    if (reply.value) ctx.drafts.set(thread.id, { text: reply.value });
     else ctx.drafts.delete(thread.id);
   });
   reply.addEventListener('keydown', (event) => {

@@ -282,10 +282,12 @@ export function setCommentThreads(
 
 /**
  * Starts a comment on the selected text: keeps the passage highlighted while
- * the comment is written, and returns its text. Undefined when nothing (or
+ * the comment is written, and returns its text and anchor. Undefined when nothing (or
  * only space) is selected.
  */
-export function beginComment(editor: Editor): { quote: string } | undefined {
+export function beginComment(
+  editor: Editor,
+): { quote: string; anchor: string } | undefined {
   if (editor.isDestroyed) return undefined;
   const { state } = editor;
   const { from, to, empty } = state.selection;
@@ -303,6 +305,8 @@ export function beginComment(editor: Editor): { quote: string } | undefined {
     state.tr.setMeta(commentKey, meta).setMeta('addToHistory', false),
   );
   return {
+    // Relative positions distinguish repeated passages and survive edits before them.
+    anchor: JSON.stringify(meta.pending),
     quote:
       quote.length > MAX_QUOTE ? `${quote.slice(0, MAX_QUOTE - 1)}…` : quote,
   };
