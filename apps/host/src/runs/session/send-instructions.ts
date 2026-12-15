@@ -77,7 +77,10 @@ export async function sendInstructions(
   const update = instructionsUpdate(current);
   const before = readTold(row.told);
   if (hasInstructions(before, current)) throw new RunError(CURRENT_TEXT);
+  // Only the instructions change: all else it was told stays on record,
+  // the shared folder too, so its later removal is still noticed.
   const told = JSON.stringify({
+    ...before,
     at: now().toISOString(),
     instructions: update.told,
     memory: before?.memory ?? null,

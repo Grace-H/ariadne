@@ -283,6 +283,38 @@ describe('runs view', () => {
     expect(t.q('.run-status').textContent).toBe('Stopped');
   });
 
+  it('keeps what was typed after Send when another run is shown and the send ends', async () => {
+    const other = makeRun({ id: OTHER, title: 'Other run', status: 'done' });
+    const t = setup({ run: makeRun({ status: 'done' }), others: [other] });
+    await t.view.show();
+    await flush();
+    const input = t.q<HTMLTextAreaElement>('.run-reply-input');
+    let open!: () => void;
+    t.gates['runs.reply'] = new Promise((resolve) => (open = resolve));
+    input.value = 'Now add a test';
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }),
+    );
+    await flush();
+    // The user types on, then looks at another run before the host answers.
+    input.value = 'And a second test';
+    const items = [...t.root.querySelectorAll<HTMLElement>('.runs-item')];
+    items.find((item) => item.textContent?.includes('Other run'))!.click();
+    await flush();
+    open();
+    await flush();
+    await flush();
+    t.root
+      .querySelectorAll<HTMLElement>('.runs-item')
+      .forEach(
+        (item) => item.textContent?.includes('Make the player') && item.click(),
+      );
+    await flush();
+    expect(t.q<HTMLTextAreaElement>('.run-reply-input').value).toBe(
+      'And a second test',
+    );
+  });
+
   it('keeps a newer change over a list that was asked for before it', async () => {
     const t = setup();
     let open!: () => void;

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AgentEndpoint } from '../../agent-keys.ts';
 import type { Env } from '../../ai/sign-in-folder.ts';
 import type {
+  FreshStart,
   Harness,
   HarnessProcess,
   HarnessSink,
@@ -20,7 +21,13 @@ import {
 } from '../records/text.ts';
 import type { RunInput } from '../start-run.ts';
 import type { Runs } from '../tracker.ts';
-import { tell, type RunSources } from './told.ts';
+import {
+  tell,
+  tellAnew,
+  type RunSources,
+  type Start,
+  type Telling,
+} from './told.ts';
 import {
   INTERRUPTED_TEXT,
   type InstructionsOf,
@@ -33,8 +40,12 @@ import {
   within,
 } from './session-text.ts';
 import type { LimitReport } from '../../usage/limit-reports.ts';
-import type { UsageBatch } from '../../usage/reports.ts';
 import type { UsageStore } from '../../usage/store.ts';
+import {
+  countLimitStop,
+  recordRunLimits,
+  recordRunUsage,
+} from './session-usage.ts';
 
 /** How long shutdown waits for runs to stop before marking them itself. */
 const SHUTDOWN_WAIT_MS = 3_000;
@@ -178,17 +189,22 @@ export class Sessions {
     const env = this.#envOf(row);
     const mcp = env === undefined ? undefined : this.#mcpOf(row);
     const cwd = row.workdir ?? row.folder;
+    const start: Start = {
+      row,
+      text,
+      resume: sessionId,
+      harness: live.harness,
+      cwd,
+    };
     const telling =
-      env === undefined
-        ? undefined
-        : tell(
-            { row, text, resume: sessionId, harness: live.harness, cwd },
-            this.#sources,
-            this.#now(),
-          );
+      env === undefined ? undefined : tell(start, this.#sources, this.#now());
     if (telling?.told)
       this.#records.update(row.id, { told: JSON.stringify(telling.told) });
     for (const note of telling?.notes ?? []) this.#records.note(row.id, note);
+    const fresh =
+      telling && sessionId !== undefined && !live.harness.freshInstructions
+        ? () => this.#freshTelling(live, telling, start)
+        : undefined;
     live.process =
       env === undefined
         ? refused(this.#sink(live), REMOVED_CONNECTION_TEXT)
@@ -203,6 +219,7 @@ export class Sessions {
                 instructions: telling?.instructions,
                 sharedFolder: telling?.sharedFolder,
                 resume: sessionId,
+                fresh,
                 cloudBranch: askedBranch(row),
                 env,
                 ...(mcp ? { mcp: { url: mcp.url, token: mcp.token } } : {}),
@@ -215,6 +232,22 @@ export class Sessions {
       mcp?.revoke();
       endWork?.();
     });
+  }
+
+  /** What a new session in place of a failed resume gets, recorded as told. */
+  #freshTelling(live: Live, resumed: Telling, start: Start): FreshStart {
+    const { row } = live;
+    const { fresh, told, notes } = tellAnew(
+      start,
+      resumed,
+      this.#sources,
+      this.#now(),
+    );
+    if (this.#live.get(row.id) === live) {
+      if (told) this.#records.update(row.id, { told: JSON.stringify(told) });
+      for (const note of notes) this.#records.note(row.id, note);
+    }
+    return fresh;
   }
 
   /** Starts the agent; a start that throws lets go of the run's key. */
@@ -420,7 +453,8 @@ export class Sessions {
         if (!gone()) this.#onTurnEnd(live, end);
       },
       // Tokens spent count even once the run has ended or was deleted.
-      usage: (batch) => this.#recordUsage(live, batch),
+      usage: (batch) =>
+        recordRunUsage(this.#usage, this.#records, live.row, batch),
       spending: (reports) => {
         if (gone()) return;
         try {
@@ -463,40 +497,10 @@ export class Sessions {
     this.#records.announce(live.id);
   }
 
-  #recordUsage(live: Live, batch: UsageBatch): void {
-    const { row } = live;
-    try {
-      this.#usage?.record({
-        ...batch,
-        owner: {
-          tool: row.harness,
-          connection: row.connection ?? row.harness,
-          identityId: row.identityId,
-          projectId: row.projectId,
-          runId: row.id,
-        },
-        // The agent names its session before its first turn ends.
-        sessionId: this.#records.exists(row.id)
-          ? this.#records.require(row.id).sessionId
-          : row.sessionId,
-      });
-    } catch (error) {
-      console.error("[runs] could not record a run's usage", error);
-    }
-  }
-
   #recordLimits(live: Live, reports: LimitReport[], working: boolean): void {
-    const { row } = live;
-    if (row.harness !== 'claude' && row.harness !== 'codex') return;
-    const owner = { tool: row.harness, account: row.connection ?? row.harness };
-    try {
-      this.#usage?.limits.report(owner, reports);
-    } catch (error) {
-      console.error("[runs] could not record a run's limits", error);
-    }
+    const reached = recordRunLimits(this.#usage, live.row, reports);
     // A limit reached after the run ended stopped nothing.
-    const reached = reports.find((report) => report.status === 'reached');
-    if (working && reached) live.reachedLimit = reached.window;
+    if (working && reached) live.reachedLimit = reached;
   }
 
   /** Counts the run as stopped by the limit its turn reached, if any. */
@@ -504,13 +508,7 @@ export class Sessions {
     const { row, reachedLimit } = live;
     if (reachedLimit === undefined) return;
     live.reachedLimit = undefined;
-    if (row.harness !== 'claude' && row.harness !== 'codex') return;
-    const owner = { tool: row.harness, account: row.connection ?? row.harness };
-    try {
-      this.#usage?.limits.stopped(owner, reachedLimit, row.id);
-    } catch (error) {
-      console.error('[runs] could not count a run stopped by a limit', error);
-    }
+    countLimitStop(this.#usage, row, reachedLimit);
   }
 
   /** Asks the user about a tool call and waits for the answer. */

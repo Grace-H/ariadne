@@ -316,6 +316,40 @@ describe('Codex runs', () => {
     expect(codex.running).toBe(0);
   });
 
+  it('fails a run whose thread never opens, and frees its process', async () => {
+    const codex = fakeCodex(() => {}, { hang: 'thread/start' });
+    const runs = create(noClaude, {
+      codex: {
+        path: () => Promise.resolve('/found/codex'),
+        spawn: codex.spawn,
+        startupMs: 50,
+      },
+    });
+    const run = await settled(runs, (await start(runs)).id);
+    expect(run).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('did not start in time'),
+    });
+    expect(codex.running).toBe(0);
+  });
+
+  it('fails a run whose resumed thread answers too much, and frees its process', async () => {
+    const codex = fakeCodex(() => {}, { oversized: 'thread/start' });
+    const runs = create(noClaude, {
+      codex: {
+        path: () => Promise.resolve('/found/codex'),
+        spawn: codex.spawn,
+      },
+    });
+    const run = await settled(runs, (await start(runs)).id);
+    expect(run).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('too large to read'),
+    });
+    expect(codex.running).toBe(0);
+    expect(codex.killed).toBe(1);
+  });
+
   it('fails with what Codex printed when it dies mid-run', async () => {
     const { runs } = withCodex((_text, tools) =>
       tools.crash(101, 'warming up\npanicked at sandbox\n'),

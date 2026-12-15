@@ -70,7 +70,15 @@ export interface CodexHarnessOptions {
   env: Record<string, string | undefined>;
   /** Ariadne's version, which Codex logs with each request. */
   version?: string | undefined;
+  /** How long Codex has to sign in and open the thread; `STARTUP_WAIT_MS` when left out. */
+  startupMs?: number | undefined;
 }
+
+/**
+ * How long Codex has to sign in and start or resume its thread before the run
+ * fails, so a stuck start never holds its queue slot.
+ */
+const STARTUP_WAIT_MS = 120_000;
 
 /** Codex through `codex app-server`, on the user's own ChatGPT sign-in. */
 export class CodexHarness implements Harness {
@@ -240,6 +248,7 @@ class CodexProcess implements HarnessProcess {
       },
     });
     this.#channel = channel;
+    let timer: NodeJS.Timeout | undefined;
     try {
       const finished = new Promise<void>((resolve) => {
         this.#finished = resolve;
@@ -247,13 +256,28 @@ class CodexProcess implements HarnessProcess {
       const exited = channel.exited.then(({ code, stderr }) => {
         if (this.#broken !== undefined) throw this.#broken;
         if (this.#aborted) return;
+        if (this.#server?.failure) throw this.#server.failure;
         const last = stderr.trim().split('\n').pop()?.trim();
         throw new Error(
           `it exited${code === null ? '' : ` with code ${code}`}${last ? `: ${last}` : ''}`,
         );
       });
-      await Promise.race([this.#open(channel).then(() => finished), exited]);
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error('it did not start in time. Send the message again'),
+            ),
+          this.#options.startupMs ?? STARTUP_WAIT_MS,
+        );
+      });
+      await Promise.race([
+        this.#open(channel).then(() => finished),
+        exited,
+        late,
+      ]);
     } finally {
+      clearTimeout(timer);
       this.#over = true;
       // A reply resumes the thread in a new process: let this one end first.
       channel.close();

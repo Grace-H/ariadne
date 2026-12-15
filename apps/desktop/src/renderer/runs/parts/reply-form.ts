@@ -92,10 +92,11 @@ export function createReplyForm({
         ? await context.api.call('runComments.send', { id, note: text })
         : await context.api.call('runs.reply', { id, text });
       if (review && !commented) didAction('run-sent-back');
-      // Clear only what was sent; the user may have typed on.
+      // Clear only what was sent; the user may have typed on, and may have
+      // gone to another run, which kept that newer text as the draft.
       if (context.selected === id && input.value.trim() === text)
         input.value = '';
-      drafts.delete(id);
+      if (drafts.get(id)?.trim() === text) drafts.delete(id);
       runChanged(run);
     } finally {
       replying = false;

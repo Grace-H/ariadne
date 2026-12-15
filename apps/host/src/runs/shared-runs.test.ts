@@ -12,6 +12,7 @@ import {
   dir,
   fakeClaude,
   folder,
+  givenInstructions,
   projectId,
   projects,
   settled,
@@ -44,6 +45,32 @@ const done = () =>
   fakeClaude(() => [assistant({ type: 'text', text: 'Done' })]);
 
 describe('runs and the project’s shared folder', () => {
+  it('keeps the shared folder on record when its agent is sent new instructions', async () => {
+    const { store, path } = await shared();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let instructions = givenInstructions('Be brief.');
+    const claude = fakeClaude(async function* () {
+      await gate;
+      yield assistant({ type: 'text', text: 'Done' });
+    });
+    const runs = create(claude, {
+      sharedFolders: store,
+      instructions: () => instructions,
+    });
+    const { id } = await runs.start({
+      projectId,
+      prompt: 'Write the report',
+      permissionMode: 'acceptEdits',
+    });
+    await until(runs, () => claude.calls.length > 0);
+    instructions = givenInstructions('Be brief.', { digest: 'second' });
+    const sent = await runs.sendInstructions(id);
+    expect(sent.told?.sharedFolder).toEqual({ path, state: 'sent' });
+    release();
+    await settled(runs, id);
+  });
+
   it('gives Claude Code the shared folder to read and write, and tells it where', async () => {
     const { store, path } = await shared();
     const claude = done();

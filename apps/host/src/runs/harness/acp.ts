@@ -273,6 +273,11 @@ class AcpProcess implements HarnessProcess {
       replaying: (on) => {
         this.#replaying = on;
       },
+      restarted: (firstMessage) => {
+        // Nothing has been sent yet: the first message waits at the front.
+        if (!this.#turn && this.#queue.length > 0)
+          this.#queue[0] = firstMessage;
+      },
     });
     this.#sessionId = session.id;
     this.#agentPlans = session.agentPlans;

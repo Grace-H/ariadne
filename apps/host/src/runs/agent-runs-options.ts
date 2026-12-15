@@ -39,7 +39,7 @@ export interface AgentRunsOptions {
   findClaudePath?: () => Promise<string | undefined>;
   env?: Record<string, string | undefined>;
   /** How Codex starts: a stand-in program or process in tests. */
-  codex?: Partial<Pick<CodexAccess, 'path' | 'spawn'>>;
+  codex?: Partial<Pick<CodexAccess, 'path' | 'spawn' | 'startupMs'>>;
   /** How ACP agents start: stand-ins in tests. */
   acp?: AcpStart;
   now?: () => Date;

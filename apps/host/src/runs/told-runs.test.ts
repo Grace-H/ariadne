@@ -385,4 +385,47 @@ describe('Send the new version', () => {
     expect(prompts[2]).toBe('and the landing');
     expect(runs.get(id).told?.instructions?.digest).toBe('second');
   });
+
+  it('sends an ACP agent that cannot resume the whole current context, and records it', async () => {
+    const agent = fakeAcp((_text, tools) => says(tools, 'ok'), {
+      resume: 'none',
+    });
+    mkdirSync(join(dir, '.gemini'));
+    writeFileSync(
+      join(dir, '.gemini', 'settings.json'),
+      '{"security":{"auth":{"selectedType":"oauth-personal"}}}',
+    );
+    writeFileSync(join(dir, '.gemini', 'oauth_creds.json'), '{"x":1}');
+    const given = changing();
+    const runs = create(
+      fakeClaude(() => []),
+      {
+        acp: { find: agent.find, spawn: agent.spawn, home: dir },
+        instructions: given.instructions,
+      },
+    );
+    const { id } = await runs.start({
+      projectId,
+      prompt: 'Fix the jump',
+      harness: 'gemini',
+      permissionMode: 'ask',
+    });
+    await settled(runs, id);
+    given.set(SECOND);
+    await runs.reply(id, 'and the fall');
+    await settled(runs, id);
+    const prompts = agent
+      .sent('session/prompt')
+      .map(
+        (request) => (request.params['prompt'] as { text: string }[])[0]!.text,
+      );
+    expect(prompts[0]).toContain('Use British English.');
+    // A new session has seen none of the old one: the instructions whole,
+    // not an update to a version it never got.
+    expect(prompts[1]).toMatch(
+      /^Use metric units\.\n\nThe user's message:\n\nand the fall$/,
+    );
+    expect(prompts[1]).not.toContain('From now on');
+    expect(runs.get(id).told?.instructions?.digest).toBe('second');
+  });
 });

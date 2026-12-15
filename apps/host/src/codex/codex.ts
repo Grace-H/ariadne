@@ -39,11 +39,13 @@ export interface CodexAccess {
   path: () => Promise<string | undefined>;
   spawn: SpawnCodex;
   env: Record<string, string | undefined>;
+  /** How long a run's start may take; tests shorten it. */
+  startupMs?: number | undefined;
 }
 
 /** The installed Codex, or a stand-in's in tests. */
 export function codexAccess(
-  standIn: Partial<Pick<CodexAccess, 'path' | 'spawn'>> = {},
+  standIn: Partial<Pick<CodexAccess, 'path' | 'spawn' | 'startupMs'>> = {},
 ): CodexAccess {
   const path = process.env['ARIADNE_CODEX_PATH'] || undefined;
   return {
@@ -51,6 +53,7 @@ export function codexAccess(
       standIn.path ?? (path ? () => Promise.resolve(path) : () => findCodex()),
     spawn: standIn.spawn ?? spawnCodex,
     env: codexEnv(process.env),
+    startupMs: standIn.startupMs,
   };
 }
 

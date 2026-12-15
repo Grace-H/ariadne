@@ -1,5 +1,5 @@
 import type { SpawnCodex } from '../codex/codex.ts';
-import type { LineChannel } from '../line-rpc.ts';
+import { lineSplitter, type LineChannel } from '../line-rpc.ts';
 
 /**
  * A stand-in for `codex app-server` in tests: it answers the requests a run
@@ -34,6 +34,10 @@ export interface FakeCodexOptions {
   mcpServers?: Json | false;
   /** What `account/rateLimits/read` answers; unknown to it when left out. */
   rateLimits?: Json;
+  /** A request it never answers, such as `thread/resume`. */
+  hang?: string;
+  /** A request it answers with one line over the reader's limit, in chunks. */
+  oversized?: string;
 }
 
 /** A command started, approved through the client, and run. */
@@ -131,8 +135,19 @@ class FakeProcess {
     this.exited = new Promise((resolve) => (this.#exit = resolve));
   }
 
-  listen(listener: (line: string) => void): void {
+  #take: (chunk: string) => void = () => {};
+
+  listen(listener: (line: string) => void, tooLong?: () => void): void {
     this.#listener = listener;
+    this.#take = lineSplitter(listener, tooLong);
+  }
+
+  /** Writes one long line the way a pipe would, in chunks of 64 KiB. */
+  #flood(): void {
+    const chunk = 'x'.repeat(64 * 1024);
+    // 65 chunks are just over the reader's 4 MiB limit.
+    for (let i = 0; i < 65; i += 1) this.#take(chunk);
+    this.#take('\n');
   }
 
   /** Sends a message later, as a real process would. */
@@ -163,6 +178,11 @@ class FakeProcess {
     }
     this.requests.push({ method, params });
     if (id === undefined) return;
+    if (method === this.options.hang) return;
+    if (method === this.options.oversized) {
+      setImmediate(() => this.#open && this.#flood());
+      return;
+    }
     if (method === 'turn/start') {
       const turnId = `turn-${++this.#turns}`;
       this.out({ id, result: { turn: { id: turnId, status: 'inProgress' } } });
@@ -226,7 +246,7 @@ export function fakeCodex(turn: CodexTurn, options: FakeCodexOptions = {}) {
     void fake.exited.then(() => (running -= 1));
     const channel: LineChannel = {
       write: (line) => fake.receive(line),
-      onLine: (listener) => fake.listen(listener),
+      onLine: (listener, tooLong) => fake.listen(listener, tooLong),
       exited: fake.exited,
       close: () => fake.close(),
       kill: () => {

@@ -28,23 +28,45 @@ describe('lineSplitter', () => {
     take('tail\n{"ok":true}\n');
     expect(lines).toEqual(['{"ok":true}']);
   });
+
+  it('says when it drops a line, once for each', () => {
+    const dropped: string[] = [];
+    const take = lineSplitter(
+      () => {},
+      () => dropped.push('long'),
+    );
+    const chunk = 'x'.repeat(1024 * 1024);
+    for (let i = 0; i < 20; i += 1) take(chunk);
+    expect(dropped).toEqual(['long']);
+  });
 });
 
 /** A channel the test speaks for the program on. */
 function channel() {
   const written: Record<string, unknown>[] = [];
   let listener: (line: string) => void = () => {};
+  let tooLong: () => void = () => {};
+  let killed = 0;
   let exit: (value: { code: number | null; stderr: string }) => void = () => {};
   const fake: LineChannel = {
     write: (line) => written.push(JSON.parse(line) as Record<string, unknown>),
-    onLine: (next) => (listener = next),
+    onLine: (next, long) => {
+      listener = next;
+      if (long) tooLong = long;
+    },
     exited: new Promise((resolve) => (exit = resolve)),
     close: () => {},
-    kill: () => {},
+    kill: () => {
+      killed += 1;
+    },
   };
   return {
     fake,
     written,
+    tooLong: () => tooLong(),
+    get killed() {
+      return killed;
+    },
     say: (message: unknown) => listener(JSON.stringify(message)),
     exit: () => exit({ code: 1, stderr: '' }),
   };
@@ -79,6 +101,21 @@ describe('LineRpc', () => {
       new LineRpcError('Bad params', -32602),
     );
     expect(notes).toEqual([['turn/started', { turn: {} }]]);
+  });
+
+  it('fails waiting and later requests when a message is too long, and ends the program', async () => {
+    const io = channel();
+    const server = new LineRpc(
+      io.fake,
+      { notification: () => {}, request: () => Promise.resolve(null) },
+      CODEX,
+    );
+    const waiting = server.request('thread/resume', {});
+    io.tooLong();
+    await expect(waiting).rejects.toThrow('too large to read');
+    await expect(server.request('b', {})).rejects.toThrow('too large to read');
+    expect(io.killed).toBe(1);
+    io.exit();
   });
 
   it('adds the details an error carries to its words', async () => {

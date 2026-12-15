@@ -6,7 +6,11 @@ import type {
 } from '@ariadne/contracts';
 import { agentFiles } from '../../project-context/agent-files.ts';
 import type { MemoriesPrompt } from '../../project-context/memory.ts';
-import { withInstructions, type Harness } from '../harness/harness.ts';
+import {
+  withInstructions,
+  type FreshStart,
+  type Harness,
+} from '../harness/harness.ts';
 import { readTold } from '../../project-context/told-json.ts';
 import type { RunRow } from '../records/records.ts';
 import {
@@ -77,7 +81,7 @@ export interface Telling {
 }
 
 /** One start or resume of a run's agent. */
-interface Start {
+export interface Start {
   row: RunRow;
   text: string;
   /** The session it resumes; undefined for a new one. */
@@ -227,6 +231,29 @@ export function tell(start: Start, all: RunSources, now: Date): Telling {
     shared,
     before,
   );
+}
+
+/**
+ * What a new session gets when `resumed`, what `tell` gave a resume of
+ * `start`, could not go on: the context whole, as for a new run, with the
+ * `told` record of it and the notes beyond those `resumed` already shows.
+ */
+export function tellAnew(
+  start: Start,
+  resumed: Telling,
+  all: RunSources,
+  now: Date,
+): { fresh: FreshStart; told: Told | null; notes: string[] } {
+  const telling = tell({ ...start, resume: undefined }, all, now);
+  return {
+    fresh: {
+      text: telling.text,
+      instructions: telling.instructions,
+      sharedFolder: telling.sharedFolder,
+    },
+    told: telling.told,
+    notes: telling.notes.filter((note) => !resumed.notes.includes(note)),
+  };
 }
 
 /** `tell` before the shared folder's note and folder are added. */

@@ -11,8 +11,12 @@ import { spawn } from 'node:child_process';
 /** A running agent program, as lines in and out. Tests pass a stand-in. */
 export interface LineChannel {
   write(line: string): void;
-  /** Each line the program writes, without its line break. */
-  onLine(listener: (line: string) => void): void;
+  /**
+   * Each line the program writes, without its line break. `tooLong` is called
+   * when a line is over the limit and dropped, which the program can't recover
+   * from: its answer to a request is lost.
+   */
+  onLine(listener: (line: string) => void, tooLong?: () => void): void;
   /** Settles once the program has exited, with the end of what it printed to stderr. */
   readonly exited: Promise<{ code: number | null; stderr: string }>;
   /** Ends its input, so it exits; kills it if it has not after a moment. */
@@ -38,10 +42,11 @@ const CLOSE_WAIT_MS = 2_000;
 
 /**
  * Splits text into lines, dropping any line longer than `MAX_LINE_CHARS`
- * rather than holding it all.
+ * rather than holding it all; `tooLong` says when one was dropped.
  */
 export function lineSplitter(
   listener: (line: string) => void,
+  tooLong?: () => void,
 ): (chunk: string) => void {
   let buffer = '';
   let skipping = false;
@@ -61,6 +66,7 @@ export function lineSplitter(
     if (buffer.length > MAX_LINE_CHARS) {
       buffer = '';
       skipping = true;
+      tooLong?.();
     }
   };
 }
@@ -100,7 +106,8 @@ export function spawnLines(
     write: (line) => {
       if (child.stdin.writable) child.stdin.write(`${line}\n`);
     },
-    onLine: (listener) => child.stdout.on('data', lineSplitter(listener)),
+    onLine: (listener, tooLong) =>
+      child.stdout.on('data', lineSplitter(listener, tooLong)),
     exited,
     close: () => {
       child.stdin.end();
@@ -193,6 +200,8 @@ export class LineRpc {
   >();
   #next = 1;
   #exited = false;
+  /** Why the connection can no longer be trusted, once it can't. */
+  #failure: LineRpcError | undefined;
 
   constructor(
     channel: LineChannel,
@@ -203,19 +212,46 @@ export class LineRpc {
     this.#handlers = handlers;
     this.#name = options.name;
     this.#jsonrpc = options.jsonrpc ?? false;
-    channel.onLine((line) => this.#receive(line));
+    channel.onLine(
+      (line) => this.#receive(line),
+      () => this.#tooLong(),
+    );
     void channel.exited.then(({ code }) => {
       this.#exited = true;
-      for (const waiting of this.#waiting.values())
-        waiting.reject(
+      this.#settleAll(
+        this.#failure ??
           new LineRpcError(`${this.#name} exited (${code})`, undefined),
-        );
-      this.#waiting.clear();
+      );
     });
+  }
+
+  /** Why the program was ended by the client, if it was. */
+  get failure(): LineRpcError | undefined {
+    return this.#failure;
+  }
+
+  #settleAll(error: LineRpcError): void {
+    for (const waiting of this.#waiting.values()) waiting.reject(error);
+    this.#waiting.clear();
+  }
+
+  /**
+   * A message was too long to read, so an answer is lost for good: fail every
+   * waiting request now and end the program, so nothing waits for it.
+   */
+  #tooLong(): void {
+    if (this.#failure) return;
+    this.#failure = new LineRpcError(
+      `${this.#name} sent a message too large to read (over ${MAX_LINE_CHARS / (1024 * 1024)} MiB), so the connection was closed`,
+      undefined,
+    );
+    this.#settleAll(this.#failure);
+    this.#channel.kill();
   }
 
   /** Sends a request and waits for its answer. */
   request<T>(method: string, params: unknown): Promise<T> {
+    if (this.#failure) return Promise.reject(this.#failure);
     if (this.#exited)
       return Promise.reject(
         new LineRpcError(`${this.#name} has exited`, undefined),

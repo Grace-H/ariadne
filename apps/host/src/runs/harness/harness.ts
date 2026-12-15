@@ -116,6 +116,13 @@ export interface HarnessStart {
   /** The agent's session to resume, if any. */
   resume?: string | undefined;
   /**
+   * For a resume of an agent that got its instructions once (`text` is then
+   * only what changed): what a new session gets in its place, asked for if
+   * the agent could not resume and starts a new one. Missing when there is
+   * nothing to choose.
+   */
+  fresh?: (() => FreshStart) | undefined;
+  /**
    * The branch a cloud run's agent is asked to push its work to, when it
    * has no way of its own to say where its work is (Codex).
    */
@@ -131,6 +138,13 @@ export interface HarnessStart {
    * agent reaches Ariadne as the user's own agents do, if it was set up to.
    */
   mcp?: RunMcp | undefined;
+}
+
+/** What a session started in place of a resume gets, as `HarnessStart` has it. */
+export interface FreshStart {
+  text: string;
+  instructions: string | undefined;
+  sharedFolder: string | undefined;
 }
 
 /** Ariadne's MCP server as one run reaches it. */

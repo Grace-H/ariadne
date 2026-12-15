@@ -14,6 +14,7 @@ import {
   extraFolders,
   MCP_SERVER_NAME,
   startedNote,
+  withInstructions,
   type HarnessSink,
   type HarnessStart,
   type ToolAnswer,
@@ -39,6 +40,11 @@ export interface SessionStart {
   version: string | undefined;
   /** Called with true while the agent replays a loaded session's history. */
   replaying(on: boolean): void;
+  /**
+   * Called when a new session starts in place of the resume that could not
+   * be, with the first message that session gets.
+   */
+  restarted?(firstMessage: string): void;
 }
 
 export interface OpenedSession {
@@ -94,11 +100,12 @@ async function newOrResumed(
   capabilities: Record<string, unknown>,
 ): Promise<{ id: string; answer: Record<string, unknown> }> {
   const { rpc, agent, sink, params } = start;
-  const base = {
-    cwd: params.cwd,
-    mcpServers: mcpServers(params, capabilities),
-    ...additionalDirectories(params, capabilities),
-  };
+  const baseFor = (given: HarnessStart) => ({
+    cwd: given.cwd,
+    mcpServers: mcpServers(given, capabilities),
+    ...additionalDirectories(given, capabilities),
+  });
+  let base = baseFor(params);
   try {
     if (params.resume) {
       const resumed = await resume(start, capabilities, params.resume, base);
@@ -109,6 +116,13 @@ async function newOrResumed(
       sink.note(
         `${agent.name} could not resume its session, so this reply starts a new one.`,
       );
+      // The new session knows nothing of the old one: it gets the whole
+      // context, not what changed since the old session got it.
+      const fresh = params.fresh?.();
+      if (fresh) {
+        base = baseFor({ ...params, sharedFolder: fresh.sharedFolder });
+        start.restarted?.(withInstructions(fresh.text, fresh.instructions));
+      }
     }
     const created = record(await rpc.request('session/new', base));
     const id = created['sessionId'];
