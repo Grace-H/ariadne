@@ -167,6 +167,54 @@ describe('createMainViews', () => {
     ).toBe(false);
   });
 
+  it('puts Mail, Calendar and Browser on the rail and Usage beside Settings, with their keys', () => {
+    const t = setUp();
+    const rail = document.createElement('nav');
+    rail.innerHTML =
+      '<div class="rail-apps"><button id="open-home"></button></div>' +
+      '<div class="rail-bottom"><button id="open-settings"></button></div>';
+    document.body.prepend(rail);
+    const mail = {
+      ...RUNS,
+      name: 'mail',
+      label: 'Mail',
+      icon: 'mail',
+    } as const;
+    t.views.add({ ...mail, rail: 'apps', key: 'shift+l' }, fakeView);
+    t.views.add(
+      { ...mail, name: 'browser', label: 'Browser', rail: 'apps' },
+      fakeView,
+    );
+    t.views.add(
+      { ...mail, name: 'usage', label: 'Usage', rail: 'foot' },
+      fakeView,
+    );
+    const ids = (selector: string) =>
+      [...rail.querySelector(selector)!.children].map((b) => b.id);
+    expect(ids('.rail-apps')).toEqual([
+      'open-home',
+      'open-mail',
+      'open-browser',
+    ]);
+    expect(ids('.rail-bottom')).toEqual(['open-usage', 'open-settings']);
+    expect(t.nav.querySelector('#open-mail')).toBeNull();
+    const button = rail.querySelector<HTMLButtonElement>('#open-mail')!;
+    expect(button.className).toBe('rail-button');
+    expect(button.getAttribute('aria-label')).toBe('Mail');
+    expect(button.title).toBe('Mail (Ctrl Shift L)');
+    expect(button.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+L');
+    expect(t.commands.list().find((c) => c.id === 'view.mail')?.key).toBe(
+      'shift+l',
+    );
+    // A place on the rail stays open when pressed again, like Home.
+    t.views.setConnected(true);
+    button.click();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    t.showPages.mockClear();
+    button.click();
+    expect(t.showPages).not.toHaveBeenCalled();
+  });
+
   it('shows the view in place of the page, pressed in the sidebar', () => {
     const t = setUp();
     t.runs.show('run-1');

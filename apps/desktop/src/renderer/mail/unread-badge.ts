@@ -9,24 +9,28 @@ export type UnreadBadgeApi = Pick<
   'call' | 'onHostEvent' | 'onHostState' | 'getHostState'
 >;
 
-/** What the Mail row's screen reader text says for `count` unread messages. */
+/** What the Mail button's screen reader text says for `count` unread messages. */
 function unreadText(count: number): string {
   return count === 1 ? '1 unread message' : `${count} unread messages`;
 }
 
 /**
- * A count on the Mail row of unread messages in the inbox, as the host
+ * A count on the Mail button of unread messages in the inbox, as the host
  * keeps it: it drops once a message is opened in any window.
  */
-export function createUnreadBadge(row: HTMLElement, api: UnreadBadgeApi): void {
-  const badge = el('span', { className: 'nav-badge', hidden: true });
+export function createUnreadBadge(
+  row: HTMLElement,
+  api: UnreadBadgeApi,
+  className = 'nav-badge',
+): void {
+  const badge = el('span', { className, hidden: true });
   badge.setAttribute('aria-hidden', 'true');
   row.append(badge);
 
   function render({ account, unread = 0 }: MailStatus): void {
     const count = account ? unread : 0;
     badge.hidden = count === 0;
-    badge.textContent = String(count);
+    badge.textContent = count > 99 ? '99+' : String(count);
     if (count === 0) row.removeAttribute('aria-description');
     else row.setAttribute('aria-description', unreadText(count));
   }

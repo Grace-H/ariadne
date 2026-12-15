@@ -204,6 +204,20 @@ describe('windowKey', () => {
     expect(windowKey(key('u', { control: true }), false)).toBeUndefined();
   });
 
+  it('reads Ctrl+Shift+L, C and O, which open Mail, Calendar and the Browser', () => {
+    for (const letter of ['l', 'c', 'o']) {
+      const upper = letter.toUpperCase();
+      expect(windowKey(key(upper, { control: true, shift: true }), false)).toBe(
+        `shift+${letter}`,
+      );
+      expect(windowKey(key(upper, { meta: true, shift: true }), true)).toBe(
+        `shift+${letter}`,
+      );
+      // Without Shift they stay the page's (copy, the address bar).
+      expect(windowKey(key(letter, { control: true }), false)).toBeUndefined();
+    }
+  });
+
   it('leaves other keys and modifiers to the page', () => {
     expect(windowKey(key('k'), false)).toBeUndefined();
     expect(windowKey(key('t', { control: true }), false)).toBeUndefined();

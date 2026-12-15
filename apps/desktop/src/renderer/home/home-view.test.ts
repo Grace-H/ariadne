@@ -283,7 +283,14 @@ describe('Home', () => {
       [...t.root.querySelectorAll<HTMLElement>('.home-body section')]
         .filter((s) => !s.hidden)
         .map((s) => s.querySelector('h2')?.textContent),
-    ).toEqual(['Agenda', 'Today', 'Due today', 'Mail', 'Agent runs', 'Recent']);
+    ).toEqual([
+      'Agenda',
+      'Today',
+      'Due today',
+      'Mail',
+      'Agent runs',
+      'Jump back in',
+    ]);
     t.home.hide();
   });
 
@@ -472,14 +479,14 @@ describe('Home', () => {
     expect(t.texts('.run-link-title')).toEqual(['Asks', 'Just now']);
   });
 
-  it('lists recent pages and conversations, not tasks, mail or runs', () => {
+  it('lists what was opened lately under Jump back in, of every kind', () => {
     const t = setup();
     void t.home.show();
     // Not "nothing here" before Recent has arrived.
-    expect(t.section('Recent')!.textContent).toContain('Loading…');
+    expect(t.section('Jump back in')!.textContent).toContain('Loading…');
     t.home.setRecent([]);
-    expect(t.section('Recent')!.textContent).toContain(
-      'Pages and conversations you open show up here.',
+    expect(t.section('Jump back in')!.textContent).toContain(
+      'Pages, tasks, mail and runs you open show up here.',
     );
     const recent: RecentItem[] = [
       { kind: 'mail', id: '12', title: 'Invoice' },
@@ -490,11 +497,20 @@ describe('Home', () => {
     ];
     t.home.setRecent(recent);
     expect(t.texts('.home-recent .home-item')).toEqual([
+      'Invoice, mail',
       'Plan',
-      'IdeasConversation',
+      'T-9 Fix',
+      'Fix login, agent run',
+      'Ideas, conversation',
     ]);
-    t.root.querySelectorAll<HTMLElement>('.home-recent .home-item')[1]!.click();
-    expect(t.open).toHaveBeenCalledWith({ kind: 'conversation', id: ID(903) });
+    const rows = t.root.querySelectorAll<HTMLElement>(
+      '.home-recent .home-item',
+    );
+    expect(rows[3]!.querySelector('.item-kind')).not.toBeNull();
+    rows[0]!.click();
+    expect(t.open).toHaveBeenCalledWith({ kind: 'mail', id: '12' });
+    rows[3]!.click();
+    expect(t.open).toHaveBeenCalledWith({ kind: 'run', id: ID(904) });
   });
 
   it('keeps focus on the row it was on when the lists redraw', () => {

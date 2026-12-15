@@ -19,6 +19,8 @@ const MAIL_VIEW: MainViewSpec = {
   label: 'Mail',
   icon: 'mail',
   title: 'Read your mail',
+  rail: 'apps',
+  key: 'shift+l',
   region: 'Mail',
   className: 'view wide',
   needsHost: true,
@@ -115,7 +117,7 @@ function goToCommands(
 }
 
 /**
- * Mail in the main window: the Mail view and its sidebar row with the
+ * Mail in the main window: the Mail view and its rail button with the
  * unread count, and the links to messages that pages hold, which open the
  * view on that message.
  */
@@ -139,7 +141,7 @@ export function createMailSwitch(options: MailSwitchOptions): {
     { afterHide: () => recent?.hidden() },
   );
   const view = mailSwitch.view;
-  createUnreadBadge($(`#open-${MAIL_VIEW.name}`), shell.api);
+  createUnreadBadge($(`#open-${MAIL_VIEW.name}`), shell.api, 'rail-badge');
   shell.commands.add(
     ...(
       [

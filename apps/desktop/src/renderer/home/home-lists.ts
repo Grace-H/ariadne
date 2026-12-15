@@ -1,31 +1,30 @@
 import type {
   RecentItem,
-  Shortcut,
+  RecentTarget,
   ShortcutTarget,
   Task,
 } from '@ariadne/contracts';
 import { button, el } from '../dom.ts';
 import { createEmptyState } from '../empty-state.ts';
+import { markKind, untitledItem } from '../item-kinds.ts';
 import { duePill, statusIcon } from '../task-marks/task-marks.ts';
 import { STATUS_LABELS } from '../tasks/task-moves.ts';
 
 /** Most overdue tasks Home lists; the rest are behind its All overdue link. */
 export const HOME_OVERDUE = 10;
 
-/** Most recent items Home lists. */
+/** Most items Jump back in lists. */
 const HOME_RECENT = 8;
 
+/** The heading of Home's list of what was opened lately. */
+const JUMP_BACK_IN = 'Jump back in';
+
 /**
- * The pages and conversations of Recent that Home lists, latest first; its
- * other sections have the tasks, mail and runs.
+ * What Jump back in lists, latest first: the pages, tasks, conversations,
+ * mail and runs opened lately (Recent, which the sidebar no longer shows).
  */
-export function recentItems(recent: readonly RecentItem[]): Shortcut[] {
-  return recent
-    .filter(
-      (item): item is Shortcut =>
-        item.kind === 'page' || item.kind === 'conversation',
-    )
-    .slice(0, HOME_RECENT);
+export function recentItems(recent: readonly RecentItem[]): RecentItem[] {
+  return recent.slice(0, HOME_RECENT);
 }
 
 /** A section of Home: an upper-case label and what it holds. */
@@ -44,19 +43,29 @@ export function homeSection(
 const hint = (text: string) =>
   el('p', { className: 'hint', textContent: text });
 
+/** A row of a list: what opens, what it shows, and how its button looks after. */
+interface ListItem {
+  focusKey: string;
+  open(): void;
+  parts: Element[];
+  /** Finishes the row's button, such as marking its kind. */
+  finish?(item: HTMLButtonElement): void;
+}
+
 /** A list of rows that open something; `focusKey` finds a row after a redraw. */
 function itemList(
   className: string,
   label: string,
-  items: { focusKey: string; open(): void; parts: Element[] }[],
+  items: ListItem[],
 ): HTMLUListElement {
   const list = el(
     'ul',
     { className },
-    ...items.map(({ focusKey, open, parts }) => {
+    ...items.map(({ focusKey, open, parts, finish }) => {
       const item = button('', open, { className: 'home-item' });
       item.dataset.focusKey = focusKey;
       item.append(...parts);
+      finish?.(item);
       return el('li', {}, item);
     }),
   );
@@ -168,44 +177,46 @@ export function taskSections({
 }
 
 /**
- * Recent pages and conversations, or an empty state saying what goes here.
- * Undefined while Recent has not arrived yet.
+ * Jump back in: what was opened lately, or an empty state saying what goes
+ * here. Waits with Loading… while Recent has not arrived yet.
  */
 export function recentSection(
   recent: readonly RecentItem[] | undefined,
-  open: (target: ShortcutTarget) => void,
+  open: (target: RecentTarget) => void,
 ): HTMLElement {
-  if (!recent) return homeSection('Recent', hint('Loading…'));
+  if (!recent) return homeSection(JUMP_BACK_IN, hint('Loading…'));
   const items = recentItems(recent);
   if (items.length === 0) {
     const empty = createEmptyState({
       compact: true,
-      text: 'Pages and conversations you open show up here.',
+      text: 'Pages, tasks, mail and runs you open show up here.',
     });
-    return homeSection('Recent', empty.element);
+    return homeSection(JUMP_BACK_IN, empty.element);
   }
   return homeSection(
-    'Recent',
+    JUMP_BACK_IN,
     itemList(
       'home-recent',
-      'Recent',
+      JUMP_BACK_IN,
       items.map((item) => ({
         focusKey: `${item.kind}:${item.id}`,
+        // The host gives each kind its own form of id.
         open: () => open({ kind: item.kind, id: item.id }),
         parts: [
-          el('span', {
-            className: 'home-task-title',
-            textContent: item.title || 'Untitled',
-          }),
-          ...(item.kind === 'conversation'
+          ...(item.key
             ? [
                 el('span', {
-                  className: 'home-kind',
-                  textContent: 'Conversation',
+                  className: 'task-key',
+                  textContent: `${item.key} `,
                 }),
               ]
             : []),
+          el('span', {
+            className: 'home-task-title',
+            textContent: item.title || untitledItem(item.kind),
+          }),
         ],
+        finish: (row) => markKind(row, item.kind),
       })),
     ),
   );

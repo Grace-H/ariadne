@@ -13,6 +13,9 @@ Press **Ctrl+/** in Ariadne for the full list, which always matches your build. 
 | Ctrl+Shift+M    | [Join a call](/use/calendars#join-a-call) under way or starting in the next 10 minutes                                                        |
 | Ctrl+Shift+D    | Open [Upcoming](/use/upcoming) (⇧⌘D on macOS)                                                                                                 |
 | Ctrl+Shift+U    | Open [Needs you](/use/needs-you) (⇧⌘U on macOS)                                                                                               |
+| Ctrl+Shift+L    | Open [Mail](/use/mail) (⇧⌘L on macOS)                                                                                                         |
+| Ctrl+Shift+C    | Open [Calendar](/use/calendar) (⇧⌘C on macOS)                                                                                                 |
+| Ctrl+Shift+O    | Open the [Browser](/use/browser) (⇧⌘O on macOS)                                                                                               |
 | Ctrl+\\         | Hide or show the sidebar                                                                                                                      |
 | Alt+← →         | [Go back, go forward](/start/first-start#go-back-and-forward) between places, as the mouse's back and forward buttons do (⌘[ and ⌘] on macOS) |
 | F1              | Open [Help](/settings/ariadne#help), the guide inside the app                                                                                 |

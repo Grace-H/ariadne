@@ -1,7 +1,7 @@
 import type {
   Project,
   RecentItem,
-  ShortcutTarget,
+  RecentTarget,
   Task,
 } from '@ariadne/contracts';
 import { inArchivedProject, outsideArchived } from '../archived-projects.ts';
@@ -80,8 +80,8 @@ export interface HomeOptions {
   loadTasks(): Promise<void>;
   /** Takes tasks changed here: the host tells only other windows. */
   takeTasks(changed: readonly Task[]): void;
-  /** Opens a page, task or conversation. */
-  open(target: ShortcutTarget): void;
+  /** Opens a page, task, conversation, message or run. */
+  open(target: RecentTarget): void;
   openTasks(): void;
   openUpcoming(projectId: string | null): void;
   refreshTrash(): void;
@@ -209,7 +209,7 @@ function createHomeFeeds(options: HomeOptions, now: () => Date) {
 /**
  * Home, where the app opens: today's events, tasks overdue and due today,
  * unread mail, runs that wait on the user or ended since the last visit,
- * recent pages and conversations, a capture box and, in a new workspace,
+ * what was opened lately (Jump back in), a capture box and, in a new workspace,
  * the first-start guide. Tasks and Recent come from what the window already
  * loaded; events, mail and runs it loads and follows itself.
  */
@@ -274,7 +274,7 @@ export function createHomeView(options: HomeOptions): HomeView {
       day: 'numeric',
       month: 'long',
     });
-    const open = (target: ShortcutTarget) => options.open(target);
+    const open = (target: RecentTarget) => options.open(target);
     const hadTaskFocus = tasksArea.contains(document.activeElement);
     keepingFocus(body, () => {
       tasksArea.replaceChildren(

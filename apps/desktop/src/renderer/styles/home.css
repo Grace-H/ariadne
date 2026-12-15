@@ -84,10 +84,23 @@ main[data-view='home'] > #empty {
   list-style: none;
 }
 
-.home-kind {
+/* Jump back in marks a task by its key, and a conversation, message or run
+   by its icon, before the title. */
+.home-recent .task-key,
+.home-recent .item-kind {
+  flex: none;
   color: var(--text-2);
-  font-size: var(--text-sm);
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-recent .item-kind {
+  display: flex;
+  align-self: center;
+}
+
+.home-recent .item-kind > .icon-glyph {
+  width: 14px;
+  height: 14px;
 }
 
 .home-runs-all,

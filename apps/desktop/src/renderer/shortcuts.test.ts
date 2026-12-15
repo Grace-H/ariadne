@@ -68,12 +68,14 @@ function setup(initial: Partial<Shortcuts> = {}) {
     pageIcon: (id) => (id === DESIGN ? '🎮' : ''),
     onError,
   });
-  const labels = (section: 'favourites' | 'recent') =>
+  const labels = (section: 'favourites') =>
     [
       ...root.querySelectorAll<HTMLElement>(
         `[aria-labelledby="shortcuts-${section}"] .shortcut-open`,
       ),
     ].map((button) => button.textContent);
+  /** Recent as Home and Ctrl+K get it; the sidebar no longer draws it. */
+  const recent = () => view.recent().map((item) => item.title);
   return {
     root,
     view,
@@ -82,6 +84,7 @@ function setup(initial: Partial<Shortcuts> = {}) {
     onError,
     lists,
     labels,
+    recent,
     titles,
     failNext: (value: boolean) => (fail = value),
     emit: (event: HostEvent) => listeners.forEach((l) => l(event)),
@@ -94,9 +97,11 @@ describe('shortcuts', () => {
   it('marks conversations and follows their renames and deletes', async () => {
     vi.useFakeTimers();
     const chat: Shortcut = { kind: 'conversation', id: OTHER, title: 'Ideas' };
-    const { view, labels, call, emit, open, root } = setup({ recent: [chat] });
+    const { view, labels, call, emit, open, root } = setup({
+      favourites: [chat],
+    });
     await view.refresh();
-    expect(labels('recent')).toEqual(['Ideas, conversation']);
+    expect(labels('favourites')).toEqual(['Ideas, conversation']);
     expect(root.querySelector<SVGElement>('.item-kind svg')?.dataset.icon).toBe(
       'chat',
     );
@@ -136,28 +141,17 @@ describe('shortcuts', () => {
     expect(call).toHaveBeenCalledWith('shortcuts.list');
   });
 
-  it('marks mail and runs, opens them, and follows a gone message or a renamed run', async () => {
+  it('keeps mail and runs in Recent, out of the sidebar, and follows a gone message or a renamed run', async () => {
     vi.useFakeTimers();
     const message: RecentItem = { kind: 'mail', id: '42', title: '' };
     const run: RecentItem = { kind: 'run', id: TASK, title: 'Fix login' };
-    const { view, labels, call, emit, open, root } = setup({
+    const { view, recent, call, emit, root } = setup({
       recent: [message, run],
     });
     await view.refresh();
-    expect(labels('recent')).toEqual([
-      '(no subject), mail',
-      'Fix login, agent run',
-    ]);
-    const marks = [...root.querySelectorAll<SVGElement>('.item-kind svg')];
-    expect(marks.map((mark) => mark.dataset.icon)).toEqual(['mail', 'agents']);
-    const buttons = root.querySelectorAll<HTMLElement>('.shortcut-open');
-    expect(buttons[1]?.title).toBe('Open agent run');
-    buttons[0]!.click();
-    buttons[1]!.click();
-    expect(open.mock.calls).toEqual([
-      [{ kind: 'mail', id: '42' }],
-      [{ kind: 'run', id: TASK }],
-    ]);
+    expect(recent()).toEqual(['', 'Fix login']);
+    expect(root.hidden).toBe(true);
+    expect(root.querySelector('.shortcut-open')).toBeNull();
 
     const runChanged = (title: string) =>
       ({
@@ -225,19 +219,20 @@ describe('shortcuts', () => {
     expect(view.current()).toEqual({ kind: 'page', id: PAGE });
   });
 
-  it('shows both lists and hides itself while they are empty', async () => {
-    const empty = setup();
-    await empty.view.refresh();
-    expect(empty.root.hidden).toBe(true);
+  it('shows Favourites alone, and hides itself while it is empty', async () => {
+    const onlyRecent = setup({ recent: [page(OTHER, 'Notes')] });
+    await onlyRecent.view.refresh();
+    expect(onlyRecent.root.hidden).toBe(true);
+    expect(onlyRecent.root.textContent).not.toContain('Recent');
 
     const { root, view, labels } = setup({
-      favourites: [page(PAGE, 'Plans'), task],
-      recent: [page(OTHER, '')],
+      favourites: [page(PAGE, 'Plans'), task, page(DESIGN, '')],
+      recent: [page(OTHER, 'Notes')],
     });
     await view.refresh();
     expect(root.hidden).toBe(false);
-    expect(labels('favourites')).toEqual(['Plans', 'T-4 Ship']);
-    expect(labels('recent')).toEqual(['Untitled']);
+    expect(labels('favourites')).toEqual(['Plans', 'T-4 Ship', '🎮Untitled']);
+    expect(root.textContent).not.toContain('Notes');
   });
 
   it('marks a page with its icon, and only a page', async () => {
@@ -259,12 +254,12 @@ describe('shortcuts', () => {
   });
 
   it('records opened items and marks the current one', async () => {
-    const { root, view, labels } = setup();
+    const { root, view, recent } = setup({ favourites: [task] });
     view.opened({ kind: 'page', id: PAGE });
     view.opened({ kind: 'task', id: TASK });
     view.setCurrent({ kind: 'task', id: TASK });
-    await vi.waitFor(() => expect(labels('recent')).toHaveLength(2));
-    expect(labels('recent')).toEqual(['T-4 Ship', 'Plans']);
+    await vi.waitFor(() => expect(recent()).toHaveLength(2));
+    expect(recent()).toEqual(['Ship', 'Plans']);
     expect(root.querySelector('[aria-current="page"]')?.textContent).toBe(
       'T-4 Ship',
     );
@@ -368,14 +363,14 @@ describe('shortcuts', () => {
 
   it('fetches again after this window changed something', async () => {
     vi.useFakeTimers();
-    const { view, call, lists, labels } = setup();
+    const { view, call, lists, recent } = setup();
     await view.refresh();
     lists.recent = [page(OTHER, 'Notes')];
     view.changed();
     view.changed();
     await vi.advanceTimersByTimeAsync(150);
     expect(call).toHaveBeenCalledTimes(2);
-    expect(labels('recent')).toEqual(['Notes']);
+    expect(recent()).toEqual(['Notes']);
   });
 
   it('fetches again once after changes made elsewhere', async () => {

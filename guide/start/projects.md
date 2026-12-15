@@ -60,7 +60,7 @@ When you link a folder whose repository is on GitHub under an account or organis
 
 ## Switch projects
 
-Click a project's tile in the rail; hover it to see its name. With a project chosen, its name shows at the top of the sidebar, the sidebar shows only its pages, Tasks only its tasks, and new pages and tasks join it. **All projects** (the grid at the top of the rail) shows everything. Ariadne reopens on the project you used last.
+Click a project's tile in the rail; hover it to see its name. With a project chosen, its name shows at the top of the sidebar, the sidebar shows only its pages, Tasks only its tasks, and new pages and tasks join it. **All projects** (the grid above your project tiles) shows everything. Ariadne reopens on the project you used last.
 
 When you have more projects than fit, only the list of projects scrolls; Home and Settings stay where they are.
 

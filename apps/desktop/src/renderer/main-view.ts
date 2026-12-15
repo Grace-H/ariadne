@@ -5,6 +5,7 @@ import { button, el } from './dom.ts';
 import type { IconName } from './icons.ts';
 import { drawNavRows, fillNavRow, navRowTitle } from './nav-row.ts';
 import type { Shell } from './shell.ts';
+import { railViewButton, type RailPlace } from './rail/rail-view-button.ts';
 
 /** A view that takes the page's place in the main area (runs, chat, browser). */
 export interface MainAreaView<T> {
@@ -44,6 +45,12 @@ export interface MainViewSpec {
   shortcut?: string;
   /** The command key of its Open command, such as `shift+u`. */
   key?: CommandKey;
+  /**
+   * A rail button opens it instead of a sidebar row: `apps` under Home and
+   * Needs you (Mail, Calendar, Browser), `foot` beside Settings (Usage).
+   * Needs `icon`; its key shows in the tooltip.
+   */
+  rail?: RailPlace;
   /** The id of the sidebar row this one follows; the end when left out. */
   after?: string;
   /** The id of the sidebar row this one comes before, instead of `after`. */
@@ -186,9 +193,11 @@ export function createMainViews(options: MainViewsOptions): MainViews {
     root.setAttribute('aria-label', spec.region);
     main.append(root);
     const view = mount(root);
+    // A rail button names a place, like Home: pressed again, it stays.
+    const stays = keepOpen ?? spec.rail !== undefined;
     const toggle = () => {
       if (!view.visible) show();
-      else if (!keepOpen) options.showPages();
+      else if (!stays) options.showPages();
     };
     const onRowClick = () => (rowClick ? rowClick(toggle) : toggle());
     const row =
@@ -236,6 +245,11 @@ export function createMainViews(options: MainViewsOptions): MainViews {
 
   /** The sidebar row that opens the view, placed by `before` or `after`. */
   function newRow(spec: MainViewSpec, onClick: () => void): HTMLButtonElement {
+    if (spec.rail && spec.icon)
+      return railViewButton(
+        { ...spec, rail: spec.rail, icon: spec.icon },
+        onClick,
+      );
     const row = button('', onClick, {
       id: `open-${spec.name}`,
       className: 'nav-row',

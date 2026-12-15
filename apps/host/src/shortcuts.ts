@@ -36,11 +36,25 @@ const TABLE: Record<RecentKind, string> = {
 };
 
 /**
+ * Leaves out items of archived projects: Recent only, so they come back
+ * when the project does.
+ */
+const OUTSIDE_ARCHIVED = `
+  AND NOT EXISTS (
+    SELECT 1 FROM projects a
+    WHERE a.archived_at IS NOT NULL
+      AND a.id = COALESCE(p.project_id, t.project_id, c.project_id, r.project_id))`;
+
+/**
  * Joins a list with its pages, tasks, conversations, messages and runs; rows
  * for deleted items and things in the trash drop out. A trashed page or task
  * keeps its rows, for when it comes back.
  */
-const resolved = (table: 'favourites' | 'recent_items', order: string) => `
+const resolved = (
+  table: 'favourites' | 'recent_items',
+  order: string,
+  where = '',
+) => `
   SELECT s.kind AS kind, s.item_id AS id,
          COALESCE(p.title, t.title, c.title, m.subject, r.title) AS title,
          t.number AS number
@@ -51,8 +65,8 @@ const resolved = (table: 'favourites' | 'recent_items', order: string) => `
   LEFT JOIN mail_messages m
     ON s.kind = 'mail' AND m.id = CAST(s.item_id AS INTEGER)
   LEFT JOIN agent_runs r ON s.kind = 'run' AND r.id = s.item_id
-  WHERE p.id IS NOT NULL OR t.id IS NOT NULL OR c.id IS NOT NULL
-     OR m.id IS NOT NULL OR r.id IS NOT NULL
+  WHERE (p.id IS NOT NULL OR t.id IS NOT NULL OR c.id IS NOT NULL
+     OR m.id IS NOT NULL OR r.id IS NOT NULL)${where}
   ORDER BY ${order}`;
 
 const orphans = (table: 'favourites' | 'recent_items') => `
@@ -115,11 +129,24 @@ export class ShortcutStore {
         .all()
         .map(toItem),
       recent: sqlite
-        .prepare<[], Row>(resolved('recent_items', 's.sequence DESC'))
+        .prepare<[], Row>(
+          resolved('recent_items', 's.sequence DESC', OUTSIDE_ARCHIVED),
+        )
         .all()
         .slice(0, MAX_RECENT)
         .map(toItem),
     };
+  }
+
+  /** The archived projects' ids, as one key that changes when they do. */
+  archivedProjects(): string {
+    return this.#db.$client
+      .prepare<[], { id: string }>(
+        'SELECT id FROM projects WHERE archived_at IS NOT NULL ORDER BY id',
+      )
+      .all()
+      .map((row) => row.id)
+      .join(',');
   }
 
   /** Stars or unstars a page, task or conversation. A star goes to the end of Favourites. */

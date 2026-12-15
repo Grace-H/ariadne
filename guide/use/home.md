@@ -10,7 +10,7 @@ Ariadne opens on **Home**; the house at the top of the project rail brings you b
 - **Overdue** and **Due today**: tasks with those due dates, which open when clicked (Overdue lists the ten longest overdue, and **All overdue** opens Tasks for the rest);
 - **Mail**, once a [mail account](/use/mail) is connected: how many messages are unread and the newest three. Click one to read it in Mail, or press **Open Mail**;
 - **Agent runs**: runs that wait on you (a permission prompt first, then work to review, then a run that failed in the last 7 days), and runs that ended since you last left Home. [Needs you](/use/needs-you), the inbox button under Home, lists all of them and lets you answer each in place;
-- **Recent**: pages, tasks and conversations you opened lately;
+- **Jump back in**: what you opened lately (see [below](#jump-back-in));
 - **Today's note**, which opens [today's daily note](#today-s-daily-note).
 
 After you add a task, click its key (for example **T-42**) under the box to open it. **Undo** moves it to the trash, and stays there while you type the next one, until you add it. If it’s due after today, the message shows when it’s due and links to [Upcoming](/use/upcoming). That link switches to **All projects** if the selected project would hide the task. You can also press **Tab** to reach each action and **Enter** to choose it.
@@ -88,10 +88,14 @@ If the selection is too long for one clip, or a table in it has more than 20 col
 
 You can also open it from **Settings › General › Quick capture**, where you change or turn off the shortcut. If another app already holds the shortcut, Ariadne says so there and keeps the old one.
 
-## Favourites and Recent
+## Favourites
 
-Press the star next to a page, task or conversation title to add it to **Favourites** in the sidebar; the star fills in. Hover a favourite and press its filled star to remove it.
+Press the star next to a page, task or conversation title to add it to **Favourites** in the sidebar; the star fills in. Hover a favourite and press its filled star to remove it. The favourite you are looking at shows in bold.
 
-**Recent** lists the last 10 pages, tasks, conversations, mail messages and agent runs you opened, newest first. A conversation, message or run shows the icon of its view (Assistant, Mail or Agent runs) before its title, and opens there again when you click it. The one you are looking at shows in bold. A message you delete or move to another folder, and anything else you delete, drops out of the list. Home's own **Recent** keeps to pages and conversations, since its Mail and Agent runs sections show those.
+## Jump back in
 
-![The sidebar's Recent with an agent run, a mail message and the open page](/shots/sidebar-recent.png)
+**Jump back in** on Home lists the last 8 pages, tasks, conversations, mail messages and agent runs you opened, newest first. A task shows its key, and a conversation, message or run shows the icon of its view (Assistant, Mail or Agent runs) before its title; click one to open it there again. A message you delete or move to another folder, and anything else you delete, drops out of the list, and so does everything in a project you [archive](/start/projects#archive-a-finished-project), until you restore it.
+
+Press **Ctrl+K** to see the same items at the top of [search](/use/search) before you type, minus the one you are looking at, so Enter takes you back to the one before.
+
+![Home's Jump back in with a page, a task, a mail message and an agent run](/shots/home-jump-back-in.png)

@@ -8,6 +8,7 @@ type ShortcutMethod = Extract<RpcMethodName, `shortcuts.${string}`>;
 export function shortcutFeature({
   db,
   clients,
+  workspace,
 }: HostContext): HostFeature<ShortcutMethod> {
   const shortcuts = new ShortcutStore(db);
   shortcuts.onChange(({ origin }) =>
@@ -16,6 +17,15 @@ export function shortcutFeature({
       (connection) => connection !== origin,
     ),
   );
+  // Recent leaves out archived projects' items, so archiving or restoring
+  // one changes it, for the window that did it too.
+  let archived = shortcuts.archivedProjects();
+  workspace.projects.onChange(() => {
+    const now = shortcuts.archivedProjects();
+    if (now === archived) return;
+    archived = now;
+    clients.broadcast({ type: 'event', event: 'shortcuts.changed', data: {} });
+  });
   return {
     handlers: {
       'shortcuts.list': () => shortcuts.list(),

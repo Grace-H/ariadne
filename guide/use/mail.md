@@ -1,6 +1,6 @@
 # Mail
 
-**Mail** reads one account as conversations, with all its folders, sorts it with AI, drafts replies, replies to everyone, forwards mail with its files and sends new mail. The assistant and agents can work it with you, but only you send. Choose **Mail** in the sidebar.
+**Mail** reads one account as conversations, with all its folders, sorts it with AI, drafts replies, replies to everyone, forwards mail with its files and sends new mail. The assistant and agents can work it with you, but only you send. Choose **Mail** (the envelope) in the project rail, or press **Ctrl+Shift+L**.
 
 ## Connect an account
 
@@ -11,7 +11,7 @@ Your password or sign-in is stored encrypted on this computer, so Mail opens wit
 
 ## Read
 
-Your inbox is listed as conversations, newest first: a message and every reply to it share one row. The row names the people who wrote (you show as **me**), how many messages the conversation holds, and the subject it started with. Unread conversations are bold. **Mail** in the sidebar shows how many conversations have unread mail, and the number drops as you open them. Use J and K, or ↑ and ↓, to move between conversations, and Enter to open one (see [Work from the keyboard](#work-from-the-keyboard)).
+Your inbox is listed as conversations, newest first: a message and every reply to it share one row. The row names the people who wrote (you show as **me**), how many messages the conversation holds, and the subject it started with. Unread conversations are bold. **Mail** in the project rail shows how many conversations have unread mail, and the number drops as you open them. Use J and K, or ↑ and ↓, to move between conversations, and Enter to open one (see [Work from the keyboard](#work-from-the-keyboard)).
 
 Opening a conversation shows its messages oldest first. The newest message and any you haven't read yet are open; the others fold to one line with the sender and who it went to. Click a line to open that message, and click its name again to fold it. A long conversation hides the middle behind **N older messages**. Your own replies from the account's **Sent** folder show in the conversation too, whether you sent them from Ariadne, Outlook or your phone. If a new message comes in while you read, a note offers **Show them**, so nothing moves under you.
 

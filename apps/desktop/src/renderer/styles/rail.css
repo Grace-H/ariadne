@@ -1,7 +1,8 @@
 /* The project rail (docs/design.md, Project rail): square tiles on the
- * window's left edge. Home and All projects at the top, the projects in a
- * list that scrolls on its own (pinned first), then the app's status icon
- * and Settings at the bottom. */
+ * window's left edge. The app's places at the top (Home, Needs you, Mail,
+ * Calendar, Browser), then All projects and the projects in a list that
+ * scrolls on its own (pinned first), then the app's status icon, Usage and
+ * Settings at the bottom. */
 
 #app-rail {
   display: flex;
@@ -9,6 +10,11 @@
   align-items: center;
   min-height: 0;
   padding: var(--space-2) 0;
+  /* In a very short window the whole rail scrolls, so the projects keep
+     room for two tiles under the app's places. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
 }
 
 .rail-top,
@@ -24,6 +30,10 @@
   padding-top: var(--space-2);
 }
 
+button.rail-all {
+  margin-bottom: var(--space-1);
+}
+
 /* Only the projects scroll; the rest of the rail stays where it is. */
 .rail-projects {
   display: flex;
@@ -32,7 +42,7 @@
   align-items: center;
   gap: var(--space-1);
   width: 100%;
-  min-height: 0;
+  min-height: calc(2 * var(--rail-tile) + var(--space-1) + 4px);
   padding: 2px 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -94,6 +104,24 @@ button.rail-button[aria-pressed='true'],
 button.rail-button[aria-current='true'] {
   background: var(--selected);
   color: var(--text);
+}
+
+/* A rail button's count (Needs you, unread mail), an accent pill on its
+   corner. */
+.rail-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
 }
 
 button.rail-button .icon-glyph {

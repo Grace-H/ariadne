@@ -19,21 +19,23 @@
     <!-- The slim title bar: title-bar/title-bar.ts draws it. -->
     <header id="title-bar"></header>
     <nav id="app-rail" aria-label="Apps and projects">
-      <div class="rail-top">
+      <!-- The app's places: Home, then Needs you, Mail, Calendar and the
+           Browser, which their views add (rail/rail-view-button.ts). -->
+      <div class="rail-top rail-apps">
         <button
           id="open-home"
           class="rail-button"
           type="button"
           disabled
         ></button>
-        <button
-          id="all-projects"
-          class="rail-button"
-          type="button"
-          disabled
-        ></button>
       </div>
       <hr class="rail-divider" />
+      <button
+        id="all-projects"
+        class="rail-button rail-all"
+        type="button"
+        disabled
+      ></button>
       <div class="rail-projects">
         <ul
           id="pinned-projects"
@@ -123,7 +125,7 @@
         >
           Project home
         </button>
-        <nav id="shortcuts" aria-label="Favourites and recent" hidden></nav>
+        <nav id="shortcuts" aria-label="Favourites" hidden></nav>
         <h2 class="sidebar-heading" id="pages-heading">Pages</h2>
         <ul id="page-tree" role="tree" aria-labelledby="pages-heading"></ul>
         <details id="trash"></details>

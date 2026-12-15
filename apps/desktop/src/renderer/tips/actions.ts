@@ -8,6 +8,8 @@
 export type TipAction =
   /** A page opened by clicking or pressing Enter on it in the sidebar. */
   | 'page-opened-from-tree'
+  /** Mail, Calendar, the Browser or Usage opened from its rail button. */
+  | 'rail-place-opened'
   | 'page-created'
   /** A page dragged or moved with Alt+arrow keys in the tree. */
   | 'page-moved'

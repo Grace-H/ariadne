@@ -1,6 +1,7 @@
 import type {
   RecentItem,
   RecentTarget,
+  Shortcut,
   ShortcutKind,
   Shortcuts,
   ShortcutTarget,
@@ -10,10 +11,10 @@ import { el } from './dom.ts';
 import { prependIcon } from './page-icons/icon-label.ts';
 import { latestAnswer, type Asked } from './latest-answer.ts';
 import { icon } from './icons.ts';
-import { subjectLine } from './mail/sender.ts';
+import { markKind, untitledItem } from './item-kinds.ts';
 
 export interface ShortcutsOptions {
-  /** Where Favourites and Recent are drawn. */
+  /** Where Favourites are drawn. */
   root: HTMLElement;
   api: Pick<AriadneBridge, 'call' | 'onHostEvent'>;
   /** Opens a page, task, conversation, message or run the user picked. */
@@ -23,7 +24,10 @@ export interface ShortcutsOptions {
   /** A page's icon, shown before its title; empty for none. */
   pageIcon?(id: string): string;
   onError(error: unknown): void;
-  /** Called with both lists as drawn, local titles included, on each draw. */
+  /**
+   * Called with both lists, local titles included, on each draw: Recent
+   * shows on Home and in Ctrl+K, not in the sidebar.
+   */
   onChange?(lists: Shortcuts): void;
 }
 
@@ -43,7 +47,7 @@ export interface ShortcutsView {
   changed(): void;
   /** Records that the user opened a page, task, conversation, message or run. */
   opened(target: RecentTarget): void;
-  /** Marks the open page, task, conversation, message or run in both lists. */
+  /** Marks the open page, task or conversation in Favourites. */
   setCurrent(target: RecentTarget | undefined): void;
   /** The item marked open now, if any. */
   current(): RecentTarget | undefined;
@@ -70,31 +74,14 @@ export interface ShownItems {
   hidden(): void;
 }
 
-/**
- * How the lists mark a conversation, message or run before its title: with
- * the icon of the sidebar row that opens its view.
- */
-const KIND_MARKS = {
-  conversation: { icon: 'chat', name: 'conversation' },
-  mail: { icon: 'mail', name: 'mail' },
-  run: { icon: 'agents', name: 'agent run' },
-} as const;
-
-/** The title an item shows when it has none of its own. */
-const untitled = (kind: RecentItem['kind']) =>
-  kind === 'mail' ? subjectLine('') : 'Untitled';
-
-/** Whether Favourites can hold the item: messages and runs only show in Recent. */
-const canStar = (target: RecentTarget): target is ShortcutTarget =>
-  target.kind !== 'mail' && target.kind !== 'run';
-
 const same = (a: RecentTarget | undefined, b: RecentTarget) =>
   a?.kind === b.kind && a.id === b.id;
 
 /**
- * The sidebar's Favourites and Recent sections. Both lists live in the host,
- * so they survive a restart and match in every window; this view fetches them
- * again whenever pages, tasks or the lists change elsewhere.
+ * The sidebar's Favourites, and the Recent list that Home's Jump back in and
+ * Ctrl+K show. Both lists live in the host, so they survive a restart and
+ * match in every window; this view fetches them again whenever pages, tasks
+ * or the lists change elsewhere (archiving a project changes Recent too).
  */
 export function createShortcuts({
   root,
@@ -120,9 +107,8 @@ export function createShortcuts({
   const keyOf = (target: RecentTarget) => `${target.kind}:${target.id}`;
 
   const favourites = section('Favourites', 'shortcuts-favourites');
-  const recent = section('Recent', 'shortcuts-recent');
-  root.replaceChildren(favourites.element, recent.element);
-  // Outside `root`, which hides itself when both lists are empty.
+  root.replaceChildren(favourites.element);
+  // Outside `root`, which hides itself when Favourites is empty.
   const announcer = el('div', { className: 'visually-hidden' });
   announcer.setAttribute('role', 'status');
   root.after(announcer);
@@ -160,9 +146,8 @@ export function createShortcuts({
 
   function render(): void {
     const starred = shownFavourites();
-    favourites.fill(starred, true);
-    recent.fill(lists.recent, false);
-    root.hidden = starred.length + lists.recent.length === 0;
+    favourites.fill(starred);
+    root.hidden = starred.length === 0;
     for (const button of buttons) button.sync();
     onChange?.({
       favourites: starred.map(titled),
@@ -178,11 +163,11 @@ export function createShortcuts({
     element.append(heading, list);
     return {
       element,
-      fill(items: readonly RecentItem[], starred: boolean) {
+      fill(items: readonly Shortcut[]) {
         const hadFocus = list.contains(document.activeElement)
           ? (document.activeElement as HTMLElement).dataset.focusKey
           : undefined;
-        list.replaceChildren(...items.map((item) => entry(item, starred)));
+        list.replaceChildren(...items.map(entry));
         element.hidden = items.length === 0;
         if (hadFocus) {
           // The item itself, else a neighbour, else the page tree.
@@ -191,7 +176,6 @@ export function createShortcuts({
               `[data-focus-key="${CSS.escape(hadFocus)}"]`,
             ) ??
             list.querySelector<HTMLElement>('button') ??
-            root.querySelector<HTMLElement>('section:not([hidden]) button') ??
             document.querySelector<HTMLElement>(
               '#page-tree [tabindex="0"], #page-tree [role="treeitem"]',
             );
@@ -201,9 +185,8 @@ export function createShortcuts({
     };
   }
 
-  function entry(item: RecentItem, starred: boolean): HTMLLIElement {
-    // The host gives each kind its own form of id.
-    const target: RecentTarget = { kind: item.kind, id: item.id };
+  function entry(item: Shortcut): HTMLLIElement {
+    const target: ShortcutTarget = { kind: item.kind, id: item.id };
     const title = localTitle(target) ?? item.title;
     const li = el('li', { className: 'shortcut' });
     li.dataset.kind = item.kind;
@@ -220,39 +203,25 @@ export function createShortcuts({
     }
     const label = el('span');
     label.className = 'label';
-    label.textContent = title || untitled(item.kind);
+    label.textContent = title || untitledItem(item.kind);
     if (item.kind === 'page') prependIcon(label, pageIcon(item.id));
     button.append(label);
-    const mark =
-      item.kind === 'page' || item.kind === 'task'
-        ? undefined
-        : KIND_MARKS[item.kind];
-    if (mark) {
-      // Marked before the title, and named for screen readers.
-      const { icon: glyph, name } = mark;
-      button.prepend(el('span', { className: 'item-kind' }, icon(glyph)));
-      button.append(
-        el('span', { className: 'visually-hidden', textContent: `, ${name}` }),
-      );
-      button.title = `Open ${name}`;
-    }
+    markKind(button, item.kind);
     button.addEventListener('click', () => open(target));
     li.append(button);
-    if (starred && canStar(target)) {
-      const unstar = el('button', { type: 'button', className: 'icon' });
-      unstar.dataset.focusKey = `${item.kind}:${item.id}:unstar`;
-      unstar.append(icon('star', 'filled'));
-      const name = item.key
-        ? `${item.key} ${title}`
-        : title || untitled(item.kind);
-      unstar.title = 'Remove from favourites';
-      unstar.setAttribute('aria-label', `Remove ${name} from favourites`);
-      unstar.addEventListener('click', () => {
-        announcer.textContent = `Removed ${name} from favourites`;
-        void toggle(target);
-      });
-      li.append(unstar);
-    }
+    const unstar = el('button', { type: 'button', className: 'icon' });
+    unstar.dataset.focusKey = `${item.kind}:${item.id}:unstar`;
+    unstar.append(icon('star', 'filled'));
+    const name = item.key
+      ? `${item.key} ${title}`
+      : title || untitledItem(item.kind);
+    unstar.title = 'Remove from favourites';
+    unstar.setAttribute('aria-label', `Remove ${name} from favourites`);
+    unstar.addEventListener('click', () => {
+      announcer.textContent = `Removed ${name} from favourites`;
+      void toggle(target);
+    });
+    li.append(unstar);
     return li;
   }
 

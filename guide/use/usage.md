@@ -1,6 +1,6 @@
 # Usage
 
-**Usage** in the sidebar, under Agent runs, shows how much AI work you did and what it would have cost at API prices: in total, per tool and per day. Your subscriptions bill nothing per token, so this is what the work is worth, not what you paid. Its **Limits** tab shows how close each subscription is to its limits.
+**Usage** in the project rail, just above Settings, shows how much AI work you did and what it would have cost at API prices: in total, per tool and per day. Your subscriptions bill nothing per token, so this is what the work is worth, not what you paid. Its **Limits** tab shows how close each subscription is to its limits.
 
 ![Usage over the last 30 days, at API prices, with a row per tool and a daily chart](/shots/usage.png)
 

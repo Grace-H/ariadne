@@ -38,6 +38,15 @@ export const TIPS: readonly Tip[] = [
     where: 'anywhere',
   },
   {
+    // For people who knew these as sidebar rows (#1215).
+    id: 'apps-on-rail',
+    when: { action: 'page-opened-from-tree', count: 2 },
+    learnedBy: 'rail-place-opened',
+    text: 'Mail, Calendar and the Browser moved to the rail on the far left, under Home, and Usage sits above Settings. What you opened lately is on Home, under Jump back in.',
+    guide: { page: 'start/first-start', anchor: 'find-your-way-around' },
+    where: 'anywhere',
+  },
+  {
     id: 'review-comments',
     when: { action: 'run-sent-back', count: 2 },
     learnedBy: 'run-line-commented',

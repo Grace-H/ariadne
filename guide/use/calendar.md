@@ -1,6 +1,6 @@
 # Calendar
 
-**Calendar** in the sidebar shows your meetings and the tasks due, by day, week or month. Meetings come from the calendars you [add](/use/calendars#add-a-calendar); tasks are the ones with a due date, from the project chosen in the sidebar (or every project under **All projects**).
+**Calendar** in the project rail (or **Ctrl+Shift+C**) shows your meetings and the tasks due, by day, week or month. Meetings come from the calendars you [add](/use/calendars#add-a-calendar); tasks are the ones with a due date, from the project chosen in the sidebar (or every project under **All projects**).
 
 ![The Calendar view on a week, with meetings on the time grid and tasks in the all-day row](/shots/calendar-week.png)
 

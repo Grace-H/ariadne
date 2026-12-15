@@ -40,7 +40,7 @@ export const usageView: MainViewPlugin = {
     icon: 'usage',
     title:
       'See how many tokens AI work took, what it would cost at API prices, and how close each plan is to its limits',
-    after: 'open-runs',
+    rail: 'foot',
     region: 'Usage',
     className: 'view full usage-view',
     needsHost: true,

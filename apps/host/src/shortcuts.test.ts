@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { PageStore } from './pages.ts';
+import { ProjectStore } from './projects.ts';
 import { RpcError } from './rpc.ts';
 import { ConversationStore } from './conversations/store.ts';
 import { ShortcutStore, type ShortcutChange } from './shortcuts.ts';
@@ -184,6 +185,38 @@ describe('ShortcutStore', () => {
       .prepare('SELECT COUNT(*) AS n FROM recent_items')
       .get() as { n: number };
     expect(stored.n).toBe(MAX_RECENT);
+  });
+
+  it('leaves items of archived projects out of Recent until restored', () => {
+    const projects = new ProjectStore(database.db, pages, tasks);
+    const game = projects.create('Game');
+    const inGame = pages.create(null, 'Level', undefined, game.id);
+    const loose = pages.create(null, 'Loose');
+    const task = tasks.create('Boss', 'todo', undefined, {
+      projectId: game.id,
+    });
+    const run = addRun('Build');
+    database.db.$client
+      .prepare('UPDATE agent_runs SET project_id = ? WHERE id = ?')
+      .run(game.id, run);
+    store.opened({ kind: 'page', id: inGame.id });
+    store.opened({ kind: 'task', id: task.id });
+    store.opened({ kind: 'run', id: run });
+    store.opened({ kind: 'page', id: loose.id });
+    store.star({ kind: 'page', id: inGame.id }, true);
+
+    projects.update(game.id, { archived: true });
+    expect(titles(store.list().recent)).toEqual(['Loose']);
+    // Favourites are the user's own pick and stay.
+    expect(titles(store.list().favourites)).toEqual(['Level']);
+
+    projects.update(game.id, { archived: false });
+    expect(titles(store.list().recent)).toEqual([
+      'Loose',
+      'Build',
+      'Boss',
+      'Level',
+    ]);
   });
 
   it('refuses ids that are not a page or task', () => {

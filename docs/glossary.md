@@ -110,8 +110,9 @@ A page in the trash keeps its content, history and comments, counts as
 missing everywhere else, and can be restored or deleted for good.
 _Avoid_: Archive, recycle bin
 
-**Favourites** and **Recent**: The sidebar's lists of pages, tasks and
-conversations the user starred or opened lately.
+**Favourites** and **Recent**: The pages, tasks and conversations the user
+starred (Favourites, in the sidebar), and everything opened lately (Recent,
+shown as **Jump back in** on Home and at the top of Ctrl+K).
 _Avoid_: Bookmarks, pins
 
 **Home**: The view Ariadne opens on: tasks overdue and due today, runs that

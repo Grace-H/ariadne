@@ -57,17 +57,19 @@ The **menu** holds every command the old menu bar had: **New page** (Ctrl+N), **
 
 The narrow **project rail** on the far left has:
 
-- at the top, **Home** and **All projects**;
-- your projects as square tiles, pinned ones first (see [Projects](/start/projects#switch-projects)), and **+** to create or edit projects;
-- at the bottom, the **status** icon and **Settings**.
+- at the top, the app's places: **Home**, [Needs you](/use/needs-you), [Mail](/use/mail) (Ctrl+Shift+L), [Calendar](/use/calendar) (Ctrl+Shift+C) and the [Browser](/use/browser) (Ctrl+Shift+O). Point at one to see its name and key;
+- under a line, **All projects**, then your projects as square tiles, pinned ones first (see [Projects](/start/projects#switch-projects)), and **+** to create or edit projects;
+- at the bottom, the **status** icon, [Usage](/use/usage) and **Settings**.
 
 The sidebar next to it has:
 
 - the chosen project's name at the top, or **All projects**;
 - **New page**, with **▾** for templates;
-- **Search** (Ctrl+K), **Assistant** (Ctrl+J), **Today** (Ctrl+D), **Upcoming**, **Tasks**, **Calendar**, **Agent runs**, **Mail** and **Browser**, each with its icon;
-- **Project home**, **Favourites** and **Recent** when they have something to show;
+- **Search** (Ctrl+K), **Assistant** (Ctrl+J), **Today** (Ctrl+D), **Upcoming**, **Tasks** and **Agent runs**, each with its icon;
+- **Project home**, and **Favourites** once you star something;
 - your **Pages** and the **Trash**.
+
+The rail is the app and the sidebar is the project you work in. What you opened lately is under [Jump back in](/use/home#jump-back-in) on Home and at the top of Ctrl+K.
 
 The title bar, rail and sidebar share one quiet background, and what you are working on sits on a raised panel beside them. The sidebar's entries stay a little dimmed until you point at one, and the place you are in shows bright and highlighted. Point at an entry, or move to it with Tab, to see its key at its right end; the key is also in the tooltip.
 

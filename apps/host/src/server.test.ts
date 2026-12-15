@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import type { RunQuery } from './runs/runs.ts';
@@ -842,6 +842,28 @@ describe('host', () => {
     });
     writer.close();
     reader.close();
+  });
+
+  it('tells every client, the one that archived it too, that Recent changed with a project archived', async () => {
+    host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });
+    const client = await connect(host.url);
+    let next = 0;
+    const request = async (method: string, params: unknown) => {
+      const answer = await call(client, { id: String(++next), method, params });
+      return (answer as { result: { id: string } }).result;
+    };
+    const made = await request('projects.create', { name: 'Game' });
+    let heard = 0;
+    client.on('message', (data) => {
+      const message = JSON.parse(data.toString()) as { event?: string };
+      if (message.event === 'shortcuts.changed') heard += 1;
+    });
+    // A rename leaves Recent as it was.
+    await request('projects.update', { id: made.id, name: 'Ember' });
+    await request('projects.update', { id: made.id, archived: true });
+    await request('projects.update', { id: made.id, archived: false });
+    await vi.waitFor(() => expect(heard).toBe(2));
+    client.close();
   });
 
   it('tells the app when agents cannot reach the workspace', async () => {

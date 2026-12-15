@@ -465,6 +465,8 @@ export const browserView: MainViewPlugin = {
     label: 'Browser',
     icon: 'browser',
     title: 'Browse the web in tabs inside Ariadne',
+    rail: 'apps',
+    key: 'shift+o',
     region: 'Browser',
     needsHost: false,
   },
