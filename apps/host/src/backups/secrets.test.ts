@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarStore } from '../calendars/store.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { Backups } from './backups.ts';
+import { chooseAndStart } from '../test-fixtures/backups-start.ts';
 import { applyStagedRestore } from './restore.ts';
 import { keepSecrets } from './secrets.ts';
 
@@ -65,7 +66,7 @@ async function restart(): Promise<void> {
 }
 
 async function backUp(): Promise<void> {
-  await backups.setFolder(folder);
+  await chooseAndStart(backups, folder);
   await backups.backUpIfDue();
 }
 

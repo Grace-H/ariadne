@@ -43,6 +43,7 @@ it('restores a backup after a restart, keeping the current data aside', async ()
     await client.call('pages.create', { title: 'Recipes' }),
   );
   await client.call('backups.setFolder', { folder });
+  await client.call('backups.start');
   const status = result<BackupStatus>(await client.call('backups.run'));
   expect(status.backups).toHaveLength(1);
   expect(client.events.some((e) => e.event === 'backups.changed')).toBe(true);

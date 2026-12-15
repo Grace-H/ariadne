@@ -17,6 +17,7 @@ const FOLDER = '/Volumes/nas/ariadne';
 function status(overrides: Partial<BackupStatus> = {}): BackupStatus {
   return {
     folder: FOLDER,
+    started: true,
     backups: [
       {
         name: 'ariadne-2026-12-10.sqlite',
@@ -119,6 +120,9 @@ describe('lastBackupText', () => {
     expect(lastBackupText(status(), now)).toMatch(/^Last backup: Today /);
     expect(lastBackupText(status({ running: true }), now)).toBe('Backing up…');
     expect(lastBackupText(status({ backups: [] }), now)).toBe('No backup yet.');
+    expect(lastBackupText(status({ started: false }), now)).toMatch(
+      /^Not backing up yet/,
+    );
   });
 
   it('flags Settings only when a backup failed', () => {
@@ -358,6 +362,17 @@ describe('backup panel', () => {
     panel.fire({ type: 'event', event: 'backups.changed', data: {} });
     await settle();
     expect(panel.root.textContent).toContain('The folder is offline.');
+  });
+
+  it('asks to start backing up before the first backup, and then calls start', async () => {
+    const panel = setup(status({ started: false, backups: [] }));
+    await settle();
+    expect(panel.buttonNamed('Back up now')).toBeUndefined();
+    expect(panel.root.textContent).toContain('Not backing up yet');
+    panel.buttonNamed('Start backing up')?.click();
+    await settle();
+    expect(panel.calls.map((c) => c.method)).toContain('backups.start');
+    expect(panel.calls.map((c) => c.method)).not.toContain('backups.run');
   });
 
   it('restores the chosen backup after a confirmation', async () => {

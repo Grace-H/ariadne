@@ -43,6 +43,8 @@ export interface BackupPanelOptions {
 
 /** The status line: when the last backup ran, or that one runs now. */
 export function lastBackupText(status: BackupStatus, now = new Date()): string {
+  if (!status.started)
+    return 'Not backing up yet. Choose Back up shared files and Encrypt backups below, then start backing up.';
   if (status.running) return 'Backing up…';
   const newest = status.backups[0];
   return newest
@@ -153,9 +155,8 @@ export function createBackupPanel({
     act(async () => {
       const folder = await api.pickBackupFolder();
       return folder ? api.call('backups.setFolder', { folder }) : null;
-    }, 'Backups now go to the chosen folder.');
-  const backUpNow = () =>
-    act(() => api.call('backups.run'), 'Backed up the workspace.');
+    }, 'Backup folder chosen.');
+  const backUpNow = () => act(() => api.call(runCall(status)), 'Backed up.');
   const showCopies = () => act(() => api.openSetAsideFolder(), '');
 
   function render(): void {
@@ -184,7 +185,7 @@ export function createBackupPanel({
       el(
         'div',
         { className: 'backup-actions' },
-        action('run', 'Back up now', backUpNow, busy || status.running),
+        action('run', runLabel(status), backUpNow, busy || status.running),
         action('choose', 'Change folder…', chooseFolder, busy),
       ),
       ...restoreRow({
@@ -205,6 +206,18 @@ export function createBackupPanel({
     events: ['backups.changed'],
     onError: loadFailed,
   });
+}
+
+/** What the main button asks the host for. */
+function runCall(
+  status: BackupStatus | undefined,
+): 'backups.run' | 'backups.start' {
+  return status?.started === false ? 'backups.start' : 'backups.run';
+}
+
+/** The main button: Start backing up until the user has chosen how. */
+function runLabel({ started }: BackupStatus): string {
+  return started ? 'Back up now' : 'Start backing up';
 }
 
 /** The backup folder, when the last backup ran and why it failed. */

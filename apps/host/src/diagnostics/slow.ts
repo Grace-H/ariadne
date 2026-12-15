@@ -23,6 +23,7 @@ const WAITS_BY_DESIGN: ReadonlySet<RpcMethodName> = new Set<RpcMethodName>([
   'ai.setLocalServer',
   'backups.restore',
   'backups.run',
+  'backups.start',
   'backups.setFolder',
   'backups.setPassphrase',
   'browser.answer',

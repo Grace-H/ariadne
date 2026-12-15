@@ -12,6 +12,7 @@ import { MailLaterClock } from '../mail/later-clock.ts';
 import { MailSchedule } from '../mail/scheduled.ts';
 import { scheduleFeature } from '../runs/schedule-rpc.ts';
 import { Backups } from './backups.ts';
+import { chooseAndStart } from '../test-fixtures/backups-start.ts';
 import {
   holdRestoredWork,
   RESTORED_MAIL,
@@ -207,7 +208,7 @@ function scheduleRow() {
 describe('work a restore brings back', () => {
   it('waits for the user instead of going out a second time', async () => {
     seed();
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
 
     // Noon: the daily run starts, the mail goes, and one is sent by hand.
@@ -265,7 +266,7 @@ describe('work a restore brings back', () => {
 
   it('holds only once, so a later start leaves the user’s choices alone', async () => {
     seed();
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
     clock = new Date('2026-12-12T12:00:00.000Z');
     await backups.restore(BACKUP);
@@ -282,7 +283,7 @@ describe('work a restore brings back', () => {
 
   it('holds only what is due when the replaced workspace cannot be read', async () => {
     seed();
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
     clock = new Date('2026-12-12T12:00:00.000Z');
     await backups.restore(BACKUP);
@@ -307,7 +308,7 @@ describe('work a restore brings back', () => {
 describe('one restore at a time', () => {
   it('refuses a second restore before the first is staged, and keeps it after', async () => {
     seed();
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
     const first = backups.restore(BACKUP);
     await expect(backups.restore(BACKUP)).rejects.toThrow(
@@ -327,7 +328,7 @@ describe('one restore at a time', () => {
   });
 
   it('lets go when a restore fails', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await expect(backups.restore('ariadne-2026-01-01.sqlite')).rejects.toThrow(
       'Could not read the backup',
     );

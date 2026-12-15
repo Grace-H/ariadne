@@ -8,7 +8,13 @@ import { mkdir, opendir, rmdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { WorkspaceDb } from '../db/index.ts';
+import {
+  BACKUP_FOLDER_KEY,
+  foldersOverlap,
+  OVERLAP_PROBLEM,
+} from '../backups/backup-folder.ts';
 import { projectContext } from '../db/project-context-schema.ts';
+import { workspaceMeta } from '../db/schema.ts';
 import { PendingDeletes } from '../shared-files/pending-deletes.ts';
 import {
   folderExists,
@@ -369,6 +375,10 @@ export class SharedFolders {
       );
     if (!(await folderExists(folder)))
       throw new ProjectError(`The folder ${folder} is not there`);
+    // Every backup would take the earlier ones along with it.
+    const backups = this.#backupFolder();
+    if (backups !== null && (await foldersOverlap(folder, backups)))
+      throw new ProjectError(OVERLAP_PROBLEM);
     this.#store(projectId, folder);
     return this.state(projectId);
   }
@@ -407,6 +417,17 @@ export class SharedFolders {
     )
       return path;
     return this.#reserve(name, taken);
+  }
+
+  /** The folder daily backups go to, if one is chosen. */
+  #backupFolder(): string | null {
+    return (
+      this.#db
+        .select({ value: workspaceMeta.value })
+        .from(workspaceMeta)
+        .where(eq(workspaceMeta.key, BACKUP_FOLDER_KEY))
+        .get()?.value ?? null
+    );
   }
 
   /** Looks again whether the project's shared folder is there, for `forRun`. */

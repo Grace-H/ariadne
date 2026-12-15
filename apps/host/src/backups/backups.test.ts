@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { Backups } from './backups.ts';
+import { chooseAndStart } from '../test-fixtures/backups-start.ts';
 
 let dir: string;
 let folder: string;
@@ -50,7 +51,7 @@ afterEach(async () => {
 
 /** Chooses the backup folder and waits for the backup that starts. */
 async function chooseFolder(): Promise<void> {
-  await backups.setFolder(folder);
+  await chooseAndStart(backups, folder);
   await backups.backUpIfDue();
 }
 

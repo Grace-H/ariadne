@@ -41,6 +41,7 @@ export function backupFeature({
       'backups.status': () => backups.status(),
       'backups.setFolder': ({ folder }) => backups.setFolder(folder),
       'backups.setSharedFiles': ({ on }) => backups.setSharedFiles(on),
+      'backups.start': () => backups.start(),
       'backups.run': () => backups.run(),
       'backups.setPassphrase': ({ passphrase }) =>
         backups.setPassphrase(passphrase),

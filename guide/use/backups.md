@@ -5,9 +5,11 @@ Ariadne can copy your whole workspace to a folder every day, such as a folder on
 ## Turn on backups
 
 1. Open **Settings › Data › Backups**.
-2. Choose **Choose folder…** and pick a folder. Ariadne makes the first backup at once, named `ariadne-<date>.sqlite`.
+2. Choose **Choose folder…** and pick a folder. Nothing is written yet: the folder's backups show in the list, so you can also use this to restore from them. The folder may not hold a project's shared folder, or be inside one, because every backup would then hold the earlier ones; Ariadne says so and asks for another folder. The same goes for sharing a folder that holds or is inside the backup folder.
+3. Under **Encrypt backups** and **Shared files**, choose what the first backup should hold. A backup in a synced folder can't be taken back once it has synced, so this comes first.
+4. Choose **Start backing up**. Ariadne makes the first backup at once, named `ariadne-<date>.sqlite` (`.sqlite.enc` when encrypted).
 
-After that it makes one backup a day while it runs, and keeps the newest seven. **Back up now** makes one straight away. Each backup is a complete copy of your workspace, attachments, browser bookmarks and history included, taken while you keep working. The one thing left out is your [calendar links](/use/calendars): each link reads a calendar for anyone who has it, so it stays on this computer.
+Choosing a different folder later asks for **Start backing up** again. After that it makes one backup a day while it runs, and keeps the newest seven. **Back up now** makes one straight away. Each backup is a complete copy of your workspace, attachments, browser bookmarks and history included, taken while you keep working. The one thing left out is your [calendar links](/use/calendars): each link reads a calendar for anyone who has it, so it stays on this computer.
 
 ## Shared files
 
@@ -15,7 +17,7 @@ Each backup also holds every project's shared files: the files in the project's 
 
 ![Backups in Settings, with Shared files saying what the last backup holds](/shots/settings-backups-shared-files.png)
 
-Shared files are in the backup file itself, so an encrypted backup encrypts them too. Each day's backup holds a full copy of them, so large shared folders make every backup larger. Shortcuts and links inside a shared folder are not followed, and a backup takes at most 100,000 files.
+Shared files are in the backup file itself, so an encrypted backup encrypts them too. Each day's backup holds a full copy of them, so large shared folders make every backup larger. Shortcuts and links inside a shared folder are not followed, and a backup takes at most 100,000 files. The backup folder itself is never part of a backup, even if it ends up inside a shared folder some other way.
 
 To leave shared files out, switch off **Back up shared files**. Backups from then on hold the workspace only; those already made keep their files.
 
@@ -54,7 +56,7 @@ Your mail password or Microsoft sign-in is kept on this computer, not in the bac
 
 An encrypted backup opens with the passphrase on this computer. When this computer has none, or the backup was made with an older one, the dialog asks for **Passphrase of this backup**. A wrong passphrase is refused and nothing changes. On a computer that had no passphrase, the one you typed is kept, so the restored workspace goes on making encrypted backups. If this computer cannot keep it (no secure storage, or saving failed), the restored workspace still counts as encrypted: Backups says it is locked, makes no plain backups, and asks you to **Enter passphrase…** or **Stop encrypting**. Restoring an encrypted backup never turns encryption off by itself; only **Stop encrypting** does.
 
-Shared files in the backup go back into each project's shared folder. A file that is there now and differs from the backup is moved aside first, into a `files-<date>` folder in `before-restore` (see below), so nothing you changed since is lost; files the backup does not have stay where they are. A shared folder whose place is not on this computer, after a restore on a new one, is made again in `Documents/Ariadne`. After the restart the Backups section says how many shared files came back.
+Shared files in the backup go back into each project's shared folder. A file that is there now and differs from the backup is moved aside first, into a `files-<date>` folder in `before-restore` (see below), so nothing you changed since is lost; files the backup does not have stay where they are, even one that is named like a file Ariadne is putting back (for example `.notes.md.restoring`). A shared folder whose place is not on this computer, after a restore on a new one, is made again in `Documents/Ariadne`. After the restart the Backups section says how many shared files came back.
 
 Your calendars keep the links they have now. A calendar that is only in the backup, for example after a restore on a new computer, comes back with its name, colour and last events, and asks for its link: see [Paste a link again](/use/calendars#paste-a-link-again).
 

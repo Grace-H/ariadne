@@ -338,6 +338,7 @@ export const RENDERER_METHODS = [
   'backups.setFolder',
   'backups.setSharedFiles',
   'backups.run',
+  'backups.start',
   'artifacts.list',
   'artifacts.setNetwork',
   'artifacts.rename',

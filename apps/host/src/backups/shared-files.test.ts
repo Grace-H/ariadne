@@ -1,12 +1,14 @@
 import Database from 'better-sqlite3';
 import { randomBytes } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -19,6 +21,7 @@ import { ProjectStore } from '../projects.ts';
 import { SharedFolders } from '../project-context/shared-folder.ts';
 import { TaskStore } from '../tasks/store.ts';
 import { Backups } from './backups.ts';
+import { chooseAndStart } from '../test-fixtures/backups-start.ts';
 import { applyStagedRestore, stagedRestorePath } from './restore.ts';
 import { addSharedFiles } from './shared-files.ts';
 
@@ -72,7 +75,7 @@ afterEach(async () => {
 
 /** Chooses the NAS folder and waits for the first backup. */
 async function backUp(): Promise<void> {
-  await backups.setFolder(nas);
+  await chooseAndStart(backups, nas);
   await backups.backUpIfDue();
 }
 
@@ -370,7 +373,7 @@ describe('shared files in backups', () => {
 
   it('restores shared files from an encrypted backup', async () => {
     writeFileSync(join(gameFolder, 'notes.md'), 'secret notes');
-    await backups.setFolder(nas);
+    await chooseAndStart(backups, nas);
     await backups.backUpIfDue();
     const cheap = new Backups({
       db: database.db,
@@ -402,5 +405,128 @@ describe('shared files in backups', () => {
     await expect(
       addSharedFiles(copy, { now: new Date(), stopped: () => ++asked > 2 }),
     ).rejects.toThrow('shutting down');
+  });
+  it('leaves a neighbour named like its scratch file alone, in either order', async () => {
+    writeFileSync(join(gameFolder, 'foo'), 'foo as backed up');
+    await backUp();
+    writeFileSync(join(gameFolder, 'foo'), 'foo changed');
+    writeFileSync(join(gameFolder, '.foo.restoring'), 'the user’s own');
+    await backups.restore(BACKUP);
+    expect(read(gameFolder, 'foo')).toBe('foo as backed up');
+    expect(read(gameFolder, '.foo.restoring')).toBe('the user’s own');
+    // Only the user's files and the restore's result are left.
+    expect(readdirSync(gameFolder).sort()).toEqual(['.foo.restoring', 'foo']);
+  });
+
+  it('restores both when the backup holds the file and a neighbour named like its scratch file', async () => {
+    writeFileSync(join(gameFolder, '.foo.restoring'), 'neighbour');
+    writeFileSync(join(gameFolder, 'foo'), 'foo');
+    await backUp();
+    writeFileSync(join(gameFolder, 'foo'), 'changed');
+    writeFileSync(join(gameFolder, '.foo.restoring'), 'changed too');
+    await backups.restore(BACKUP);
+    expect(read(gameFolder, 'foo')).toBe('foo');
+    expect(read(gameFolder, '.foo.restoring')).toBe('neighbour');
+  });
+
+  it('refuses a backup folder inside a shared folder, by name or through a link', async () => {
+    const inside = join(gameFolder, 'backups');
+    mkdirSync(inside);
+    await expect(backups.setFolder(inside)).rejects.toThrow(
+      'inside each other',
+    );
+    const alias = join(dir, 'alias');
+    symlinkSync(inside, alias, 'junction');
+    await expect(backups.setFolder(alias)).rejects.toThrow('inside each other');
+    // A folder holding the shared folder is refused too.
+    await expect(backups.setFolder(dir)).rejects.toThrow('inside each other');
+    expect(backups.folder()).toBeNull();
+  });
+
+  it('refuses a shared folder that holds or is inside the backup folder', async () => {
+    await chooseAndStart(backups, nas);
+    const book = projects.create('Book', '', []).id;
+    mkdirSync(join(nas, 'sub'));
+    await expect(shared.set(book, join(nas, 'sub'))).rejects.toThrow(
+      'inside each other',
+    );
+    const alias = join(dir, 'nas-alias');
+    symlinkSync(nas, alias, 'junction');
+    await expect(shared.set(book, alias)).rejects.toThrow('inside each other');
+  });
+
+  it('keeps backups out of a backup even when the layout changed later', async () => {
+    writeFileSync(join(gameFolder, 'notes.md'), 'short');
+    let day = 12;
+    const daily = new Backups({
+      db: database.db,
+      busy: () => false,
+      onChange: () => undefined,
+      now: () => new Date(2026, 11, day, 9, 0),
+    });
+    const inside = join(gameFolder, 'backups');
+    mkdirSync(inside);
+    // Forced past the check, as an older version left it.
+    database.db.$client
+      .prepare('INSERT INTO workspace_meta (key, value) VALUES (?, ?)')
+      .run('backups.folder', inside);
+    const sizes: number[] = [];
+    try {
+      for (; day < 15; day++) {
+        await daily.run();
+        const name = `ariadne-2026-12-${day}.sqlite`;
+        sizes.push(statSync(join(inside, name)).size);
+        const sqlite = new Database(join(inside, name), { readonly: true });
+        try {
+          const paths = sqlite
+            .prepare('SELECT path FROM backup_shared_entries')
+            .pluck()
+            .all();
+          expect(paths).toEqual(['notes.md']);
+        } finally {
+          sqlite.close();
+        }
+      }
+    } finally {
+      await daily.close();
+    }
+    expect(Math.max(...sizes)).toBeLessThan(sizes[0]! * 1.1);
+  });
+
+  it('writes nothing when a folder is chosen, and the first copy follows the choices', async () => {
+    writeFileSync(join(gameFolder, 'notes.md'), 'secret notes');
+    const status = await backups.setFolder(nas);
+    await backups.backUpIfDue();
+    expect(status.started).toBe(false);
+    expect(readdirSync(nas)).toEqual([]);
+    await expect(backups.run()).rejects.toThrow('then start backing up');
+
+    await backups.setSharedFiles(false);
+    await backups.setPassphrase('correct horse battery');
+    await backups.backUpIfDue();
+    expect(readdirSync(nas)).toEqual([]);
+
+    await backups.start();
+    await backups.backUpIfDue();
+    expect(readdirSync(nas)).toEqual(['ariadne-2026-12-12.sqlite.enc']);
+  });
+  it('keeps the same folder going when it is chosen again, and counts an old workspace as started', async () => {
+    expect((await backups.status()).started).toBe(true);
+    await chooseAndStart(backups, nas);
+    expect((await backups.setFolder(nas)).started).toBe(true);
+    mkdirSync(join(dir, 'other-nas'));
+    expect((await backups.setFolder(join(dir, 'other-nas'))).started).toBe(
+      false,
+    );
+  });
+
+  it('does not start backups by a restore while waiting', async () => {
+    writeFileSync(join(gameFolder, 'notes.md'), 'notes');
+    await backUp();
+    mkdirSync(join(dir, 'new-nas'));
+    copyFileSync(join(nas, BACKUP), join(dir, 'new-nas', BACKUP));
+    await backups.setFolder(join(dir, 'new-nas'));
+    await backups.restore(BACKUP);
+    expect(backups.started()).toBe(false);
   });
 });

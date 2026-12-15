@@ -11,6 +11,7 @@ import {
   stat,
   utimes,
 } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { isInside } from '../projects.ts';
 import { CHUNKS, ENTRIES, FOLDERS, splitPath } from './shared-files.ts';
@@ -259,11 +260,14 @@ class Reader {
     }
     if (!(await within(dirname(dest), inside)))
       throw new Error('Outside its shared folder');
-    const partial = join(dirname(dest), `.${basename(dest)}.restoring`);
+    // A name nobody else has, made exclusively: whatever else the folder
+    // holds (even a `.name.restoring` of the user's) is never touched.
+    const partial = join(
+      dirname(dest),
+      `.${basename(dest)}.${randomBytes(6).toString('hex')}.restoring`,
+    );
+    const handle = await open(partial, 'wx');
     try {
-      // Made anew, so a link left under its name is not written through.
-      await rm(partial, { force: true });
-      const handle = await open(partial, 'wx');
       try {
         for (let n = 0; ; n++) {
           const data = this.#chunk.get(entry.id, n);
@@ -279,6 +283,7 @@ class Reader {
       if (there) await moveAside(dest, keep);
       await rename(partial, dest);
     } catch (error) {
+      // Only the scratch file this call created.
       await rm(partial, { force: true }).catch(() => undefined);
       throw error;
     }

@@ -10,6 +10,7 @@ import {
 function status(overrides: Partial<BackupStatus> = {}): BackupStatus {
   return {
     folder: '/Volumes/nas/ariadne',
+    started: true,
     backups: [],
     running: false,
     problem: null,

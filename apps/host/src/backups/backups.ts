@@ -1,14 +1,12 @@
 import {
-  type Backup,
   type BackupEncryption,
   BackupName,
-  type BackupStatus,
   isEncryptedBackup,
-  KEPT_BACKUPS,
+  type BackupStatus,
   localDay,
 } from '@ariadne/contracts';
 import { eq } from 'drizzle-orm';
-import { copyFile, readdir, rename, rm, stat } from 'node:fs/promises';
+import { copyFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { WorkspaceDb } from '../db/index.ts';
 import { workspaceMeta } from '../db/schema.ts';
@@ -20,6 +18,7 @@ import {
   setAsideFolder,
   setAsideUsage,
   stagedRestorePath,
+  START_KEY,
 } from './restore.ts';
 import {
   DamagedBackup,
@@ -28,14 +27,25 @@ import {
   type ScryptCost,
   WrongPassphrase,
 } from './encryption.ts';
-import { checkFolder, folderProblem, readProblem } from './backup-folder.ts';
+import {
+  BACKUP_FOLDER_KEY,
+  checkFolder,
+  folderProblem,
+  readProblem,
+} from './backup-folder.ts';
+import {
+  asSnapshotError,
+  backupName,
+  listBackups,
+  prune,
+  SnapshotError,
+} from './backup-files.ts';
 import { finishStaging, scratchFolder } from './compact.ts';
 import { lastRestore, noteRestoreName } from './restore-holds.ts';
 import { RestoreState } from './restore-state.ts';
 import { removeSecrets } from './secrets.ts';
 import {
   addSharedFiles,
-  BackupStopped,
   SHARED_FILES_KEY,
   SHARED_RESTORED_KEY,
   SHARED_SUMMARY_KEY,
@@ -43,7 +53,7 @@ import {
 } from './shared-files.ts';
 import type { RestoreOptions } from './shared-files-restore.ts';
 
-const FOLDER_KEY = 'backups.folder';
+const FOLDER_KEY = BACKUP_FOLDER_KEY;
 
 const LOCKED_PROBLEM =
   'Backups are encrypted, and this computer does not have the passphrase. Enter it under Encrypt backups to keep backing up.';
@@ -123,6 +133,15 @@ export class Backups {
     return this.#meta(FOLDER_KEY);
   }
 
+  /**
+   * Whether backups may be written: not after a new folder is chosen, until
+   * the user has seen the privacy choices and starts them (#1434). A
+   * workspace that backed up before this existed counts as started.
+   */
+  started(): boolean {
+    return this.#meta(START_KEY) !== 'waiting';
+  }
+
   encryption(): BackupEncryption {
     if (this.#meta(ENCRYPT_KEY) !== 'on') return 'off';
     return this.#passphrase === undefined ? 'locked' : 'on';
@@ -157,6 +176,7 @@ export class Backups {
     const folder = this.folder();
     const base = {
       folder,
+      started: this.started(),
       encryption: this.encryption(),
       sharedFiles: sharedFilesStatus((key) => this.#meta(key)),
       running: this.#running !== undefined,
@@ -179,13 +199,38 @@ export class Backups {
   /** Chooses the backup folder. */
   async setFolder(folder: string): Promise<BackupStatus> {
     this.#refuseIfClosed();
-    await checkFolder(folder);
+    await checkFolder(folder, this.#sharedFolders());
+    const same = folder === this.folder() && this.started();
     this.#setMeta(FOLDER_KEY, folder);
+    // Nothing is written here: the folder may only be there to restore
+    // from, and encryption and shared files are chosen before the first
+    // copy goes out, where a sync service would keep it.
+    if (!same) this.#setMeta(START_KEY, 'waiting');
     this.#problem = null;
     this.#onChange();
-    // The first backup starts at once, so the choice shows it works.
+    return this.status();
+  }
+
+  /** Starts backing up to the chosen folder, with the choices as they are now. */
+  async start(): Promise<BackupStatus> {
+    this.#refuseIfClosed();
+    if (this.folder() === null)
+      throw new RpcError('bad_request', 'Choose a backup folder first.');
+    this.#setMeta(START_KEY, null);
+    this.#onChange();
+    // The first backup goes at once, so the start shows it works.
     void this.backUpIfDue();
     return this.status();
+  }
+
+  /** Every project's shared folder. */
+  #sharedFolders(): string[] {
+    return this.#db.$client
+      .prepare<[], string>(
+        'SELECT DISTINCT shared_folder FROM project_context WHERE shared_folder IS NOT NULL',
+      )
+      .pluck()
+      .all();
   }
 
   /** Whether backups take each project's shared folder from the next one on. */
@@ -218,7 +263,7 @@ export class Backups {
     const folder = this.folder();
     // Today's backup again, so no plain one, or one under the old
     // passphrase, stays the newest.
-    if (chosen && folder !== null) this.#again(folder);
+    if (chosen && folder !== null && this.started()) this.#again(folder);
     // A backup skipped while the passphrase was missing goes now.
     else void this.backUpIfDue();
     return this.status();
@@ -243,6 +288,11 @@ export class Backups {
     if (folder === null) {
       throw new RpcError('bad_request', 'Choose a backup folder first.');
     }
+    if (!this.started())
+      throw new RpcError(
+        'bad_request',
+        'Choose whether to encrypt and include shared files, then start backing up.',
+      );
     if (this.encryption() === 'locked')
       throw new RpcError('bad_request', LOCKED_PROBLEM);
     await this.#idle();
@@ -261,7 +311,7 @@ export class Backups {
     const inFlight = this.#inFlight();
     if (inFlight) return inFlight;
     const folder = this.folder();
-    if (folder === null) return;
+    if (folder === null || !this.started()) return;
     // Tracked from the first await, so `close` also waits for a check that
     // has not started its backup yet.
     const checking: Promise<void> = this.#backUpIfDue(folder).finally(() => {
@@ -501,6 +551,7 @@ export class Backups {
           : await addSharedFiles(clean, {
               now: this.#now(),
               stopped: () => this.#closed,
+              backupFolder: folder,
             }).catch(asSnapshotError);
       if (passphrase === undefined) await copyFile(clean, partial);
       else await encryptFile(clean, partial, passphrase, this.#cost);
@@ -530,68 +581,5 @@ export class Backups {
         );
       }
     }
-  }
-}
-
-function backupName(day: string, encrypted: boolean): string {
-  return `ariadne-${day}.sqlite${encrypted ? '.enc' : ''}`;
-}
-
-const BACKUP_DAY = /^ariadne-(\d{4}-\d{2}-\d{2})\./;
-
-/** The backups in `folder`, newest first. Other files are left alone. */
-async function listBackups(folder: string): Promise<Backup[]> {
-  const names = (await readdir(folder))
-    .filter((name) => BackupName.safeParse(name).success)
-    .sort()
-    .reverse();
-  const backups: Backup[] = [];
-  for (const name of names) {
-    // Removed meanwhile, or not a file: not a backup.
-    const info = await stat(join(folder, name)).catch(() => undefined);
-    if (!info?.isFile()) continue;
-    backups.push({
-      name,
-      day: BACKUP_DAY.exec(name)?.[1] ?? '',
-      at: info.mtime.toISOString(),
-      bytes: info.size,
-      encrypted: isEncryptedBackup(name),
-    });
-  }
-  return backups;
-}
-
-/** Half-written copies a crash left behind (see `#write`). */
-const PARTIAL = /^\.ariadne-\d{4}-\d{2}-\d{2}\.sqlite(\.enc)?\.partial$/;
-
-/**
- * Removes all but the newest `KEPT_BACKUPS` backups, and copies left
- * half-written. Call only once no backup is being written.
- */
-async function prune(folder: string): Promise<void> {
-  const backups = await listBackups(folder);
-  const partials = (await readdir(folder)).filter((name) => PARTIAL.test(name));
-  // Counted by day: a day left with a plain and an encrypted file takes one slot.
-  const days = [...new Set(backups.map((backup) => backup.day))];
-  const kept = new Set(days.slice(0, KEPT_BACKUPS));
-  for (const name of [
-    ...backups
-      .filter((backup) => !kept.has(backup.day))
-      .map((backup) => backup.name),
-    ...partials,
-  ]) {
-    await rm(join(folder, name), { force: true });
-  }
-}
-
-/** Rethrows a failure while making the backup copy as a `SnapshotError`. */
-function asSnapshotError(error: unknown): never {
-  throw error instanceof BackupStopped ? error : new SnapshotError(error);
-}
-
-/** Taking the snapshot failed: a problem on this computer, not the folder. */
-class SnapshotError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
 }

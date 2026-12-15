@@ -111,6 +111,9 @@ export function applyStagedRestore(
  */
 export const ENCRYPT_KEY = 'backups.encrypt';
 
+/** `workspace_meta` key, `waiting` from choosing a folder until backing up starts (#1434). */
+export const START_KEY = 'backups.start';
+
 /**
  * The backup choices of this computer, kept across restores
  * (`keepChoices`): whether backups are encrypted and take shared files,
@@ -121,6 +124,8 @@ const KEPT_CHOICES = [
   SHARED_FILES_KEY,
   SHARED_SUMMARY_KEY,
   SHARED_RESTORED_KEY,
+  // A restore never starts backups the user has not confirmed.
+  START_KEY,
 ];
 
 /**

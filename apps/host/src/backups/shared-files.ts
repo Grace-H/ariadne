@@ -7,6 +7,7 @@ import {
 import Database from 'better-sqlite3';
 import { open, opendir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { backupFolderIn } from './backup-folder.ts';
 
 /**
  * Each project's shared folder goes into the daily backup (#1078, DECISIONS.md
@@ -46,6 +47,8 @@ export interface AddOptions {
   stopped: () => boolean;
   maxFiles?: number;
   chunkBytes?: number;
+  /** The backup folder: never part of a backup, wherever it sits. */
+  backupFolder?: string;
 }
 
 /**
@@ -73,9 +76,20 @@ export async function addSharedFiles(
       // The folder itself may be a link (into Dropbox, a junction); links
       // inside it are not followed.
       const info = await stat(path).catch(() => undefined);
+      const inside = options.backupFolder
+        ? await backupFolderIn(path, options.backupFolder)
+        : [];
+      // The backup folder holds, or is, this folder: nothing of it goes in.
+      if (inside.includes('')) {
+        summary.missing.push(...names);
+        continue;
+      }
       if (info?.isDirectory()) {
         summary.folders += 1;
-        await addFolder(writer, path, summary, options);
+        await addFolder(writer, path, summary, {
+          ...options,
+          skip: new Set(inside),
+        });
       } else summary.missing.push(...names);
     }
   } finally {
@@ -112,7 +126,12 @@ async function addFolder(
   writer: Writer,
   path: string,
   summary: SharedFilesSummary,
-  { now, stopped, maxFiles = MAX_BACKED_UP_SHARED_FILES }: AddOptions,
+  {
+    now,
+    stopped,
+    maxFiles = MAX_BACKED_UP_SHARED_FILES,
+    skip,
+  }: AddOptions & { skip: ReadonlySet<string> },
 ): Promise<void> {
   const folderId = writer.folder(path);
   const folders = [''];
@@ -126,6 +145,7 @@ async function addFolder(
     for await (const entry of dir ?? []) {
       if (stopped()) throw new BackupStopped();
       const child = relative ? `${relative}/${entry.name}` : entry.name;
+      if (skip.has(child)) continue;
       if (entry.isDirectory()) {
         writer.entry({ folderId, path: child, isFolder: true, modified: now });
         folders.push(child);

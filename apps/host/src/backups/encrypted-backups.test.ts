@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { PageStore } from '../pages.ts';
 import { Backups } from './backups.ts';
+import { chooseAndStart } from '../test-fixtures/backups-start.ts';
 import { applyStagedRestore } from './restore.ts';
 
 const CHEAP = { logN: 10, r: 8, p: 1 };
@@ -76,7 +77,7 @@ function titlesIn(path: string): string[] {
 describe('Backups with a passphrase', () => {
   it('writes encrypted backups that are not readable as SQLite', async () => {
     new PageStore(database.db).create(null, 'Secret recipes');
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
     expect(readdirSync(folder)).toEqual([TODAY]);
 
@@ -103,7 +104,7 @@ describe('Backups with a passphrase', () => {
 
   it('restores an encrypted backup with the passphrase it was made with', async () => {
     new PageStore(database.db).create(null, 'Before');
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.run();
     new PageStore(database.db).create(null, 'After');
@@ -121,7 +122,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('asks for the passphrase on a computer that does not have it', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.run();
     // A new computer: the workspace says backups are encrypted, and nobody
@@ -143,7 +144,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('tells a passphrase on this computer that no longer fits', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.backUpIfDue();
     now = new Date(2026, 11, 11, 9);
@@ -155,7 +156,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('makes no plain backup while it waits for the passphrase', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.run();
     await restart();
@@ -183,7 +184,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('writes today again when the passphrase changes, not when it is handed over', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.backUpIfDue();
     const first = readFileSync(join(folder, `${TODAY}.enc`));
@@ -201,7 +202,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('keeps this workspace’s choice through a restore of an older backup', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
     await backups.setPassphrase(PASSPHRASE);
     await backups.backUpIfDue();
@@ -229,7 +230,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('waits locked, and writes no plain backup, when a fresh computer restores an encrypted one', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.run();
     await backups.close();
@@ -239,7 +240,7 @@ describe('Backups with a passphrase', () => {
     // keychain gave the host no passphrase after the restore.
     workspacePath = join(dir, 'fresh', 'workspace.sqlite');
     open();
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     expect(await backups.status()).toMatchObject({ encryption: 'off' });
     await backups.restore(`${TODAY}.enc`, PASSPHRASE);
     await backups.close();
@@ -261,7 +262,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('keeps a deliberate stop of encryption through a restore of an encrypted backup', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.run();
     await backups.setPassphrase(null);
@@ -274,7 +275,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('goes back to plain backups when encryption is turned off', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.setPassphrase(PASSPHRASE);
     await backups.run();
     await backups.setPassphrase(null);
@@ -285,7 +286,7 @@ describe('Backups with a passphrase', () => {
   });
 
   it('keeps seven days whether encrypted or not', async () => {
-    await backups.setFolder(folder);
+    await chooseAndStart(backups, folder);
     await backups.backUpIfDue();
     for (let day = 11; day <= 18; day++) {
       now = new Date(2026, 11, day, 9);

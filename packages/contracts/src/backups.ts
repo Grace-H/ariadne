@@ -116,6 +116,11 @@ export type LastRestore = z.infer<typeof LastRestore>;
 export const BackupStatus = z.object({
   /** The folder the user chose; null until they choose one. */
   folder: z.string().nullable(),
+  /**
+   * Whether backups are being written. False from choosing a folder until
+   * the user starts backing up, so the choices come before the first copy.
+   */
+  started: z.boolean().default(true),
   /** Backups in the folder, newest first. */
   backups: z.array(Backup),
   /** A backup is being written now. */
@@ -154,7 +159,8 @@ export const BackupMethods = {
   'backups.status': { params: NoParams, result: BackupStatus },
   /**
    * Chooses the folder daily backups go to: an absolute path to an existing
-   * folder. Backs up at once if today has no backup there.
+   * folder that holds no shared folder and is in none. Writes nothing: it
+   * lists the backups there, and `backups.start` begins backing up.
    */
   'backups.setFolder': {
     params: z.object({ folder: z.string().min(1).max(4096) }),
@@ -168,6 +174,11 @@ export const BackupMethods = {
     params: z.object({ on: z.boolean() }),
     result: BackupStatus,
   },
+  /**
+   * Starts backing up to the chosen folder with the encryption and shared
+   * files choices as they are, and writes the first backup.
+   */
+  'backups.start': { params: NoParams, result: BackupStatus },
   /** Backs up now, replacing today's backup. Resolves once it is written. */
   'backups.run': { params: NoParams, result: BackupStatus },
   /**
