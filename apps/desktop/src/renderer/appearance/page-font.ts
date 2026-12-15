@@ -45,10 +45,14 @@ const listLocalFonts: ListFonts = async () => {
  */
 export function familiesOf(fonts: readonly LocalFont[]): string[] {
   const families = new Set<string>();
+  let dropped = 0;
   for (const { family } of fonts) {
     if (families.size >= MAX_FAMILIES) break;
     if (isFamilyName(family)) families.add(family);
+    else dropped += 1;
   }
+  // A font missing from the list can be traced to its name here.
+  if (dropped) console.info(`Skipped ${dropped} fonts with unusable names`);
   return [...families].sort((a, b) =>
     a.localeCompare(b, undefined, { sensitivity: 'base' }),
   );
@@ -59,6 +63,8 @@ function fontChoices(installed: readonly string[] | undefined, value: string) {
   const choices: PickerChoice[] = families.map((name) => ({
     value: name,
     text: name,
+    title: name,
+    fontFamily: `"${name}"`,
   }));
   // A font chosen on another computer may be missing here; keep it shown.
   if (value && !families.includes(value))
@@ -112,6 +118,7 @@ export function createPageFontChoice(options: {
     className: 'field',
     label: 'Installed font',
     placeholder: 'Choose a font',
+    filterLabel: 'Filter fonts',
   });
   picker.id = 'page-family';
   const note = el('span', { className: 'appearance-note' });
@@ -136,10 +143,13 @@ export function createPageFontChoice(options: {
 
   const load = () => {
     if (loading) return;
+    // Shown in the open menu too, where the note below is hidden.
     note.textContent = 'Reading fonts…';
+    picker.setNote(note.textContent);
     loading = listFonts()
       .then((families) => {
         note.textContent = families.length ? '' : 'No fonts found.';
+        picker.setNote(note.textContent);
         installed = families;
         setChoices();
       })
@@ -148,26 +158,30 @@ export function createPageFontChoice(options: {
         loading = undefined;
         note.textContent =
           "Couldn't read this computer's fonts. Open the list to try again.";
+        picker.setNote(note.textContent);
       });
   };
-  // Before the press opens the menu, so the list can fill it.
-  picker.addEventListener('pointerdown', load);
   picker.addEventListener('click', load);
-  picker.addEventListener('keydown', (event) => {
-    if (
-      ['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
-    )
-      load();
+  picker.addEventListener('keydown', () => {
+    // The picker's own keydown listener was added first and has opened the
+    // menu by now; a first typed letter reads the fonts too.
+    if (picker.open) load();
   });
   // Closed without a font picked while another font is in force: the row
   // goes away again.
   picker.addEventListener('close', () => {
-    if (current().pageFont !== 'installed') family.hidden = true;
+    if (current().pageFont === 'installed') return;
+    if (document.activeElement === picker)
+      buttons.row
+        .querySelector<HTMLButtonElement>('[data-value="installed"]')
+        ?.focus();
+    family.hidden = true;
   });
   picker.addEventListener('change', () => {
     if (!picker.value) return;
     remembered = picker.value;
     choose({ pageFont: 'installed', pageFamily: picker.value });
+    picker.focus();
   });
 
   const show = (appearance: Appearance) => {

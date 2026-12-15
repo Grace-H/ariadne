@@ -1,3 +1,4 @@
+import { makeCombobox } from '../combobox/combobox.ts';
 import { el } from '../dom.ts';
 import { icon, type IconName } from '../icons.ts';
 import {
@@ -24,6 +25,8 @@ export interface PickerOptions {
   readonly label?: string;
   /** What the button shows while no choice is picked. */
   readonly placeholder?: string;
+  /** Focus a filter above the options instead of using typeahead. */
+  readonly filterLabel?: string;
   /**
    * Shows only the chosen choice's icon, its words kept for screen readers
    * (a task's status circle). The choices need icons.
@@ -46,10 +49,17 @@ export interface PickerOptions {
  * picking another choice fires `change`. Its menu closing fires `close`, so a
  * view that held a redraw while it was open can draw then. Screen readers meet a select-only
  * combobox: the focus stays on the button and the menu is a listbox it
- * points into, so a redraw that keeps the button keeps the focus.
+ * points into. With a filter, the field takes focus and points into the
+ * same listbox until it closes.
  */
 export class Picker extends HTMLButtonElement {
   #choices: readonly PickerChoice[] = [];
+  #shown: readonly PickerChoice[] = [];
+  #filterLabel: string | undefined;
+  #filter:
+    | { input: HTMLInputElement; status: HTMLElement; popup: HTMLElement }
+    | undefined;
+
   #value = '';
   #list: HTMLElement | undefined;
   /** The open menu's options, by choice. */
@@ -58,6 +68,8 @@ export class Picker extends HTMLButtonElement {
   /** The value of the choice the keys are on, kept through new choices. */
   #activeValue: string | undefined;
   #placeholder = '';
+  /** A line in the open filtered menu, such as "Reading fonts…". */
+  #note = '';
   #letters = true;
   #onSpace: (() => void) | undefined;
   /** The chosen choice's icon on the button, if it has one. */
@@ -69,9 +81,11 @@ export class Picker extends HTMLButtonElement {
   /** Closes on a press outside the button, its labels and its menu. */
   readonly #pressOutside = (event: Event) => {
     const target = event.target;
-    const inside = [this, ...this.labels, this.#list].some(
-      (node) => target instanceof Node && node?.contains(target),
-    );
+    const inside = [
+      this,
+      ...this.labels,
+      this.#filter?.popup ?? this.#list,
+    ].some((node) => target instanceof Node && node?.contains(target));
     if (!inside) this.close();
   };
   /**
@@ -109,7 +123,15 @@ export class Picker extends HTMLButtonElement {
     picker.addEventListener('keyup', (event) => {
       if (event.key === ' ') event.preventDefault();
     });
-    picker.addEventListener('focusout', () => picker.close());
+    picker.#filterLabel = options.filterLabel;
+    // Keep the filter focused until the button's click closes the menu.
+    if (options.filterLabel)
+      picker.addEventListener('mousedown', (event) => {
+        if (picker.open) event.preventDefault();
+      });
+    picker.addEventListener('focusout', (event) => {
+      if (event.relatedTarget !== picker.#filter?.input) picker.close();
+    });
     picker.#placeholder = options.placeholder ?? '';
     if (options.iconOnly) picker.#text.classList.add('visually-hidden');
     picker.#onSpace = options.onSpace;
@@ -139,6 +161,15 @@ export class Picker extends HTMLButtonElement {
     this.#draw();
   }
 
+  /**
+   * Says what is going on in a filtered menu's status line, also while the
+   * menu is open (fonts still loading, a read that failed). `''` clears it.
+   */
+  setNote(note: string): void {
+    this.#note = note;
+    if (this.#list) this.#refresh();
+  }
+
   override get value(): string {
     return this.#value;
   }
@@ -163,7 +194,12 @@ export class Picker extends HTMLButtonElement {
     const list = this.#list;
     if (!list) return;
     this.#list = undefined;
-    removeAfterFade(list);
+    if (this.#filter && document.activeElement === this.#filter.input)
+      this.focus({ preventScroll: true });
+    removeAfterFade(this.#filter?.popup ?? list);
+    this.#filter = undefined;
+    this.#items = [];
+    this.#shown = [];
     this.setAttribute('aria-expanded', 'false');
     this.removeAttribute('aria-controls');
     this.removeAttribute('aria-activedescendant');
@@ -196,39 +232,104 @@ export class Picker extends HTMLButtonElement {
       this.#glyph = choice?.icon ? choiceIcon(choice.icon) : undefined;
       if (this.#glyph) this.prepend(this.#glyph);
     }
-    if (!this.#list) return;
-    this.#fill(this.#list);
-    // New choices while open: the keys stay on their choice if it is still
-    // there, else go on from the value, or the top.
-    const kept = this.#choices.findIndex(
+    this.#refresh();
+  }
+
+  #refresh(at?: number): void {
+    const list = this.#list;
+    if (!list) return;
+    const query = this.#filter?.input.value.trim().normalize().toLowerCase();
+    this.#shown = query
+      ? this.#choices.filter((choice) =>
+          choice.text.normalize().toLowerCase().includes(query),
+        )
+      : this.#choices;
+    this.#fill(list);
+    if (this.#filter) {
+      this.#filter.status.textContent =
+        query && !this.#shown.length && this.#choices.length
+          ? 'No matches'
+          : this.#note;
+    }
+    this.#place(this.#filter?.popup ?? list);
+    const kept = this.#shown.findIndex(
       (choice) => choice.value === this.#activeValue && !choice.disabled,
     );
-    const current = this.#index;
+    const current = this.#shown.findIndex(
+      (choice) => choice.value === this.#value,
+    );
     this.#activate(
-      kept !== -1 ? kept : current === -1 ? edge(this.#choices, 1) : current,
+      at ??
+        (kept !== -1 ? kept : current === -1 ? edge(this.#shown, 1) : current),
     );
   }
 
-  #show(at?: number): void {
+  #filteredMenu(
+    list: HTMLElement,
+    label: string,
+    initial: string,
+  ): HTMLElement {
+    const input = el('input', {
+      className: 'field',
+      placeholder: label,
+      value: initial,
+      maxLength: 100,
+      autocomplete: 'off',
+      spellcheck: false,
+    });
+    input.setAttribute('aria-label', label);
+    makeCombobox(input, list.id, true);
+
+    input.addEventListener('input', () => {
+      this.#activeValue = undefined;
+      this.#refresh();
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.isComposing || [' ', 'Home', 'End'].includes(event.key)) return;
+      if (this.#keyOpen(event)) event.preventDefault();
+    });
+    input.addEventListener('blur', () => this.close());
+    const status = el('div', { className: 'picker-empty' });
+    status.setAttribute('role', 'status');
+    const popup = el(
+      'div',
+      { className: 'menu picker-list picker-filter' },
+      input,
+      status,
+      list,
+    );
+    // Pressing the popup's padding, status line or scrollbar must not blur
+    // the filter, which would close the menu.
+    popup.addEventListener('mousedown', (event) => {
+      if (event.target !== input) event.preventDefault();
+    });
+    this.#filter = { input, status, popup };
+    return popup;
+  }
+
+  #show(at?: number, initial = ''): void {
     if (this.disabled || this.open) return;
     const list = el('div', { id: this.#listId, className: 'menu picker-list' });
+    const popup = this.#filterLabel
+      ? this.#filteredMenu(list, this.#filterLabel, initial)
+      : list;
+    if (popup !== list) list.classList.remove('menu');
     list.setAttribute('role', 'listbox');
     list.tabIndex = -1;
     this.#name(list);
-    list.popover = 'manual';
+    popup.popover = 'manual';
     // The focus stays on the button while the mouse picks.
     list.addEventListener('mousedown', (event) => event.preventDefault());
     this.#list = list;
-    this.#fill(list);
+    this.#activeValue = undefined;
     // Beside the button, so it stays in the button's landmark and dialog,
     // but outside any label around it, whose clicks would reach the button.
-    (this.closest('label') ?? this).after(list);
-    list.showPopover();
+    (this.closest('label') ?? this).after(popup);
+    popup.showPopover();
     this.setAttribute('aria-expanded', 'true');
     this.setAttribute('aria-controls', list.id);
-    this.#place(list);
-    const current = this.#index;
-    this.#activate(at ?? (current === -1 ? edge(this.#choices, 1) : current));
+    this.#refresh(at);
+    this.#filter?.input.focus({ preventScroll: true });
     document.addEventListener('pointerdown', this.#pressOutside, true);
     document.addEventListener('scroll', this.#scrolled, true);
     window.addEventListener('resize', this.#resized);
@@ -250,13 +351,13 @@ export class Picker extends HTMLButtonElement {
    * its heading, in a `group` named by it, as an `<optgroup>`'s would.
    */
   #fill(list: HTMLElement): void {
-    this.#items = this.#choices.map((choice, index) =>
+    this.#items = this.#shown.map((choice, index) =>
       this.#option(choice, `${list.id}-${index}`, index),
     );
     const children: HTMLElement[] = [];
     let group: { name: string; element: HTMLElement } | undefined;
     for (const [index, item] of this.#items.entries()) {
-      const name = this.#choices[index]?.group;
+      const name = this.#shown[index]?.group;
       if (name !== group?.name) {
         group = name === undefined ? undefined : this.#group(name, item.id);
         if (group) children.push(group.element);
@@ -282,6 +383,7 @@ export class Picker extends HTMLButtonElement {
   #option(choice: PickerChoice, id: string, index: number): HTMLElement {
     const item = el('div', { id, className: 'menu-item picker-option' });
     item.setAttribute('role', 'option');
+    if (choice.fontFamily) item.style.fontFamily = choice.fontFamily;
     item.setAttribute('aria-selected', String(index === this.#active));
     if (choice.value === this.#value) item.dataset.current = 'true';
     if (choice.disabled) item.setAttribute('aria-disabled', 'true');
@@ -300,6 +402,9 @@ export class Picker extends HTMLButtonElement {
 
   #place(list: HTMLElement): void {
     const anchor = this.getBoundingClientRect();
+    // When the filter clears, measure the full list again before choosing
+    // which side of the button has room.
+    list.style.maxHeight = '';
     list.style.minWidth = `${anchor.width}px`;
     const { left, top, maxHeight } = placeMenu(
       anchor,
@@ -312,21 +417,23 @@ export class Picker extends HTMLButtonElement {
   }
 
   #activate(index: number): void {
-    const list = this.#list;
-    if (!list || index < 0) return;
+    if (!this.#list) return;
+    const control = this.#filter?.input ?? this;
+    this.#items[this.#active]?.setAttribute('aria-selected', 'false');
     this.#active = index;
-    this.#activeValue = this.#choices[index]?.value;
-    for (const [at, item] of this.#items.entries()) {
-      item.setAttribute('aria-selected', String(at === index));
-    }
+    this.#activeValue = this.#shown[index]?.value;
     const item = this.#items[index];
-    if (!item) return;
-    this.setAttribute('aria-activedescendant', item.id);
+    if (!item) {
+      control.removeAttribute('aria-activedescendant');
+      return;
+    }
+    item.setAttribute('aria-selected', 'true');
+    control.setAttribute('aria-activedescendant', item.id);
     item.scrollIntoView({ block: 'nearest' });
   }
 
   #pick(index: number): void {
-    const choice = this.#choices[index];
+    const choice = this.#shown[index];
     if (!choice || choice.disabled || this.disabled) return;
     this.close();
     if (choice.value === this.#value) return;
@@ -343,7 +450,7 @@ export class Picker extends HTMLButtonElement {
     const from = this.open ? this.#active : this.#index;
     const found = matchTyped(this.#choices, this.#typed, from);
     if (!this.open) this.#show(found === -1 ? undefined : found);
-    else this.#activate(found);
+    else if (found !== -1) this.#activate(found);
   }
 
   #key(event: KeyboardEvent): void {
@@ -354,11 +461,14 @@ export class Picker extends HTMLButtonElement {
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
-      // A space while typing a name is part of it; otherwise it picks.
-      (event.key !== ' ' || Date.now() - this.#typedAt <= TYPEAHEAD_MS);
+      // A space while typing a name is part of it; otherwise it picks. On
+      // a closed filtered picker it only opens the menu.
+      (event.key !== ' ' ||
+        (!this.#filterLabel && Date.now() - this.#typedAt <= TYPEAHEAD_MS));
     if (typing) {
       event.preventDefault();
-      this.#type(event.key);
+      if (this.#filterLabel) this.#show(undefined, event.key);
+      else this.#type(event.key);
       return;
     }
     const handled = this.open ? this.#keyOpen(event) : this.#keyClosed(event);
@@ -390,7 +500,7 @@ export class Picker extends HTMLButtonElement {
   }
 
   #keyOpen(event: KeyboardEvent): boolean {
-    const choices = this.#choices;
+    const choices = this.#shown;
     const active = this.#active;
     switch (event.key) {
       case 'ArrowDown':
@@ -428,7 +538,7 @@ export class Picker extends HTMLButtonElement {
   #paged(step: 1 | -1): number {
     let at = this.#active;
     for (let moved = 0; moved < PAGE; moved += 1) {
-      const next = stepFrom(this.#choices, at, step);
+      const next = stepFrom(this.#shown, at, step);
       if (next === at) break;
       at = next;
     }

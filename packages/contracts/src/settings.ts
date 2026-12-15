@@ -16,7 +16,7 @@ export const TextSize = z.enum(['small', 'standard', 'large']);
 export const FontFamily = z
   .string()
   .max(100)
-  .regex(/^[\p{L}\p{N}][\p{L}\p{N} ._&+'()-]*$/u);
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N}\p{M} ._&+'()-]*$/u);
 const PageTypeface = z.union([
   z.enum(['sans', 'serif', 'mono']),
   z.strictObject({ installed: FontFamily }),

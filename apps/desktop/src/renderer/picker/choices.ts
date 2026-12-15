@@ -4,6 +4,8 @@ import type { IconName } from '../icons.ts';
 export interface PickerChoice {
   readonly value: string;
   readonly text: string;
+  /** Preview a typeface in the menu. */
+  readonly fontFamily?: string;
   /** Shown but not pickable; `title` can say why. */
   readonly disabled?: boolean;
   readonly title?: string;

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { edge, matchTyped, stepFrom, type PickerChoice } from './choices.ts';
+import { typicalMs } from '../../../../../test-fixtures/timing.ts';
 import { placeMenu } from './place.ts';
 import { createPicker, Picker } from './picker.ts';
 
@@ -366,6 +367,115 @@ describe('choices', () => {
     expect(matchTyped(FRUIT, 'ch', 0)).toBe(3);
     expect(matchTyped(FRUIT, 'CHE', 3)).toBe(3);
     expect(matchTyped(FRUIT, 'z', 0)).toBe(-1);
+  });
+});
+
+describe('picker with a filter', () => {
+  function filtered(choices: PickerChoice[] = FRUIT) {
+    const picker = createPicker({
+      className: 'field',
+      choices,
+      value: 'a',
+      label: 'Fruit',
+      filterLabel: 'Filter fruit',
+    });
+    document.body.append(picker);
+    picker.focus();
+    const input = () =>
+      document.querySelector<HTMLInputElement>(
+        'input[aria-label="Filter fruit"]',
+      );
+    const type = (text: string) => {
+      const field = input()!;
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+    };
+    return { picker, input, type };
+  }
+
+  it('moves the focus to the filter, which points into the list', () => {
+    const { picker, input } = filtered();
+    picker.click();
+    expect(document.activeElement).toBe(input());
+    expect(input()!.getAttribute('aria-activedescendant')).toBe(
+      options()[0]!.id,
+    );
+    expect(picker.hasAttribute('aria-activedescendant')).toBe(false);
+    press(picker, 'Escape');
+    expect(picker.open).toBe(false);
+  });
+
+  it('keeps the query and the active choice when new choices arrive', () => {
+    const { picker, input, type } = filtered();
+    picker.click();
+    type('b');
+    expect(options().map((o) => o.textContent)).toEqual([
+      'Banana',
+      'Blueberry',
+    ]);
+    picker.setChoices([...FRUIT, { value: 'e', text: 'Bilberry' }]);
+    expect(input()!.value).toBe('b');
+    expect(options().map((o) => o.textContent)).toEqual([
+      'Banana',
+      'Blueberry',
+      'Bilberry',
+    ]);
+    expect(
+      document.getElementById(input()!.getAttribute('aria-activedescendant')!)
+        ?.textContent,
+    ).toBe('Banana');
+  });
+
+  it('says No matches, and shows a note while there is no query', () => {
+    const { picker, type } = filtered();
+    picker.setNote('Reading…');
+    picker.click();
+    const status = () => document.querySelector('[role="status"]')?.textContent;
+    expect(status()).toBe('Reading…');
+    type('zzz');
+    expect(status()).toBe('No matches');
+    type('');
+    expect(status()).toBe('Reading…');
+  });
+
+  it('closes on a press outside, not inside, and opens on a first space', () => {
+    const { picker } = filtered();
+    press(picker, ' ');
+    expect(picker.open).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('input')!.value).toBe('');
+    document
+      .querySelector('.picker-filter')!
+      .dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(picker.open).toBe(true);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(picker.open).toBe(false);
+  });
+
+  it('opens a menu of 1,500 faces in good time', () => {
+    const many = Array.from({ length: 1500 }, (_, i) => ({
+      value: `f${i}`,
+      text: `Font ${i}`,
+      fontFamily: `"Font ${i}"`,
+    }));
+    const { picker } = filtered(many);
+    const ms = typicalMs(() => {
+      picker.click();
+      picker.close();
+    });
+    // happy-dom builds the nodes but has no layout, so this guards the DOM work.
+    expect(ms).toBeLessThan(1000);
+  });
+
+  it('leaves a picker without a filter as it was', () => {
+    const { picker } = setup('b');
+    picker.setChoices([]);
+    press(picker, 'ArrowDown');
+    expect(picker.open).toBe(true);
+    expect(picker.hasAttribute('aria-activedescendant')).toBe(false);
+    picker.close();
+    picker.setChoices(FRUIT);
+    press(picker, 'c');
+    expect(active(picker)).toBe('Cherry');
   });
 });
 

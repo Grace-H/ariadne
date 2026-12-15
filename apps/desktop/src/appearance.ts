@@ -57,8 +57,10 @@ export const DEFAULT_APPEARANCE: Appearance = {
 
 /**
  * A font family name safe to put in a CSS string: what the system lists
- * (letters in any script, digits, spaces and a little punctuation), never a
- * quote, backslash, semicolon or brace, and at most 100 characters.
+ * (letters in any script, combining marks, digits, spaces and a little
+ * punctuation), never a double quote, backslash, semicolon or brace, and at
+ * most 100 characters. A single quote is allowed because the app's CSS
+ * strings use double quotes.
  */
 export function isFamilyName(value: unknown): value is string {
   return FontFamily.safeParse(value).success;

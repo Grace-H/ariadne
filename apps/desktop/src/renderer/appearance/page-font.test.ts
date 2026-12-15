@@ -99,6 +99,73 @@ describe('createPageFontChoice', () => {
     });
   });
 
+  it('previews each face and filters by part of its name while loading', async () => {
+    const { button, options, choose } = setup();
+    button('installed').click();
+    const filter = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Filter fonts"]',
+    )!;
+    expect(document.activeElement).toBe(filter);
+    filter.value = 'IR';
+    filter.dispatchEvent(new Event('input'));
+    await tick();
+    expect(options()).toEqual(['Fira Sans']);
+    const option = document.querySelector<HTMLElement>('[role="option"]')!;
+    expect(option.style.fontFamily).toContain('Fira Sans');
+    expect(filter.getAttribute('aria-activedescendant')).toBe(option.id);
+    filter.value = 'a';
+    filter.dispatchEvent(new Event('input'));
+    expect(options()).toEqual(['Arial', 'Calibri', 'Fira Sans']);
+    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(choose).toHaveBeenCalledWith({
+      pageFont: 'installed',
+      pageFamily: 'Calibri',
+    });
+    expect(document.activeElement?.id).toBe('page-family');
+  });
+
+  it('never picks a hidden result and clears the filter on dismissal', async () => {
+    const { button, family, options, choose } = setup();
+    button('installed').click();
+    await tick();
+    const filter = family.querySelector('input')!;
+    filter.value = 'unknown';
+    filter.dispatchEvent(new Event('input'));
+    expect(options()).toEqual([]);
+    expect(family.textContent).toContain('No matches');
+    expect(filter.hasAttribute('aria-activedescendant')).toBe(false);
+    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(choose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button('installed'));
+    button('installed').click();
+    expect(options()).toHaveLength(3);
+  });
+
+  it('matches composed text without changing the installed family name', async () => {
+    const name = 'Cafe\u0301 Sans';
+    const { button, family, options, choose } = setup(
+      DEFAULT_APPEARANCE,
+      vi.fn(async () => [name, 'Serif']),
+    );
+    button('installed').click();
+    await tick();
+    const filter = family.querySelector('input')!;
+    filter.value = 'Café S';
+    filter.dispatchEvent(new Event('input'));
+    expect(options()).toEqual([name]);
+    filter.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }),
+    );
+    expect(choose).not.toHaveBeenCalled();
+    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(choose).toHaveBeenCalledWith({
+      pageFont: 'installed',
+      pageFamily: name,
+    });
+  });
+
   it('keeps a chosen font that this computer lacks, and says so', async () => {
     const { part, options } = setup({
       ...DEFAULT_APPEARANCE,
@@ -140,9 +207,19 @@ describe('createPageFontChoice', () => {
     );
     button('installed').click();
     expect(part.row.textContent).toContain('Reading fonts…');
+    // The open menu says so too, where the note below is covered.
+    const status = () =>
+      document.querySelector('.picker-filter [role="status"]')?.textContent;
+    expect(status()).toBe('Reading fonts…');
     answer(['Arial']);
     await tick();
     expect(part.row.textContent).not.toContain('Reading fonts…');
+    expect(status()).toBe('');
+    expect(
+      [...document.querySelectorAll('[role="option"]')].map(
+        (o) => o.textContent,
+      ),
+    ).toEqual(['Arial']);
   });
 
   it('hides the font row again when closed without a font picked', async () => {

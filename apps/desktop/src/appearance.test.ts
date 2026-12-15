@@ -104,11 +104,15 @@ describe('isFamilyName', () => {
       'M+ 1p',
       'Gill Sans MT (Bold)',
       'メイリオ',
+      'Cafe\u0301 Sans',
+      'हिन्दी',
     ])
       expect(isFamilyName(name), name).toBe(true);
     for (const name of [
       '',
       ' Arial',
+      '\u0301Arial',
+      'a\u0301";}',
       'a"b',
       'a\\b',
       'a;b',

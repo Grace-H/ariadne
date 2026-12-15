@@ -320,6 +320,33 @@ main[data-view='settings'] > #empty {
   max-width: 100%;
 }
 
+.picker-filter:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.picker-filter > .field {
+  flex: none;
+  min-width: 0;
+}
+
+/* Every installed font is drawn in its own face: lay out only the rows in
+   view, so a computer with thousands of fonts opens the menu at once. */
+.picker-filter .picker-option {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
+}
+
+.picker-empty {
+  color: var(--text-2);
+  padding: var(--space-2);
+}
+
+.picker-empty:empty {
+  display: none;
+}
+
 .appearance-note {
   color: var(--text-2);
   font-size: var(--text-sm);
