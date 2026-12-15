@@ -6,15 +6,24 @@ import type {
 import type { CommandRegistry } from '../commands/registry.ts';
 import { button, el } from '../dom.ts';
 
-export const START_UP_LABEL = 'Start Ariadne when I sign in to Windows';
-export const START_IN_TRAY_LABEL = 'Start in the tray, without a window';
+const windows = navigator.platform.startsWith('Win');
+const headingLabel = windows ? 'Start with Windows' : 'Open at login';
+export const START_UP_LABEL = windows
+  ? 'Start Ariadne when I sign in to Windows'
+  : 'Open at login';
+export const START_IN_TRAY_LABEL = navigator.platform.startsWith('Mac')
+  ? 'Start in the menu bar, without a window'
+  : 'Start in the tray, without a window';
 
 /** The line under Start in the tray, as the setting stands. */
-export function startUpHelp(startUp: StartUpState): string {
+export function startUpHelp(startUp: StartUpState, platform = 'win32'): string {
+  if (startUp.needsApproval)
+    return 'Allow Ariadne in System Settings › General › Login Items to open it at login.';
   if (startUp.turnedOffInWindows)
     return 'Windows has turned Ariadne off in Settings › Apps › Startup, so it won’t start when you sign in. Turn it back on there.';
-  if (!startUp.on)
-    return 'Off: Ariadne starts when you open it from the Start menu or the taskbar.';
+  if (!startUp.on) return 'Off: Ariadne starts when you open it.';
+  if (platform === 'darwin' && startUp.inTray)
+    return 'Ariadne waits in the menu bar when you sign in. Choose Open Ariadne from its icon to come back.';
   return startUp.inTray
     ? 'Ariadne starts with your computer and waits in the notification area. Click its icon or press the quick capture shortcut when you need it.'
     : 'Ariadne starts with your computer and opens its window.';
@@ -49,7 +58,7 @@ export function startUpSetting(
 ) {
   const heading = el('h3', {
     className: 'settings-subhead',
-    textContent: 'Start with Windows',
+    textContent: windows ? headingLabel : 'Startup',
   });
   const on = el('input', { type: 'checkbox', id: 'start-with-windows' });
   const inTray = el('input', { type: 'checkbox', id: 'start-in-tray' });
@@ -59,7 +68,7 @@ export function startUpSetting(
   openStartup.id = 'open-startup-apps';
   const part = el(
     'div',
-    { className: 'settings-fields start-up-setting' },
+    { className: 'settings-fields start-up-setting', hidden: true },
     heading,
     el('label', { className: 'setting-check' }, on, START_UP_LABEL),
     el(
@@ -72,16 +81,20 @@ export function startUpSetting(
     openStartup,
   );
   let state: StartUpState | undefined;
+  let background: BackgroundState;
 
   function draw(next: StartUpState | undefined): void {
     state = next;
     part.hidden = !next;
     if (!next) return;
     on.checked = next.on;
-    inTray.checked = next.inTray;
-    // Start in the tray only matters while Ariadne starts with Windows.
-    inTray.disabled = !next.on;
-    help.textContent = startUpHelp(next);
+    inTray.checked = background.supported && next.inTray;
+    // A desktop without a tray always starts with a visible window.
+    inTray.disabled = !next.on || !background.supported;
+    help.textContent = startUpHelp(
+      { ...next, inTray: inTray.checked },
+      background.platform,
+    );
     const hiding =
       !next.turnedOffInWindows && document.activeElement === openStartup;
     openStartup.hidden = !next.turnedOffInWindows;
@@ -110,19 +123,25 @@ export function startUpSetting(
   commands.add(
     {
       id: 'app.startWithWindows.on',
-      title: 'Turn on Start with Windows',
+      title: 'Turn on ' + headingLabel,
       keywords,
       enabled: () => state?.on === false,
       run: () => turn(true),
     },
     {
       id: 'app.startWithWindows.off',
-      title: 'Turn off Start with Windows',
+      title: 'Turn off ' + headingLabel,
       keywords,
       enabled: () => state?.on === true,
       run: () => turn(false),
     },
   );
 
-  return { part, draw: (next: BackgroundState) => draw(next.startUp) };
+  return {
+    part,
+    draw: (next: BackgroundState) => {
+      background = next;
+      draw(next.startUp);
+    },
+  };
 }

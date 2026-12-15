@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { backgroundSupported, closeGoesToTray, quitQuestion } from './rules.ts';
+import {
+  backgroundSupported,
+  closeGoesToTray,
+  quitQuestion,
+  quitsWithLastWindow,
+} from './rules.ts';
 
 describe('backgroundSupported', () => {
-  it('is offered on Windows, and elsewhere only when a run asks for it', () => {
-    expect(backgroundSupported('win32', {})).toBe(true);
-    expect(backgroundSupported('linux', {})).toBe(false);
-    expect(backgroundSupported('darwin', {})).toBe(false);
-    expect(backgroundSupported('linux', { ARIADNE_TRAY: '1' })).toBe(true);
-    expect(backgroundSupported('linux', { ARIADNE_TRAY: '0' })).toBe(false);
+  it('supports Windows and macOS and checks for a Linux tray host', async () => {
+    const absent = async () => false;
+    expect(await backgroundSupported('win32', {}, absent)).toBe(true);
+    expect(await backgroundSupported('darwin', {}, absent)).toBe(true);
+    expect(await backgroundSupported('linux', {}, absent)).toBe(false);
+    expect(await backgroundSupported('linux', {}, async () => true)).toBe(true);
+    expect(
+      await backgroundSupported('linux', { ARIADNE_TRAY: '1' }, absent),
+    ).toBe(true);
   });
 });
 
@@ -46,5 +54,13 @@ describe('quitQuestion', () => {
       '• A\n• B\n• C\nand 2 more\n\nQuitting stops them; you can resume them later from Agent runs.',
     );
     expect(question?.buttons).toEqual(['Don’t quit', 'Quit anyway']);
+  });
+});
+
+describe('quitsWithLastWindow', () => {
+  it('leaves a Mac app in the Dock, and quits elsewhere', () => {
+    expect(quitsWithLastWindow('darwin')).toBe(false);
+    expect(quitsWithLastWindow('linux')).toBe(true);
+    expect(quitsWithLastWindow('win32')).toBe(true);
   });
 });

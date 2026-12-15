@@ -4,18 +4,15 @@
  * and what to ask before quitting with agent runs at work.
  */
 
-/**
- * Whether closing the last window can leave Ariadne in the notification
- * area here. Only Windows for now (epic #1012): macOS already keeps the app
- * running when its window closes, and many Linux desktops show no tray
- * icons. `ARIADNE_TRAY=1` turns it on elsewhere for end-to-end runs and the
- * benchmark.
- */
-export function backgroundSupported(
+/** The explicit override keeps end-to-end runs independent of the desktop. */
+export async function backgroundSupported(
   platform: NodeJS.Platform,
   env: Readonly<Record<string, string | undefined>>,
-): boolean {
-  return platform === 'win32' || env.ARIADNE_TRAY === '1';
+  hasLinuxTray: () => Promise<boolean>,
+): Promise<boolean> {
+  if (platform === 'win32' || platform === 'darwin' || env.ARIADNE_TRAY === '1')
+    return true;
+  return platform === 'linux' && hasLinuxTray();
 }
 
 /**
@@ -67,4 +64,12 @@ export function quitQuestion(
       'Quit anyway',
     ],
   };
+}
+
+/**
+ * Whether the app quits once its last window is closed and nothing keeps it
+ * in the tray. A Mac app stays in the Dock with no window, as it always has.
+ */
+export function quitsWithLastWindow(platform: NodeJS.Platform): boolean {
+  return platform !== 'darwin';
 }

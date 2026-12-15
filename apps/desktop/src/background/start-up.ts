@@ -7,6 +7,7 @@ import {
   SET_START_WITH_WINDOWS_CHANNEL,
   type StartUpState,
 } from './channels.ts';
+import { linuxLogin, macLogin, type PlatformLogin } from './platform-login.ts';
 import { LoginItem } from './login-item.ts';
 import { loginSystem } from './login-system.ts';
 import type { BackgroundSettings } from './store.ts';
@@ -15,7 +16,7 @@ import type { BackgroundSettings } from './store.ts';
 const STARTUP_APPS = 'ms-settings:startupapps';
 
 /**
- * Start Ariadne when I sign in to Windows (#1042): the login item, its two
+ * Open at login: the login item, its two
  * settings and the link to Windows' Startup apps. Nothing where Ariadne
  * can't start at sign-in.
  */
@@ -28,26 +29,41 @@ export function setUpStartUp(options: {
 }): {
   /** The setting for `BackgroundState`; empty where it isn't offered. */
   state(): { startUp?: StartUpState };
-  /** Rewrites a login item for another copy; call once the app is ready. */
-  start(): void;
+  /** Repairs moved entries and reports a macOS login launch without a window. */
+  start(): boolean;
 } {
   const { windows, settings, save, changed } = options;
-  const system = loginSystem(
-    process.env,
-    join(app.getPath('userData'), 'login-item-stand-in.json'),
-  );
-  const login =
-    system &&
-    new LoginItem({
-      system,
-      program: process.execPath,
-      known: () => settings().loginPath,
-      remember: (program) => save({ loginPath: program }),
-    });
+  const login = getLogin();
 
-  /** Runs a change to the Run key, saying what went wrong to the window. */
+  function getLogin(): PlatformLogin | undefined {
+    // The login entry names `process.execPath`, which is stable while the
+    // Linux build is an unpacked folder. A packaged format that runs from a
+    // mounted or temporary path (AppImage) needs its own path here first.
+    if (app.isPackaged && process.platform === 'darwin') return macLogin(app);
+    if (app.isPackaged && process.platform === 'linux')
+      return linuxLogin(
+        app.getPath('home'),
+        process.env.XDG_CONFIG_HOME,
+        process.execPath,
+      );
+    const system = loginSystem(
+      process.env,
+      join(app.getPath('userData'), 'login-item-stand-in.json'),
+    );
+    return (
+      system &&
+      new LoginItem({
+        system,
+        program: process.execPath,
+        known: () => settings().loginPath,
+        remember: (program) => save({ loginPath: program }),
+      })
+    );
+  }
+
+  /** Runs a change to the login item, saying what went wrong to the window. */
   const write = (change: () => void) => {
-    if (!login) throw new Error('Ariadne can’t start with Windows here');
+    if (!login) throw new Error('Ariadne can’t open at login here');
     change();
     changed();
   };
@@ -58,8 +74,8 @@ export function setUpStartUp(options: {
   windows.handle(SET_START_IN_TRAY_CHANNEL, (_event, inTray) => {
     if (typeof inTray !== 'boolean') throw new Error('Not a setting');
     write(() => {
+      login?.repair?.(inTray);
       save({ startInTray: inTray });
-      login?.repair(inTray);
     });
   });
   ipcMain.on(OPEN_STARTUP_APPS_CHANNEL, (event) => {
@@ -84,9 +100,11 @@ export function setUpStartUp(options: {
     },
     start() {
       try {
-        login?.repair(settings().startInTray);
+        login?.repair?.(settings().startInTray);
+        return settings().startInTray && !!login?.openedAtLogin?.();
       } catch (error) {
         console.warn('[background] could not repair the login item', error);
+        return false;
       }
     },
   };

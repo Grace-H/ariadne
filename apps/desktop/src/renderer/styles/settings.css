@@ -310,6 +310,7 @@ main[data-view='settings'] > #empty {
   min-width: 64px;
 }
 
+.start-up-setting[hidden],
 .appearance-setting[hidden] {
   display: none;
 }

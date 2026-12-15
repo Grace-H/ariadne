@@ -6,6 +6,7 @@ import type {
   SettingsContext,
   SettingsSection,
 } from '../settings/settings-section.ts';
+import { isMac } from '../shell.ts';
 import { segmented } from '../usage-view/segmented.ts';
 import { nowLine } from './now-line.ts';
 import {
@@ -17,17 +18,27 @@ import {
 type CloseChoice = 'tray' | 'quit';
 
 const CLOSE_LABELS: Record<CloseChoice, string> = {
-  tray: 'Keep running in the tray',
+  tray: navigator.platform.startsWith('Win')
+    ? 'Keep running in the tray'
+    : 'Keep running in the background',
   quit: 'Quit Ariadne',
 };
 
 const CLOSE_LABEL = 'When I close the window';
 
-/** What closing the window does where Ariadne can't wait in the tray yet. */
-function unsupportedNote(platform: string): string {
-  return platform === 'darwin'
-    ? 'On a Mac, Ariadne keeps running when you close its window, as Mac apps do. Quit it with Cmd+Q.'
-    : 'On this computer, closing the last window quits Ariadne. Keeping it running in the background comes to Windows first.';
+function closeNote({
+  platform,
+  supported,
+  closeToTray,
+}: BackgroundState): string {
+  if (!supported)
+    return platform === 'linux'
+      ? 'No system tray detected. Closing the last window quits Ariadne. Enable tray icons in your desktop and restart Ariadne to keep it running in the background.'
+      : 'The background icon is unavailable. Closing the last window quits Ariadne.';
+  if (!closeToTray)
+    return 'Closing the last window quits Ariadne. Reminders and scheduled runs wait until it starts again.';
+  const location = platform === 'darwin' ? 'menu bar' : 'notification area';
+  return `Reminders, scheduled agent runs and mail keep going when you close the window. Choose Open Ariadne or Quit Ariadne from the icon in the ${location}.`;
 }
 
 /**
@@ -83,11 +94,7 @@ function mountBackground(
     state = next;
     closeRow.hidden = !next.supported;
     close.mark(next.closeToTray ? 'tray' : 'quit');
-    note.textContent = !next.supported
-      ? unsupportedNote(next.platform)
-      : next.closeToTray
-        ? 'Closing the window leaves Ariadne in the notification area, next to the clock, so reminders, scheduled agent runs, mail and send later keep going. Click its icon to come back; quit from its menu, the app menu or Ctrl+Q.'
-        : 'Closing the last window quits Ariadne. Reminders and scheduled runs wait until it starts again.';
+    note.textContent = closeNote(next);
     startUp.draw(next);
   }
 
@@ -140,7 +147,7 @@ function mountBackground(
     },
     {
       id: 'app.closeToTray',
-      title: 'Close to the tray',
+      title: isMac() ? 'Close to the menu bar' : 'Close to the tray',
       keywords: ['hide', 'background', 'notification area', 'minimize'],
       enabled: () => state?.supported ?? false,
       run: () => api.closeToTray(),
@@ -177,6 +184,7 @@ export const backgroundSection: SettingsSection = {
   keywords: [
     'tray',
     'notification area',
+    'menu bar',
     'close',
     'quit',
     'exit',
@@ -187,19 +195,19 @@ export const backgroundSection: SettingsSection = {
   settings: [
     {
       label: CLOSE_LABEL,
-      help: 'Keep running in the tray, or quit Ariadne.',
+      help: 'Keep running in the background, or quit Ariadne.',
       keywords: ['tray', 'notification area', 'close', 'background', 'quit'],
       anchor: 'close-to-tray',
     },
     {
       label: START_UP_LABEL,
-      help: 'Have Windows start Ariadne when you sign in.',
+      help: 'Start Ariadne when you sign in.',
       keywords: ['startup', 'sign in', 'login', 'boot', 'launch', 'windows'],
       anchor: 'start-with-windows',
     },
     {
       label: START_IN_TRAY_LABEL,
-      help: 'Started at sign-in, Ariadne waits in the notification area.',
+      help: 'Start at sign-in without opening a window.',
       keywords: ['startup', 'tray', 'hidden', 'minimized', 'background'],
       anchor: 'start-in-tray',
     },

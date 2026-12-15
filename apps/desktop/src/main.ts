@@ -135,7 +135,7 @@ function run(): void {
     open: (links) => browserTabs.openOutsideLinks(links),
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     setUpSession(client, (contents) => windows.isOwnContents(contents));
     client.start();
     quickCapture.start();
@@ -145,11 +145,10 @@ function run(): void {
       captureKey: quickCapture.accelerator,
       quit: () => background.quit(),
     });
-    background.start();
-    background.openFirstWindow();
+    await background.start();
     openLaunchLinks();
     app.on('activate', () => {
-      if (windows.count === 0) windows.create();
+      if (!windows.showHidden() && windows.count === 0) windows.create();
     });
   });
 

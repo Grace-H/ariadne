@@ -23,19 +23,21 @@ import {
   type BackgroundState,
 } from './channels.ts';
 import { HiddenWindows } from './hidden-windows.ts';
+import { linuxTrayHost } from './linux-tray.ts';
 import { createQuit } from './quit.ts';
 import { createSessionWatch } from './session-watch.ts';
 import { playsSound } from './window-sound.ts';
 import {
   backgroundSupported,
   closeGoesToTray,
+  quitsWithLastWindow,
   type QuitQuestion,
 } from './rules.ts';
 import { firstWindow, type StartTrial } from './start-mode.ts';
 import { setUpStartUp } from './start-up.ts';
 import { BackgroundStore, type BackgroundSettings } from './store.ts';
 import { readTrial, TRIAL_FILE, trialKind } from '../update-rollback.ts';
-import { createTray } from './tray.ts';
+import { tryCreateTray, type createTray } from './tray.ts';
 import { trayFeed } from './tray-feed.ts';
 import { trayStatus } from './tray-status.ts';
 import type { AppUpdates } from '../app-updates.ts';
@@ -71,15 +73,13 @@ export interface Background {
   setQuitting(quitting: boolean): void;
   /** Quits for real, asking first while agent runs work. */
   quit(): void;
-  /** Shows the tray icon; call once the app is ready. */
-  start(): void;
+  /**
+   * Once the app is ready: shows the tray icon where the desktop has one,
+   * repairs the login item, then opens the first window (or none, in the tray).
+   */
+  start(): Promise<void>;
   /** The quick capture hotkey changed: the tray's menu shows it. */
   refresh(): void;
-  /**
-   * Opens the first window, or none in the tray when Windows started
-   * Ariadne at sign-in or an update begun in the tray did. Once ready.
-   */
-  openFirstWindow(): void;
   /** No window shows: Ariadne waits in the tray. */
   inTray(): boolean;
 }
@@ -89,8 +89,7 @@ export interface Background {
  * Ariadne in the notification area, so reminders, scheduled and working
  * agent runs, mail, send later and backups go on. The tray icon brings it
  * back; Quit there, in the app menu or with Ctrl+Q really quits. A window
- * hidden for ten minutes is closed for real to free its memory. Only on
- * Windows for now (`backgroundSupported`).
+ * hidden for ten minutes is closed for real to free its memory.
  */
 export function setUpBackground(options: BackgroundOptions): Background {
   const { windows, client, capture } = options;
@@ -99,13 +98,14 @@ export function setUpBackground(options: BackgroundOptions): Background {
   const { get: current, save } = keptSettings(
     new BackgroundStore(join(userData, 'background.json')),
   );
-  const supported = backgroundSupported(process.platform, process.env);
+  const available = backgroundSupported(
+    process.platform,
+    process.env,
+    linuxTrayHost,
+  );
+  let supported = false;
   // Now, before the update flow reads the trial record and removes it.
-  const first = firstWindow({
-    supported,
-    args: process.argv.slice(1),
-    trial: startTrial(join(userData, TRIAL_FILE)),
-  });
+  const trial = startTrial(join(userData, TRIAL_FILE));
   const keepRunning = () => supported && current().closeToTray;
   const startedAt = new Date().toISOString();
   let tray: ReturnType<typeof createTray> | undefined;
@@ -164,7 +164,6 @@ export function setUpBackground(options: BackgroundOptions): Background {
     state,
     startedAt,
     quit,
-    supported,
     // Switched to Quit while hidden, it takes effect at the next close.
     setCloseToTray: (value) => save({ closeToTray: value }),
   });
@@ -190,7 +189,7 @@ export function setUpBackground(options: BackgroundOptions): Background {
       }
       // The hidden capture window must not keep the app running on its own.
       capture.destroy();
-      if (process.platform !== 'darwin') app.quit();
+      if (quitsWithLastWindow(process.platform)) app.quit();
     },
     setQuitting(value) {
       quitting = value;
@@ -198,19 +197,17 @@ export function setUpBackground(options: BackgroundOptions): Background {
       if (value) sessionWatch.stop();
     },
     quit,
-    start() {
-      startUp.start();
-      if (!supported) return;
-      tray = startTray(options, {
-        open,
-        openSettings,
-        quit,
-        openRun: (id) =>
-          bringForward(windows, { channel: OPEN_RUN_CHANNEL, id }),
-      });
-    },
     refresh: () => tray?.refresh(),
-    openFirstWindow() {
+    async start() {
+      if (await available)
+        tray = tryStartTray(options, { open, openSettings, quit });
+      supported = !!tray;
+      const first = firstWindow({
+        supported,
+        trial,
+        args: process.argv.slice(1),
+        loginInTray: startUp.start(),
+      });
       if (first === 'shown') windows.create();
       else if (first === 'hidden')
         hidden.hidden(windows.create(undefined, { hidden: true }));
@@ -269,18 +266,20 @@ function keptSettings(store: BackgroundStore): {
  * Shows the tray icon and keeps its status (#1043) following the host, the
  * runs, the next reminder, the update flow and the pause.
  */
-function startTray(
+function tryStartTray(
   options: BackgroundOptions,
   actions: {
     open: () => void;
     openSettings: (section?: string) => void;
     quit: () => void;
-    openRun: (id: string) => void;
   },
-): ReturnType<typeof createTray> {
+): ReturnType<typeof createTray> | undefined {
   const { openSettings } = actions;
-  const tray = createTray({
+  const tray = tryCreateTray({
+    openRun: (id) =>
+      bringForward(options.windows, { channel: OPEN_RUN_CHANNEL, id }),
     ...actions,
+    newWindow: () => options.windows.createBeside(),
     quickCapture: options.quickCapture,
     update: () => void startUpdate(options.updates, openSettings),
     pause: (choice) => options.pause.pause(choice),
@@ -288,6 +287,7 @@ function startTray(
     settings: () => openSettings(),
     captureKey: options.captureKey,
   });
+  if (!tray) return undefined;
   const feed = trayFeed({
     client: options.client,
     updates: options.updates,
@@ -340,7 +340,7 @@ function tellAboutTray(openSettings: () => void): void {
   if (!Notification.isSupported()) return;
   const notice = new Notification({
     title: 'Ariadne is still running',
-    body: 'Reminders, scheduled runs and mail keep going while the window is closed. Find Ariadne in the notification area, or click here to change this in Settings.',
+    body: 'Reminders, scheduled runs and mail keep going while the window is closed. Click here to change this in Settings.',
   });
   // Kept until clicked: Windows drops the click of one that was collected,
   // and it stays clickable in the Action Center after it closes.
@@ -419,7 +419,6 @@ function handleBackgroundIpc(options: {
   state: () => BackgroundState;
   startedAt: string;
   quit: () => void;
-  supported: boolean;
   setCloseToTray: (keepRunning: boolean) => void;
 }): void {
   const { windows, state } = options;
@@ -436,7 +435,7 @@ function handleBackgroundIpc(options: {
     if (windows.isOwnFrame(event.senderFrame)) options.quit();
   });
   ipcMain.on(CLOSE_TO_TRAY_CHANNEL, (event) => {
-    if (!windows.isOwnFrame(event.senderFrame) || !options.supported) return;
+    if (!windows.isOwnFrame(event.senderFrame) || !state().supported) return;
     for (const window of windows.visible()) void windows.hide(window);
   });
 }

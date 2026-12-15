@@ -24,22 +24,29 @@ Menus, the search box, dialogs and the assistant's panel fade in with a short, q
 
 ## Background
 
-On Windows, closing Ariadne's window doesn't quit it: Ariadne keeps running in the notification area, the icons next to the clock, so task reminders, scheduled and working agent runs, mail, scheduled mail and backups keep going. The first time you close the window, a notification says so; click it to come here.
+By default, closing the last window keeps Ariadne running in the macOS menu bar, the Linux system tray or the Windows notification area. Task reminders, agent runs, mail and backups keep going. The first time you close the window, a notification says so; click it to come here.
 
-- **Click the Ariadne icon** next to the clock to bring the window back as you left it. Starting Ariadne again from the Start menu or the taskbar, or pressing the quick capture shortcut (**Alt+Shift+Space**), works too.
-- **Right-click the icon** for **Open Ariadne**, **Quick capture**, **Pause notifications**, **Settings** and **Quit Ariadne**.
+Open the Ariadne icon’s menu (click on macOS, right-click on Windows or Linux). Choose **Open Ariadne** to return to your work, **New window** for a separate window or **Quit Ariadne** to stop the app. You can also use **Quick capture**, **Pause notifications** and **Settings** there. On Windows, clicking the icon opens Ariadne directly.
+
+If Settings › General › Background says **No system tray detected** on Linux, closing the last window quits Ariadne and signing in always shows a window if **Open at login** is on. Enable StatusNotifierItem support in your desktop panel (on GNOME, install the [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) extension), then restart Ariadne.
 
 The icon shows what needs you without opening the window:
 
 - A **red dot** means an agent run is waiting for your answer, or an update is ready. A **grey** icon means Ariadne's background service is restarting; it turns back by itself within a few seconds.
 - **Point at the icon** for the same in one line, such as _Ariadne · Fix the login form needs you · next reminder 14:30_.
-- **Right-click** and the menu starts with that status: a line for each run that waits on you (**Fix the login form needs you**; click it to open the run), how many agent runs are working and when the next [task reminder](/use/tasks#reminders) comes, and **Restart to update to build 250** when an update is ready. Nothing downloads until you click it.
+- The **icon’s menu** starts with that status: a line for each run that waits on you (**Fix the login form needs you**; click it to open the run), how many agent runs are working and when the next [task reminder](/use/tasks#reminders) comes, and **Restart to update to build 250** when an update is ready. Nothing downloads until you click it.
 - **Pause notifications** holds every notification back for **1 hour**, **until tomorrow 08:00** or **until I turn them back on**. What comes meanwhile shows when the pause ends. While paused, the menu says until when and offers **Resume notifications**. The same choice is in [Notifications](#notifications).
 - Windows 11 puts new icons in the hidden area at first, behind the **^** arrow. To keep Ariadne's icon next to the clock, drag it onto the taskbar, or turn it on in Windows **Settings › Personalization › Taskbar › Other system tray icons**.
 
-**When I close the window** picks what closing the last window does: **Keep running in the tray** (the default) or **Quit Ariadne**. Closing one of several windows always just closes that one.
+**When I close the window** picks what closing the last window does: **Keep running in the background** (**Keep running in the tray** on Windows, the default) or **Quit Ariadne**. On macOS, **Quit Ariadne** keeps the usual Mac behaviour: closing the last window leaves Ariadne in the Dock with no window, and its Dock icon opens a new one; press **Cmd+Q** to quit it. Elsewhere it quits. Closing one of several windows always just closes that one.
 
-To quit for real, choose **Quit Ariadne** in the icon's menu or the app menu (☰), press **Ctrl+Q**, or press Ctrl+K and type `quit`. If agent runs are still working, Ariadne asks first: **Keep running in the tray** (**Don’t quit** while a window is open) stays as you were, **Quit anyway** stops them, and you can resume them later from Agent runs. Ctrl+K › **Close to the tray** hides every window at once.
+To quit for real, choose **Quit Ariadne** in the icon's menu or the app menu (☰), press **Ctrl+Q** (**Cmd+Q** on macOS), or press Ctrl+K and type `quit`. If agent runs are still working, Ariadne asks first: **Keep running in the tray** (**Don’t quit** while a window is open) stays as you were, **Quit anyway** stops them, and you can resume them later from Agent runs. Ctrl+K › **Close to the tray** (Cmd+K › **Close to the menu bar** on macOS) hides every window at once.
+
+### Open at login
+
+In the installed Mac or Linux app, turn on **Open at login** to start Ariadne when you sign in. It starts without a window by default. Untick **Start in the menu bar, without a window** on macOS or **Start in the tray, without a window** on Linux to see your window at login. You can also search for **Open at login** in the command palette.
+
+If macOS asks for approval, allow Ariadne in **System Settings › General › Login Items**. On Linux, your desktop needs to support XDG autostart.
 
 ### Start with Windows
 
@@ -52,8 +59,6 @@ After an update, Ariadne comes back the way it was: in the tray if no window was
 **Right now** says since when Ariadne has been running, how many agent runs are working and about how much memory Ariadne uses, with a **Quit Ariadne** button.
 
 While the window is closed, Ariadne keeps it ready for about ten minutes, so it comes back at once. After that it lets the window go to save memory, keeping your place, and opening it again takes a second. A tab that is playing sound keeps it until the sound stops. Signing out of Windows or shutting down quits Ariadne without asking.
-
-On a Mac, Ariadne already keeps running when you close its window, as Mac apps do; on Linux, closing the last window quits it.
 
 ![Settings › Background](/shots/settings-background.png)
 

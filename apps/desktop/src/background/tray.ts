@@ -1,6 +1,7 @@
 import {
   Menu,
   nativeTheme,
+  nativeImage,
   Tray,
   type MenuItemConstructorOptions,
 } from 'electron';
@@ -16,6 +17,7 @@ import type { TrayIcon, TrayStatus } from './tray-status.ts';
 export interface TrayActions {
   /** Shows Ariadne's window, from the tray or anew. */
   open(): void;
+  newWindow(): void;
   /** Brings a window forward on run `runId`. */
   openRun(runId: string): void;
   quickCapture(): void;
@@ -58,16 +60,15 @@ export function createTray(actions: TrayActions): {
 } {
   let status = QUIET;
   let shownKey = '';
-  const tray = new Tray(iconFile(status.icon));
+  const tray = new Tray(trayImage(status.icon));
   tray.setToolTip(status.tooltip);
-  // Windows and macOS: a click opens, a right-click shows the menu. Linux
-  // desktops show the menu on any click.
-  tray.on('click', () => actions.open());
+  // On macOS a click opens the menu itself.
+  if (process.platform !== 'darwin') tray.on('click', () => actions.open());
 
   const refresh = () => {
     tray.setContextMenu(Menu.buildFromTemplate(trayMenu(status, actions)));
   };
-  const followTheme = () => tray.setImage(iconFile(status.icon));
+  const followTheme = () => tray.setImage(trayImage(status.icon));
   nativeTheme.on('updated', followTheme);
   refresh();
 
@@ -89,6 +90,21 @@ export function createTray(actions: TrayActions): {
       tray.destroy();
     },
   };
+}
+
+/**
+ * The tray icon, or undefined when the desktop refuses it: the caller then
+ * runs without one and the window opens as usual.
+ */
+export function tryCreateTray(
+  actions: TrayActions,
+): ReturnType<typeof createTray> | undefined {
+  try {
+    return createTray(actions);
+  } catch (error) {
+    console.warn('[background] could not show the tray icon', error);
+    return undefined;
+  }
 }
 
 export function trayMenu(
@@ -118,6 +134,7 @@ export function trayMenu(
     ...top,
     ...(top.length ? [{ type: 'separator' as const }] : []),
     { label: 'Open Ariadne', click: () => actions.open() },
+    { label: 'New window', click: () => actions.newWindow() },
     {
       label: 'Quick capture',
       // Shown only: the hotkey is global and registered on its own.
@@ -155,14 +172,19 @@ function menuText(text: string): string {
 }
 
 /** The glyph for the state and the taskbar's theme: .ico on Windows, .png elsewhere. */
-function iconFile(state: TrayIcon): string {
+function trayImage(state: TrayIcon): string | Electron.NativeImage {
   const windows = process.platform === 'win32';
   const dark = windows
     ? nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
     : nativeTheme.shouldUseDarkColors;
   const suffix = state === 'normal' ? '' : `-${state}`;
-  return join(
+  const file = join(
     import.meta.dirname,
     `tray-${dark ? 'dark' : 'light'}${suffix}.${windows ? 'ico' : 'png'}`,
   );
+  if (process.platform !== 'darwin') return file;
+  const image = nativeImage.createFromPath(file).resize({ width: 18 });
+  // Let macOS match the menu bar even over a light or dark wallpaper.
+  image.setTemplateImage(state !== 'attention');
+  return image;
 }

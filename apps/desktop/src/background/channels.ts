@@ -45,6 +45,7 @@ export interface StartUpState {
   inTray: boolean;
   /** On, but Windows' Startup apps turned it off, so it won't start. */
   turnedOffInWindows: boolean;
+  needsApproval?: boolean;
 }
 
 /** What Ariadne is doing right now, for Settings › Background. */

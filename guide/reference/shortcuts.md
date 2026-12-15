@@ -38,7 +38,7 @@ These are the menu's **Edit**, **View** and **Window** keys. They work anywhere 
 | Ctrl+R, Ctrl+Shift+R   | Save, then reload the window (without its cache)             |
 | Ctrl+Shift+I           | Developer tools                                              |
 | Ctrl+M                 | Minimise the window                                          |
-| Ctrl+W                 | Close the window (on Windows, the last one goes to the tray) |
+| Ctrl+W                 | Close the window (the last can stay in the menu bar or tray) |
 | Ctrl+Q                 | Quit Ariadne, asking first while agent runs work             |
 
 ## Project rail

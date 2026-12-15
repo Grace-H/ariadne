@@ -27,23 +27,28 @@ export interface StartTrial {
 export type FirstWindow = 'shown' | 'hidden' | 'none';
 
 /**
- * Where a start puts Ariadne: in the tray when Windows started it at
- * sign-in with Start in the tray on (`--background`), or when an update or
+ * Where a start puts Ariadne: in the tray when the system started it at
+ * sign-in with Start in the tray on, or when an update or
  * its rollback started it after one begun in the tray. Only where the tray
  * is supported.
  */
 export function firstWindow({
   supported,
+  loginInTray = false,
   args,
   trial,
 }: {
   supported: boolean;
+  loginInTray?: boolean;
   args: readonly string[];
   trial: StartTrial | undefined;
 }): FirstWindow {
   if (!supported) return 'shown';
   const fromUpdate = trial !== undefined && trial.kind !== 'over';
-  const inTray = args.includes(BACKGROUND_ARG) || (fromUpdate && trial.inTray);
+  const inTray =
+    loginInTray ||
+    args.includes(BACKGROUND_ARG) ||
+    (fromUpdate && trial.inTray);
   if (!inTray) return 'shown';
   return trial?.kind === 'trial' ? 'hidden' : 'none';
 }
