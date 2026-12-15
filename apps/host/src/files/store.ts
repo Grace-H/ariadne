@@ -21,6 +21,9 @@ export interface FileSlice {
   data: Uint8Array;
 }
 
+/** Most repeated stores remembered; the oldest go first. */
+export const MAX_STORED_AT = 512;
+
 /**
  * Stored files: images pasted into pages and any other file put in one.
  * The same bytes keep one row, and the type always comes from the bytes.
@@ -54,6 +57,22 @@ export class FileStore {
     return Number.isFinite(created) && now - created < ms;
   }
 
+  #remember(id: string): void {
+    // Re-set moves it to the newest end of the map's order.
+    this.#storedAt.delete(id);
+    this.#storedAt.set(id, this.#now());
+    while (this.#storedAt.size > MAX_STORED_AT) {
+      const oldest = this.#storedAt.keys().next().value;
+      if (oldest === undefined) break;
+      this.#storedAt.delete(oldest);
+    }
+  }
+
+  /** How many repeated stores are remembered. */
+  get rememberedStores(): number {
+    return this.#storedAt.size;
+  }
+
   /** Stores an image and returns its id. The bytes must be that type. */
   put(type: ImageType, bytes: Uint8Array): string {
     if (bytes.length === 0 || bytes.length > MAX_FILE_BYTES) {
@@ -80,7 +99,7 @@ export class FileStore {
         .where(eq(files.sha256, sha256))
         .get();
       if (existing) {
-        this.#storedAt.set(existing.id, this.#now());
+        this.#remember(existing.id);
         return { ...existing, type: StoredFileType.parse(existing.type) };
       }
       const id = randomUUID();

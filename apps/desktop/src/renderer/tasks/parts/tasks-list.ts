@@ -10,6 +10,7 @@ import { listGroups, shownGroups, type ListGroup } from '../task-groups.ts';
 import { openKeyButton, scoped, type TasksContext } from '../tasks-context.ts';
 import {
   createVirtualList,
+  DRAW_ALL_UP_TO,
   markPosition,
   type VirtualList,
 } from '../../virtual-list/virtual-list.ts';
@@ -71,6 +72,8 @@ export function createTasksList(options: TasksListOptions): TasksList {
   let made = 0;
   /** The group each task shows in first; a label grouping repeats some. */
   let firstGroup = new Map<string, string>();
+  /** Tasks in the groups shown unfolded, drawn or not. */
+  let shownTotal = 0;
 
   const drops = createListDrops({
     context,
@@ -114,6 +117,9 @@ export function createTasksList(options: TasksListOptions): TasksList {
         render: (task, index) =>
           markPosition(row(task, shown), index, shown.size),
         spacer: () => document.createElement('li'),
+        // Groups are short but their rows add up: past one screenful of
+        // tasks in all, each group draws only what is in view (#1477).
+        inViewOnly: () => shownTotal > DRAW_ALL_UP_TO,
         // The dragged row stays drawn while the list scrolls under it.
         keep: () => [drops.dragging],
         // A one-line row of `.task` in tasks.css, as drawn: 40 px with its hairline.
@@ -251,7 +257,9 @@ export function createTasksList(options: TasksListOptions): TasksList {
     const texts = counts(groups);
     const plain = context.filters.listGroup === 'none';
     firstGroup = new Map();
+    shownTotal = 0;
     for (const group of groups) {
+      if (plain || !folded.has(group.key)) shownTotal += group.tasks.length;
       if (!plain && folded.has(group.key)) continue;
       for (const task of group.tasks) {
         if (!firstGroup.has(task.id)) firstGroup.set(task.id, group.key);

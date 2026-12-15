@@ -17,6 +17,12 @@ export interface VirtualListOptions<T> {
    * cell spanning the table); the list sets its height.
    */
   spacer(): HTMLElement;
+  /**
+   * Draw only the rows in view even in a list of `DRAW_ALL_UP_TO` rows or
+   * fewer: for many short lists in one page, whose rows add up (a task
+   * list's groups).
+   */
+  inViewOnly?(): boolean;
   /** Rows to keep drawn wherever the list scrolls, besides the focused one. */
   keep?(): Iterable<string | undefined>;
   /** A row's height in pixels before it has been drawn and measured. */
@@ -102,7 +108,7 @@ export function createVirtualList<T>(
   /** The list's height at its last resize: 0 while hidden. */
   let lastHeight: number | undefined;
 
-  const virtual = () => items.length > DRAW_ALL_UP_TO;
+  const virtual = () => drawsOnlyInView(items.length, options);
 
   /**
    * Each row's height: measured once drawn, the fixed guess until then. A
@@ -214,9 +220,9 @@ export function createVirtualList<T>(
 
   function show(next: readonly T[], fresh: boolean): void {
     items = next;
-    keys = items.map(options.key);
     cachedHeights = undefined;
-    indexOf = new Map(keys.map((key, index) => [key, index]));
+    [keys, indexOf] = keyIndex(items, options.key);
+    forgetAbsent(indexOf, measured, offsets);
     draw(fresh);
   }
 
@@ -242,6 +248,36 @@ export function createVirtualList<T>(
       if (followFrame !== undefined) cancelAnimationFrame(followFrame);
     },
   };
+}
+
+/** The keys of `items` in order, and each key's place. */
+function keyIndex<T>(
+  items: readonly T[],
+  key: (item: T) => string,
+): [string[], Map<string, number>] {
+  const keys = items.map(key);
+  return [keys, new Map(keys.map((each, index) => [each, index]))];
+}
+
+/** Whether a list of `count` rows draws only those in view. */
+function drawsOnlyInView(
+  count: number,
+  options: Pick<VirtualListOptions<unknown>, 'inViewOnly'>,
+): boolean {
+  return count > DRAW_ALL_UP_TO || options.inViewOnly?.() === true;
+}
+
+/**
+ * Drops the entries of `maps` whose key is not in `present`: heights of rows
+ * no longer listed would pile up as lists change.
+ */
+function forgetAbsent(
+  present: ReadonlyMap<string, number>,
+  ...maps: Map<string, number>[]
+): void {
+  for (const map of maps) {
+    for (const key of map.keys()) if (!present.has(key)) map.delete(key);
+  }
 }
 
 /**

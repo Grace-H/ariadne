@@ -98,6 +98,37 @@ describe('virtual list', () => {
     expect(t.built).toHaveLength(45);
   });
 
+  it('forgets the heights of rows that left the list', () => {
+    // Rows measure 30 px, taller than the guess of 20.
+    const offset = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'offsetHeight',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get: () => 30,
+    });
+    try {
+      const { list, drawn } = setup(DRAW_ALL_UP_TO + 100);
+      const first = drawn().length;
+      const other = Array.from(
+        { length: DRAW_ALL_UP_TO + 100 },
+        (_, n) => `other ${n}`,
+      );
+      const again = Array.from(
+        { length: DRAW_ALL_UP_TO + 100 },
+        (_, n) => `row ${n}`,
+      );
+      list.setItems(other);
+      list.setItems(again);
+      // Measured again from the guess, as the first time: nothing was kept.
+      expect(drawn().length).toBe(first);
+    } finally {
+      if (offset)
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offset);
+    }
+  });
+
   it('follows the scroll, keeping the rows it drew already', () => {
     const t = setup(1000);
     const row30 = t.list.row('row 30');

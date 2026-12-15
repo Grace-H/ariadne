@@ -56,6 +56,9 @@ export interface FolderInside {
   rule: string | undefined;
 }
 
+/** Linked folders whose file lists stay in memory; the oldest read goes first. */
+export const MAX_KEPT_FOLDERS = 16;
+
 /**
  * The folders projects link, read only: what is in them, files by name, and
  * chips that open a file from a page. It never writes in a linked folder,
@@ -75,7 +78,15 @@ export class ProjectFiles {
    */
   readonly #files = new Map<
     string,
-    { at: number; rules: SearchRules; files: Promise<FolderFiles> }
+    {
+      at: number;
+      rules: SearchRules;
+      files: Promise<FolderFiles>;
+      /** The linked path it was read for. */
+      folder: string;
+      /** The read finished: only then may the entry be let go. */
+      done: boolean;
+    }
   >();
 
   constructor(options: ProjectFilesOptions) {
@@ -209,6 +220,30 @@ export class ProjectFiles {
   }
 
   /**
+   * Lets go of the lists of folders no project links or shares any more,
+   * then of the least recently used past the limit. A read still going
+   * stays, so a second asker joins it.
+   */
+  #letGo(): void {
+    const linked = new Set<string>();
+    for (const project of this.#projects.list()) {
+      for (const folder of this.#foldersOf(project.id)) linked.add(folder);
+    }
+    for (const [key, entry] of this.#files) {
+      if (entry.done && !linked.has(entry.folder)) this.#files.delete(key);
+    }
+    for (const [key, entry] of this.#files) {
+      if (this.#files.size <= MAX_KEPT_FOLDERS) break;
+      if (entry.done) this.#files.delete(key);
+    }
+  }
+
+  /** How many folders' file lists are kept now. */
+  get keptFolders(): number {
+    return this.#files.size;
+  }
+
+  /**
    * A linked folder's files, read again once they are `freshMs` old or its
    * rules changed.
    */
@@ -219,10 +254,26 @@ export class ProjectFiles {
   ): Promise<FolderFiles> {
     const rules = this.#rulesOf(folder);
     const kept = this.#files.get(realFolder);
-    if (kept && this.#now() - kept.at < freshMs && sameRules(kept.rules, rules))
+    if (
+      kept &&
+      this.#now() - kept.at < freshMs &&
+      sameRules(kept.rules, rules)
+    ) {
+      // Most recently used goes to the newest end.
+      this.#files.delete(realFolder);
+      this.#files.set(realFolder, kept);
       return kept.files;
+    }
     const files = filesOf(realFolder, rules);
-    this.#files.set(realFolder, { at: this.#now(), rules, files });
+    const entry = { at: this.#now(), rules, files, folder, done: false };
+    this.#files.delete(realFolder);
+    this.#files.set(realFolder, entry);
+    const finish = () => {
+      entry.done = true;
+      this.#letGo();
+    };
+    files.then(finish, finish);
+    this.#letGo();
     // A failed read is not kept.
     files.catch(() => {
       if (this.#files.get(realFolder)?.files === files)

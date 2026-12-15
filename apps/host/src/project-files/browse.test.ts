@@ -21,7 +21,12 @@ import { toMarkdown } from '../markdown/write.ts';
 import { PageStore } from '../pages.ts';
 import { ProjectStore } from '../projects.ts';
 import { TaskStore } from '../tasks/store.ts';
-import { FILES_FRESH_MS, ProjectFiles, SHARED_FRESH_MS } from './browse.ts';
+import {
+  FILES_FRESH_MS,
+  MAX_KEPT_FOLDERS,
+  ProjectFiles,
+  SHARED_FRESH_MS,
+} from './browse.ts';
 
 let database: OpenedDatabase;
 let pages: PageStore;
@@ -184,6 +189,36 @@ describe('ProjectFiles.search', () => {
     expect((await files.search(projectId, 'notes-2')).files).toEqual([]);
     clock += FILES_FRESH_MS;
     expect((await files.search(projectId, 'notes-2')).files).toHaveLength(1);
+  });
+});
+
+describe('the folders whose file lists are kept', () => {
+  it('stay within a limit while folders are linked and unlinked', async () => {
+    for (let n = 0; n < MAX_KEPT_FOLDERS + 4; n += 1) {
+      const folder = join(scratch, `linked-${n}`);
+      write(join(folder, 'a.txt'));
+      projects.addFolder(projectId, folder);
+      await files.search(projectId, 'a.txt');
+      projects.removeFolder(projectId, folder);
+      clock += 1;
+    }
+    // Unlinked folders are let go as the next one is read.
+    expect(files.keptFolders).toBeLessThanOrEqual(2);
+    // The linked folder still answers, read afresh if it was let go.
+    expect((await files.search(projectId, 'notes')).files).toHaveLength(1);
+  });
+});
+
+describe('the limit on kept file lists', () => {
+  it('keeps the most recently used when more folders stay linked', async () => {
+    for (let n = 0; n < MAX_KEPT_FOLDERS + 3; n += 1) {
+      const folder = join(scratch, `kept-${n}`);
+      write(join(folder, 'a.txt'));
+      projects.addFolder(projectId, folder);
+      await files.search(projectId, 'a.txt');
+      clock += 1;
+    }
+    expect(files.keptFolders).toBeLessThanOrEqual(MAX_KEPT_FOLDERS);
   });
 });
 

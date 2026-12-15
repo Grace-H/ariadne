@@ -61,6 +61,41 @@ async function shown(t: Harness): Promise<Harness> {
   return t;
 }
 
+describe('rows drawn across groups', () => {
+  const many = (todo: number, doing: number): Task[] => [
+    ...Array.from({ length: todo }, (_, n) => task(`A${n}`, 'todo', n)),
+    ...Array.from({ length: doing }, (_, n) => task(`B${n}`, 'doing', n)),
+  ];
+  const drawnRows = (t: Harness) =>
+    t.root.querySelectorAll('.task-sections .task-title').length;
+
+  it('draws every row while the groups hold 200 tasks in all', async () => {
+    const t = await shown(setup(many(100, 100)));
+    expect(drawnRows(t)).toBe(200);
+  });
+
+  it('draws only what is in view once the groups hold 201, short or not', async () => {
+    const t = await shown(setup(many(100, 101)));
+    expect(drawnRows(t)).toBeLessThan(100);
+    expect(drawnRows(t)).toBeGreaterThan(0);
+  });
+
+  it('bounds the rows over many short groups', async () => {
+    // five groups of 60: each group alone is short.
+    const levels = ['urgent', 'high', 'medium', 'low', 'none'] as const;
+    const spread = Array.from({ length: 300 }, (_, n) => ({
+      ...task(`C${n}`, 'todo', n),
+      priority: levels[n % levels.length]!,
+      dueDate: `2027-01-${String((n % 6) + 1).padStart(2, '0')}`,
+    }));
+    const t = await shown(setup(spread));
+    pick(t, 'Grouping', 'priority');
+    expect(groups(t)).toHaveLength(levels.length);
+    expect(drawnRows(t)).toBeLessThan(300);
+    expect(drawnRows(t)).toBeGreaterThan(0);
+  });
+});
+
 describe('grouping the list', () => {
   it('groups by priority from Display, and keeps it for the next start', async () => {
     const t = await shown(setup(tasks()));

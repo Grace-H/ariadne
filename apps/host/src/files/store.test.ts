@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { sniffImageType, MAX_UPLOAD_BYTES } from '@ariadne/contracts';
 import { files } from '../db/schema.ts';
-import { FileStore } from './store.ts';
+import { FileStore, MAX_STORED_AT } from './store.ts';
 
 const PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
@@ -48,6 +48,23 @@ describe('FileStore', () => {
       data: PNG,
     });
     expect(store.put('image/webp', WEBP)).not.toBe(id);
+  });
+
+  it('remembers only so many repeated stores', () => {
+    for (let n = 0; n < MAX_STORED_AT + 20; n += 1) {
+      const bytes = Uint8Array.from([...PNG, n & 255, n >> 8]);
+      store.put('image/png', bytes);
+      store.put('image/png', bytes);
+    }
+    expect(store.rememberedStores).toBe(MAX_STORED_AT);
+    // The newest are the ones kept.
+    const newest = Uint8Array.from([
+      ...PNG,
+      (MAX_STORED_AT + 19) & 255,
+      (MAX_STORED_AT + 19) >> 8,
+    ]);
+    const id = store.put('image/png', newest);
+    expect(store.storedWithin(id, 1000, '2000-01-01T00:00:00.000Z')).toBe(true);
   });
 
   it('refuses bytes that are not the stated type', () => {

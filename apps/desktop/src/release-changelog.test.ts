@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   cachedReleaseChangelog,
+  MAX_CACHED_CHANGELOGS,
   fetchReleaseChangelog,
 } from './release-changelog.ts';
 
@@ -56,6 +57,17 @@ describe('cachedReleaseChangelog', () => {
     await get('0.1.8');
     expect(load).toHaveBeenCalledTimes(2);
     await expect(get(7)).resolves.toBeUndefined();
+  });
+
+  it('keeps only the newest builds', async () => {
+    const load = vi.fn(async (version: string) => ({ version }));
+    const get = cachedReleaseChangelog(load);
+    for (let n = 0; n < MAX_CACHED_CHANGELOGS + 5; n += 1)
+      await get(`1.0.${n}`);
+    await get('1.0.0');
+    expect(load).toHaveBeenCalledTimes(MAX_CACHED_CHANGELOGS + 6);
+    await get(`1.0.${MAX_CACHED_CHANGELOGS + 4}`);
+    expect(load).toHaveBeenCalledTimes(MAX_CACHED_CHANGELOGS + 6);
   });
 
   it('reads a broken file as not published', async () => {

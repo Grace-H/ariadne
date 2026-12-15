@@ -40,6 +40,9 @@ export async function fetchReleaseChangelog(options: {
   }
 }
 
+/** Builds whose changelog is kept; the oldest asked goes first. */
+export const MAX_CACHED_CHANGELOGS = 16;
+
 /**
  * `fetchReleaseChangelog` for every window at once: one request per build,
  * kept while it succeeds and dropped when it fails, so the next try asks
@@ -55,7 +58,15 @@ export function cachedReleaseChangelog(
     if (!answer) {
       answer = load(version);
       cache.set(version, answer);
-      answer.catch(() => cache.delete(version));
+      // Offers for many builds pass over a long run: keep the newest few.
+      while (cache.size > MAX_CACHED_CHANGELOGS) {
+        const oldest = cache.keys().next().value;
+        if (oldest === undefined) break;
+        cache.delete(oldest);
+      }
+      answer.catch(() => {
+        if (cache.get(version) === answer) cache.delete(version);
+      });
     }
     return answer;
   };
