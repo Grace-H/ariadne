@@ -160,7 +160,11 @@ button.nav-row[hidden] {
 #new-from-template {
   display: inline-flex;
   align-items: center;
-  padding: 0 3px;
+  justify-content: center;
+  /* A click target of at least 24 px each way, even in a narrow sidebar. */
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0 4px;
   border-left: none;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
@@ -318,7 +322,9 @@ button.nav-row[hidden] {
   flex: 1;
   min-width: 0;
   display: flex;
+  align-items: center;
   gap: 4px;
+  min-height: var(--control-height-sm);
   padding: 3px 8px;
   border-color: transparent;
   background: transparent;
@@ -351,6 +357,12 @@ button.nav-row[hidden] {
 .shortcut-open .item-kind > .icon-glyph {
   width: 14px;
   height: 14px;
+}
+
+/* The favourite's star that removes it: 24 px each way as well. */
+.shortcut button.icon {
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
 }
 
 .shortcut .icon {
