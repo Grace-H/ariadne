@@ -17,6 +17,7 @@ Your pages, tasks, projects, conversations with the assistant, agent runs, mail 
 | Your workspace as it was before each of the last three restores                                      | `.ariadne/before-restore/`, older copies deleted at the next start                                                   |
 | Your workspace just before an update changed it, kept for a day in case the update fails             | `.ariadne/before-update/`                                                                                            |
 | Window size and place, theme, quick capture shortcut, view settings such as task filters and columns | the app's own folder (`%APPDATA%\Ariadne` on Windows)                                                                |
+| Your open browser tabs, so they come back at the next start                                          | the app's own folder                                                                                                 |
 | Browser profiles with their sign-ins and cookies, and zoom per site                                  | the app's own folder                                                                                                 |
 | Your mail password or Microsoft sign-in, encrypted by your operating system                          | the app's own folder                                                                                                 |
 | Daily backups                                                                                        | the folder you chose in [Settings › Data › Backups](/settings/data)                                                  |
@@ -28,9 +29,9 @@ Your pages, tasks, projects, conversations with the assistant, agent runs, mail 
 - **Tasks** you delete stay in the trash for 30 days, with their subtasks, description, labels, fields, blocking links and time entries.
 - **Conversations** with the assistant stay until you delete them, with a record of each change an answer made so you can undo it.
 - **Agent runs** keep what the agent did and which files it changed. Runs can't be deleted yet.
-- **Mail**: the newest 500 messages in your inbox, as sender, subject and date, with the assistant's summary and any reply you started, and the new mail you, the assistant or an agent wrote and haven't sent yet. A message's text is fetched from your mail server when you open it and not kept.
+- **Mail**: the newest 500 messages in your inbox, and the newest messages of each other folder you opened (100 more each time you page down, up to 5,000 a folder), as sender, subject and date, with the assistant's summary and any reply you started. New mail you, the assistant or an agent wrote and haven't sent yet is kept too, and so is a reply draft whose message has left Ariadne's copy of the folder (it goes back on the message if it is stored again, otherwise it becomes new mail in Drafts). A message's text is fetched from your mail server when you open it and not kept. See [Mail](/use/mail#folders).
 - **Calendars**: each calendar's link, and its events from about four months back to a year ahead, so the calendar works offline.
-- **Browser**: your bookmarks, and 90 days of history for each profile, are in your workspace (pages agents open are never added). Each profile keeps its own sign-ins and cookies in the app's own folder. Ariadne doesn't reopen your tabs.
+- **Browser**: your bookmarks, and up to 90 days of history for each profile (at most 20,000 visits), are in your workspace (pages agents open are never added). Each profile keeps its own sign-ins and cookies in the app's own folder. Your open tabs, with their pages and back and forward lists, are kept there too and come back the next time you start Ariadne, unless you choose **Open a new tab** under **On start** in [Settings › Browser](/settings/apps#browser); then only pinned tabs come back. See [Tabs after a restart](/use/browser#tabs-after-a-restart).
 
 ## Passwords and sign-ins
 
@@ -42,7 +43,7 @@ Your pages, tasks, projects, conversations with the assistant, agent runs, mail 
 
 ## Backups
 
-A backup is a copy of `workspace.sqlite`, made once a day in the folder you chose; the newest seven are kept. It holds everything in your workspace except calendar links. It doesn't hold anything from the app's own folder: your window and view settings, browser profiles and your mail sign-in. Backups are plain files unless you [encrypt them with a passphrase](/use/backups#encrypt-backups-with-a-passphrase); a plain backup can be read by anyone who can open the folder. See [Backups and restore](/use/backups).
+A backup is a copy of `workspace.sqlite`, made once a day in the folder you chose; the newest seven are kept. It holds everything in your workspace except calendar links, including files in pages, browser history and bookmarks, and, unless you switch off **Back up shared files**, the files in each project's shared folder. It doesn't hold anything from the app's own folder: your window and view settings, open browser tabs, browser profiles and your mail sign-in. Backups are plain files unless you [encrypt them with a passphrase](/use/backups#encrypt-backups-with-a-passphrase); a plain backup can be read by anyone who can open the folder. See [Backups and restore](/use/backups).
 
 ## What leaves your computer
 

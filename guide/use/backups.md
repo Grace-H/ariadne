@@ -9,7 +9,7 @@ Ariadne can copy your whole workspace to a folder every day, such as a folder on
 3. Under **Encrypt backups** and **Shared files**, choose what the first backup should hold. A backup in a synced folder can't be taken back once it has synced, so this comes first.
 4. Choose **Start backing up**. Ariadne makes the first backup at once, named `ariadne-<date>.sqlite` (`.sqlite.enc` when encrypted).
 
-Choosing a different folder later asks for **Start backing up** again. After that it makes one backup a day while it runs, and keeps the newest seven. **Back up now** makes one straight away. Each backup is a complete copy of your workspace, attachments, browser bookmarks and history included, taken while you keep working. The one thing left out is your [calendar links](/use/calendars): each link reads a calendar for anyone who has it, so it stays on this computer.
+Choosing a different folder later asks for **Start backing up** again. After that it makes one backup a day while it runs, and keeps the newest seven. **Back up now** makes one straight away. Each backup is a complete copy of your workspace, attachments, browser bookmarks and history included, taken while you keep working. Left out are your [calendar links](/use/calendars), because each link reads a calendar for anyone who has it, and what the app keeps in its own folder: window and view settings, open browser tabs, browser sign-ins and your mail sign-in. [Where your data lives](/reference/data) lists what is kept where.
 
 ## Shared files
 
