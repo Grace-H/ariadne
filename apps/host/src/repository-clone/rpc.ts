@@ -1,5 +1,6 @@
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { gitAsEnv, gitAsOf, gitHubFolder } from '../identities/git-as.ts';
+import { listGitHubRepositories } from './github-list.ts';
 import { RepositoryCloner, type CloneDeps } from './cloner.ts';
 
 /**
@@ -21,29 +22,31 @@ export function repositoryCloneFeature(
   > = {},
 ): HostFeature<
   | 'repositories.cloneTarget'
+  | 'repositories.githubList'
   | 'repositories.clone'
   | 'repositories.cancelClone'
   | 'repositories.dismissClone'
   | 'repositories.clones'
 > {
+  const gitAsFor = (identityId: string | null) => {
+    const identity = identities.resolve(identityId);
+    return gitAsOf(identity, identity.id === identities.setup().defaultId);
+  };
+  const gitEnvOf = (identityId: string) => {
+    const as = gitAsFor(identityId);
+    return gitAsEnv(as, {
+      inherited: process.env,
+      gitHubFolder:
+        dataFolder === undefined
+          ? undefined
+          : gitHubFolder(dataFolder, as.identityId),
+    });
+  };
   const cloner = new RepositoryCloner({
     ...options,
     projects,
     identities,
-    gitEnvOf: (identityId) => {
-      const identity = identities.resolve(identityId);
-      const as = gitAsOf(
-        identity,
-        identity.id === identities.setup().defaultId,
-      );
-      return gitAsEnv(as, {
-        inherited: process.env,
-        gitHubFolder:
-          dataFolder === undefined
-            ? undefined
-            : gitHubFolder(dataFolder, as.identityId),
-      });
-    },
+    gitEnvOf,
     changed: (data) =>
       clients.broadcast({ type: 'event', event: 'repositories.clones', data }),
     begin: () => tracker.begin(),
@@ -52,6 +55,15 @@ export function repositoryCloneFeature(
     handlers: {
       'repositories.cloneTarget': ({ projectId, name, parent }) =>
         cloner.target(projectId, name, parent),
+      'repositories.githubList': ({ projectId }) => {
+        const as = gitAsFor(projects.get(projectId).identityId);
+        return listGitHubRepositories({
+          overlay: gitEnvOf(as.identityId),
+          github: as.github,
+          identityId: as.identityId,
+          identityName: as.identityName,
+        });
+      },
       'repositories.clone': ({ projectId, address, folder }) =>
         cloner.start(projectId, address, folder),
       'repositories.cancelClone': ({ id }) => cloner.cancel(id),

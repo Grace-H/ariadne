@@ -19,6 +19,8 @@ export interface CloneFormOptions {
   retry?: { address: string; folder: string } | undefined;
   /** Whether the dialog is still open, for answers on their way. */
   isOpen(): boolean;
+  /** **Choose from GitHub…**: the dialog's list of the account's repositories. */
+  chooseFromGitHub(): void;
   /** Starts the clone; rejects with words for the user. */
   start(address: string, folder: string): Promise<void>;
   onError(error: unknown): void;
@@ -31,6 +33,10 @@ export interface CloneForm {
   /** The **Clone** button, for the dialog's actions. */
   readonly cloneButton: HTMLButtonElement;
   readonly address: HTMLInputElement;
+  /** **Choose from GitHub…**. */
+  readonly chooseButton: HTMLButtonElement;
+  /** Fills the address, as a repository picked from GitHub does, and works the folder out. */
+  setAddress(address: string): void;
   /** Works the folder out again, as when the form shows. */
   refresh(): void;
   /** **Change…**: picks the folder the clone goes in. */
@@ -55,6 +61,10 @@ export function createCloneForm(options: CloneFormOptions): CloneForm {
     spellcheck: false,
     autocomplete: 'off',
     value: options.retry?.address ?? '',
+  });
+  const choose = button('Choose from GitHub…', options.chooseFromGitHub, {
+    id: 'clone-choose-github',
+    className: 'quiet small',
   });
   const who = el('p', { className: 'hint', id: 'clone-who' });
   address.setAttribute('aria-describedby', who.id);
@@ -150,16 +160,19 @@ export function createCloneForm(options: CloneFormOptions): CloneForm {
       TYPING_PAUSE_MS,
     );
   });
-  address.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    void submit();
-  });
+  enterSubmits(address, () => void submit());
 
   return {
-    fields: layOut({ address, who, folderText, change, problem }),
+    fields: layOut({ address, choose, who, folderText, change, problem }),
     cloneButton,
     address,
+    chooseButton: choose,
+    setAddress(typed) {
+      address.value = typed;
+      showFieldProblem(address, '');
+      clearTimeout(typing);
+      void refreshTarget().catch(options.onError);
+    },
     refresh: () => void refreshTarget().catch(options.onError),
     pickParent,
     dispose: () => clearTimeout(typing),
@@ -169,6 +182,7 @@ export function createCloneForm(options: CloneFormOptions): CloneForm {
 /** The form's fields in order, with their labels. */
 function layOut(parts: {
   address: HTMLInputElement;
+  choose: HTMLButtonElement;
   who: HTMLElement;
   folderText: HTMLElement;
   change: HTMLButtonElement;
@@ -182,6 +196,7 @@ function layOut(parts: {
     ),
     parts.address,
     parts.who,
+    parts.choose,
     el('span', { className: 'clone-label' }, 'Folder'),
     el('div', { className: 'clone-folder' }, parts.folderText, parts.change),
     parts.problem,
@@ -192,4 +207,13 @@ function layOut(parts: {
 function parentOf(path: string): string | undefined {
   const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
   return at > 0 ? path.slice(0, at) : undefined;
+}
+
+/** Enter in `field` calls `submit` instead of whatever Enter would do. */
+function enterSubmits(field: HTMLElement, submit: () => void): void {
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    submit();
+  });
 }

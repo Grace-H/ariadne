@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GitHubRepositories } from './github-repositories.ts';
 import { NoParams } from './no-params.ts';
 import { FolderPath, ProjectId } from './projects.ts';
 
@@ -221,6 +222,14 @@ export const RepositoryCloneMethods = {
       parent: FolderPath.optional(),
     }),
     result: CloneTarget,
+  },
+  /**
+   * The repositories of the project's GitHub account and its organisations,
+   * through `gh` as the project's identity, newest push first.
+   */
+  'repositories.githubList': {
+    params: z.object({ projectId: ProjectId }),
+    result: GitHubRepositories,
   },
   /** Starts cloning `address` into `folder` (missing or empty) as the project's identity. */
   'repositories.clone': {

@@ -173,6 +173,7 @@ export const RENDERER_METHODS = [
   'projects.saveInstructionsFile',
   'projects.undoInstructionsFile',
   'repositories.cloneTarget',
+  'repositories.githubList',
   'repositories.clone',
   'repositories.cancelClone',
   'repositories.dismissClone',

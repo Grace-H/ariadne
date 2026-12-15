@@ -247,6 +247,9 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   // agents clone with their own tools in their run's folder (#1085).
   'repositories.clone': gap('clone a repository into a project'),
   'repositories.cloneTarget': plumbing('the Add repository… dialog’s folder'),
+  'repositories.githubList': plumbing(
+    'the Add repository… dialog’s list of the account’s repositories',
+  ),
   'repositories.cancelClone': plumbing('stops a clone the user started'),
   'repositories.dismissClone': plumbing('clears an ended clone from the list'),
   'repositories.clones': SYNC,

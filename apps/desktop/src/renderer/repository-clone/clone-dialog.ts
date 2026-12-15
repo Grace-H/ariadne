@@ -3,6 +3,7 @@ import type { AriadneBridge } from '../../ipc.ts';
 import { button, el } from '../dom.ts';
 import { modalDialog, setOthersInert } from '../modal.ts';
 import { createCloneForm } from './clone-form.ts';
+import { createPickerStep } from './picker-step.ts';
 import {
   amountText,
   fixFor,
@@ -12,6 +13,7 @@ import {
   statusText,
 } from './clone-text.ts';
 import type { CloneFollower } from './follow-clones.ts';
+import type { Step } from './step.ts';
 
 export interface CloneDialogOptions {
   api: Pick<AriadneBridge, 'call' | 'pickFolders' | 'openFolder'>;
@@ -28,14 +30,6 @@ export interface CloneDialogOptions {
   onError(error: unknown): void;
   /** Runs once it closed. */
   onClose?(): void;
-}
-
-/** One step of the dialog: its title, body, actions, and what gets the keyboard. */
-interface Step {
-  title: string;
-  body: Node[];
-  actions: HTMLElement[];
-  focus: HTMLElement;
 }
 
 /**
@@ -59,9 +53,24 @@ export function openCloneDialog(options: CloneDialogOptions): {
   const backdrop = modalDialog(title.id, title, body, actions);
   backdrop.firstElementChild?.classList.add('clone-dialog');
   const progress = createProgress();
+  const picker = createPickerStep({
+    ...options,
+    isOpen: () => open,
+    pick: (url) => {
+      showForm();
+      form.setAddress(url);
+      form.cloneButton.focus();
+    },
+    back: backToForm,
+    openIdentities: () => {
+      close();
+      options.openIdentities();
+    },
+  });
   const form = createCloneForm({
     ...options,
     isOpen: () => open,
+    chooseFromGitHub: showPicker,
     start: async (address, folder) => {
       const clone = await clones.start(project.id, address, folder);
       if (open) follow(clone.id);
@@ -86,6 +95,18 @@ export function openCloneDialog(options: CloneDialogOptions): {
     form.refresh();
   }
 
+  /** Leaves the list for the address, the keyboard back on what opened it. */
+  function backToForm(): void {
+    showForm();
+    form.chooseButton.focus();
+  }
+
+  /** **Choose from GitHub…**: the account's repositories, to fill the address. */
+  function showPicker(): void {
+    show(picker.step());
+    picker.load();
+  }
+
   function follow(id: string): void {
     following = id;
     shownState = undefined;
@@ -105,10 +126,15 @@ export function openCloneDialog(options: CloneDialogOptions): {
     else show(stepFor(clone));
   }
 
+  const fix = (clone: RepositoryClone) =>
+    fixClone(clone, { ...options, form, close, showForm });
+  const cancelClone = (id: string) =>
+    stopClone(id, clones, progress, options.onError);
+
   function stepFor(clone: RepositoryClone): Step {
     switch (clone.state) {
       case 'cloning':
-        return progress.step(clone, () => void cancel(clone.id), close);
+        return progress.step(clone, () => void cancelClone(clone.id), close);
       case 'done':
         return doneStep(clone, project, {
           openFolder: () => {
@@ -122,30 +148,6 @@ export function openCloneDialog(options: CloneDialogOptions): {
     }
   }
 
-  async function cancel(id: string): Promise<void> {
-    progress.cancelling(true);
-    try {
-      await clones.cancel(id);
-    } catch (error) {
-      options.onError(error);
-    } finally {
-      progress.cancelling(false);
-    }
-  }
-
-  function fix(clone: RepositoryClone): void {
-    const kind = fixFor(clone.problem?.kind ?? 'failed');
-    if (kind === 'sign-in') {
-      close();
-      options.openIdentities();
-      return;
-    }
-    clones.dismiss(clone.id).catch(options.onError);
-    showForm();
-    if (kind === 'pick-folder') void form.pickParent();
-    else form.cloneButton.focus();
-  }
-
   const stopFollowing = clones.onChange(() => {
     if (following !== undefined) drawClone();
   });
@@ -154,6 +156,7 @@ export function openCloneDialog(options: CloneDialogOptions): {
     if (!open) return;
     open = false;
     form.dispose();
+    picker.dispose();
     stopFollowing();
     setOthersInert(backdrop, false);
     backdrop.remove();
@@ -168,6 +171,50 @@ export function openCloneDialog(options: CloneDialogOptions): {
   showForm();
   if (options.pickFirst === true) void form.pickParent();
   return { close, following: () => following };
+}
+
+/**
+ * The fix a failed clone offers: **Sign in as …** closes the dialog for
+ * Settings; the others go back to the form, as the fix asks.
+ */
+function fixClone(
+  clone: RepositoryClone,
+  at: {
+    clones: CloneFollower;
+    form: { pickParent(): Promise<void>; cloneButton: HTMLElement };
+    close(): void;
+    showForm(): void;
+    openIdentities(): void;
+    onError(error: unknown): void;
+  },
+): void {
+  const kind = fixFor(clone.problem?.kind ?? 'failed');
+  if (kind === 'sign-in') {
+    at.close();
+    at.openIdentities();
+    return;
+  }
+  at.clones.dismiss(clone.id).catch(at.onError);
+  at.showForm();
+  if (kind === 'pick-folder') void at.form.pickParent();
+  else at.form.cloneButton.focus();
+}
+
+/** **Cancel clone**: the button reads busy while the clone stops. */
+async function stopClone(
+  id: string,
+  clones: CloneFollower,
+  progress: { cancelling(busy: boolean): void },
+  onError: (error: unknown) => void,
+): Promise<void> {
+  progress.cancelling(true);
+  try {
+    await clones.cancel(id);
+  } catch (error) {
+    onError(error);
+  } finally {
+    progress.cancelling(false);
+  }
 }
 
 /** Escape, or a click outside the dialog, closes it. */

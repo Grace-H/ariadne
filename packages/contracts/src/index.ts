@@ -190,6 +190,7 @@ export * from './working-copies.ts';
 export * from './run-cloud.ts';
 export * from './agent-told.ts';
 export * from './repository-instructions.ts';
+export * from './github-repositories.ts';
 export * from './repository-clone.ts';
 export * from './run-attention.ts';
 export * from './needs-you.ts';

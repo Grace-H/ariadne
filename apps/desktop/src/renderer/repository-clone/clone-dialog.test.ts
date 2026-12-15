@@ -23,6 +23,24 @@ function setup() {
   const dialog = openCloneDialog({
     api: {
       call: (method: string, params: { name: string; parent?: string }) => {
+        if (method === 'repositories.githubList')
+          return Promise.resolve({
+            status: 'ok',
+            message: '',
+            note: '',
+            identityName: 'Work',
+            identityId: 'id-1',
+            login: 'work',
+            repositories: [
+              {
+                fullName: 'acme/game',
+                url: 'https://github.com/acme/game',
+                isPrivate: true,
+                pushedAt: '2026-12-01T10:00:00.000Z',
+                description: '',
+              },
+            ],
+          });
         if (method !== 'repositories.cloneTarget')
           return Promise.reject(new Error(method));
         return Promise.resolve({
@@ -99,6 +117,47 @@ describe('Add repository…', () => {
         '/data/repos/game',
       ),
     );
+  });
+
+  it('fills the address and folder from a repository picked on GitHub', async () => {
+    const t = setup();
+    t.press('Choose from GitHub…');
+    expect(t.title()).toBe('Choose a repository for Game');
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('button.github-repo').length).toBe(1),
+    );
+    (document.querySelector('button.github-repo') as HTMLElement).click();
+    expect(t.title()).toBe('Add repository to Game');
+    expect(t.address().value).toBe('https://github.com/acme/game');
+    await vi.waitFor(() =>
+      expect(document.querySelector('#clone-folder')?.textContent).toBe(
+        '/home/me/Code/game',
+      ),
+    );
+    expect(document.activeElement?.textContent).toBe('Clone');
+  });
+
+  it('shows the list with an empty search each time', async () => {
+    const t = setup();
+    t.press('Choose from GitHub…');
+    const search = () =>
+      document.querySelector<HTMLInputElement>('#clone-github-search')!;
+    search().value = 'game';
+    t.press('Back');
+    t.press('Choose from GitHub…');
+    expect(search().value).toBe('');
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('button.github-repo').length).toBe(1),
+    );
+  });
+
+  it('goes back from the list to the address with the keyboard on the button', () => {
+    const t = setup();
+    t.press('Choose from GitHub…');
+    t.press('Back');
+    expect(t.title()).toBe('Add repository to Game');
+    expect(document.activeElement?.id).toBe('clone-choose-github');
+    expect(t.address().value).toBe('');
   });
 
   it('says what is wrong with an address instead of cloning', () => {
