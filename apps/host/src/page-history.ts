@@ -4,11 +4,12 @@ import {
   type PageVersionAuthor,
   type RowValues,
 } from '@ariadne/contracts';
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import * as Y from 'yjs';
 import { sameRowValues } from './databases/row-versions.ts';
 import type { WorkspaceDb } from './db/index.ts';
 import { pageVersions } from './db/schema.ts';
+import { sliced } from './page-rows.ts';
 
 /** How long editing must pause before the host saves a version. */
 export const VERSION_PAUSE_MS = 60_000;
@@ -31,6 +32,14 @@ function toVersion(
   };
 }
 
+/** A page's document to save as a version, and by whom. */
+export interface VersionToSave {
+  pageId: string;
+  doc: Y.Doc;
+  author: PageVersionAuthor;
+  restoredFrom?: string | null;
+}
+
 /** Changes made since the last version, and by whom. */
 interface Pending {
   author: PageVersionAuthor;
@@ -50,10 +59,13 @@ export class PageHistory {
   #pending = new Map<string, Pending>();
   /** Called with the page id after a version is saved. */
   #saved: (id: string) => void;
-  /** Reads a page's stored state, or undefined once it is gone. */
-  #load: (id: string) => Uint8Array | undefined;
-  /** A row page's values to keep, or null for a page that is no row. */
-  #rowValues: (tx: Reader, id: string) => RowValues | null;
+  /** Reads pages' stored states; a page that is gone has none. */
+  #load: (ids: readonly string[]) => Map<string, Uint8Array>;
+  /** Row pages' values to keep, or null for a page that is no row. */
+  #rowValues: (
+    tx: Reader,
+    ids: readonly string[],
+  ) => Map<string, RowValues | null>;
 
   constructor(
     db: WorkspaceDb,
@@ -64,9 +76,12 @@ export class PageHistory {
       rowValues,
     }: {
       pauseMs?: number;
-      load: (id: string) => Uint8Array | undefined;
+      load: (ids: readonly string[]) => Map<string, Uint8Array>;
       saved: (id: string) => void;
-      rowValues: (tx: Reader, id: string) => RowValues | null;
+      rowValues: (
+        tx: Reader,
+        ids: readonly string[],
+      ) => Map<string, RowValues | null>;
     },
   ) {
     this.#db = db;
@@ -143,7 +158,7 @@ export class PageHistory {
   after(pageId: string, author: PageVersionAuthor): void {
     const pending = this.#pending.get(pageId);
     if (pending) clearTimeout(pending.timer);
-    const timer = setTimeout(() => this.#settle(pageId), this.#pauseMs);
+    const timer = setTimeout(() => this.#settle([pageId]), this.#pauseMs);
     timer.unref();
     this.#pending.set(pageId, { author, timer });
   }
@@ -159,39 +174,87 @@ export class PageHistory {
     author: PageVersionAuthor,
     restoredFrom: string | null = null,
   ): boolean {
-    const snapshot = Y.snapshot(doc);
-    const properties = this.#rowValues(tx, pageId);
-    const latest = tx
-      .select({
-        snapshot: pageVersions.snapshot,
-        properties: pageVersions.properties,
-      })
-      .from(pageVersions)
-      .where(eq(pageVersions.pageId, pageId))
-      .orderBy(desc(pageVersions.id))
-      .limit(1)
-      .get();
-    if (
-      restoredFrom === null &&
-      (latest
-        ? Y.equalSnapshots(Y.decodeSnapshot(latest.snapshot), snapshot) &&
-          sameRowValues(latest.properties, properties)
-        : isEmpty(doc) && isEmptyRow(properties))
-    ) {
-      return false;
+    return this.saveMany(tx, [{ pageId, doc, author, restoredFrom }]).has(
+      pageId,
+    );
+  }
+
+  /**
+   * `save` for many pages at once, in a few statements: the host saves every
+   * pending version when it stops, thousands after a big import (#1325).
+   * Each page may appear once. Returns the ids of the pages a version was
+   * saved for.
+   */
+  saveMany(tx: Tx, items: readonly VersionToSave[]): Set<string> {
+    const saved = new Set<string>();
+    for (const slice of sliced(items)) {
+      const ids = slice.map((item) => item.pageId);
+      const properties = this.#rowValues(tx, ids);
+      const latest = this.#latest(tx, ids);
+      const createdAt = new Date().toISOString();
+      const rows: (typeof pageVersions.$inferInsert)[] = [];
+      for (const { pageId, doc, author, restoredFrom = null } of slice) {
+        const snapshot = Y.snapshot(doc);
+        const values = properties.get(pageId) ?? null;
+        const last = latest.get(pageId);
+        if (
+          restoredFrom === null &&
+          (last
+            ? Y.equalSnapshots(Y.decodeSnapshot(last.snapshot), snapshot) &&
+              sameRowValues(last.properties, values)
+            : isEmpty(doc) && isEmptyRow(values))
+        ) {
+          continue;
+        }
+        rows.push({
+          pageId,
+          createdAt,
+          author,
+          restoredFrom,
+          state: Buffer.from(Y.encodeStateAsUpdate(doc)),
+          snapshot: Buffer.from(Y.encodeSnapshot(snapshot)),
+          properties: values,
+        });
+        saved.add(pageId);
+      }
+      if (rows.length > 0) tx.insert(pageVersions).values(rows).run();
+      // A page with no version yet has none to remove.
+      for (const row of rows) {
+        if (latest.has(row.pageId)) this.#prune(tx, row.pageId);
+      }
     }
-    tx.insert(pageVersions)
-      .values({
-        pageId,
-        createdAt: new Date().toISOString(),
-        author,
-        restoredFrom,
-        state: Buffer.from(Y.encodeStateAsUpdate(doc)),
-        snapshot: Buffer.from(Y.encodeSnapshot(snapshot)),
-        properties,
-      })
-      .run();
-    // Keep the newest MAX_VERSIONS.
+    return saved;
+  }
+
+  /** The newest version of each of `ids`, by page. */
+  #latest(
+    tx: Reader,
+    ids: readonly string[],
+  ): Map<string, Pick<VersionRow, 'snapshot' | 'properties'>> {
+    return new Map(
+      tx
+        .select({
+          pageId: pageVersions.pageId,
+          snapshot: pageVersions.snapshot,
+          properties: pageVersions.properties,
+        })
+        .from(pageVersions)
+        .where(
+          and(
+            inArray(pageVersions.pageId, [...ids]),
+            eq(
+              pageVersions.id,
+              sql`(select max(newest.id) from page_versions newest where newest.page_id = ${pageVersions.pageId})`,
+            ),
+          ),
+        )
+        .all()
+        .map((row) => [row.pageId, row]),
+    );
+  }
+
+  /** Keeps the newest MAX_VERSIONS of a page. */
+  #prune(tx: Tx, pageId: string): void {
     const oldestKept = tx
       .select({ id: pageVersions.id })
       .from(pageVersions)
@@ -210,7 +273,6 @@ export class PageHistory {
         )
         .run();
     }
-    return true;
   }
 
   /**
@@ -244,7 +306,7 @@ export class PageHistory {
 
   /** Saves every pending version now, such as when the host stops. */
   flush(): void {
-    for (const pageId of [...this.#pending.keys()]) this.#settle(pageId);
+    for (const slice of sliced([...this.#pending.keys()])) this.#settle(slice);
   }
 
   /** Forgets a page's pending changes: deleted, or just saved as a version. */
@@ -258,28 +320,50 @@ export class PageHistory {
     this.#pending.delete(pageId);
   }
 
-  #settle(pageId: string): void {
-    const pending = this.#pending.get(pageId);
-    if (!pending) return;
-    this.#clear(pageId);
-    let saved: boolean | undefined;
+  /** Saves the pending versions of `pageIds` in one transaction. */
+  #settle(pageIds: readonly string[]): void {
+    const settling = pageIds.flatMap((pageId) => {
+      const pending = this.#pending.get(pageId);
+      if (!pending) return [];
+      this.#clear(pageId);
+      return [{ pageId, author: pending.author }];
+    });
+    if (settling.length === 0) return;
+    const docs: Y.Doc[] = [];
+    let saved: Set<string>;
     try {
-      saved = this.#withDoc(pageId, (doc) =>
-        this.#db.transaction((tx) =>
-          this.save(tx, pageId, doc, pending.author),
-        ),
-      );
+      const states = this.#load(settling.map((item) => item.pageId));
+      const items: VersionToSave[] = [];
+      for (const { pageId, author } of settling) {
+        const state = states.get(pageId);
+        if (!state) continue;
+        // A guid of its own: a random one costs more than reading many a row.
+        const doc = new Y.Doc({ guid: pageId });
+        docs.push(doc);
+        try {
+          Y.applyUpdate(doc, state);
+          items.push({ pageId, doc, author });
+        } catch (error) {
+          console.error(
+            '[host] could not read a page to save a version',
+            error,
+          );
+        }
+      }
+      saved = this.#db.transaction((tx) => this.saveMany(tx, items));
     } catch (error) {
       // A closed database during shutdown, for one; the page itself is safe.
       console.error('[host] could not save a page version', error);
       return;
+    } finally {
+      for (const doc of docs) doc.destroy();
     }
-    if (saved) this.#saved(pageId);
+    for (const pageId of saved) this.#saved(pageId);
   }
 
   /** Runs `use` on the page's stored document; undefined once it is gone. */
   #withDoc<T>(pageId: string, use: (doc: Y.Doc) => T): T | undefined {
-    const state = this.#load(pageId);
+    const state = this.#load([pageId]).get(pageId);
     if (!state) return undefined;
     // A guid of its own: a random one costs more than reading many a row.
     const doc = new Y.Doc({ guid: pageId });

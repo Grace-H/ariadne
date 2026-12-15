@@ -4,14 +4,15 @@ import {
   type Property,
   type RowValues,
 } from '@ariadne/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { pagePropertyValues } from '../db/databases-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
-import { pageVersions } from '../db/schema.ts';
+import { pages, pageVersions } from '../db/schema.ts';
 import { authorOf } from '../origins.ts';
-import { PageError, type Tx } from '../page-rows.ts';
+import { live, PageError, sliced, type Tx } from '../page-rows.ts';
 import { linksToRestore, type LinkWrite } from './relations.ts';
 import { finishLinks } from './row-links.ts';
+import { databasesAmong } from './store.ts';
 import { databaseOf, propertiesOf, writeValue } from './row-values.ts';
 
 /*
@@ -41,19 +42,61 @@ export const sameRowValues = (
 ): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** The values to keep in a version of page `id`; null when it is no row. */
-export function rowVersionValues(tx: Reader, id: string): RowValues | null {
-  const databaseId = databaseOf(tx, id);
-  if (databaseId === undefined) return null;
-  const kept = new Set(versioned(tx, databaseId).map((p) => p.id));
-  const values: RowValues = {};
-  for (const row of tx
-    .select()
-    .from(pagePropertyValues)
-    .where(eq(pagePropertyValues.pageId, id))
-    .all()) {
-    if (kept.has(row.propertyId)) values[row.propertyId] = row.value;
+function rowVersionValues(tx: Reader, id: string): RowValues | null {
+  return rowVersionValuesOf(tx, [id]).get(id) ?? null;
+}
+
+/**
+ * `rowVersionValues` for many pages in a few statements, each database's
+ * properties read once (saving the history of thousands of new rows when
+ * the host stops, #1325). Every id is in the answer; null for no row.
+ */
+export function rowVersionValuesOf(
+  tx: Reader,
+  ids: readonly string[],
+): Map<string, RowValues | null> {
+  const answer = new Map<string, RowValues | null>(ids.map((id) => [id, null]));
+  const kept = new Map<string, Set<string>>();
+  for (const slice of sliced(ids)) {
+    const parents = new Map<string, string>();
+    for (const page of tx
+      .select({ id: pages.id, parentId: pages.parentId })
+      .from(pages)
+      .where(and(inArray(pages.id, slice), live))
+      .all()) {
+      if (page.parentId !== null) parents.set(page.id, page.parentId);
+    }
+    const databaseIds = databasesAmong(tx, [...new Set(parents.values())]);
+    const rows = [...parents].filter(([, parent]) => databaseIds.has(parent));
+    for (const [, databaseId] of rows) {
+      if (!kept.has(databaseId)) {
+        kept.set(
+          databaseId,
+          new Set(versioned(tx, databaseId).map((p) => p.id)),
+        );
+      }
+    }
+    const values = new Map<string, RowValues>(rows.map(([id]) => [id, {}]));
+    if (rows.length > 0) {
+      for (const row of tx
+        .select()
+        .from(pagePropertyValues)
+        .where(
+          inArray(
+            pagePropertyValues.pageId,
+            rows.map(([id]) => id),
+          ),
+        )
+        .all()) {
+        const of = parents.get(row.pageId);
+        if (of !== undefined && kept.get(of)?.has(row.propertyId)) {
+          values.get(row.pageId)![row.propertyId] = row.value;
+        }
+      }
+    }
+    for (const [id, own] of values) answer.set(id, sorted(own));
   }
-  return sorted(values);
+  return answer;
 }
 
 /**

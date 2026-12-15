@@ -10,7 +10,7 @@ import type { WorkspaceDb } from './db/index.ts';
 import { noteAuthors } from './databases/authors.ts';
 import {
   restoreRowValues,
-  rowVersionValues,
+  rowVersionValuesOf,
 } from './databases/row-versions.ts';
 import { rowIdsOf } from './databases/row-text.ts';
 import { DatabaseStore } from './databases/store.ts';
@@ -28,6 +28,7 @@ import {
   PageError,
   requireLive,
   siblingsWhere,
+  storedStates,
   subtree,
   toPage,
   toPages,
@@ -130,9 +131,9 @@ export class PageStore {
     this.#links = new PageLinkIndex(db);
     this.#history = new PageHistory(db, {
       ...(versionPauseMs === undefined ? {} : { pauseMs: versionPauseMs }),
-      load: (id) => this.#state(id),
+      load: (ids) => storedStates(db, ids),
       saved: (id) => this.#emit({ kind: 'versions', id }),
-      rowValues: rowVersionValues,
+      rowValues: rowVersionValuesOf,
     });
     this.trash = new PageTrash({
       db,

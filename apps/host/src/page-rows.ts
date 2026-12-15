@@ -1,7 +1,7 @@
 import type { Page } from '@ariadne/contracts';
-import { and, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { WorkspaceDb } from './db/index.ts';
-import { pages } from './db/schema.ts';
+import { pageDocs, pages } from './db/schema.ts';
 import { databasesAmong } from './databases/store.ts';
 import { RpcError } from './rpc.ts';
 
@@ -137,4 +137,22 @@ export function requireLive(
     .get();
   if (!row) throw new PageError('Page not found');
   return row;
+}
+
+/** The stored Yjs state of each of `ids` that has one. */
+export function storedStates(
+  db: Pick<WorkspaceDb, 'select'>,
+  ids: readonly string[],
+): Map<string, Uint8Array> {
+  const states = new Map<string, Uint8Array>();
+  for (const slice of sliced(ids)) {
+    for (const doc of db
+      .select({ pageId: pageDocs.pageId, state: pageDocs.state })
+      .from(pageDocs)
+      .where(inArray(pageDocs.pageId, slice))
+      .all()) {
+      states.set(doc.pageId, new Uint8Array(doc.state));
+    }
+  }
+  return states;
 }

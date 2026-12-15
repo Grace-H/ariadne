@@ -73,6 +73,8 @@ const LIMIT_MS = {
   addRows: 1_000,
   /** The same with values per row, and copies of rows with values: a CI runner measured 1.03 to 1.07 s against 1 s. */
   addRowsWithValues: 1_500,
+  /** The pending history of 5,000 new rows with values, saved when the host stops (#1325). */
+  flushHistory: 1_000,
 };
 
 /** Rows one bulk edit changes, as the full benchmark's does. */
@@ -720,7 +722,7 @@ describe('host speed in a large workspace', () => {
         const { id } = pages.create(null, 'Items');
         pages.setDatabase(id, true);
         fill?.(databases, id);
-        return { databases, id };
+        return { databases, id, pages };
       });
 
     it(
@@ -758,6 +760,30 @@ describe('host speed in a large workspace', () => {
           expect(databases.addRows(id, rows, undefined)).toHaveLength(ROWS);
         }, CHANGE_TIMES);
         expect(ms).toBeLessThan(LIMIT_MS.addRowsWithValues);
+      },
+      BULK_TIMEOUT_MS,
+    );
+
+    it(
+      `saves the history of ${ROWS} new rows with values in under a second when the host stops`,
+      ({ onTestFinished }) => {
+        const rows = Array.from({ length: ROWS }, (_, i) => ({
+          title: `Item ${i + 1}`,
+          values: { Minutes: i, Kind: i % 2 === 0 ? 'Soup' : 'Cake' },
+          blocks: [],
+        }));
+        const rounds = fresh('history', onTestFinished, (databases, id) => {
+          databases.rows.addProperty(id, { name: 'Minutes', type: 'number' });
+          databases.rows.addProperty(id, { name: 'Kind', type: 'select' });
+        });
+        // The rows are added first, so only the flush is timed.
+        for (const round of rounds) {
+          round.databases.addRows(round.id, rows, undefined);
+        }
+        const ms = typicalMs(() => {
+          rounds.shift()!.pages.flushHistory();
+        }, CHANGE_TIMES);
+        expect(ms).toBeLessThan(LIMIT_MS.flushHistory);
       },
       BULK_TIMEOUT_MS,
     );

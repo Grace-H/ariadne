@@ -262,6 +262,32 @@ describe('page history', () => {
     expect(store.history(page.id)).toHaveLength(1);
   });
 
+  it('saves many pending versions at once, each page as it is', () => {
+    const pages = Array.from({ length: 3 }, (_, i) =>
+      store.create(null, `Page ${i}`),
+    );
+    // One page already at the cap, so saving one more removes its oldest.
+    const full = pages[0]!;
+    for (let i = 0; i < MAX_VERSIONS; i++) {
+      edit(full.id, (doc) => addText(doc, `Line ${i}`, 'end'), editor);
+      vi.advanceTimersByTime(VERSION_PAUSE_MS);
+    }
+    edit(full.id, (doc) => addText(doc, 'One more', 'end'), editor);
+    edit(pages[1]!.id, (doc) => addText(doc, 'Second', 'end'), AI_ORIGIN);
+    // Edited and put back: nothing new to keep.
+    const same = pages[2]!;
+    edit(same.id, (doc) => addText(doc, 'Same', 'end'), editor);
+    vi.advanceTimersByTime(VERSION_PAUSE_MS);
+    store.flushHistory();
+    store.flushHistory();
+    expect(store.history(full.id)).toHaveLength(MAX_VERSIONS);
+    const [latest] = store.history(full.id);
+    expect(text(store.version(full.id, latest!.id))).toMatch(/One more$/);
+    const [second] = store.history(pages[1]!.id);
+    expect(second?.author).toBe('ai');
+    expect(store.history(same.id)).toHaveLength(1);
+  });
+
   it('keeps the newest versions only', () => {
     const page = store.create(null, 'Busy');
     for (let i = 0; i < MAX_VERSIONS + 5; i++) {
