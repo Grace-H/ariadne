@@ -163,6 +163,7 @@ describe('Site sound', () => {
         }),
         known: () => true,
         save: () => undefined,
+        release: () => undefined,
       },
       new MutedSites(file),
     );

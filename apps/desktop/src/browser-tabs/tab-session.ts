@@ -53,6 +53,8 @@ export interface SessionStore {
   load(): unknown;
   /** Writes `text`, a `Session` as JSON. */
   save(text: string): void;
+  /** The window is closed: frees what it held in the shared file. */
+  release(): void;
   /** Whether a profile still exists; a deleted one's tabs don't come back. */
   known(profile: string): boolean;
   /** What Settings › Browser says to show at start. */
@@ -270,15 +272,26 @@ export class TabSession {
     }
     const text = JSON.stringify(session);
     if (text === this.#kept) return;
-    this.#kept = text;
     try {
       this.#store.save(text);
+      // Only a save that worked counts, so the next one tries again.
+      this.#kept = text;
     } catch (error) {
       console.warn('Could not save the browser tabs', error);
     }
   }
 
-  /** Drops a pending save; the window is gone. */
+  /** The window is gone: drops a pending save and frees its place in the file. */
+  release(): void {
+    this.stop();
+    try {
+      this.#store?.release();
+    } catch (error) {
+      console.warn('Could not update the saved browser tabs', error);
+    }
+  }
+
+  /** Drops a pending save. */
   stop(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;

@@ -64,6 +64,7 @@ function memoryStore(
     onStart: () => onStart,
     load: () => store.saved,
     save: (text) => saves(text),
+    release: () => undefined,
     known,
   };
   return store;
@@ -256,6 +257,10 @@ describe('TabSession', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     kept.save();
     expect(warn).toHaveBeenCalled();
+    // The failed save isn't remembered as kept: the same tabs are tried again.
+    kept.save();
+    expect(store.saves).toHaveBeenCalledTimes(3);
+    expect(store.saved).toEqual(session);
     warn.mockRestore();
     kept.changed();
     kept.stop();

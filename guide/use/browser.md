@@ -73,6 +73,7 @@ To bring the video back, go to the tab that opened it and choose **Picture in pi
 When you start Ariadne again, after you quit it, after an update or after a crash, the Browser has every tab you left open: in the same order and profile, on the page you were reading, with its back and forward pages. The tab you were on shows again, unless it was a new tab or an agent's tab.
 
 - Only your pinned tabs load right away. The others come back [asleep](#sleeping-tabs): their names are grey until you click them, and then the page loads where you left it.
+- Each window keeps its own tabs. If you quit with two windows open, the first window comes back with the first window's tabs, and a second window you open brings back the second one's. A window you close while others stay open is not brought back, and a window that saves or closes never changes another window's tabs.
 - Agents' tabs don't come back, and neither do tabs in a profile you removed.
 - To start with a clean row instead, pick **Open a new tab** under **On start** in [Settings › Browser](/settings/apps#browser). Then only your pinned tabs come back, with a new tab after them. If Ariadne didn’t close properly, choose **Restore tabs** on the new tab to bring back your other tabs. The offer stays until you restore them, or until you quit Ariadne normally. You can also press **Tab** until **Restore tabs** is selected, then **Enter**.
 

@@ -356,7 +356,7 @@ export class WindowTabs {
     this.#zoom.stop();
     this.#list.dispose();
     this.#sleep.stop();
-    this.#session.stop();
+    this.#session.release();
     this.#prompts.dropAll();
     if (!this.#windowContents.isDestroyed()) {
       this.#windowContents.off('before-input-event', this.#onWindowKey);

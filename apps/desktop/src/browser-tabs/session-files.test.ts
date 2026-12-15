@@ -8,6 +8,7 @@ let quit: () => void;
 vi.mock('electron', () => ({
   app: {
     getPath: () => dataDir,
+    once: () => undefined,
   },
 }));
 vi.spyOn(process, 'once').mockImplementation(((
@@ -63,15 +64,31 @@ describe('the tabs’ files', () => {
       join(dataDir, 'browser-pinned-tabs.json'),
       JSON.stringify(pinned),
     );
-    expect(t.store().load()).toEqual(pinned);
+    expect(setUp(dataDir).store().load()).toEqual(pinned);
     const session = { tabs: [], active: -1 };
-    t.store().save(JSON.stringify(session));
-    expect(t.store().load()).toEqual(session);
+    const saving = setUp(dataDir).store();
+    saving.save(JSON.stringify(session));
+    expect(setUp(dataDir).store().load()).toEqual(session);
     // A broken file of tabs never brings back the old pinned tabs.
     writeFileSync(join(dataDir, 'browser-tabs.json'), '{"tabs":');
-    expect(t.store().load()).toBeUndefined();
-    expect(t.store().known('p-1')).toBe(true);
-    expect(t.store().known('p-gone')).toBe(false);
+    const broken = setUp(dataDir).store();
+    expect(broken.load()).toBeUndefined();
+    expect(broken.known('p-1')).toBe(true);
+    expect(broken.known('p-gone')).toBe(false);
+  });
+
+  it('keeps each window’s tabs apart in one file, for the next start', () => {
+    const t = setUp();
+    const one = t.store();
+    const two = t.store();
+    const pinned = { tabs: [], active: -1, marker: 'pinned' };
+    const plain = { tabs: [], active: -1, marker: 'plain' };
+    one.save(JSON.stringify(pinned));
+    two.save(JSON.stringify(plain));
+    quit();
+    const restarted = setUp(dataDir);
+    expect(restarted.store().load()).toEqual(pinned);
+    expect(restarted.store().load()).toEqual(plain);
   });
 
   it('keeps On start and tells every window', () => {

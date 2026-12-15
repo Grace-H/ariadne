@@ -11,6 +11,7 @@ import {
 import { MAX_ENTRY_URL_LENGTH } from './closed-tabs.ts';
 import { isOnStart, OnStartStore } from './on-start.ts';
 import { MAX_TABS } from './tab-list.ts';
+import { WindowSessions } from './session-windows.ts';
 import { MAX_SESSION_FILE_CHARS, type SessionStore } from './tab-session.ts';
 
 /** Longest pinned tabs' file of older builds read: `MAX_TABS` long addresses fit. */
@@ -62,22 +63,32 @@ export function setUpTabSession(
   } catch (error) {
     console.warn('Could not mark the browser as running', error);
   }
-  return () => {
-    const unclean = crashed;
-    crashed = false;
+  let sessions: WindowSessions | undefined;
+  const shared = () => {
     const file = join(folder(), 'browser-tabs.json');
-    return {
-      unclean,
+    return (sessions ??= new WindowSessions(
       // Older builds kept only the pinned tabs, in a file of their own,
       // read until this build saved its first tabs.
-      load: () =>
+      () =>
         existsSync(file)
           ? readJsonFile(file, MAX_SESSION_FILE_CHARS)
           : readJsonFile(
               join(folder(), 'browser-pinned-tabs.json'),
               MAX_PINNED_FILE_CHARS,
             ),
-      save: (text) => writeTextFile(file, text),
+      (text) => writeTextFile(file, text),
+    ));
+  };
+  app.once('before-quit', () => sessions?.quitting());
+  return () => {
+    const unclean = crashed;
+    crashed = false;
+    const { slot, saved } = shared().claim();
+    return {
+      unclean,
+      load: () => saved,
+      save: (text) => shared().save(slot, JSON.parse(text) as unknown),
+      release: () => shared().release(slot),
       known(profile) {
         try {
           check(profile);
