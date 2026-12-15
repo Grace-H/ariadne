@@ -101,6 +101,9 @@ export function createPageSessions(
   async function openPageNow(id: string): Promise<void> {
     const asked = shell.opens.ask();
     await closePage();
+    // A newer open started while the old page saved: it owns the loading
+    // slot and the watch now, so this one must not touch either.
+    if (asked.stale()) return;
     // Edits the host hasn't taken yet stay in memory: reopen that copy.
     const kept = [...shell.unsaved].find((s) => s.id === id);
     let doc: Y.Doc;

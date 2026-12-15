@@ -148,3 +148,52 @@ it('keeps a newer title typed while a refused one was on its way', async () => {
   expect(t.stored.get('a')).toBe('Newer');
   expect(t.showNotice).not.toHaveBeenCalled();
 });
+
+it('keeps watching the last page opened when earlier opens finish late', async () => {
+  const t = setup();
+  t.shell.pages.push({ id: 'c', title: 'Third' } as never);
+  await t.openPage('a');
+  t.shell.current!.doc.getText().insert(0, 'Dirty');
+  // Hold the save of the old page, and C's load, separately.
+  let releaseSave = () => {};
+  let releaseLoad = () => {};
+  const base = t.call.getMockImplementation()!;
+  t.call.mockImplementation(
+    (method: string, params: { id: string; title: string; update: string }) => {
+      if (method === 'pages.update') {
+        return new Promise((resolve) => {
+          releaseSave = () => resolve(base(method, params));
+        });
+      }
+      if (method === 'pages.load' && params.id === 'c') {
+        const state = base(method, params);
+        return new Promise((resolve) => {
+          releaseLoad = () => resolve(state);
+        });
+      }
+      return base(method, params);
+    },
+  );
+  const openB = t.openPage('b');
+  const openC = t.openPage('c');
+  await vi.waitFor(() =>
+    expect(t.call).toHaveBeenCalledWith('pages.load', { id: 'c' }),
+  );
+  releaseSave();
+  await new Promise((r) => setTimeout(r, 0));
+  // A change to C arrives while C is loading.
+  const remote = new Y.Doc();
+  remote.getText().insert(0, 'Remote');
+  t.applyUpdate({
+    id: 'c',
+    update: toBase64(Y.encodeStateAsUpdate(remote)),
+  });
+  releaseLoad();
+  await Promise.all([openB, openC]);
+  expect(t.shell.current?.id).toBe('c');
+  expect(t.shell.current!.doc.getText().toString()).toBe('Remote');
+  const watched = vi.mocked(t.shell.api.watchPages).mock.calls.at(-1)![0];
+  expect(watched).toContain('c');
+  expect(watched).not.toContain('b');
+  await t.closePage();
+});
