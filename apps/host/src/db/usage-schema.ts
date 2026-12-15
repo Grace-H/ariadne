@@ -92,6 +92,44 @@ export const usageEntries = sqliteTable(
 );
 
 /**
+ * A session's last count as its tool reported it, per model (or for the
+ * whole session, for a tool that counts across its models), and what
+ * unfinished turns have spent since, which the tool's next count may
+ * include (`usage/store.ts`). Written in the same transaction as the
+ * turn's entries, so a restart or an evicted memory entry goes on from the
+ * same count: the entries' sum is no stand-in once a count has started
+ * over. `key` is the tool, session and model as `UsageStore` names them.
+ * A count not reported for half a year is dropped (`pruneCounts`); the
+ * session then goes on from its entries' sum.
+ */
+export const usageSessionCounts = sqliteTable(
+  'usage_session_counts',
+  {
+    key: text('key').primaryKey(),
+    /** As the tool names it; null when it did not say or for all models. */
+    model: text('model'),
+    /** When the count was last reported, as `toISOString` writes it. */
+    at: text('at').notNull(),
+    input: integer('input').notNull().default(0),
+    cacheRead: integer('cache_read').notNull().default(0),
+    cacheWrite: integer('cache_write').notNull().default(0),
+    output: integer('output').notNull().default(0),
+    reasoning: integer('reasoning').notNull().default(0),
+    /** False when the last report did not say how many tokens it took. */
+    reported: integer('reported', { mode: 'boolean' }).notNull().default(true),
+    costUsd: real('cost_usd'),
+    unfinishedInput: integer('unfinished_input').notNull().default(0),
+    unfinishedCacheRead: integer('unfinished_cache_read').notNull().default(0),
+    unfinishedCacheWrite: integer('unfinished_cache_write')
+      .notNull()
+      .default(0),
+    unfinishedOutput: integer('unfinished_output').notNull().default(0),
+    unfinishedReasoning: integer('unfinished_reasoning').notNull().default(0),
+  },
+  (table) => [index('usage_session_counts_at').on(table.at)],
+);
+
+/**
  * The newest price table the host downloaded (`usage/price-table.ts`), in
  * Ariadne's short form, and how the last try to get one went. One row per
  * source; only `litellm` so far. Until a download works, the table that

@@ -95,6 +95,112 @@ describe('UsageStore', () => {
     });
   });
 
+  it.each([
+    ['runs uninterrupted', () => undefined],
+    [
+      'restarts before the last report',
+      () => {
+        database.close();
+        database = openDatabase(join(dir, 'workspace.db'));
+        usage = new UsageStore(database.db);
+      },
+    ],
+    [
+      'forgets the session once others fill the memory',
+      () => {
+        for (let i = 0; i < 501; i++)
+          usage.record({
+            owner: owner('c1'),
+            sessionId: `other-${i}`,
+            cumulative: 'model',
+            reports: [report(1)],
+          });
+      },
+    ],
+  ])(
+    'totals the same after a reset and an unfinished turn when the host %s',
+    (_, interrupt) => {
+      const record = (input: number, unfinished = false) =>
+        usage.record({
+          owner: owner('c1'),
+          sessionId: 's1',
+          cumulative: 'model',
+          ...(unfinished ? { unfinished } : {}),
+          reports: [report(input)],
+        });
+      record(100);
+      record(250);
+      record(40);
+      record(5, true);
+      interrupt();
+      // 40 counted, 5 more of an unfinished turn it may include: 15 is new.
+      record(60);
+      const sum = (id: string) =>
+        database.db.$client
+          .prepare(
+            'SELECT sum(input) AS n FROM usage_entries WHERE session_id = ?',
+          )
+          .get(id) as { n: number };
+      expect(sum('s1').n).toBe(310);
+    },
+  );
+
+  it("writes a session's last count with its entries, and nothing when the write fails", () => {
+    usage.record({
+      owner: owner('c1'),
+      sessionId: 's1',
+      cumulative: 'model',
+      reports: [report(100)],
+    });
+    const stored = () =>
+      database.db.$client
+        .prepare('SELECT input FROM usage_session_counts')
+        .all();
+    expect(stored()).toEqual([{ input: 100 }]);
+    // A conversation's entry cannot fail, so make the table refuse writes.
+    database.db.$client.exec(
+      "CREATE TRIGGER refuse BEFORE UPDATE ON usage_session_counts BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    expect(() =>
+      usage.record({
+        owner: owner('c1'),
+        sessionId: 's1',
+        cumulative: 'model',
+        reports: [report(250)],
+      }),
+    ).toThrow();
+    database.db.$client.exec('DROP TRIGGER refuse');
+    expect(stored()).toEqual([{ input: 100 }]);
+    // The refused turn left no entry, so the next report adds all of it.
+    usage.record({
+      owner: owner('c1'),
+      sessionId: 's1',
+      cumulative: 'model',
+      reports: [report(250)],
+    });
+    expect(usage.totals(chat).tokens.input).toBe(250);
+  });
+
+  it('drops the last count of a session that has been quiet for half a year', () => {
+    const record = (sessionId: string) =>
+      usage.record({
+        owner: owner('c1'),
+        sessionId,
+        cumulative: 'model',
+        reports: [report(10)],
+      });
+    record('old');
+    database.db.$client.exec(
+      "UPDATE usage_session_counts SET at = '2026-01-01T00:00:00.000Z'",
+    );
+    record('new');
+    expect(
+      database.db.$client
+        .prepare('SELECT count(*) AS n FROM usage_session_counts')
+        .get(),
+    ).toEqual({ n: 1 });
+  });
+
   it('counts each model of a session apart, and turns that are not cumulative whole', () => {
     usage.record({
       owner: owner('c1'),

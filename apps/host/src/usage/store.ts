@@ -21,6 +21,14 @@ import { LimitStore } from './limits.ts';
 import { PriceTable } from './price-table.ts';
 import type { UsageBatch, UsageReport } from './reports.ts';
 import type { AccountName } from './breakdown.ts';
+import {
+  keyOf,
+  pruneCounts,
+  storedCount,
+  storeCount,
+  type SessionCount,
+  type SessionModel,
+} from './session-counts.ts';
 import { usageSummary } from './summary.ts';
 
 /** Who spent the tokens: the tool, as whom, where, and for what. */
@@ -58,29 +66,6 @@ export interface OutsideTurn {
   tokens: UsageTokens;
 }
 
-/**
- * A tool's session and one of its models, whose counts go on, or the
- * whole session (`allModels`) for a tool that counts across its models.
- */
-interface SessionModel {
-  tool: UsageTool;
-  sessionId: string;
-  model: string | null;
-  allModels: boolean;
-}
-
-/**
- * A session's last count as its tool reported it, and what unfinished
- * turns since then spent, which the tool's next count may include.
- */
-interface SessionCount {
-  count: UsageReport;
-  unfinished: UsageTokens;
-}
-
-const keyOf = ({ tool, sessionId, model, allModels }: SessionModel) =>
-  JSON.stringify(allModels ? [tool, sessionId] : [tool, sessionId, model]);
-
 /** Most sessions whose last count is kept in memory. */
 const MAX_SESSIONS_KEPT = 500;
 
@@ -110,8 +95,9 @@ export class UsageStore {
   readonly #spentListeners = new Set<(at: string) => void>();
   /**
    * The last count each session reported per model, so a count that
-   * started over is told apart from one that goes on. After a restart the
-   * session's rows stand in for it.
+   * started over is told apart from one that goes on. Kept in
+   * `usage_session_counts` too, which it is read from after a restart or
+   * once a newer session pushed it out of here.
    */
   readonly #lastCounts = new Map<string, SessionCount>();
   /**
@@ -208,6 +194,7 @@ export class UsageStore {
       // The tool's log of this session may have been read already: the
       // run or answer counts it here, so it is not counted twice.
       if (sessionId !== null) this.#forgetOutside(owner.tool, sessionId);
+      pruneCounts(this.#db, this.#now());
       let rows = 0;
       for (const report of usage.reports) {
         const key = counted(report);
@@ -216,6 +203,7 @@ export class UsageStore {
           const count = this.#sinceLast(key, report, usage.unfinished);
           spent = count.spent;
           counts.push([key, count.last]);
+          storeCount(this.#db, key, count.last, at);
         }
         if (spent.reported && isNothing(spent)) continue;
         this.#db
@@ -446,7 +434,10 @@ export class UsageStore {
     report: UsageReport,
     unfinished = false,
   ): { spent: UsageReport; last: SessionCount } {
-    const before = this.#lastCounts.get(keyOf(key)) ?? this.#counted(key);
+    const before =
+      this.#lastCounts.get(keyOf(key)) ??
+      storedCount(this.#db, key) ??
+      this.#counted(key);
     if (unfinished)
       return {
         spent: report,
@@ -494,7 +485,7 @@ export class UsageStore {
       this.#lastCounts.delete(this.#lastCounts.keys().next().value!);
   }
 
-  /** A session's count from its rows, when none is kept in memory. */
+  /** A session's count from its rows, when none is kept. */
   #counted(key: SessionModel): SessionCount | undefined {
     const count = this.#spent(key);
     return count && { count, unfinished: NO_TOKENS };

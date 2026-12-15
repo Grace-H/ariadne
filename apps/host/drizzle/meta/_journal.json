@@ -953,6 +953,13 @@
       "when": 1797304860502,
       "tag": "0135_usage_slices_project_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "6",
+      "when": 1797325698582,
+      "tag": "0136_usage_session_counts",
+      "breakpoints": true
     }
   ]
 }
