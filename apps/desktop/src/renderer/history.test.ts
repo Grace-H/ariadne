@@ -118,6 +118,57 @@ describe('blockLines', () => {
   });
 });
 
+describe('blockLines for rich content', () => {
+  const math = (name: string, latex: string) => {
+    const node = new Y.XmlElement(name);
+    node.setAttribute('latex', latex);
+    return node;
+  };
+  const linked = (text: string, href: string) => {
+    const t = new Y.XmlText();
+    t.insert(0, text, { link: { href } });
+    return t;
+  };
+
+  it('shows an equation, inline or on its own, as its TeX', () => {
+    const doc = page((content) =>
+      content.insert(0, [
+        block('paragraph', new Y.XmlText('Area '), math('mathInline', 'x^2')),
+        block('paragraph', math('mathInline', 'y')),
+        math('mathBlock', 'E=mc^2'),
+      ]),
+    );
+    expect(blockLines(doc)).toEqual(['Area $x^2$', '$y$', '$$E=mc^2$$']);
+  });
+
+  it('differs when only an equation, link target or image changes', () => {
+    const make = (latex: string, href: string, src: string, start = '0') =>
+      blockLines(
+        page((content) => {
+          const image = new Y.XmlElement('image');
+          image.setAttribute('src', src);
+          const video = new Y.XmlElement('videoEmbed');
+          video.setAttribute('provider', 'youtube');
+          video.setAttribute('videoId', 'abc');
+          video.setAttribute('start', start);
+          content.insert(0, [
+            video,
+            block('paragraph', math('mathInline', latex)),
+            math('mathBlock', latex),
+            block('paragraph', linked('docs', href)),
+            image,
+          ]);
+        }),
+      );
+    const base = make('a', 'https://a.test/', 'one.png');
+    expect(make('a', 'https://a.test/', 'one.png')).toEqual(base);
+    expect(make('b', 'https://a.test/', 'one.png')).not.toEqual(base);
+    expect(make('a', 'https://b.test/', 'one.png')).not.toEqual(base);
+    expect(make('a', 'https://a.test/', 'two.png')).not.toEqual(base);
+    expect(make('a', 'https://a.test/', 'one.png', '30')).not.toEqual(base);
+  });
+});
+
 describe('diffLines', () => {
   it('marks removed and added lines in order', () => {
     expect(diffLines(['a', 'b', 'c', 'd'], ['a', 'x', 'c', 'd', 'e'])).toEqual([

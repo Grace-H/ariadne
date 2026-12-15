@@ -1,6 +1,8 @@
 import {
   ARTIFACT_EMBED_NODE,
   FILE_NODE,
+  MATH_BLOCK_NODE,
+  MATH_INLINE_NODE,
   TASKS_BLOCK_NODE,
   WEB_EMBED_NODE,
   tasksBlockFilter,
@@ -87,9 +89,15 @@ function embedLine(block: Y.XmlElement): string | undefined {
   const attr = (name: string) => String(block.getAttribute(name) ?? '');
   switch (block.nodeName) {
     case 'image':
-      return `[Image${imageAlt(block)}]`;
-    case 'videoEmbed':
-      return '[Video]';
+      return `[Image${imageAlt(block)}${imageSource(block)}]`;
+    case 'videoEmbed': {
+      const id = attr('videoId');
+      return id
+        ? `[Video: ${attr('provider')} ${id}${attr('start') ? ` from ${attr('start')} s` : ''}]`
+        : '[Video]';
+    }
+    case MATH_BLOCK_NODE:
+      return `$$${attr('latex')}$$`;
     case FILE_NODE:
       return `[File: ${attr('name') || 'File'}]`;
     case ARTIFACT_EMBED_NODE:
@@ -109,9 +117,57 @@ function embedLine(block: Y.XmlElement): string | undefined {
   }
 }
 
+/** Inline nodes that stand for text of their own in a line. */
+const INLINE_CHIPS = new Set([
+  'pageLink',
+  'conversationLink',
+  MATH_INLINE_NODE,
+]);
+
+/** A run of text; a link's address is part of the page, so it shows too. */
+function textLine(text: Y.XmlText): string {
+  return (
+    text.toDelta() as {
+      insert?: unknown;
+      attributes?: { link?: { href?: unknown } };
+    }[]
+  )
+    .map((op) => {
+      const part = typeof op.insert === 'string' ? op.insert : '';
+      const href = op.attributes?.link?.href;
+      return part && typeof href === 'string' && href
+        ? `${part} (${href})`
+        : part;
+    })
+    .join('');
+}
+
+/** What an inline node inside a line reads as. */
+function inlineElement(
+  child: Y.XmlElement,
+  pageTitle: (id: string) => string | undefined,
+): string {
+  switch (child.nodeName) {
+    case MATH_INLINE_NODE:
+      return `$${String(child.getAttribute('latex') ?? '')}$`;
+    case 'pageLink': {
+      const id = String(child.getAttribute('pageId') ?? '');
+      const title = pageTitle(id) ?? String(child.getAttribute('title') ?? '');
+      return `↗ ${title || 'Untitled'}`;
+    }
+    case 'conversationLink':
+      return `↗ ${String(child.getAttribute('title') ?? '') || 'Untitled'}`;
+    case 'hardBreak':
+      return ' ';
+    default:
+      return '';
+  }
+}
+
 /**
  * A page's content as lines to compare: one per paragraph, heading, list
- * item or code block, and one for each image, video or link card.
+ * item or code block, and one for each image, video, equation or link card.
+ * Equations read as their TeX (`$x$`, `$$x$$`), links as `text (address)`.
  * Page links read as their page's title, conversation links as theirs
  * when linked.
  */
@@ -123,28 +179,13 @@ export function blockLines(
   const inline = (node: Y.XmlElement): string =>
     node
       .toArray()
-      .map((child) => {
-        if (child instanceof Y.XmlText) {
-          return (child.toDelta() as { insert?: unknown }[])
-            .map((op) => (typeof op.insert === 'string' ? op.insert : ''))
-            .join('');
-        }
-        if (child instanceof Y.XmlElement && child.nodeName === 'pageLink') {
-          const id = String(child.getAttribute('pageId') ?? '');
-          const title =
-            pageTitle(id) ?? String(child.getAttribute('title') ?? '');
-          return `↗ ${title || 'Untitled'}`;
-        }
-        if (
-          child instanceof Y.XmlElement &&
-          child.nodeName === 'conversationLink'
-        ) {
-          return `↗ ${String(child.getAttribute('title') ?? '') || 'Untitled'}`;
-        }
-        return child instanceof Y.XmlElement && child.nodeName === 'hardBreak'
-          ? ' '
-          : '';
-      })
+      .map((child) =>
+        child instanceof Y.XmlText
+          ? textLine(child)
+          : child instanceof Y.XmlElement
+            ? inlineElement(child, pageTitle)
+            : '',
+      )
       .join('');
   const walk = (node: Y.XmlFragment | Y.XmlElement): void => {
     for (const child of node.toArray()) {
@@ -159,7 +200,7 @@ export function blockLines(
         .some(
           (c) =>
             c instanceof Y.XmlText ||
-            (c instanceof Y.XmlElement && c.nodeName === 'pageLink'),
+            (c instanceof Y.XmlElement && INLINE_CHIPS.has(c.nodeName)),
         );
       if (hasText || child.length === 0) {
         const text = inline(child);
@@ -171,6 +212,11 @@ export function blockLines(
   };
   walk(doc.getXmlFragment(PAGE_CONTENT_FIELD));
   return lines;
+}
+
+function imageSource(node: Y.XmlElement): string {
+  const src = node.getAttribute('src');
+  return typeof src === 'string' && src ? `, ${src}` : '';
 }
 
 function imageAlt(node: Y.XmlElement): string {
