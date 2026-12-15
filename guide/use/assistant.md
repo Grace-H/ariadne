@@ -138,16 +138,21 @@ Each tool's list is read once and kept. It is read again a minute later if the t
 
 When the assistant opens, Ariadne checks each connection the same way **Settings › AI** does. A connection that isn't installed, isn't running or needs attention says so in its heading in the **Model** menu, such as **Codex · Not installed**, and pointing at one of its models shows what is wrong. You can still pick it. While the model you picked can't answer, a line under the question box says why, and **Fix in Settings** opens that connection in Settings, where its fix is.
 
-### When Claude Code isn't signed in
+### When a tool isn't signed in
 
-If an answer stops because of how Claude Code signs in, the answer says so in one line with the button that fixes it:
+If an answer stops because the tool isn't signed in, choose **Sign in** under the answer. It opens that tool's row in **Settings › AI › Assistant and subscriptions**.
 
-- **Claude Code is not signed in.** **Sign in** opens **Settings › AI › Assistant and subscriptions** on Claude Code's **Sign in** button. Press it, and finish signing in in your browser.
+- For **Claude Code** or **Codex**, press **Sign in** there and finish in your browser.
+- For **Gemini CLI**, copy the command, run it in a terminal and choose **Sign in with Google**.
+- For **Copilot CLI**, copy the command, run it in a terminal and sign in with GitHub. Then press **Test** in Settings to confirm it worked. This uses a little of your plan.
+
+Other problems have their own buttons.
+
 - **This account can't use Claude Code.** **Change account** opens the same place, to sign out and sign in with another account. **Retry** stays, to ask again once you have.
-- **Claude Code is set up with an API key.** Ariadne only uses your Claude subscription. **Fix in Settings** opens Claude Code's row, which says where the key comes from.
+- **Fix in Settings** opens the tool's row if it would use an API key or another provider. Follow the instructions there to use your subscription. For an API key, **Retry** waits until the tool is ready; for another provider it stays, since Ariadne can't tell when that is fixed.
 - **Your Claude plan does not cover this.** **Check your plan** opens your plan on claude.ai. **Retry** stays, to ask again once your plan covers it.
 
-Until you've signed in, **Retry** is hidden, since asking again can't work yet. Ariadne checks Claude Code again when such an answer comes and when you come back to the window, so signing in from a terminal works too. Once it sees Claude Code signed in, the line says it is ready and **Retry** comes back. If Claude Code already said it was signed in when the answer failed (a sign-in that ran out, for example), the line keeps **Sign in** beside **Retry**. The tool's own message about the problem goes to the log in [Settings › Diagnostics](/settings/ariadne#diagnostics).
+Until you've signed in, **Retry** is hidden, since asking again can't work yet. For Claude Code, Codex and Gemini CLI, Ariadne checks again when such an answer comes and when you come back to the window, so signing in from a terminal works too. Once it sees the tool signed in, the line says it is ready and **Retry** comes back. If the tool already said it was signed in when the answer failed (a sign-in that ran out, for example), the line keeps **Sign in** beside **Retry**. Claude Code's own message about the problem goes to the log in [Settings › Diagnostics](/settings/ariadne#diagnostics).
 
 ![An answer that stopped because Claude Code isn't signed in, with Sign in](/shots/assistant-sign-in.png)
 

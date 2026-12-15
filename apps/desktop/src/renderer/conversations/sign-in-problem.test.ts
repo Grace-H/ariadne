@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   checkConnections,
   connectionSettings,
+  recordCopilotTest,
   resetConnectionChecks,
 } from '../connection-checks.ts';
 import { CLAUDE_PLAN_URL } from './parts/sign-in-problem.ts';
@@ -68,6 +69,8 @@ const READY: ConnectionStatus = {
   fixes: [],
 };
 
+// Answers the page has seen with a problem are remembered by id.
+let nextId = 100;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 afterEach(() => resetConnectionChecks());
@@ -153,6 +156,73 @@ describe('a sign-in problem under an answer', () => {
     expect(document.activeElement).toBe(retry);
     expect(connectionSettings('claude')).toBe('assistant#connection-claude');
   });
+
+  it.each([
+    ['codex', 'Codex'],
+    ['gemini', 'Gemini CLI'],
+    ['copilot', 'Copilot CLI'],
+  ] as const)('opens %s and waits for its sign-in', async (provider, name) => {
+    const t = await opened(
+      failed(
+        `${name} is not signed in. Sign in under Settings › Assistant and subscriptions, then try again.`,
+        { ai: { provider } },
+      ),
+      { ...SIGNED_OUT, id: provider, problem: `${name} is not signed in.` },
+    );
+    expect(t.errors()).toEqual([
+      provider === 'copilot'
+        ? `${name} is not signed in. After signing in, press Test in Settings.Sign in`
+        : `${name} is not signed in.Sign in`,
+    ]);
+    expect(t.named('Retry')).toBeUndefined();
+    t.named('Sign in')!.click();
+    expect(t.openConnection).toHaveBeenCalledWith(provider);
+    if (provider === 'copilot') {
+      await t.signIn({ ...READY, id: provider, signedIn: null });
+      expect(t.named('Retry')).toBeUndefined();
+      recordCopilotTest(Date.now(), false);
+      expect(t.named('Retry')).toBeUndefined();
+      recordCopilotTest(Date.now(), true);
+      // A later failed Test keeps the success.
+      recordCopilotTest(Date.now() + 5, false);
+    } else await t.signIn({ ...READY, id: provider });
+    expect(t.named('Retry')).toBeDefined();
+    expect(t.errors()).toEqual([`${name} is ready now. Retry to ask again.`]);
+  });
+
+  it.each([
+    [
+      'codex',
+      'Codex',
+      'Codex is not using your subscription. Check its setup under Settings › Assistant and subscriptions, then try again.',
+      'is not using your subscription. Check its setup in Settings.',
+    ],
+    [
+      'codex',
+      'Codex',
+      'Codex is set up with an API key. Check its setup under Settings › Assistant and subscriptions, then try again.',
+      "is set up with an API key, which Ariadne doesn't use. Remove the key and sign in with your subscription.",
+    ],
+    [
+      'gemini',
+      'Gemini CLI',
+      'Gemini CLI is set up with an API key. Check its setup under Settings › Assistant and subscriptions, then try again.',
+      "is set up with an API key, which Ariadne doesn't use. Remove the key and sign in with your subscription.",
+    ],
+  ] as const)(
+    'offers Fix in Settings for %s setup problems',
+    async (provider, name, error, words) => {
+      const t = await opened(
+        failed(error, { ai: { provider }, id: nextId++ }),
+        { ...SIGNED_OUT, id: provider },
+      );
+      expect(t.errors()).toEqual([`${name} ${words}Fix in Settings`]);
+      t.named('Fix in Settings')!.click();
+      expect(t.openConnection).toHaveBeenCalledWith(provider);
+      // A plain setup problem can't tell when it is fixed: Retry stays.
+      expect(t.named('Retry') !== undefined).toBe(words.includes('not using'));
+    },
+  );
 
   it('keeps Sign in beside Retry when the first check already says signed in', async () => {
     const t = await opened(

@@ -432,6 +432,9 @@ async function acpStatus(
     found,
     version,
     signedIn: tool === 'gemini' ? true : null,
+    // Copilot's sign-in is unknown: a refused answer needs its command here.
+    // A healthy Gemini row (saved login) shows no Sign in command.
+    fixes: tool === 'copilot' ? [signInFix({ ...target, tool })] : [],
     account: accountPart(account),
   });
 }

@@ -14,6 +14,8 @@ import {
   checkConnections,
   checkConnectionsUnlessRecent,
   connectionWords,
+  copilotVerifiedAfter,
+  statusOf,
   lastCheckStarted,
 } from '../../connection-checks.ts';
 import { nameOf } from '../../connection-names.ts';
@@ -96,8 +98,15 @@ function problemOf(
   const kind = signInProblemOf(answer.error);
   if (!kind) return undefined;
   const connection = answerConnection(answer.ai, project);
+  const verified =
+    connection !== 'copilot' ||
+    statusOf(connection)?.signedIn === true ||
+    copilotVerifiedAfter(answer.at);
   const standing = blocksRetry(kind)
-    ? standingOf(answer, connectionWords(connection).state === 'ready')
+    ? standingOf(
+        answer,
+        verified && connectionWords(connection).state === 'ready',
+      )
     : 'problem';
   return { kind, connection, standing };
 }
@@ -172,7 +181,13 @@ function wordsFor(
       action: settings('Sign in', 'sign-in'),
     };
   if (kind === 'signIn')
-    return { text: `${name} is not signed in.`, action: settings('Sign in') };
+    return {
+      text:
+        connection === 'copilot'
+          ? `${name} is not signed in. After signing in, press Test in Settings.`
+          : `${name} is not signed in.`,
+      action: settings('Sign in'),
+    };
   if (kind === 'account')
     return {
       text: `This account can't use ${name}. Sign in with another one, then retry.`,
@@ -181,6 +196,11 @@ function wordsFor(
   if (kind === 'apiKey')
     return {
       text: `${name} is set up with an API key, which Ariadne doesn't use. Remove the key and sign in with your subscription.`,
+      action: settings('Fix in Settings'),
+    };
+  if (kind === 'setup')
+    return {
+      text: `${name} is not using your subscription. Check its setup in Settings.`,
       action: settings('Fix in Settings'),
     };
   const plan = button(

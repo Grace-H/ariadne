@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { HostConnectionState } from '../host-client.ts';
 import {
   checkConnections,
+  copilotVerifiedAfter,
   resetConnectionChecks,
 } from './connection-checks.ts';
 import { resetConnectionNames } from './connection-names.ts';
@@ -380,6 +381,23 @@ describe('AI settings', () => {
       'Works: it answered “Ready” in 1.2 s.',
     );
     expect(test.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('only a successful Copilot test confirms its keychain sign-in', async () => {
+    const { settings, flush } = setUp({
+      statuses: [...READY, { ...READY[0]!, id: 'copilot', signedIn: null }],
+    });
+    await settings.refresh();
+    const earlier = '2026-01-01T00:00:00Z';
+    expect(copilotVerifiedAfter(earlier)).toBe(false);
+    rowOf('copilot')
+      .querySelector<HTMLButtonElement>('.ai-sub-test button')!
+      .click();
+    await flush();
+    expect(copilotVerifiedAfter(earlier)).toBe(true);
+    expect(
+      copilotVerifiedAfter(new Date(Date.now() + 1000).toISOString()),
+    ).toBe(false);
   });
 
   it('says why a test failed', async () => {

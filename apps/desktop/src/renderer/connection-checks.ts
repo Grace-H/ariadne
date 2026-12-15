@@ -14,7 +14,24 @@ let statuses: readonly ConnectionStatus[] | undefined;
 let checkedAt = 0;
 /** When the check that `statuses` answers started, by `Date.now()`. */
 let startedAt = 0;
+
 const listeners = new Set<() => void>();
+
+// Copilot keeps its login in the keychain. Only a live Test in Settings
+// can confirm a new login after it refused an answer.
+let copilotVerifiedAt = 0;
+
+/** Only a success counts: a later failed Test keeps an earlier success. */
+export function recordCopilotTest(started: number, ok: boolean): void {
+  if (!ok) return;
+  copilotVerifiedAt = started;
+  for (const listener of listeners) listener();
+}
+
+export function copilotVerifiedAfter(at: string): boolean {
+  return copilotVerifiedAt > Date.parse(at);
+}
+
 /** The check on its way, which every caller meanwhile shares. */
 let running: Promise<readonly ConnectionStatus[]> | undefined;
 /** A reset drops it, so a check from before it changes nothing. */
@@ -132,6 +149,7 @@ export function resetConnectionChecks(): void {
   statuses = undefined;
   checkedAt = 0;
   startedAt = 0;
+  copilotVerifiedAt = 0;
   running = undefined;
   listeners.clear();
   resets.drop();

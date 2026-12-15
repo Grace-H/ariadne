@@ -408,6 +408,7 @@ esac`,
     );
     expect(rows[2]).toMatchObject({
       found: gemini,
+      fixes: [],
       version: '0.73.0',
       signedIn: true,
       account: 'ada@example.com',
@@ -423,6 +424,7 @@ esac`,
     });
     expect(rows[4]).toMatchObject({
       found: copilot,
+      fixes: [{ kind: 'command', command: 'copilot login', label: 'Sign in' }],
       version: '1.0.124',
       signedIn: null,
       problem: null,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  answerErrorText,
   blocksRetry,
   CLAUDE_PROBLEM_TEXT,
   claudeApiKeyText,
@@ -25,6 +26,28 @@ describe('sign-in problems', () => {
         'Your Claude plan does not cover this. Check your subscription, then reply to try again.',
       ),
     ).toBe('plan');
+  });
+
+  it.each([
+    ['Codex is not signed in: run `codex login`', 'signIn'],
+    ['Gemini CLI has no saved Google login: run `gemini`', 'signIn'],
+    ['Copilot CLI is not signed in: run `copilot login`', 'signIn'],
+    [
+      'Gemini CLI is set up to use an API key, not your Google account: run `gemini`',
+      'apiKey',
+    ],
+    ['Codex would sign in with an API key, not your ChatGPT plan.', 'apiKey'],
+    [
+      'Copilot CLI is set up with models you bring yourself (providers.json)',
+      'setup',
+    ],
+  ])('recognises old and new answers for %s', (error, kind) => {
+    expect(signInProblemOf(error)).toBe(kind);
+    const stored = answerErrorText(error);
+    expect(stored).toContain('Settings');
+    expect(stored).not.toContain('`');
+    expect(signInProblemOf(stored)).toBe(kind);
+    expect(blocksRetry(signInProblemOf(stored))).toBe(kind !== 'setup');
   });
 
   it('leaves other errors alone', () => {

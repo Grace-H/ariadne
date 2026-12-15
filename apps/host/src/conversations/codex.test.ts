@@ -308,6 +308,16 @@ describe('the assistant through Codex', () => {
     expect(codex.sent('thread/start')).toEqual([]);
   });
 
+  it('offers Settings when Codex has no account', async () => {
+    const { conversations, codex } = create(() => {}, { account: null });
+    const answer = replied(conversations);
+    conversations.send(ID, 'Hello', { ai: CODEX });
+    expect((await answer).error).toBe(
+      'Codex is not signed in. Sign in under Settings › Assistant and subscriptions, then try again.',
+    );
+    expect(codex.sent('thread/start')).toEqual([]);
+  });
+
   it('says when Codex is not installed', async () => {
     const { conversations, codex } = create(() => {}, { installed: false });
     const reply = replied(conversations);
@@ -330,7 +340,9 @@ describe('the assistant through Codex', () => {
     const failed = create(() => {}, { status: 'failed' });
     let reply = replied(failed.conversations);
     failed.conversations.send(ID, 'Hello', { ai: CODEX });
-    expect((await reply).error).toContain('Codex is not signed in');
+    expect((await reply).error).toBe(
+      'Codex is not signed in. Sign in under Settings › Assistant and subscriptions, then try again.',
+    );
     await failed.conversations.close();
 
     const crashed = create(async (_text, tools) => {

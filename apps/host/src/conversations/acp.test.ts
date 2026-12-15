@@ -387,6 +387,24 @@ describe('the assistant through Gemini CLI and Antigravity CLI', () => {
     expect(agent.started).toEqual([]);
   });
 
+  it('offers Settings when Copilot CLI asks for authentication', async () => {
+    const { conversations } = create(() => {}, {
+      ...COPILOT,
+      authRequired: true,
+    });
+    expect((await ask(conversations, COPILOT_CHOICE)).error).toBe(
+      'Copilot CLI is not signed in. Sign in under Settings › Assistant and subscriptions, then try again.',
+    );
+  });
+
+  it('offers Settings when Gemini has no saved login', async () => {
+    rmSync(join(home, '.gemini', 'oauth_creds.json'));
+    const { conversations } = create(() => {});
+    expect((await ask(conversations)).error).toBe(
+      'Gemini CLI is not signed in. Sign in under Settings › Assistant and subscriptions, then try again.',
+    );
+  });
+
   it('says when the agent is not installed, not signed in or too old', async () => {
     const missing = create(() => {}, { installed: false });
     expect((await ask(missing.conversations)).error).toContain(
@@ -395,8 +413,8 @@ describe('the assistant through Gemini CLI and Antigravity CLI', () => {
     await missing.conversations.close();
 
     const signedOut = create(() => {}, { authRequired: true });
-    expect((await ask(signedOut.conversations)).error).toContain(
-      'Gemini CLI is not signed in',
+    expect((await ask(signedOut.conversations)).error).toBe(
+      'Gemini CLI is not signed in. Sign in under Settings › Assistant and subscriptions, then try again.',
     );
     await signedOut.conversations.close();
 

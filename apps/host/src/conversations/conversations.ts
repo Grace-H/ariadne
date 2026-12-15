@@ -1,4 +1,5 @@
 import {
+  answerErrorText,
   lastQuestion,
   STOPPED_REPLY_ERROR,
   onIdentity,
@@ -249,8 +250,7 @@ export class Conversations {
     const { conversationId: id } = this.#store.message(answerId);
     const messages = this.#store.messages(id);
     const { question, answers } = answersAround(messages, answerId);
-    // An earlier question's answers can flip while the last one is answered:
-    // that reply already has the conversation it reads.
+    // Only a live reply to the last question blocks flipping an answer.
     if (this.#live.has(id) && question.id === lastQuestion(messages)?.id)
       throw new RpcError('bad_request', 'Wait for the reply, or stop it');
     this.#store.showAnswer(
@@ -539,7 +539,7 @@ export class Conversations {
       ...(result.tools?.length && { tools: result.tools }),
       changes,
       memory: suggested.map((fact) => suggestionIn(fact, row.projectId)),
-      error: error ?? null,
+      error: error === undefined ? null : answerErrorText(error),
       ai: asked,
       told: result.told,
     });

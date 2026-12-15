@@ -33,6 +33,7 @@ import {
   checkConnections,
   connectionAnchor,
   onConnectionChecks,
+  recordCopilotTest,
   statusOf,
 } from './connection-checks.ts';
 import {
@@ -78,7 +79,7 @@ const USED_FOR: Record<DefaultConnectionId, string> = {
   antigravity:
     'Agent runs. It keeps one Google sign-in per computer, so it has one connection.',
   copilot:
-    'The assistant and agent runs. It keeps one GitHub sign-in per computer, so it has one connection.',
+    'The assistant and agent runs. It keeps one GitHub sign-in per computer, so it has one connection. After signing in, choose Test to confirm it.',
   local:
     'The assistant and Mail. Pick it under Default model to set its address.',
 };
@@ -205,14 +206,7 @@ interface RowOptions {
   refresh: () => Promise<void>;
 }
 
-function createRow(
-  api: SubscriptionsApi,
-  { id, added, refresh }: RowOptions,
-): Row {
-  const state = el('span', { className: 'save-status ai-sub-state' });
-  const facts = el('ul', { className: 'ai-sub-facts' });
-  const problem = el('p', { className: 'ai-sub-problem', hidden: true });
-  const fixes = el('div', { className: 'ai-sub-fixes' });
+function rowTest(id: ConnectionId) {
   const test = el('button', {
     type: 'button',
     className: 'small',
@@ -226,6 +220,18 @@ function createRow(
   tested.setAttribute('role', 'status');
   test.setAttribute('aria-describedby', tested.id);
   const testing = el('div', { className: 'ai-sub-test' }, test, tested);
+  return { test, tested, testing };
+}
+
+function createRow(
+  api: SubscriptionsApi,
+  { id, added, refresh }: RowOptions,
+): Row {
+  const state = el('span', { className: 'save-status ai-sub-state' });
+  const facts = el('ul', { className: 'ai-sub-facts' });
+  const problem = el('p', { className: 'ai-sub-problem', hidden: true });
+  const fixes = el('div', { className: 'ai-sub-fixes' });
+  const { test, tested, testing } = rowTest(id);
   const { head, title } = rowHead(id, added, state);
   const naming = connectionNameField(api, id);
   const install = rowInstall(api, {
@@ -298,6 +304,7 @@ function createRow(
   test.addEventListener('click', () => {
     if (test.getAttribute('aria-disabled') === 'true') return;
     const asked = tests.ask();
+    const started = Date.now();
     test.setAttribute('aria-disabled', 'true');
     tested.textContent = 'Asking…';
     delete tested.dataset['state'];
@@ -306,6 +313,7 @@ function createRow(
       .then(
         (answer) => {
           if (asked.stale()) return;
+          if (id === 'copilot') recordCopilotTest(started, answer.ok);
           tested.textContent = testWords(answer);
           tested.dataset['state'] = answer.ok ? 'ok' : 'failed';
         },
