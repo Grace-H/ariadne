@@ -8,8 +8,13 @@ import { pinnedMark, tabLabel } from './tab-display.ts';
 import { icon, setIcon } from '../icons.ts';
 
 export interface TabStripOptions {
-  /** The `role="tablist"` element. */
+  /** The `role="tablist"` element: only tabs go in it. */
   root: HTMLElement;
+  /**
+   * A labelled group beside the tablist. It holds the active tab's Mute and
+   * Close buttons, so screen readers find them outside the tablist.
+   */
+  actions: HTMLElement;
   /** The id of the page area the tabs control. */
   panelId: string;
   select(id: string): void;
@@ -59,6 +64,7 @@ export function createTabStrip(options: TabStripOptions): {
 } {
   const { root } = options;
   root.setAttribute('aria-multiselectable', 'true');
+  const actions = createActions(options);
   const items = new Map<string, TabItem>();
   let order: string[] = [];
   /** A redraw held back while a tab is dragged. */
@@ -150,9 +156,90 @@ export function createTabStrip(options: TabStripOptions): {
         focused.tab.focus();
       }
     }
+    const active = state.tabs.find((tab) => tab.id === state.activeId);
+    const next = actions.draw(state, active);
+    if (next) items.get(next)?.tab.focus();
   }
 
   return { render };
+}
+
+/**
+ * The active tab's Mute and Close buttons, in a group beside the tablist.
+ * The buttons in each tab are for the pointer only and hidden from screen
+ * readers: a tablist may hold tabs and nothing else. The group shows only
+ * while the keyboard is in it (see browser.css).
+ */
+function createActions(options: TabStripOptions) {
+  const { actions } = options;
+  const sound = document.createElement('button');
+  sound.type = 'button';
+  sound.className = 'quiet small with-icon';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'quiet small';
+  close.textContent = 'Close';
+  actions.append(sound, close);
+  /** The tab the buttons act on, and whether it is muted. */
+  let target: { id: string; muted: boolean } | undefined;
+  /** A tab Close closed from the keyboard: the tab that takes its place gets the focus. */
+  let closing: string | undefined;
+  sound.addEventListener('click', () => {
+    if (target) options.mute(target.id, !target.muted);
+  });
+  close.addEventListener('click', () => {
+    if (!target) return;
+    // Only while the focus is still in the group when the answer comes.
+    closing = actions.contains(document.activeElement) ? target.id : undefined;
+    options.close(target.id);
+  });
+  return {
+    /** Draws the buttons for `tab`; returns the tab to focus after a close. */
+    draw(state: BrowserState, tab: BrowserTab | undefined): string | undefined {
+      target = tab && { id: tab.id, muted: tab.muted };
+      const label = tab ? tabLabel(tab) : '';
+      const keep = showMute(sound, tab, label);
+      close.hidden = !tab || tab.pinned;
+      close.setAttribute('aria-label', `Close tab, ${label}`);
+      actions.hidden = sound.hidden && close.hidden;
+      // The Mute button went: the focus goes to Close, or to the tab itself.
+      if (keep) return close.hidden ? tab?.id : (close.focus(), undefined);
+      if (closing && !state.tabs.some((other) => other.id === closing)) {
+        closing = undefined;
+        return focusFree(actions) ? tab?.id : undefined;
+      }
+      return undefined;
+    },
+  };
+}
+
+/** Whether the focus is lost, or still in the group, so it may be moved. */
+function focusFree(group: HTMLElement): boolean {
+  const at = document.activeElement;
+  return !at || at === document.body || group.contains(at);
+}
+
+/** Shows the Mute button for a tab that makes sound; true if it lost the focus. */
+function showMute(
+  sound: HTMLButtonElement,
+  tab: BrowserTab | undefined,
+  label: string,
+): boolean {
+  const sounding = !!tab && (tab.audible || tab.muted);
+  const lost = document.activeElement === sound && !sounding;
+  sound.hidden = !sounding;
+  if (tab && sounding) drawSound(sound, tab, label);
+  return lost;
+}
+
+/** What the group's Mute button says: Mute or Unmute, with the tab's title. */
+function drawSound(sound: HTMLButtonElement, tab: BrowserTab, label: string) {
+  const word = tab.muted ? 'Unmute' : 'Mute';
+  if (sound.dataset.state !== word) {
+    sound.dataset.state = word;
+    sound.replaceChildren(icon(tab.muted ? 'muted' : 'sound'), word);
+  }
+  sound.setAttribute('aria-label', `${word} tab, ${label}`);
 }
 
 /** What a tab's item asks of the row it is in. */
@@ -166,7 +253,11 @@ interface ItemParts {
   menuByKey(): void;
 }
 
-/** A tab's item: its title button, its sound button, then its close button. */
+/**
+ * A tab's item: its title button, its sound button, then its close button.
+ * The last two are for the pointer: they are off the Tab order and hidden
+ * from screen readers, which use the buttons in the group beside the tablist.
+ */
 function makeItem(
   id: string,
   options: TabStripOptions,
@@ -211,11 +302,13 @@ function makeItem(
   sound.className = 'icon small browser-tab-sound';
   sound.tabIndex = -1;
   sound.hidden = true;
+  sound.setAttribute('aria-hidden', 'true');
   sound.addEventListener('click', () => options.mute(id, !parts.muted()));
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'icon small';
   close.tabIndex = -1;
+  close.setAttribute('aria-hidden', 'true');
   close.append(icon('close'));
   close.addEventListener('click', () => options.close(id));
   item.append(tab, sound, close);

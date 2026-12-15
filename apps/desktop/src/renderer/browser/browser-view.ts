@@ -14,6 +14,7 @@ import {
   type BrowserDom,
   showMessage,
   showToolbar,
+  revealTools,
   wireToolbar,
 } from './browser-dom.ts';
 import { wireAddressBar, type AddressBar } from './address-bar.ts';
@@ -243,6 +244,7 @@ function wireReader(
 function wireTabs(dom: BrowserDom, act: (action: BrowserAction) => void) {
   return createTabStrip({
     root: dom.strip,
+    actions: dom.tabActions,
     panelId: dom.page.id,
     select: (id) => act({ type: 'select', id }),
     pick: (id, range) =>
@@ -323,7 +325,10 @@ function createNewTab(
         id ? { type: 'reopen', closed, id } : { type: 'reopen', closed },
       );
     },
-    openBookmarks: () => dom.bookmarks.click(),
+    openBookmarks: () => {
+      revealTools(dom);
+      dom.bookmarks.click();
+    },
     focusAddress: () => dom.address.focus(),
     onNotice: options.onNotice,
     onError: options.onError,

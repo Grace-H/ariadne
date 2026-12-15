@@ -18,7 +18,10 @@ const KEYS = {
 
 /** The elements of the browser view. */
 export interface BrowserDom {
+  /** The tablist: tabs and nothing else. */
   strip: HTMLElement;
+  /** Beside the tablist: the active tab's Mute and Close buttons. */
+  tabActions: HTMLElement;
   newTab: HTMLButtonElement;
   /** Opens the profile menu; named after the profile new tabs open in. */
   profiles: HTMLButtonElement;
@@ -50,6 +53,11 @@ export interface BrowserDom {
   downloads: HTMLButtonElement;
   downloadMenu: HTMLElement;
   bar: HTMLFormElement;
+  /**
+   * In a narrow window: shows or hides the second row of tools (reader view,
+   * extensions, Clip, downloads, History, Bookmarks).
+   */
+  more: HTMLButtonElement;
   /** Under the address bar: the find bar, hidden until Ctrl+F. */
   find: HTMLElement;
   /** Under the address bar: a page's question to use the camera or other things. */
@@ -70,6 +78,8 @@ export interface BrowserDom {
 /** Draws the tab row, the address bar and the page area into `root`. */
 export function createBrowserDom(root: HTMLElement): BrowserDom {
   const strip = labelledGroup('browser-tabs', 'Tabs', 'tablist');
+  const tabActions = labelledGroup('browser-tab-actions', 'Active tab');
+  tabActions.hidden = true;
   const newTab = iconButton('plus', 'New tab', KEYS.newTab);
   const profiles = Object.assign(document.createElement('button'), {
     type: 'button' as const,
@@ -83,23 +93,12 @@ export function createBrowserDom(root: HTMLElement): BrowserDom {
   profileGroup.append(profiles, profileMenu);
   const head = document.createElement('div');
   head.className = 'browser-head';
-  head.append(strip, newTab, profileGroup);
+  head.append(strip, tabActions, newTab, profileGroup);
 
   const back = iconButton('back', 'Back', KEYS.back);
   const forward = iconButton('forward', 'Forward', KEYS.forward);
   const reload = iconButton('reload', 'Reload', KEYS.reload);
-  const address = document.createElement('input');
-  address.className = 'field browser-address';
-  address.setAttribute('aria-label', 'Address');
-  address.placeholder = 'Type a web address or search';
-  address.spellcheck = false;
-  address.autocomplete = 'off';
-  const suggestions = document.createElement('ul');
-  suggestions.id = 'browser-suggestions';
-  suggestions.className = 'menu browser-suggestions';
-  const addressBox = document.createElement('div');
-  addressBox.className = 'browser-address-box';
-  addressBox.append(address, suggestions);
+  const { address, suggestions, addressBox } = addressField();
   const star = Object.assign(document.createElement('button'), {
     type: 'button' as const,
     className: 'star',
@@ -116,16 +115,7 @@ export function createBrowserDom(root: HTMLElement): BrowserDom {
     textContent: 'Clip',
     title: 'Clip this page into a page',
   });
-  const downloads = Object.assign(document.createElement('button'), {
-    type: 'button' as const,
-    className: 'quiet small',
-  });
-  const downloadMenu = document.createElement('div');
-  downloadMenu.id = 'browser-downloads';
-  downloadMenu.className = 'menu browser-downloads';
-  const downloadGroup = document.createElement('div');
-  downloadGroup.className = 'browser-download-group';
-  downloadGroup.append(downloads, downloadMenu);
+  const { downloads, downloadMenu, downloadGroup } = downloadsGroup();
   const sites = {
     site: siteGroup('Site', 'browser-site-permissions'),
     history: siteGroup('History', 'browser-history'),
@@ -136,8 +126,16 @@ export function createBrowserDom(root: HTMLElement): BrowserDom {
   bar.className = 'browser-bar';
   bar.append(back, forward, reload, sites.site.group, addressBox);
   const reader = iconButton('pages', 'Reader view', keyLabel('shift+y', mac));
-  bar.append(star, reader, zoom, extensions, clip);
-  bar.append(downloadGroup, sites.history.group, sites.bookmarks.group);
+  const { more, toolRow } = createToolRow([
+    reader,
+    extensions,
+    clip,
+    downloadGroup,
+    sites.history.group,
+    sites.bookmarks.group,
+  ]);
+  bar.append(star, zoom, more, toolRow);
+  bar.dataset.tools = 'closed';
   const find = document.createElement('div');
   find.className = 'browser-find';
   find.hidden = true;
@@ -162,7 +160,18 @@ export function createBrowserDom(root: HTMLElement): BrowserDom {
   body.className = 'browser-body';
   body.append(page, clipPanel);
   root.replaceChildren(head, bar, permission, signIn, find, body);
-  const dom = { strip, newTab, back, forward, reload, address, clip, bar };
+  const dom = {
+    strip,
+    tabActions,
+    more,
+    newTab,
+    back,
+    forward,
+    reload,
+    address,
+    clip,
+    bar,
+  };
   const tools = { zoom, find, permission, signIn, downloads, downloadMenu };
   const added = { extensions, reader };
   const marks = { suggestions, star, site: sites.site.toggle };
@@ -195,6 +204,55 @@ function labelledGroup(className: string, name: string, role = 'group') {
   group.setAttribute('role', role);
   group.setAttribute('aria-label', name);
   return group;
+}
+
+/** The address field and the suggestions that open under it. */
+function addressField() {
+  const address = document.createElement('input');
+  address.className = 'field browser-address';
+  address.setAttribute('aria-label', 'Address');
+  address.placeholder = 'Type a web address or search';
+  address.spellcheck = false;
+  address.autocomplete = 'off';
+  const suggestions = document.createElement('ul');
+  suggestions.id = 'browser-suggestions';
+  suggestions.className = 'menu browser-suggestions';
+  const addressBox = document.createElement('div');
+  addressBox.className = 'browser-address-box';
+  addressBox.append(address, suggestions);
+  return { address, suggestions, addressBox };
+}
+
+/** The downloads button and the list that opens under it. */
+function downloadsGroup() {
+  const downloads = Object.assign(document.createElement('button'), {
+    type: 'button' as const,
+    className: 'quiet small',
+  });
+  const downloadMenu = document.createElement('div');
+  downloadMenu.id = 'browser-downloads';
+  downloadMenu.className = 'menu browser-downloads';
+  const downloadGroup = document.createElement('div');
+  downloadGroup.className = 'browser-download-group';
+  downloadGroup.append(downloads, downloadMenu);
+  return { downloads, downloadMenu, downloadGroup };
+}
+
+/**
+ * The secondary tools and the button that shows them: in a narrow window they
+ * take a row of their own under the address.
+ */
+function createToolRow(tools: HTMLElement[]) {
+  const more = iconButton('more', 'More tools');
+  more.setAttribute('aria-expanded', 'false');
+  more.setAttribute('aria-controls', 'browser-tools');
+  more.classList.add('browser-more');
+  more.hidden = true;
+  const toolRow = document.createElement('div');
+  toolRow.id = 'browser-tools';
+  toolRow.className = 'browser-tools';
+  toolRow.append(...tools);
+  return { more, toolRow };
 }
 
 /** What the page area says when no page shows there, with its one button. */
@@ -231,6 +289,36 @@ function siteGroup(text: string, id: string) {
   return { toggle, menu, group };
 }
 
+/** Below this width (px) the secondary tools fold into a row under the address. */
+const NARROW_BELOW = 900;
+
+/**
+ * Folds the toolbar for a narrow window: Site moves into the tools row, with
+ * the other secondary tools, so the address keeps room to edit a long web
+ * address beside Back, Forward, Reload, its star and the More button.
+ */
+export function foldTools(dom: BrowserDom, narrow: boolean): void {
+  const group = dom.site.parentElement;
+  if (!group || dom.bar.hasAttribute('data-narrow') === narrow) return;
+  const focused = group.contains(document.activeElement);
+  const row = dom.more.nextElementSibling;
+  // A closed row hides what is in it: the focus goes to the button that opens it.
+  const inRow = narrow && !!row?.contains(document.activeElement);
+  dom.bar.toggleAttribute('data-narrow', narrow);
+  dom.more.hidden = !narrow;
+  if (narrow) dom.more.nextElementSibling?.prepend(group);
+  else dom.reload.after(group);
+  // Moving a node ends its focus: the Site button keeps it.
+  if (focused) dom.site.focus();
+  else if (inRow) dom.more.focus();
+}
+
+/** Opens the tools row of a narrow window, for a tool that something else opens. */
+export function revealTools(dom: BrowserDom): void {
+  dom.bar.dataset.tools = 'open';
+  dom.more.setAttribute('aria-expanded', 'true');
+}
+
 /** Makes the toolbar's buttons and the page message's button work. */
 export function wireToolbar(
   dom: BrowserDom,
@@ -247,6 +335,17 @@ export function wireToolbar(
     if (id) act({ type, id });
   };
   dom.newTab.addEventListener('click', openTab);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(([entry]) => {
+      if (entry) foldTools(dom, entry.contentRect.width < NARROW_BELOW);
+    }).observe(dom.bar);
+  }
+  dom.more.addEventListener('click', () => {
+    if (dom.bar.dataset.tools === 'open') {
+      dom.bar.dataset.tools = 'closed';
+      dom.more.setAttribute('aria-expanded', 'false');
+    } else revealTools(dom);
+  });
   dom.back.addEventListener('click', () => onActive('back'));
   dom.forward.addEventListener('click', () => onActive('forward'));
   dom.reload.addEventListener('click', () =>

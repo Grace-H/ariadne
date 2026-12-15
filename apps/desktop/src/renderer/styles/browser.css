@@ -170,6 +170,32 @@ button.browser-tab-title[aria-busy='true'] {
   background: var(--hover-strong);
 }
 
+/* The active tab's Mute and Close buttons, for the keyboard and screen
+   readers (the buttons in each tab are for the pointer). Out of sight, and out
+   of the row's width, until the keyboard is in the group. */
+.browser-head {
+  position: relative;
+}
+
+.browser-tab-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.browser-tab-actions[hidden] {
+  display: none;
+}
+
+.browser-tab-actions:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* New tab and the profile menu keep their one line beside the tabs. New tab
    is a + icon, so it never reads as another tab. */
 .browser-head > button,
@@ -276,6 +302,7 @@ button.browser-profile-open[aria-current='true'] {
 }
 
 .browser-bar {
+  position: relative;
   display: flex;
   /* Keep the address usable beside the assistant and in narrow windows. */
   flex-wrap: wrap;
@@ -285,6 +312,50 @@ button.browser-profile-open[aria-current='true'] {
   background: var(--surface);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
+}
+
+/* The secondary tools sit in the bar's row, as if the box weren't there. In a
+   narrow window they fold into a row under the address, shown by the More
+   button (or by something that opens one of them), so the address keeps room to
+   edit a long web address. */
+.browser-tools {
+  display: contents;
+}
+
+.browser-bar button.browser-more[hidden] {
+  display: none;
+}
+
+/* The bar's width, not the window's, sets this (foldTools in browser-dom.ts):
+   the sidebar and the assistant take room from the bar too. */
+.browser-bar[data-narrow] .browser-address-box {
+  flex: 1 1 240px;
+  min-width: 240px;
+}
+
+.browser-bar[data-narrow] .browser-tools {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.browser-bar[data-narrow][data-tools='closed'] .browser-tools {
+  display: none;
+}
+
+/* The tools' popovers hang from the bar, not from their narrow buttons, so
+   they stay inside it. */
+.browser-bar[data-narrow] .browser-site-group,
+.browser-bar[data-narrow] .browser-download-group {
+  position: static;
+}
+
+.browser-bar[data-narrow] .browser-sites,
+.browser-bar[data-narrow] .browser-downloads {
+  width: min(400px, 100%);
+  max-width: none;
 }
 
 /* The address field and the suggestions under it (browser-sites.css). */

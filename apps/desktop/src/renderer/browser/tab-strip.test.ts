@@ -41,8 +41,11 @@ const state = (tabs: BrowserTab[]): BrowserState => ({
 function setUp() {
   const root = document.createElement('div');
   document.body.append(root);
+  const actions = document.createElement('div');
+  document.body.append(actions);
   const options = {
     root,
+    actions,
     panelId: 'page',
     select: vi.fn(),
     pick: vi.fn(),
@@ -56,7 +59,7 @@ function setUp() {
     strip.render({ ...state(tabs), selected }, () => undefined);
   const item = (id: string) =>
     root.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
-  return { root, options, render, item };
+  return { root, actions, options, render, item };
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -276,5 +279,71 @@ describe('tab sound', () => {
     expect(sound(t.item('a')).hidden).toBe(false);
     t.render([tab('a', { pinned: true })]);
     expect(t.item('a').classList.contains('sounding')).toBe(false);
+  });
+});
+
+describe('the tablist and the active tab’s actions', () => {
+  it('holds only tabs for screen readers: the pointer buttons are hidden', () => {
+    const t = setUp();
+    t.render([tab('a'), tab('b', { audible: true })]);
+    for (const button of t.root.querySelectorAll('button')) {
+      if (button.getAttribute('role') === 'tab') continue;
+      expect(button.getAttribute('aria-hidden')).toBe('true');
+      expect(button.tabIndex).toBe(-1);
+    }
+    expect(t.root.querySelectorAll('[role=tab]')).toHaveLength(2);
+  });
+
+  it('names Mute and Close for the active tab in a group beside the row', () => {
+    const t = setUp();
+    t.render([tab('a', { audible: true }), tab('b')]);
+    const [sound, close] = [...t.actions.querySelectorAll('button')];
+    expect(t.actions.hidden).toBe(false);
+    expect(sound!.getAttribute('aria-label')).toBe('Mute tab, Title a');
+    expect(close!.getAttribute('aria-label')).toBe('Close tab, Title a');
+    sound!.click();
+    expect(t.options.mute).toHaveBeenCalledWith('a', true);
+    close!.click();
+    expect(t.options.close).toHaveBeenCalledWith('a');
+
+    t.render([tab('a', { muted: true }), tab('b')]);
+    expect(sound!.getAttribute('aria-label')).toBe('Unmute tab, Title a');
+  });
+
+  it('offers no Mute for a silent tab and no Close for a pinned one', () => {
+    const t = setUp();
+    t.render([tab('a')]);
+    const [sound, close] = [...t.actions.querySelectorAll('button')];
+    expect(sound!.hidden).toBe(true);
+    expect(close!.hidden).toBe(false);
+    t.render([tab('a', { pinned: true })]);
+    expect(close!.hidden).toBe(true);
+    expect(t.actions.hidden).toBe(true);
+  });
+
+  it('moves the focus to the next tab after Close in the group', () => {
+    const t = setUp();
+    t.render([tab('a'), tab('b')]);
+    const close = t.actions.querySelectorAll('button')[1]!;
+    close.focus();
+    close.click();
+    // The host answers with the tab gone and the next one active.
+    t.render([tab('b')]);
+    expect(document.activeElement).toBe(
+      t.item('b').querySelector('[role=tab]'),
+    );
+  });
+
+  it('leaves the focus alone when it moved away before the tab closed', () => {
+    const t = setUp();
+    t.render([tab('a'), tab('b')]);
+    const close = t.actions.querySelectorAll('button')[1]!;
+    close.focus();
+    close.click();
+    const elsewhere = document.createElement('input');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    t.render([tab('b')]);
+    expect(document.activeElement).toBe(elsewhere);
   });
 });
