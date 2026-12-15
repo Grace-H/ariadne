@@ -465,6 +465,11 @@ describe('AgentRuns', () => {
     const run = await settled(runs, id);
     expect(run.status).toBe('failed');
     expect(run.error).toContain('Sign in under Settings');
+    // The error says it once: the tool's own line for agents and a second
+    // "Stopped on an error" stay out of the run, the first in the log.
+    const { events } = runs.read(id);
+    expect(events.some((e) => e.kind === 'text')).toBe(false);
+    expect(events.some((e) => e.kind === 'result')).toBe(false);
   });
 
   it('ends a run at once when Claude Code would sign in with an API key', async () => {

@@ -105,7 +105,7 @@ Write a short note about what changed and choose **Post update** (Ctrl+Enter). E
 
 While something stops agents from working in the project, **Ready to work** above the tiles says how many things are left and lists each with a button that fixes it:
 
-- **Agents need a folder to work in**: **Link a folder…** opens the project's settings at its folders, and **Choose a shared folder…** picks a folder to share instead. A project with a [shared folder](#shared-files) and no linked folder runs its agents in the shared folder, so making one on the Shared files tile fixes this too.
+- **Agents need a folder to work in**: **Link a folder…** opens the folder picker and links the folder you choose to the project, and **Choose a shared folder…** picks a folder to share instead. A project with a [shared folder](#shared-files) and no linked folder runs its agents in the shared folder, so making one on the Shared files tile fixes this too.
 - A linked folder **wasn't found**: **Change folders…** opens the same place, to unlink it or link where it is now.
 - The **shared folder wasn't found**: **Make it again** makes it where it was.
 - **This project is archived**: **Restore project** brings it back, with **Undo**.
@@ -221,7 +221,7 @@ Agents and the assistant can read the same feed with the `read_project_activity`
 - To leave a folder out of both searches, right-click it (or select it and press the menu key or Shift+F10) and choose **Leave out of search**. The folder stays in the tree, marked **Left out of search**, and its files stop showing in **Names** and **In files**. Right-click it again and choose **Search it again** to bring it back. Folders, patterns and generated folders are all listed under the folder in [Settings › Data › Folder search](/settings/data#folder-search), where you can change them too.
 - Click a file to open it in its usual app. A program or script (such as `.exe`, `.bat` or `.sh`) is only shown in its folder, so you decide whether to run it.
 - Point at a file (or move to it with Tab) for **Show in folder**, which shows it in your file manager, and **Link in page…**, which lists the project's pages. Pick one and Ariadne adds a chip for the file at the end of that page and opens it. Clicking the chip opens the file, as long as it is still in one of your projects' folders.
-- **Show in file manager** next to a linked folder opens the whole folder, and **Link folder…** links another.
+- **Show in file manager** next to a linked folder opens the whole folder, and **Link folder…** opens the folder picker and links another.
 
 ## The Ariadne project
 

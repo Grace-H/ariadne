@@ -7,19 +7,20 @@ import {
   type AssistantChoice,
   type ConnectionId,
   type ConversationMessage,
-  type SignInProblemKind,
 } from '@ariadne/contracts';
 import type { AriadneBridge } from '../../../ipc.ts';
 import {
   checkConnections,
   checkConnectionsUnlessRecent,
-  connectionWords,
-  copilotVerifiedAfter,
-  statusOf,
-  lastCheckStarted,
 } from '../../connection-checks.ts';
-import { nameOf } from '../../connection-names.ts';
-import { button, el } from '../../dom.ts';
+import { el } from '../../dom.ts';
+import {
+  standingSince,
+  stands,
+  wordsFor,
+  type Problem,
+  type SignInLineOptions,
+} from '../../sign-in-line.ts';
 import { connectionIn } from '../../identities/identity-setup.ts';
 import type { ProjectOf } from './connection-note.ts';
 
@@ -32,14 +33,7 @@ import type { ProjectOf } from './connection-note.ts';
  * one, and so does the pane when such an answer shows.
  */
 
-/** Where Claude's plan is managed, for a plan that doesn't cover a question. */
-export const CLAUDE_PLAN_URL = 'https://claude.ai/settings/billing';
-
-export interface SignInProblemOptions {
-  /** Shows connection `id`'s row in Settings, on its Sign in button if it has one. */
-  openConnection(id: ConnectionId): void;
-  /** Opens a link; here only a web page, in a browser tab. */
-  open(target: { kind: 'web'; url: string }): void;
+export interface SignInProblemOptions extends SignInLineOptions {
   /** The project the conversation's replies sign in as. */
   project?: ProjectOf | undefined;
 }
@@ -54,43 +48,6 @@ function answerConnection(
   return provider === 'local' ? 'local' : connectionIn(project?.(), provider);
 }
 
-/**
- * Where an answer's problem stands, by the checks since it came:
- * - `unchecked`: no check has started since, so none can say;
- * - `problem`: a check since says the connection still can't answer;
- * - `fixed`: a check said so, and a later one that it works now;
- * - `unsure`: the first check since already said it works, though the tool
- *   refused the answer (a sign-in that ended, the window's check out of date).
- * Problems no check can tell (an account, a plan) stay `problem`.
- */
-type Standing = 'unchecked' | 'problem' | 'fixed' | 'unsure';
-
-/** An answer's sign-in problem, and where it stands. */
-interface Problem {
-  kind: SignInProblemKind;
-  connection: ConnectionId;
-  standing: Standing;
-}
-
-/**
- * Answers whose connection a check since said can't answer, newest last,
- * so a later check that says it works means it was fixed. A few at most.
- */
-const SEEN_PROBLEM: number[] = [];
-const SEEN_LIMIT = 20;
-
-function standingOf(answer: ConversationMessage, ready: boolean): Standing {
-  if (lastCheckStarted() <= Date.parse(answer.at)) return 'unchecked';
-  if (!ready) {
-    if (!SEEN_PROBLEM.includes(answer.id)) {
-      SEEN_PROBLEM.push(answer.id);
-      if (SEEN_PROBLEM.length > SEEN_LIMIT) SEEN_PROBLEM.shift();
-    }
-    return 'problem';
-  }
-  return SEEN_PROBLEM.includes(answer.id) ? 'fixed' : 'unsure';
-}
-
 function problemOf(
   answer: ConversationMessage,
   project: ProjectOf | undefined,
@@ -98,22 +55,14 @@ function problemOf(
   const kind = signInProblemOf(answer.error);
   if (!kind) return undefined;
   const connection = answerConnection(answer.ai, project);
-  const verified =
-    connection !== 'copilot' ||
-    statusOf(connection)?.signedIn === true ||
-    copilotVerifiedAfter(answer.at);
-  const standing = blocksRetry(kind)
-    ? standingOf(
-        answer,
-        verified && connectionWords(connection).state === 'ready',
-      )
-    : 'problem';
+  const standing = standingSince(
+    kind,
+    connection,
+    `answer-${answer.id}`,
+    answer.at,
+  );
   return { kind, connection, standing };
 }
-
-/** Whether a problem still stops the connection, as far as is known. */
-const stands = (problem: Problem) =>
-  problem.standing === 'unchecked' || problem.standing === 'problem';
 
 /** Whether Retry on `answer` can't work until its connection is fixed. */
 export function retryWaits(
@@ -157,59 +106,6 @@ function waitsOnCheck(
   const problem = answer && problemOf(answer, project);
   if (!problem || !blocksRetry(problem.kind) || !stands(problem)) return;
   return problem.standing === 'unchecked' ? 'unchecked' : 'problem';
-}
-
-/** What the line says and the button it offers, for each kind. */
-function wordsFor(
-  { kind, connection, standing }: Problem,
-  options: SignInProblemOptions,
-): { text: string; action?: HTMLButtonElement } {
-  const name = nameOf(connection);
-  const settings = (label: string, focusKey = 'retry') => {
-    const action = button(label, () => options.openConnection(connection), {
-      className: 'small',
-    });
-    // Retry takes its place once fixed, and keeps the keyboard there.
-    action.dataset['focusKey'] = focusKey;
-    return action;
-  };
-  if (standing === 'fixed')
-    return { text: `${name} is ready now. Retry to ask again.` };
-  if (standing === 'unsure')
-    return {
-      text: `${name} says it is signed in now. Retry to ask again, or sign in once more if it fails.`,
-      action: settings('Sign in', 'sign-in'),
-    };
-  if (kind === 'signIn')
-    return {
-      text:
-        connection === 'copilot'
-          ? `${name} is not signed in. After signing in, press Test in Settings.`
-          : `${name} is not signed in.`,
-      action: settings('Sign in'),
-    };
-  if (kind === 'account')
-    return {
-      text: `This account can't use ${name}. Sign in with another one, then retry.`,
-      action: settings('Change account', 'change-account'),
-    };
-  if (kind === 'apiKey')
-    return {
-      text: `${name} is set up with an API key, which Ariadne doesn't use. Remove the key and sign in with your subscription.`,
-      action: settings('Fix in Settings'),
-    };
-  if (kind === 'setup')
-    return {
-      text: `${name} is not using your subscription. Check its setup in Settings.`,
-      action: settings('Fix in Settings'),
-    };
-  const plan = button(
-    'Check your plan',
-    () => options.open({ kind: 'web', url: CLAUDE_PLAN_URL }),
-    { className: 'small' },
-  );
-  plan.dataset['focusKey'] = 'check-plan';
-  return { text: 'Your Claude plan does not cover this.', action: plan };
 }
 
 /** The error under an answer: a sign-in problem's line, or the host's words. */

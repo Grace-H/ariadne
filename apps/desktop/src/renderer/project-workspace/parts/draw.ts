@@ -27,6 +27,8 @@ import {
 export interface StripActions extends AskActions {
   /** Opens the project's settings at its linked folders. */
   editFolders(): void;
+  /** Asks for folders to link to the project, right here. */
+  linkFolders(project: Project): void;
   /** Restores an archived project, with Undo. */
   restore(project: Project): void;
   /** Looks at the folders again after a look failed. */
@@ -248,7 +250,7 @@ function fix(
     case 'noFolder':
       text.textContent =
         'Agents need a folder to work in: link one, or give the project a shared folder.';
-      action = button('Link a folder…', () => actions.editFolders());
+      action = button('Link a folder…', () => actions.linkFolders(project));
       second = button('Choose a shared folder…', () =>
         actions.chooseShared(project),
       );

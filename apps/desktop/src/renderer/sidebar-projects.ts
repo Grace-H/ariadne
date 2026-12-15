@@ -40,6 +40,7 @@ import { movedProjects } from './rail/rail-moves.ts';
 import { createProjectRail } from './rail/project-rail.ts';
 import { followNeedsYouCount } from './needs-you/count.ts';
 import { saveFromRail, type RailSaveOptions } from './rail/rail-save.ts';
+import { linkFolders } from './project-files/link-folders.ts';
 import { latestAnswer } from './latest-answer.ts';
 import {
   anyProject,
@@ -497,6 +498,13 @@ export function createSidebarProjects(
     files: api,
     editProjects: (field = 'name') =>
       projectSettings.open(shell.selectedProject, field),
+    linkFolders: (project) =>
+      run(
+        linkFolders(
+          { api, take: takeProject, showNotice: shell.showNotice },
+          project,
+        ).then(() => {}),
+      ),
     restoreProject: (project) => run(setArchived(project, false)),
     runs: { api, ...runs },
     improve,

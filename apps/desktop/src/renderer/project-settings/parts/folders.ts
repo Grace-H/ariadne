@@ -1,6 +1,7 @@
 import type { Project } from '@ariadne/contracts';
 import { button, el } from '../../dom.ts';
 import { createIdentitySuggestions } from '../../identities/identity-suggestions.ts';
+import { linkFolders } from '../../project-files/link-folders.ts';
 import { createCloneRows } from '../../repository-clone/clone-rows.ts';
 import type { ProjectSettingsContext, ProjectSettingsGroup } from '../group.ts';
 
@@ -82,29 +83,9 @@ export const foldersGroup: ProjectSettingsGroup = {
 
     /** Links the folders the user picks, one after another. */
     function link(project: Project): void {
-      context.api
-        .pickFolders()
-        .then(async (paths) => {
-          let latest: Project | undefined;
-          let linked = 0;
-          try {
-            for (const path of paths) {
-              latest = await context.api.call('projects.addFolder', {
-                id: project.id,
-                path,
-              });
-              linked += 1;
-            }
-          } finally {
-            // Show what did get linked, even when a later folder failed.
-            if (latest) {
-              context.take(latest);
-              context.showNotice(
-                `Linked ${linked} ${linked === 1 ? 'folder' : 'folders'} to ${latest.name}.`,
-              );
-              suggestions.ask(latest.id);
-            }
-          }
+      linkFolders(context, project)
+        .then((latest) => {
+          if (latest) suggestions.ask(latest.id);
         })
         .catch(context.onError);
     }

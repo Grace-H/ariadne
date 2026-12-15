@@ -11,6 +11,7 @@ import {
   claudeErrorText,
   signInProblem,
   type RunQuery,
+  SIGN_IN_ERRORS,
 } from '../claude-code/claude-code.ts';
 import { InputQueue } from '../claude-code/input-queue.ts';
 import { ClaudeTurnUsage } from '../usage/claude-turn.ts';
@@ -24,19 +25,6 @@ import {
   TOOLS,
   type ToolCall,
 } from './tools.ts';
-
-/**
- * Errors whose message text is only the tool's own line about how it
- * signed in, never the model's words.
- */
-const SIGN_IN_ERRORS = new Set<string>([
-  'authentication_failed',
-  'oauth_org_not_allowed',
-  'account_on_hold',
-  'verification_required',
-  'billing_error',
-  'cloud_credential_error',
-]);
 
 /** Longest reply kept, in characters. */
 export const MAX_REPLY_CHARS = 50_000;

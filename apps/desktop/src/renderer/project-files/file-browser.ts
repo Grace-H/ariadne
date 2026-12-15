@@ -16,7 +16,7 @@ export interface FileBrowserOptions {
   /** The pages of the project shown, for linking a file into one. */
   pages(): readonly Page[];
   openPage(id: string): void;
-  /** Opens the projects list, to link folders. */
+  /** Asks for folders to link to the project. */
   editProjects(): void;
   /**
    * Opens a new agent run in the project with `prompt` filled in. Left out,

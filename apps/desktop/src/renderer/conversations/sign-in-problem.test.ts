@@ -14,7 +14,7 @@ import {
   recordCopilotTest,
   resetConnectionChecks,
 } from '../connection-checks.ts';
-import { CLAUDE_PLAN_URL } from './parts/sign-in-problem.ts';
+import { CLAUDE_PLAN_URL } from '../sign-in-line.ts';
 import { createConversationsView } from './conversations-view.ts';
 
 const ID = '00000000-0000-4000-8000-0000000000a1';

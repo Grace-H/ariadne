@@ -1,6 +1,7 @@
 // What the runs view tests share: a fake host and the view on it.
 import type {
   AgentRun,
+  ConnectionStatus,
   HostEvent,
   Project,
   RunEvent,
@@ -105,7 +106,14 @@ export function setup({
   localStorage.clear();
   if (remembered) localStorage.setItem(RUN_KEY, remembered);
   const root = document.querySelector<HTMLElement>('#runs')!;
-  const state = { run, events, files, missing: false };
+  const state = {
+    run,
+    events,
+    files,
+    missing: false,
+    /** What the connection check finds. */
+    statuses: [] as ConnectionStatus[],
+  };
   const calls: { method: string; params: unknown }[] = [];
   const watched: string[][] = [];
   const listeners = new Set<(event: HostEvent) => void>();
@@ -137,6 +145,8 @@ export function setup({
             files: state.files,
           };
         }
+        case 'connections.status':
+          return state.statuses;
         case 'runs.folderMissing':
           return state.missing;
         case 'runs.findFolder':

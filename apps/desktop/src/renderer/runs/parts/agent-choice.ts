@@ -178,11 +178,7 @@ function hintParts(harness: RunHarness, added: boolean): (string | Node)[] {
       ? [
           'This connection signs in from a folder of its own; Settings › AI › Connections shows how.',
         ]
-      : [
-          'Sign in once with ',
-          el('code', { textContent: info.signIn }),
-          ' in a terminal.',
-        ]),
+      : ['Sign in under Settings › Assistant and subscriptions.']),
     info.repliesMidTurn
       ? ''
       : ` ${info.speaker} reads a reply sent while it works once its current turn ends.`,

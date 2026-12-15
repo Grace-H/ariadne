@@ -9,6 +9,7 @@ import type { RunsContext } from './context.ts';
 import { el } from '../../dom.ts';
 import type { RunComments } from './run-comments.ts';
 import { didAction } from '../../tips/actions.ts';
+import { replyWaits } from './run-sign-in.ts';
 
 export interface ReplyForm {
   readonly element: HTMLElement;
@@ -40,6 +41,19 @@ function isMissingFolder(error: unknown): boolean {
   );
 }
 
+/** Whether run `id` is still the one shown, in the folder it was sent from. */
+function shownStill(
+  context: RunsContext,
+  id: string,
+  shown: AgentRun | undefined,
+): boolean {
+  return (
+    context.visible &&
+    context.selected === id &&
+    context.list.get(id)?.folder === shown?.folder
+  );
+}
+
 /** Where the user replies to the shown run, keeping a draft per run. */
 export function createReplyForm({
   context,
@@ -62,6 +76,8 @@ export function createReplyForm({
   /** Replies typed but not sent, by run. */
   const drafts = new Map<string, string>();
   let replying = false;
+  /** The run shown can't be answered until its connection is fixed. */
+  let held = false;
 
   /** Comments waiting to go with a reply to the shown run. */
   function draftCount(): number {
@@ -76,7 +92,7 @@ export function createReplyForm({
    * being written, which would be lost once the run goes back.
    */
   function ready(text: string, review: boolean): boolean {
-    if (replying || !context.connected) return false;
+    if (replying || held || !context.connected) return false;
     if (!text && !(review && draftCount() > 0)) return false;
     const unsaved = review ? comments.unsaved() : undefined;
     if (!unsaved) return true;
@@ -93,20 +109,6 @@ export function createReplyForm({
     if (context.selected === id && input.value.trim() === text)
       input.value = '';
     if (drafts.get(id)?.trim() === text) drafts.delete(id);
-  }
-
-  function handleFailure(
-    error: unknown,
-    id: string,
-    shown: AgentRun | undefined,
-  ) {
-    if (!isMissingFolder(error)) throw error;
-    if (
-      context.visible &&
-      context.selected === id &&
-      context.list.get(id)?.folder === shown?.folder
-    )
-      missingFolder();
   }
 
   async function send(): Promise<void> {
@@ -129,10 +131,11 @@ export function createReplyForm({
       clearSent(id, text);
       runChanged(run);
     } catch (error) {
-      handleFailure(error, id, shown);
+      if (!isMissingFolder(error)) throw error;
+      if (shownStill(context, id, shown)) missingFolder();
     } finally {
       replying = false;
-      button.disabled = !context.connected;
+      button.disabled = !context.connected || held;
       comments.setSending(false);
       const now = context.list.get(context.selected ?? '');
       if (now) render(now);
@@ -142,7 +145,10 @@ export function createReplyForm({
   function render(run: AgentRun): void {
     element.hidden = run.review === 'accepted' || run.review === 'discarded';
     const pending = toReview(run) ? draftCount() : 0;
-    input.placeholder = placeholder(run, pending);
+    held = replyWaits(run);
+    button.disabled = replying || held || !context.connected;
+    button.title = held ? 'Sign in first, then reply.' : '';
+    input.placeholder = placeholder(run, pending, held);
     button.textContent = pending > 0 ? `Send review (${pending})` : 'Send';
   }
 
@@ -177,12 +183,13 @@ export function createReplyForm({
     },
     send: () => send().catch(context.onError),
     setConnected() {
-      button.disabled = !context.connected;
+      button.disabled = !context.connected || held;
     },
   };
 }
 
-function placeholder(run: AgentRun, comments: number): string {
+function placeholder(run: AgentRun, comments: number, held: boolean): string {
+  if (held) return 'Sign in first. You can reply once the connection works.';
   const who = speakerOf(run);
   if (comments > 0)
     return comments === 1

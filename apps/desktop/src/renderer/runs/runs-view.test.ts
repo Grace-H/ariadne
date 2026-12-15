@@ -476,7 +476,7 @@ describe('runs view', () => {
     harness.value = 'claude';
     harness.dispatchEvent(new Event('change'));
     expect(t.q('.new-run-agent-hint').textContent).toContain(
-      'claude auth login',
+      'Sign in under Settings › Assistant and subscriptions.',
     );
     model.value = 'opus';
     harness.value = 'codex';
@@ -486,7 +486,7 @@ describe('runs view', () => {
     await flush();
     expect(labels(model)).toEqual(['Default', 'GPT Big']);
     expect(t.q('.new-run-agent-hint').textContent).toContain(
-      'your ChatGPT subscription, never an API key. Sign in once with codex login in a terminal. Codex reads a reply sent while it works once its current turn ends.',
+      'your ChatGPT subscription, never an API key. Sign in under Settings › Assistant and subscriptions. Codex reads a reply sent while it works once its current turn ends.',
     );
     expect(t.q<HTMLTextAreaElement>('.new-run-prompt').placeholder).toBe(
       'What should Codex do? (Ctrl+Enter to start)',
@@ -528,7 +528,7 @@ describe('runs view', () => {
     harness.dispatchEvent(new Event('change'));
     await flush();
     expect(t.q('.new-run-agent-hint').textContent).toBe(
-      'Runs use the Gemini CLI installed on this computer and your Google account, never an API key. Sign in once with gemini in a terminal. Gemini reads a reply sent while it works once its current turn ends.',
+      'Runs use the Gemini CLI installed on this computer and your Google account, never an API key. Sign in under Settings › Assistant and subscriptions. Gemini reads a reply sent while it works once its current turn ends.',
     );
     t.state.run = makeRun({
       id: NEW_RUN,
@@ -623,10 +623,13 @@ describe('runs view', () => {
     expect(t.q('.run-identity').textContent).toBe(
       'Works as Work · Claude at work',
     );
+    // One line in the run, with the button; the header has none.
+    expect(t.q('.run-error').textContent).toBe(
+      'Claude at work is not signed in.Sign in',
+    );
     const signIn = [...t.root.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Sign in…',
+      (b) => b.textContent === 'Sign in',
     )!;
-    expect(signIn.hidden).toBe(false);
     signIn.click();
     expect(t.openSettings).toHaveBeenCalledWith(
       'assistant#connection-claude-0a1b2c3d',

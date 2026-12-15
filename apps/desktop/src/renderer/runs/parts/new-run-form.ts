@@ -13,6 +13,8 @@ import { labelled } from '../../picker/choices.ts';
 import { createPicker } from '../../picker/picker.ts';
 import { createRunPictures } from './run-pictures.ts';
 import { createAgentChoice } from './agent-choice.ts';
+import { createAgentSignIn } from './agent-sign-in.ts';
+import { connectionIn } from '../../identities/identity-setup.ts';
 import { createAlsoChoice } from './also-choice.ts';
 import { createCloudChoice } from './cloud-choice.ts';
 import { createFormTask, type TaskLink } from './form-task.ts';
@@ -99,9 +101,11 @@ export function createNewRunForm({
     queueButton.disabled = startButton.disabled;
     showPairButtons(parts);
     showCloudFields(parts);
+    showWhy(parts);
     parts.prompts.render();
   }
   also.onChange(renderButtons);
+  parts.signIn.onChange(renderButtons);
   cloud.onChange(renderButtons);
 
   async function start(asked: boolean): Promise<void> {
@@ -179,6 +183,7 @@ export function createNewRunForm({
     },
     projectsChanged: deferProjectChanges(element, context, render),
     load() {
+      parts.signIn.check();
       agent.load();
       also.load();
       parts.askCloud();
@@ -248,6 +253,20 @@ function startParams(
     ...(queue ? { queue: true } : {}),
     ...(second ? { alsoRun: second } : {}),
   };
+}
+
+/** Start and Add to queue say why they would fail, when the agent is signed out. */
+function showWhy({
+  signIn,
+  startButton,
+  queueButton,
+}: Pick<ReturnType<typeof layout>, 'signIn' | 'startButton' | 'queueButton'>) {
+  const why = signIn.why();
+  for (const button of [startButton, queueButton]) {
+    button.title = why ?? '';
+    if (why) button.setAttribute('aria-describedby', signIn.element.id);
+    else button.removeAttribute('aria-describedby');
+  }
 }
 
 /** Two agents only go through the queue, each on a branch of its own. */
@@ -334,6 +353,7 @@ function layout(
       context.projects().find((project) => project.id === choice.projectId),
   });
   choice.onChange(() => agent.rename());
+  const signIn = agentSignIn(context, choice, agent, links.openSettings);
   const also = createAlsoChoice(context);
   const cloud = createCloudChoice(context);
   const askCloud = () =>
@@ -400,6 +420,7 @@ function layout(
     { className: 'new-run' },
     el('h2', { textContent: 'New run' }),
     agent.hint,
+    signIn.element,
     noFolders,
     task.element,
     ...choice.fields,
@@ -427,6 +448,7 @@ function layout(
     noFolders,
     task,
     agent,
+    signIn,
     also,
     cloud,
     askCloud,
@@ -435,4 +457,25 @@ function layout(
     queueHint,
     prompts,
   };
+}
+
+/** The warning for the chosen agent, which follows the agent and the project. */
+function agentSignIn(
+  context: RunsContext,
+  choice: ReturnType<typeof createProjectChoice>,
+  agent: ReturnType<typeof createAgentChoice>,
+  openSettings: (target: string) => void,
+) {
+  const signIn = createAgentSignIn({
+    context,
+    connection: () =>
+      connectionIn(
+        context.projects().find((project) => project.id === choice.projectId),
+        agent.harness,
+      ),
+    openSettings,
+  });
+  agent.onChange(() => signIn.show());
+  choice.onChange(() => signIn.show());
+  return signIn;
 }

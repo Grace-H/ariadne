@@ -10,6 +10,7 @@ import {
 import type { RunsContext } from './context.ts';
 import { connectionSettings, statusOf } from '../../connection-checks.ts';
 import { button, el } from '../../dom.ts';
+import { runProblemKind } from './run-sign-in.ts';
 import { createContinueHere } from './continue-here.ts';
 import { cloudAgent } from '../state/cloud-text.ts';
 import { hasIdentities } from '../../identities/identity-setup.ts';
@@ -141,7 +142,9 @@ export function createRunHeader({
       continueHere.render(run);
       showWho(run, identity, git);
       signInTarget = connectionSettings(run.connection);
-      signIn.hidden = !openSettings || !needsSignIn(run);
+      // A sign-in problem the run's own line already offers a button for.
+      signIn.hidden =
+        !openSettings || !needsSignIn(run) || runProblemKind(run) !== undefined;
       signIn.setAttribute(
         'aria-label',
         `Sign in to ${agentLabel({ connection: run.connection, model: null })}${run.identity ? ` for ${run.identity.name}` : ''}`,

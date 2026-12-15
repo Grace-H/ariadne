@@ -128,6 +128,7 @@ function setup(runs?: ProjectHomeRuns, improve?: ProjectHomeImprove) {
     openProjectFile: vi.fn(async () => undefined),
   } as unknown as ProjectHomeOptions['files'];
   const editProjects = vi.fn();
+  const linkFolders = vi.fn();
   const errors: unknown[] = [];
   const home = createProjectHome({
     root,
@@ -139,6 +140,7 @@ function setup(runs?: ProjectHomeRuns, improve?: ProjectHomeImprove) {
     openTask,
     files,
     editProjects,
+    linkFolders,
     restoreProject: vi.fn(),
     instructions: fakeInstructions(),
     memory: fakeMemory(),
@@ -158,6 +160,7 @@ function setup(runs?: ProjectHomeRuns, improve?: ProjectHomeImprove) {
     openTask,
     openFolder,
     editProjects,
+    linkFolders,
     errors,
     texts,
   };
@@ -203,7 +206,7 @@ describe('project home', () => {
   });
 
   it('opens each item on click', async () => {
-    const { home, root, state, openPage, openTask, openFolder, editProjects } =
+    const { home, root, state, openPage, openTask, openFolder, linkFolders } =
       setup();
     home.show();
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('button')];
@@ -216,8 +219,8 @@ describe('project home', () => {
       .click();
     expect(openFolder).toHaveBeenCalledWith('/work/game');
     root.querySelector<HTMLButtonElement>('.link-folder')!.click();
-    // Settings › Projects, with the keyboard on Link folder….
-    expect(editProjects).toHaveBeenCalledWith('folders');
+    // The folder picker, not Settings › Projects.
+    expect(linkFolders).toHaveBeenCalledWith(state.project);
   });
 
   it('reports a folder that cannot be opened', async () => {
@@ -407,6 +410,7 @@ describe('project home shared files', () => {
       openTask: vi.fn(),
       files: api as unknown as ProjectHomeOptions['files'],
       editProjects: vi.fn(),
+      linkFolders: vi.fn(),
       restoreProject: vi.fn(),
       instructions: fakeInstructions(),
       memory: fakeMemory(),
@@ -444,6 +448,7 @@ describe('project home activity', () => {
       openTask: vi.fn(),
       files: api as unknown as ProjectHomeOptions['files'],
       editProjects: vi.fn(),
+      linkFolders: vi.fn(),
       restoreProject: vi.fn(),
       instructions: fakeInstructions(),
       memory: fakeMemory(),

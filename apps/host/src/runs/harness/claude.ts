@@ -9,7 +9,11 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import type { RunModel, RunPermissionMode } from '@ariadne/contracts';
 import { randomUUID } from 'node:crypto';
-import { signInProblem, type RunQuery } from '../../claude-code/claude-code.ts';
+import {
+  SIGN_IN_ERRORS,
+  signInProblem,
+  type RunQuery,
+} from '../../claude-code/claude-code.ts';
 import { NO_CLAUDE_TEXT } from '../../claude-code/claude-program.ts';
 import {
   listClaudeModels,
@@ -99,6 +103,8 @@ class ClaudeProcess implements HarnessProcess {
   /** When the working turn's spending was last shown, and the next showing. */
   #shownAt = 0;
   #showing: NodeJS.Timeout | undefined;
+  /** The turn ended on how Claude Code signed in: its words are shown once. */
+  #signInError = false;
 
   constructor(harness: ClaudeOptions, params: HarnessStart, sink: HarnessSink) {
     this.#sink = sink;
@@ -203,10 +209,7 @@ class ClaudeProcess implements HarnessProcess {
       const problem = signInProblem(message.apiKeySource);
       if (problem) this.#sink.fail(problem);
     } else if (message.type === 'assistant') {
-      if (this.#spent.add(message.message)) this.#showSpending();
-      const { events, files, error } = assistantEvents(message, this.#cwd);
-      if (error) this.#sink.error(error);
-      this.#sink.append(events, files);
+      this.#onAssistant(message);
     } else if (message.type === 'user') {
       this.#sink.append(toolResultEvents(message));
     } else if (message.type === 'result') {
@@ -215,6 +218,24 @@ class ClaudeProcess implements HarnessProcess {
       const limit = claudeLimit(message.rate_limit_info);
       if (limit) this.#sink.limits?.([limit]);
     }
+  }
+
+  #onAssistant(message: Extract<SDKMessage, { type: 'assistant' }>): void {
+    if (this.#spent.add(message.message)) this.#showSpending();
+    const { events, files, error } = assistantEvents(message, this.#cwd);
+    if (error) this.#sink.error(error);
+    if (message.error && SIGN_IN_ERRORS.has(message.error)) {
+      // Its text is the tool's own line about the error, meant for an
+      // agent ("a retry won't help"): the run shows the error's words
+      // once, and the line goes to the log (Settings › Diagnostics).
+      this.#signInError = true;
+      const said = events.flatMap((e) => (e.kind === 'text' ? [e.text] : []));
+      console.warn(
+        `[runs] Claude Code: ${message.error}: ${said.join(' ').slice(0, 500)}`,
+      );
+      return;
+    }
+    this.#sink.append(events, files);
   }
 
   /**
@@ -244,12 +265,15 @@ class ClaudeProcess implements HarnessProcess {
     const { isError, text, turns } = resultEvent(message);
     this.#endSpending();
     this.#sink.usage(claudeUsage(message.modelUsage));
-    this.#sink.turnEnded({
-      isError,
-      text,
-      turns,
-      costUsd: message.total_cost_usd,
-    });
+    // The run's error line says it; a "Stopped on an error" would repeat it.
+    if (!(isError && this.#signInError))
+      this.#sink.turnEnded({
+        isError,
+        text,
+        turns,
+        costUsd: message.total_cost_usd,
+      });
+    this.#signInError = false;
     // The turn answered these messages. Once nothing is left unanswered,
     // end the input so Claude Code exits instead of waiting.
     // Claude Code may not echo the ids; then count everything answered

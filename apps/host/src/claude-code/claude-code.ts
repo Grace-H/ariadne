@@ -70,6 +70,19 @@ export function signInProblem(apiKeySource: string): string | undefined {
   return claudeApiKeyText(apiKeySource);
 }
 
+/**
+ * Errors whose message text is only the tool's own line about how it
+ * signed in, never the model's words.
+ */
+export const SIGN_IN_ERRORS = new Set<string>([
+  'authentication_failed',
+  'oauth_org_not_allowed',
+  'account_on_hold',
+  'verification_required',
+  'billing_error',
+  'cloud_credential_error',
+]);
+
 /** Words for the user about errors Claude Code reports on its messages. */
 const ERROR_TEXT: Record<string, string> = {
   authentication_failed: CLAUDE_PROBLEM_TEXT.signIn,

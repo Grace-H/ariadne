@@ -9,6 +9,7 @@ import { createReplyForm } from './reply-form.ts';
 import { createReviewPane } from './review-pane.ts';
 import { createRunComments } from './run-comments.ts';
 import { createFolderNotice } from './folder-notice.ts';
+import { createRunSignIn } from './run-sign-in.ts';
 import { createRunHeader } from './run-header.ts';
 import type { RunTold, RunToldLinks } from './run-told.ts';
 import { createRunStream, type RunPage, type RunStream } from './run-stream.ts';
@@ -84,8 +85,8 @@ export function createRunPane(options: RunPaneOptions): RunPane {
   const { context, listChanged } = options;
   const { list } = context;
   const { notice, header, reply, review, comments, element, body } =
-    runControls(options, runChanged);
-  const { runError, timeline, plan, requests, files, scroller, end, notes } =
+    runControls(options, runChanged, renderShown);
+  const { signIn, timeline, plan, requests, files, scroller, end, notes } =
     body;
   let events = new RunEvents();
   const stream = createRunStream({
@@ -131,8 +132,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     element.dataset['projectId'] = run.projectId ?? '';
     header.render(run);
     notice.render(run);
-    runError.textContent = run.error ?? '';
-    runError.hidden = !run.error;
+    signIn.render(run);
     reply.render(run);
     if (requests.render(run)) end.scrollToEnd();
     review.render(run);
@@ -199,6 +199,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     setConnected() {
       if (!context.connected) stream.markStale();
       reply.setConnected();
+      if (context.connected) signIn.reconnected();
       header.setConnected();
       notice.setConnected();
       review.setConnected();
@@ -245,11 +246,18 @@ function loadOlderNearStart(
 function conversation(
   context: RunsContext,
   reply: { readonly input: HTMLElement },
-  links: PlanTaskLinks | undefined,
+  options: RunPaneOptions,
+  rerender: () => void,
 ) {
+  const links = options.planLinks;
   const notes = createRunNotes(context);
-  const runError = el('p', { className: 'run-error' });
-  runError.setAttribute('role', 'status');
+  const signIn = createRunSignIn({
+    context,
+    openSettings: options.openSettings,
+    openUrl: options.openUrl,
+    checked: rerender,
+    focusReply: () => reply.input.focus(),
+  });
   const timeline = createTimeline(speakerFor(context), notes);
   const requests = createPermissionRequests({
     context,
@@ -260,7 +268,7 @@ function conversation(
   const scroller = el(
     'div',
     { className: 'run-scroll' },
-    runError,
+    signIn.element,
     timeline.element,
     requests.element,
     files.element,
@@ -280,7 +288,7 @@ function conversation(
     },
   };
   return {
-    runError,
+    signIn,
     timeline: shown,
     plan,
     requests,
@@ -299,6 +307,7 @@ function speakerFor(context: RunsContext): () => string {
 function runControls(
   options: RunPaneOptions,
   runChanged: (run: AgentRun) => void,
+  rerender: () => void,
 ) {
   const { context, openUrl } = options;
   const notice = createFolderNotice(context, runChanged, () =>
@@ -316,7 +325,7 @@ function runControls(
     comments,
     missingFolder: notice.missing,
   });
-  const body = conversation(context, reply, options.planLinks);
+  const body = conversation(context, reply, options, rerender);
   const { scroller } = body;
   const review = createReviewPane({
     context,

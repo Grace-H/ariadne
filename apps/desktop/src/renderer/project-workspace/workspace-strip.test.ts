@@ -49,6 +49,7 @@ function fakeHost() {
 function setup(sharedKnown = true) {
   const host = fakeHost();
   const editFolders = vi.fn();
+  const linkFolders = vi.fn();
   const restore = vi.fn();
   const errors: unknown[] = [];
   const instructions = fakeInstructions();
@@ -75,6 +76,7 @@ function setup(sharedKnown = true) {
     chooseShared,
     repositories: instructions.repositories,
     editFolders,
+    linkFolders,
     restore,
     openInstructions,
     onError: (error) => errors.push(error),
@@ -90,6 +92,7 @@ function setup(sharedKnown = true) {
     host,
     strip,
     editFolders,
+    linkFolders,
     restore,
     errors,
     texts,
@@ -313,8 +316,16 @@ describe('the Workspace strip', () => {
   });
 
   it('says what stops agents, and each fix does its job', async () => {
-    const { host, strip, texts, editFolders, restore, tile, chooseShared } =
-      setup();
+    const {
+      host,
+      strip,
+      texts,
+      editFolders,
+      linkFolders,
+      restore,
+      tile,
+      chooseShared,
+    } = setup();
     strip.show(project([]));
     expect(texts('.workspace-ready h3')).toEqual([
       'Ready to work: 1 thing left',
@@ -325,7 +336,11 @@ describe('the Workspace strip', () => {
     strip.element
       .querySelector<HTMLButtonElement>('.workspace-ready button')!
       .click();
-    expect(editFolders).toHaveBeenCalledTimes(1);
+    // Link a folder… asks for the folder here, not in Settings.
+    expect(linkFolders).toHaveBeenCalledWith(
+      expect.objectContaining({ id: ID }),
+    );
+    expect(editFolders).not.toHaveBeenCalled();
     const choose = strip.element.querySelector<HTMLButtonElement>(
       '.workspace-ready button[data-focus-key="fix:noFolder::shared"]',
     )!;
@@ -337,7 +352,7 @@ describe('the Workspace strip', () => {
     // An empty tile is its own start.
     expect(tile().classList.contains('empty')).toBe(true);
     tile().click();
-    expect(editFolders).toHaveBeenCalledTimes(2);
+    expect(editFolders).toHaveBeenCalledTimes(1);
 
     const archived = project(['/work/game'], NOW);
     strip.update(archived);

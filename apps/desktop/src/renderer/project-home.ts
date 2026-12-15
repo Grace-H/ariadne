@@ -77,6 +77,8 @@ export interface ProjectHomeOptions {
    * identity field.
    */
   editProjects: (field?: 'name' | 'folders' | 'identity' | 'shared') => void;
+  /** Asks for folders to link to `project`, and links them. */
+  linkFolders: (project: Project) => void;
   /** Restores an archived project, with Undo. */
   restoreProject: (project: Project) => void;
   /** Each project's instructions, and a way to open their page. */
@@ -143,6 +145,7 @@ export function createProjectHome({
   openTask,
   files,
   editProjects,
+  linkFolders,
   restoreProject,
   instructions,
   memory,
@@ -326,6 +329,11 @@ export function createProjectHome({
   const heading = head.title;
   const body = el('div');
   body.className = 'home-body';
+  /** Link folder… in the Files section: the picker, not Settings. */
+  const linkHere = () => {
+    const shown = project();
+    if (shown) linkFolders(shown);
+  };
   const fileBrowser = createFileBrowser({
     api: files,
     pages: () => {
@@ -333,7 +341,7 @@ export function createProjectHome({
       return pages().filter((page) => page.projectId === id);
     },
     openPage,
-    editProjects: () => editProjects('folders'),
+    editProjects: linkHere,
     ...(runs
       ? { askAgent: (id: string, prompt: string) => runs.start(id, prompt) }
       : {}),
@@ -346,6 +354,7 @@ export function createProjectHome({
     shared: shared.follower,
     repositories: instructions.repositories,
     editFolders: () => editProjects('folders'),
+    linkFolders,
     restore: restoreProject,
     openInstructions: (p) => {
       // The tile is gone once the page opens: Ctrl+K's way in, the same.
