@@ -83,6 +83,12 @@ export const Project = z.object({
   /** In the order they were linked. */
   folders: z.array(ProjectFolder),
   /**
+   * Its shared folder, where it is meant to be, whether it is there or not.
+   * Null or left out for none. Runs, schedules and file search work in it
+   * when the project links no folder (see `workFolders`).
+   */
+  sharedFolder: FolderPath.nullable().optional(),
+  /**
    * The provider and model the AI panel and chat start with in this
    * project. Null for the user's own last choice.
    */
@@ -110,6 +116,29 @@ export const Project = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type Project = z.infer<typeof Project>;
+
+/**
+ * The folders work in `project` happens in: its linked folders, or its
+ * shared folder when it links none (#1181). One rule for runs, schedules
+ * and file search, in the host and in the screens.
+ */
+export const workFolders = (project: {
+  folders: readonly Pick<ProjectFolder, 'path'>[];
+  sharedFolder?: string | null | undefined;
+}): string[] =>
+  project.folders.length > 0
+    ? project.folders.map((folder) => folder.path)
+    : project.sharedFolder
+      ? [project.sharedFolder]
+      : [];
+
+/** Why `project` has nowhere to work, or '' when it has somewhere. */
+export const noWorkFolderReason = (
+  project: Pick<Project, 'name' | 'folders' | 'sharedFolder'>,
+): string =>
+  workFolders(project).length > 0
+    ? ''
+    : `${project.name} has no linked or shared folder. Link a folder or make a shared folder in its settings to run agents in it.`;
 
 /** Whether `project` is archived. */
 export const isArchived = (project: Pick<Project, 'archivedAt'>): boolean =>

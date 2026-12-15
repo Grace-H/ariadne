@@ -1,4 +1,5 @@
 import {
+  workFolders,
   MAX_SCHEDULES,
   type RunSchedule,
   type ScheduleWhen,
@@ -258,9 +259,11 @@ export class ScheduleStore {
   #check({ projectId, folder }: ScheduleInput): void {
     refuseArchived(this.#projects, projectId);
     // A missing project throws an error the user can read, not the foreign key's.
-    const linked = this.#projects.get(projectId).folders.map((f) => f.path);
+    const linked = workFolders(this.#projects.get(projectId));
     if (linked.length === 0)
-      throw new RunError('Link a folder to this project first');
+      throw new RunError(
+        'Link a folder to this project, or give it a shared folder, first',
+      );
     if (folder === null) {
       if (linked.length > 1)
         throw new RunError("Pick one of the project's folders");

@@ -261,6 +261,7 @@ describe('the shared folder feature', () => {
       path: join(parent(), 'Game'),
     });
     expect(events).toEqual([
+      { type: 'event', event: 'projects.changed', data: {} },
       { type: 'event', event: 'projects.sharedFolder', data: made },
     ]);
     expect(

@@ -16,6 +16,9 @@ export function projectSharedFolderFeature({
   | 'projects.setSharedFolder'
 > {
   const tell = (data: SharedFolderState): SharedFolderState => {
+    // Projects carry their shared folder, so screens that pick a project to
+    // work in see the change.
+    clients.broadcast({ type: 'event', event: 'projects.changed', data: {} });
     clients.broadcast({ type: 'event', event: 'projects.sharedFolder', data });
     return data;
   };

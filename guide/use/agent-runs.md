@@ -24,7 +24,7 @@ If an agent is not signed in, or is set to use an API key, the run stops at once
 
 ## Start a run
 
-1. Choose **Agent runs** in the sidebar, then **New run**. A project needs a linked folder; see [Projects](/start/projects#link-folders).
+1. Choose **Agent runs** in the sidebar, then **New run**. A project needs a linked folder, or a [shared folder](/start/projects#shared-files) when it links none; the same goes for schedules and for agents searching its files. If you start a run from a project that has neither, the form keeps that project and says why, and never switches to another.
 2. Type what to do, pick the agent and a permission mode:
    - **Ask before any change**
    - **Edit files, ask before commands**

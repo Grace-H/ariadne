@@ -1,3 +1,8 @@
+import {
+  noWorkFolderReason,
+  workFolders,
+  type Project,
+} from '@ariadne/contracts';
 import type { RunsContext } from './context.ts';
 import { el } from '../../dom.ts';
 import { createPicker } from '../../picker/picker.ts';
@@ -9,8 +14,15 @@ export interface ProjectChoice {
   readonly projectId: string;
   /** The folder chosen, when the project links more than one. */
   readonly folder: string | undefined;
-  /** Whether any project links a folder. */
+  /** Whether any project can run: it links a folder or has a shared one. */
   readonly any: boolean;
+  /**
+   * Why the project asked for with `pick` cannot run, or '' when it can.
+   * It stays chosen, so nothing runs in another project by mistake.
+   */
+  readonly why: string;
+  /** Whether a project can run and the one asked for, if any, can too. */
+  readonly ready: boolean;
   /** Redraws the choices, keeping the user's. */
   render(): void;
   /**
@@ -23,17 +35,29 @@ export interface ProjectChoice {
   onChange(listener: () => void): void;
 }
 
-/** Where a new run works: a project that links a folder, and the folder. */
+/** Where a new run works: a project with a work folder, and the folder. */
 export function createProjectChoice(context: RunsContext): ProjectChoice {
   const projectSelect = createPicker({ className: 'field new-run-project' });
   const folderSelect = createPicker({ className: 'field new-run-folder' });
   const folderField = field('Folder', folderSelect);
+  const whyHint = el('p', { className: 'hint new-run-why' });
+  whyHint.hidden = true;
+  /** The project asked for that cannot run: shown, never swapped. */
+  let refused: Project | undefined;
+  /** Why the project shown cannot run, or ''. */
+  let why = '';
 
-  /** Projects that link a folder: only those can run Claude Code. */
-  const runnable = () => context.projects().filter((p) => p.folders.length > 0);
+  /** Projects with a linked or shared folder: only those can run Claude Code. */
+  const runnable = () =>
+    context.projects().filter((p) => noWorkFolderReason(p) === '');
 
   function render(): void {
-    const choices = runnable();
+    const choices = [...runnable()];
+    // Keep a refused project in the list so the picker says what was asked.
+    const live =
+      refused && context.projects().find((p) => p.id === refused?.id);
+    refused = live && noWorkFolderReason(live) !== '' ? live : undefined;
+    if (refused) choices.push(refused);
     // Keep the user's choice through redraws; start from the sidebar's.
     const wanted =
       projectSelect.value || context.selectedProject() || choices[0]?.id || '';
@@ -53,7 +77,12 @@ export function createProjectChoice(context: RunsContext): ProjectChoice {
     const project = context
       .projects()
       .find((p) => p.id === projectSelect.value);
-    const folders = project?.folders ?? [];
+    why = project ? noWorkFolderReason(project) : '';
+    whyHint.textContent = why;
+    whyHint.hidden = why === '';
+    const folders = (project ? workFolders(project) : []).map((path) => ({
+      path,
+    }));
     const wanted = folderSelect.value;
     folderSelect.setChoices(
       folders.map((folder) => ({ value: folder.path, text: folder.path })),
@@ -63,10 +92,14 @@ export function createProjectChoice(context: RunsContext): ProjectChoice {
     folderField.hidden = folders.length < 2;
   }
 
-  projectSelect.addEventListener('change', renderFolders);
+  projectSelect.addEventListener('change', () => {
+    // The user chose: the project asked for no longer holds the place.
+    refused = undefined;
+    render();
+  });
 
   return {
-    fields: [field('Project', projectSelect), folderField],
+    fields: [field('Project', projectSelect), whyHint, folderField],
     get projectId() {
       return projectSelect.value;
     },
@@ -76,16 +109,29 @@ export function createProjectChoice(context: RunsContext): ProjectChoice {
     get any() {
       return runnable().length > 0;
     },
+    get ready() {
+      return runnable().length > 0 && why === '';
+    },
+    get why() {
+      return why;
+    },
     render,
     pick(projectId, folder) {
       projectSelect.value = '';
+      const asked = context.projects().find((p) => p.id === projectId);
+      refused = asked && noWorkFolderReason(asked) !== '' ? asked : undefined;
       render();
+      if (refused) {
+        projectSelect.value = refused.id;
+        renderFolders();
+        return false;
+      }
       const project = runnable().find((p) => p.id === projectId);
       if (!project) return false;
       projectSelect.value = projectId;
       renderFolders();
       if (folder === undefined) return true;
-      if (folder === null) return project.folders.length === 1;
+      if (folder === null) return workFolders(project).length === 1;
       folderSelect.value = folder;
       return folderSelect.value === folder;
     },

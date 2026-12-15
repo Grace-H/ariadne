@@ -4,6 +4,7 @@ import {
   type Page,
   type Project,
   type Task,
+  workFolders,
 } from '@ariadne/contracts';
 import {
   createOverview,
@@ -296,10 +297,12 @@ export function createProjectHome({
       // The host refuses runs in an archived project: say so first.
       start.disabled = true;
       s.append(hint('Restore this project to start a run in it.'));
-    } else if (p.folders.length === 0) {
-      // Agents work in a linked folder: say so instead of failing.
+    } else if (workFolders(p).length === 0) {
+      // Agents work in a linked or shared folder: say so instead of failing.
       start.disabled = true;
-      s.append(hint('Link a folder to start a run in it.'));
+      s.append(
+        hint('Link a folder or make a shared folder to start a run in it.'),
+      );
     }
     const actions = el('div');
     actions.className = 'home-runs-actions';

@@ -2,6 +2,7 @@ import {
   MAX_FILE_QUERY,
   MIN_TEXT_QUERY,
   type Project,
+  workFolders,
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -77,7 +78,7 @@ export function registerProjectFileTools(
     'search_project_files',
     {
       title: 'Search project files',
-      description: `Find lines inside the files of a project's linked folders (code, docs, notes), ignoring case; parts of words and code names match (\`Wave\` finds \`spawnWave\`). Returns each line as \`path:line: text\`, a few per file. Needs at least ${MIN_TEXT_QUERY} letters. Files Git ignores, generated folders and binary files are left out.`,
+      description: `Find lines inside the files of a project's linked folders, or its shared folder when it links none (code, docs, notes), ignoring case; parts of words and code names match (\`Wave\` finds \`spawnWave\`). Returns each line as \`path:line: text\`, a few per file. Needs at least ${MIN_TEXT_QUERY} letters. Files Git ignores, generated folders and binary files are left out.`,
       inputSchema: {
         project: ProjectRef,
         query: z.string().min(1).max(MAX_FILE_QUERY),
@@ -90,9 +91,9 @@ export function registerProjectFileTools(
         return text(`Search for at least ${MIN_TEXT_QUERY} letters.`, true);
       try {
         const project = findProject(projects, ref);
-        if (project.folders.length === 0)
+        if (workFolders(project).length === 0)
           return text(
-            `${projectName(project)} has no linked folders to search.`,
+            `${projectName(project)} has no linked or shared folder to search.`,
           );
         return text(
           textHitsText(project, wanted, await search(project.id, wanted)),

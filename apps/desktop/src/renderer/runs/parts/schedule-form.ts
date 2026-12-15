@@ -63,7 +63,7 @@ export function createScheduleForm({
   function renderButtons(): void {
     parts.prompts.render();
     saveButton.disabled =
-      savingThis() || unmatched || !context.connected || !choice.any;
+      savingThis() || unmatched || !context.connected || !choice.ready;
     parts.noFolders.hidden = choice.any;
     parts.unmatched.hidden = !unmatched;
   }

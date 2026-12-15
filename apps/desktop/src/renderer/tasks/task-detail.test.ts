@@ -446,7 +446,7 @@ describe('Claude Code runs of a task', () => {
       section.querySelector<HTMLButtonElement>('.task-run-start')!.disabled,
     ).toBe(true);
     expect(section.querySelector('.task-runs-hint')!.textContent).toMatch(
-      /project with a linked folder/,
+      /project with a linked or shared folder/,
     );
   });
 

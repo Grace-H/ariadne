@@ -95,7 +95,7 @@ export function createNewRunForm({
 
   function renderButtons(): void {
     startButton.disabled =
-      !picturesReady() || starting || !context.connected || !choice.any;
+      !picturesReady() || starting || !context.connected || !choice.ready;
     queueButton.disabled = startButton.disabled;
     showPairButtons(parts);
     showCloudFields(parts);

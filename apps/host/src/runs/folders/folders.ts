@@ -1,6 +1,7 @@
 import {
   MISSING_RUN_FOLDER,
   isArchived,
+  workFolders,
   type AgentRun,
   type Project,
 } from '@ariadne/contracts';
@@ -50,11 +51,11 @@ export const NO_SHARED: RunShared & Pick<SharedFolders, 'forRun'> = {
  * The folders a run in `project` may work in: its linked folders, or its
  * shared folder when it links none (#1181).
  */
-function workFolders(project: Project, shared: RunShared): string[] {
-  const linked = project.folders.map((folder) => folder.path);
-  if (linked.length > 0) return linked;
-  const path = shared.pathOf(project.id);
-  return path === null ? [] : [path];
+function runFolders(project: Project, shared: RunShared): string[] {
+  return workFolders({
+    folders: project.folders,
+    sharedFolder: shared.pathOf(project.id),
+  });
 }
 
 /**
@@ -69,7 +70,7 @@ export async function folderFor(
   shared: RunShared = NO_SHARED,
 ): Promise<string> {
   const project = activeProject(projects, projectId);
-  const folders = workFolders(project, shared);
+  const folders = runFolders(project, shared);
   let folder: string;
   if (asked !== undefined) {
     folder = normalizeFolder(asked);
@@ -105,7 +106,7 @@ export async function checkFolder(
   if (!(await folderExists(row.folder)))
     throw new RunError(MISSING_RUN_FOLDER, 'run_folder_missing');
   if (row.projectId !== null) {
-    const folders = workFolders(activeProject(projects, row.projectId), shared);
+    const folders = runFolders(activeProject(projects, row.projectId), shared);
     if (!folders.some((folder) => isInside(row.folder, folder)))
       throw new RunError('That folder is no longer linked to the project');
     await shared.check(row.projectId);
@@ -161,7 +162,7 @@ export class RunFolders {
     if (!missing && previous !== folder)
       throw new RunError('This run’s folder is back.');
     if (projectId !== null) {
-      const folders = workFolders(this.#projects.get(projectId), this.#shared);
+      const folders = runFolders(this.#projects.get(projectId), this.#shared);
       if (!folders.some((linked) => isInside(folder, linked)))
         this.#projects.addFolder(projectId, folder);
     }

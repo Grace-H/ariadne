@@ -126,7 +126,7 @@ describe('search_project_files', () => {
       isError: true,
     });
     expect(await call({ project: 'Empty', query: 'spawn' })).toEqual({
-      text: 'Empty has no linked folders to search.',
+      text: 'Empty has no linked or shared folder to search.',
       isError: false,
     });
     const unknown = await call({ project: 'Nope', query: 'spawn' });

@@ -1,5 +1,6 @@
 import {
   childrenOf,
+  noWorkFolderReason,
   placementProblem,
   progressOf,
   type PageRef,
@@ -525,10 +526,8 @@ export function createTaskDetail({
     const why = archived
       ? 'Its project is archived. Restore it in Projects to start a run.'
       : !project
-        ? 'Put this task in a project with a linked folder to start a run.'
-        : project.folders.length === 0
-          ? `Link a folder to ${project.name} to start a run.`
-          : '';
+        ? 'Put this task in a project with a linked or shared folder to start a run.'
+        : noWorkFolderReason(project);
     startButton.disabled = why !== '';
     runsHint.textContent = why;
     runsHint.hidden = why === '';

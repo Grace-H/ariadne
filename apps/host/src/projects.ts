@@ -9,6 +9,7 @@ import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve, sep } from 'node:path';
 import type { WorkspaceDb } from './db/index.ts';
 import { identities } from './db/identities-schema.ts';
+import { projectContext } from './db/project-context-schema.ts';
 import { projectFolders, projects } from './db/schema.ts';
 import type { PageStore } from './pages.ts';
 import {
@@ -138,7 +139,19 @@ export class ProjectStore {
       .orderBy(asc(projects.position))
       .all();
     const folders = this.#foldersOf(rows.map((row) => row.id));
-    return rows.map((row) => this.#toProject(row, folders.get(row.id)));
+    const shared = new Map(
+      this.#db
+        .select({
+          id: projectContext.projectId,
+          path: projectContext.sharedFolder,
+        })
+        .from(projectContext)
+        .all()
+        .map((row) => [row.id, row.path] as const),
+    );
+    return rows.map((row) =>
+      this.#toProject(row, folders.get(row.id), shared.get(row.id) ?? null),
+    );
   }
 
   get(id: string): Project {
@@ -481,7 +494,11 @@ export class ProjectStore {
     if (id !== null) this.#require(id, tx);
   }
 
-  #toProject(row: ProjectRow, folders?: readonly FolderRow[]): Project {
+  #toProject(
+    row: ProjectRow,
+    folders?: readonly FolderRow[],
+    shared?: string | null,
+  ): Project {
     const linked = folders ?? this.#foldersOf([row.id]).get(row.id) ?? [];
     return {
       id: row.id,
@@ -494,6 +511,8 @@ export class ProjectStore {
       color: colorOf(row.color),
       pinned: row.pinned,
       position: row.position,
+      sharedFolder:
+        shared !== undefined ? shared : this.#sharedFolderOf(row.id),
       folders: linked.map((folder) => ({
         path: folder.path,
         missing: this.#missing(folder.path),
@@ -533,6 +552,17 @@ export class ProjectStore {
   /** Waits for the folder checks running now. For tests. */
   async folderChecks(): Promise<void> {
     await Promise.all(this.#checks.values());
+  }
+
+  /** Where the project's shared folder is meant to be, null for none. */
+  #sharedFolderOf(id: string): string | null {
+    return (
+      this.#db
+        .select({ path: projectContext.sharedFolder })
+        .from(projectContext)
+        .where(eq(projectContext.projectId, id))
+        .get()?.path ?? null
+    );
   }
 
   /** Each project's folder paths, in the order they were linked. */

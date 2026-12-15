@@ -9,6 +9,7 @@ import {
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { projectContext } from '../db/project-context-schema.ts';
 import { scheduleFeature } from './schedule-rpc.ts';
 import type { AgentRuns } from './runs.ts';
 import {
@@ -242,13 +243,25 @@ describe('schedules', () => {
     });
   });
 
+  it('schedules a run in a project that has only a shared folder', async () => {
+    const shared = projects.create('Shared only', '', []).id;
+    expect(projects.get(shared).sharedFolder).toBeNull();
+    database.db
+      .insert(projectContext)
+      .values({ projectId: shared, sharedFolder: folder })
+      .run();
+    expect(projects.get(shared).sharedFolder).toBe(folder);
+    const schedule = await newSchedule({ projectId: shared });
+    expect(schedule.projectId).toBe(shared);
+  });
+
   it('refuses a schedule that could never start', async () => {
     await expect(
       newSchedule({ folder: join(folder, '..', 'elsewhere') }),
     ).rejects.toThrow('That folder is not linked to this project');
     const empty = projects.create('Notes', '', []).id;
     await expect(newSchedule({ projectId: empty })).rejects.toThrow(
-      'Link a folder to this project first',
+      'Link a folder to this project, or give it a shared folder, first',
     );
     expect(() =>
       RpcMethods['schedules.create'].params.parse({
