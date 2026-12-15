@@ -75,7 +75,7 @@ An area without a depth epic (one that scored 4) keeps its score in the table ab
 This is the one place for how depth work is ordered; AGENTS.md and roadmap.md point here.
 
 - Depth epics sit in **Now** of `backlog/roadmap`, in the order Claude ranks the areas (lowest score and most daily use first). Thomas can move them like any epic. Claude adds only depth epics to Now, so every other epic in Now is one Thomas put there.
-- While any area is below 4, depth parts rank ahead of the parts of new-capability epics, except the parts of an epic Thomas put in Now, `pinned` issues and anything in `startNow`.
+- While any area is below 4, depth parts rank ahead of the parts of new-capability epics, except the parts of an epic Thomas put in Now, `pinned` issues and anything in `startNow`. Since 2026-12-15 the active epic ([roadmap.md](roadmap.md#one-epic-at-a-time)) comes before depth parts; depth parts fill the slots it can't use.
 - New depth parts go at the end of `order` (round-robin across areas, as the top-up does), bugs keep the review rule, and Claude may move depth parts up for engineering reasons like any other issue.
 
 The retrospective tracks the scores: they should only go up.
