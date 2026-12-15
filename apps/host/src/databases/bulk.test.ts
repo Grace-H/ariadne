@@ -262,6 +262,39 @@ describe('setting a value on many rows', () => {
   });
 });
 
+describe('restoring a row outside its trashed database (#1429)', () => {
+  it('leaves no property words in search once the row is a page of its own', () => {
+    const tag = databases.rows.addProperty(recipes, {
+      name: 'Tag',
+      type: 'text',
+    });
+    databases.rows.setValue(rows[0]!, tag.id, 'uniqueword');
+    expect(pages.search('uniqueword')).toHaveLength(1);
+
+    pages.trash.put(rows[0]!);
+    pages.trash.put(recipes);
+    pages.trash.untrash(rows[0]!);
+
+    expect(pages.list().find((p) => p.id === rows[0])?.parentId).toBeNull();
+    expect(pages.search('uniqueword')).toEqual([]);
+    expect(pages.search('Soup').map((hit) => hit.title)).toEqual(['Soup']);
+
+    pages.trash.untrash(recipes);
+    expect(pages.search('uniqueword')).toEqual([]);
+  });
+
+  it('keeps the words when the database is still there', () => {
+    const tag = databases.rows.addProperty(recipes, {
+      name: 'Tag',
+      type: 'text',
+    });
+    databases.rows.setValue(rows[0]!, tag.id, 'uniqueword');
+    pages.trash.put(rows[0]!);
+    pages.trash.untrash(rows[0]!);
+    expect(pages.search('uniqueword')).toHaveLength(1);
+  });
+});
+
 describe('duplicating rows', () => {
   it('copies each right after itself with its icon, text and values', () => {
     const minutes = databases.rows.addProperty(recipes, {

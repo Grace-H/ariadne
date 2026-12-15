@@ -201,6 +201,7 @@ describe('changing a database’s properties', () => {
       db: database.db,
       changed: () => undefined,
       forget: () => undefined,
+      indexRows: () => undefined,
     });
     trash.put(bread);
     database.db.$client

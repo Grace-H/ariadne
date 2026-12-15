@@ -138,6 +138,7 @@ export class PageStore {
       db,
       changed: (origin) => this.#emit({ kind: 'tree', origin }),
       forget: (ids) => ids.forEach((id) => this.#history.forget(id)),
+      indexRows: (ids) => this.#search.indexProperties(ids),
     });
   }
 
@@ -518,9 +519,8 @@ export class PageStore {
   };
 
   /** Stores rows' property text for search (#935). */
-  indexRows(ids: readonly string[]): void {
+  indexRows = (ids: readonly string[]): void =>
     this.#search.indexProperties(ids);
-  }
 
   /** Saves versions of pages still being edited, such as when the host stops. */
   flushHistory(): void {

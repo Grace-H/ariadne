@@ -42,6 +42,8 @@ export interface PageTrashOptions {
   changed: (origin: unknown) => void;
   /** Drops what the page store keeps in memory for pages deleted for good. */
   forget: (ids: readonly string[]) => void;
+  /** Stores rows' property text for search, inside the transaction that changed them. */
+  indexRows: (ids: readonly string[]) => void;
 }
 
 /**
@@ -55,8 +57,10 @@ export class PageTrash {
   #db: WorkspaceDb;
   #changed: PageTrashOptions['changed'];
   #forget: PageTrashOptions['forget'];
+  #indexRows: PageTrashOptions['indexRows'];
 
-  constructor({ db, changed, forget }: PageTrashOptions) {
+  constructor({ db, changed, forget, indexRows }: PageTrashOptions) {
+    this.#indexRows = indexRows;
     this.#db = db;
     this.#changed = changed;
     this.#forget = forget;
@@ -231,13 +235,19 @@ export class PageTrash {
         .sort((a, b) => a.position - b.position);
       const places = new Map<string, Placer>();
       const parents = new Map<string, PageRow | undefined>();
+      const orphans: string[] = [];
       const back = roots.flatMap((page) => {
         const ids = subtreeIn(page.id, trashed);
-        this.#restore(tx, page, ids, { places, parents });
+        // A row whose database is gone or trashed comes back as a page of
+        // its own: its property words must leave search with it (#1429).
+        if (this.#restore(tx, page, ids, { places, parents })) {
+          orphans.push(page.id);
+        }
         // Pages inside it are live now, so a parent not found before may be.
         for (const id of ids) parents.delete(id);
         return ids;
       });
+      if (orphans.length > 0) this.#indexRows(orphans);
       return sliced(back).flatMap((slice) =>
         toPages(
           tx,
@@ -252,14 +262,15 @@ export class PageTrash {
   /**
    * Puts trashed page `page` back with `ids`, the pages inside it. `places`
    * and `parents` are kept across the pages put back together, so siblings
-   * and parents are read once, not for each page (#1476).
+   * and parents are read once, not for each page (#1476). Returns whether
+   * the page came back without the parent it was in.
    */
   #restore(
     tx: Tx,
     page: PageRow,
     ids: string[],
     { places, parents }: Restoring,
-  ): void {
+  ): boolean {
     const old = page.trashedParentId;
     if (old !== null && !parents.has(old)) {
       parents.set(
@@ -301,6 +312,7 @@ export class PageTrash {
       })
       .where(eq(pages.id, page.id))
       .run();
+    return lost;
   }
 
   /** Deletes a trashed page and the pages inside it for good. */
