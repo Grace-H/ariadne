@@ -178,7 +178,7 @@ module.exports = {
         'Code that ships imports runtime dependencies, not devDependencies. The desktop app is bundled, so its packages are all devDependencies.',
       severity: 'error',
       from: {
-        path: '^(apps/host|packages)/src/',
+        path: '^(apps/host|packages/[^/]+)/src/',
         pathNot: TEST,
       },
       to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
@@ -193,7 +193,9 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(node_modules|out|dist)/' },
+    // Not node_modules: excluded modules drop out of the rules too, which once left
+    // the rules on npm dependencies (this file's dev and undeclared checks) matching nothing.
+    exclude: { path: '(^|/)(out|dist)/' },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     tsConfig: { fileName: 'tsconfig.base.json' },

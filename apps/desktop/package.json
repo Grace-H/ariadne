@@ -29,6 +29,7 @@
     "electron-chrome-web-store": "0.13.0",
     "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
+    "eslint": "10.16.0",
     "happy-dom": "21.0.4",
     "katex": "0.19.1",
     "markdown-it": "14.3.3",

@@ -19,6 +19,8 @@ A background **host** owns all data, AI calls and agent runs; every screen is a 
 | `apps/desktop` main  | contracts; never the renderer or the host's code                                             |
 | desktop renderer     | contracts, editor, database, types from main, and the pure modules main shares (`theme.ts`…) |
 
+The table lists workspace packages. Beyond those, each package imports only what its own `package.json` lists (`no-undeclared-dependencies`), and host and shared package code (tests aside) only its runtime `dependencies`, never a `devDependency` (`no-dev-dependencies-in-code`). `scripts/import-rules.test.ts` proves the dev-dependency rule fires in every package, and that the Electron and undeclared-package rules fire.
+
 ### Feature modules
 
 Code is grouped by what the app does (pages, tasks, projects, runs, comments, search, AI, updates, capture), not by kind of file. A feature that has grown past two or three files gets its own folder:

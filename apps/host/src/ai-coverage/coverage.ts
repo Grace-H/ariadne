@@ -288,7 +288,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   ),
   'sharedFiles.setSearch': SETTING,
   'projectFiles.list': gap('list the files in a linked folder'),
-  'projectFiles.search': tools('search_project_files'),
+  'projectFiles.search': gap('find a file in a linked folder by its name'),
   'projectFiles.searchText': tools('search_project_files'),
   'projectFiles.searchSettings': SETTING,
   'projectFiles.setSearchNewFolders': SETTING,
@@ -389,7 +389,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'artifacts.list': tools('list_artifacts'),
   'artifacts.get': tools('read_artifact'),
   'artifacts.setNetwork': userOnly('lets an artifact reach the network'),
-  'artifacts.rename': gap('rename an artifact'),
+  'artifacts.rename': tools('update_artifact'),
   'artifacts.delete': gap('delete an artifact'),
 
   // Mail

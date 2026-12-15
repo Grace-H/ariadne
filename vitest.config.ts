@@ -18,7 +18,11 @@ import { defineConfig } from 'vitest/config';
  *   `pnpm check:slow`, which CI runs beside it on every pull request.
  */
 
-const TESTS = ['apps/*/src/**/*.test.ts', 'packages/*/src/**/*.test.ts'];
+const TESTS = [
+  'apps/*/src/**/*.test.ts',
+  'packages/*/src/**/*.test.ts',
+  'scripts/*.test.ts',
+];
 
 const SLOW = [
   'apps/host/src/benchmark/speed.test.ts',

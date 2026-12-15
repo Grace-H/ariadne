@@ -6,6 +6,7 @@ import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { workspaceServer } from '../mcp.ts';
 import { PageStore } from '../pages.ts';
 import { TaskStore } from '../tasks/store.ts';
+import { artifactHandlers } from './rpc.ts';
 import { ArtifactStore } from './store.ts';
 
 let database: OpenedDatabase;
@@ -79,5 +80,29 @@ describe('artifact tools', () => {
     expect((await call('update_artifact', { id: artifact.id })).isError).toBe(
       true,
     );
+  });
+
+  it('renames an artifact with a title alone, like the rename in the app', async () => {
+    // The coverage list credits `artifacts.rename` to `update_artifact`.
+    const html = '<p>keep me</p>';
+    const viaApp = artifacts.create({ title: 'Old', html });
+    const viaTool = artifacts.create({ title: 'Old', html });
+    artifacts.setNetwork(viaApp.id, true);
+    artifacts.setNetwork(viaTool.id, true);
+    const rename = artifactHandlers(artifacts)['artifacts.rename'];
+    await rename({ id: viaApp.id, title: 'New' }, undefined);
+    const done = await call('update_artifact', {
+      id: viaTool.id,
+      title: 'New',
+    });
+    expect(done.isError).toBe(false);
+    const app = artifacts.get(viaApp.id);
+    const tool = artifacts.get(viaTool.id);
+    expect(tool.title).toBe(app.title);
+    expect(tool.title).toBe('New');
+    expect(tool.html).toBe(html);
+    expect(app.html).toBe(html);
+    expect(app.network).toBe(true);
+    expect(tool.network).toBe(true);
   });
 });

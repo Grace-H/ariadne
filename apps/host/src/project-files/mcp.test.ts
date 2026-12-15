@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
+import { AI_COVERAGE } from '../ai-coverage/coverage.ts';
 import { FolderIndex } from '../folder-index/folder-index.ts';
 import { workspaceServer } from '../mcp.ts';
 import { PageStore } from '../pages.ts';
@@ -132,6 +133,25 @@ describe('search_project_files', () => {
     const unknown = await call({ project: 'Nope', query: 'spawn' });
     expect(unknown.isError).toBe(true);
     expect(unknown.text).toContain('No project called “Nope”');
+  });
+});
+
+describe('search_project_files against the Files search by name', () => {
+  it('cannot find a file by its name, so projectFiles.search stays a gap', async () => {
+    // An empty file has no lines: only a search by name can find it.
+    write(join(game, 'Zebra-Unique-Name.cfg'), '');
+    index.track([game, tools]);
+    await index.settled();
+    const project = projects.list().find((p) => p.name === 'Ember Run')!;
+    const byName = await files.search(project.id, 'zebra-unique');
+    expect(byName.files.map((f) => f.name)).toEqual(['Zebra-Unique-Name.cfg']);
+    const viaTool = await call({ project: 'Ember Run', query: 'zebra-unique' });
+    expect(viaTool.text).toContain('No lines');
+    expect(viaTool.text).not.toContain('Zebra-Unique-Name.cfg');
+    // The text search is credited for the text search, not the name search.
+    // Flip both entries when a find-by-name tool exists.
+    expect(AI_COVERAGE['projectFiles.search'].kind).toBe('gap');
+    expect(AI_COVERAGE['projectFiles.searchText'].kind).toBe('tools');
   });
 });
 

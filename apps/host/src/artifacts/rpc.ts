@@ -17,8 +17,8 @@ export function artifactFeature({
   return { handlers: artifactHandlers(artifacts), agentTools: { artifacts } };
 }
 
-/** The `artifacts.*` RPC methods: thin adapters over `ArtifactStore`. */
-function artifactHandlers<C>(
+/** The `artifacts.*` RPC methods: thin adapters over `ArtifactStore` (exported for the MCP parity test). */
+export function artifactHandlers<C>(
   artifacts: ArtifactStore,
 ): Pick<RpcHandlers<C>, ArtifactMethod> {
   return {
