@@ -10,6 +10,21 @@ main[data-view='tasks'] > #empty {
   display: none;
 }
 
+/* Keep Chromium's layout of the wide grid between visits. Rebuilding it
+   from display: none cost a frame or more on every return from Home.
+   The hidden view takes no space and cannot receive focus:
+   content-visibility: hidden already keeps it out of the Tab order, and
+   interactivity: inert (Chromium only) is a second guard. */
+#tasks[data-layout='table'][hidden] {
+  display: block;
+  content-visibility: hidden;
+  interactivity: inert;
+  height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  overflow: hidden;
+}
+
 #tasks .new-task {
   width: 100%;
 }

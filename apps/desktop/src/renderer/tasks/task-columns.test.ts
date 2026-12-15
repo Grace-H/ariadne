@@ -95,7 +95,7 @@ describe('the task table at scale', () => {
     }));
     const plain = contextOf(tasks);
     expect(tableContent(plain).rows).toHaveLength(10_000);
-    expect(typicalMs(() => tableContent(plain))).toBeLessThan(400);
+    expect(typicalMs(() => tableContent(plain))).toBeLessThan(100);
     const sorted = contextOf(tasks, {
       ...DEFAULT_TABLE,
       sorts: [{ property: 'due', direction: 'descending' }],

@@ -33,6 +33,7 @@ const SLOW = [
   'packages/database/src/speed.test.ts',
   'apps/desktop/src/renderer/databases/table/table-rows-speed.test.ts',
   'apps/desktop/src/renderer/date-views/date-views-speed.test.ts',
+  'apps/desktop/src/renderer/tasks/table/task-table-speed.test.ts',
 ];
 
 /** Calls that only work when the file has modules of its own. */

@@ -206,6 +206,7 @@ export function scoped(context: TasksContext): Task[] {
 /** The tasks the filters let through, plus pinned ones, in list order. */
 export function visible(context: TasksContext): Task[] {
   const inProject = scoped(context);
+  if (!isFiltered(context.filters)) return inProject;
   const current = currentSprint(context.sprints)?.id;
   const shown = new Set(
     filterTasks(inProject, context.filters, context.today(), current).map(

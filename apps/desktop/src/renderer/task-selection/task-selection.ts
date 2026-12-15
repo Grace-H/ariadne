@@ -7,6 +7,7 @@ import { listOrder } from '../tasks/task-groups.ts';
 import {
   grouped,
   shownColumns,
+  visible,
   type TasksContext,
 } from '../tasks/tasks-context.ts';
 import { createBulkBar } from './parts/bulk-bar.ts';
@@ -82,6 +83,17 @@ export function shownOrder(context: TasksContext): string[] {
   return TASK_STATUSES.flatMap((status) => columns[status])
     .filter((task) => !grouped(context) || task.kind !== 'epic')
     .map((task) => task.id);
+}
+
+/** Keeping a selection only needs membership. Building the table again
+ * for its sort order used to double the work on every draw. */
+function keepShown(state: Selected, context: TasksContext): Selected {
+  if (!state.ids.size) return state;
+  const ids =
+    context.layout === 'table'
+      ? visible(context).map((task) => task.id)
+      : shownOrder(context);
+  return kept(state, ids);
 }
 
 /**
@@ -307,7 +319,7 @@ export function createTaskSelection(
       select(extended(state, shownOrder(context), from, to)),
     undo: () => input.undo(),
     render() {
-      const next = kept(state, shownOrder(context));
+      const next = keepShown(state, context);
       if (next !== state) setState(next);
       drawBar();
     },

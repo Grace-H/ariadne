@@ -95,8 +95,7 @@ export class TaskTable {
   /** Values on their way to the host, by task and column. */
   #pending = new Map<string, Map<string, PropertyValue | null>>();
   /** What was drawn last: the columns and rows, for editors and keys. */
-  #content: TableContent = { properties: [], rows: [] };
-  #byId = new Map<string, Task>();
+  #content: TableContent = { properties: [], rows: [], byId: new Map() };
   #columnsById = new Map<string, Property>();
   #connected = true;
   #worked: WorkedOut;
@@ -154,7 +153,6 @@ export class TaskTable {
     const context = this.#context;
     this.#content = tableContent(context, this.#pending, this.#worked.values);
     // Rows draw as they scroll in: look tasks and columns up by id.
-    this.#byId = new Map(context.tasks.map((task) => [task.id, task]));
     this.#columnsById = new Map(this.#content.properties.map((p) => [p.id, p]));
     const settings = context.table;
     this.#grid.draw({
@@ -207,7 +205,7 @@ export class TaskTable {
 
   /** Blocked and Repeats, after a task's title as in the list. */
   #marks(id: string): HTMLElement[] {
-    const task = this.#byId.get(id);
+    const task = this.#content.byId.get(id);
     if (!task) return [];
     const marks = [blockedMark(this.#context.tasks, task), repeatMark(task)];
     return marks.filter((mark) => mark !== undefined);
@@ -225,7 +223,7 @@ export class TaskTable {
   #has(id: string, column: string): boolean {
     if (isTaskColumn(column)) return true;
     const property = this.#property(column);
-    const task = this.#byId.get(id);
+    const task = this.#content.byId.get(id);
     return property !== undefined && task?.projectId === property.databaseId;
   }
 

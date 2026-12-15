@@ -318,7 +318,7 @@ export class TableGrid {
   /** Puts the row's cells in `tr`, between its box and filler. */
   #fillRow(tr: HTMLElement, row: DatabaseRow): void {
     const roving = this.#roving;
-    const runs = columnRuns(this.#columns, (c) => this.#look(row, c).absent);
+    const runs = columnRuns(this.#columns, (c) => this.#absent(row, c));
     tr.dataset.runs = runs.map((run) => run.length).join(' ');
     const cells = runs.map((run) => {
       const [column] = run as [Column];
@@ -339,13 +339,17 @@ export class TableGrid {
     box?.after(...cells);
   }
 
-  #look(row: DatabaseRow, column: Column) {
+  #absent(row: DatabaseRow, column: Column): boolean {
     const has = this.#model?.has;
+    return has !== undefined && !isTitle(column) && !has(row.id, column.id);
+  }
+
+  #look(row: DatabaseRow, column: Column) {
     return {
       row,
       icon: this.#model?.icons.get(row.id) ?? '',
       connected: this.#model?.connected ?? true,
-      absent: has !== undefined && !isTitle(column) && !has(row.id, column.id),
+      absent: this.#absent(row, column),
       marks: isTitle(column) ? this.#model?.marks?.(row.id) : undefined,
     };
   }
@@ -395,15 +399,17 @@ export class TableGrid {
     for (const row of rows) {
       const tr = this.#view.row(row.id);
       if (!tr) continue;
-      const runs = columnRuns(this.#columns, (c) => this.#look(row, c).absent);
+      const runs = columnRuns(this.#columns, (c) => this.#absent(row, c));
       // A row whose blank runs changed (it moved project) draws its cells.
       if (tr.dataset.runs !== runs.map((run) => run.length).join(' ')) {
         this.#fillRow(tr, row);
         continue;
       }
-      for (const column of this.#columns) {
-        const cell = cellIn(tr, column.id);
-        if (cell?.dataset.run && cell.dataset.column !== column.id) continue;
+      // Each blank run has just one button, even across many projects.
+      const cells = tr.querySelectorAll<HTMLButtonElement>('.db-cell');
+      for (const [at, run] of runs.entries()) {
+        const column = run[0]!;
+        const cell = cells[at];
         const look = this.#look(row, column);
         if (cell && cell.dataset.look !== cellKey(column, look)) {
           fillCell(cell, column, look);

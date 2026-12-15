@@ -517,10 +517,12 @@ export function progressOf(
 
 /** The epic a task sits in, at any depth, if any. An epic is not in itself. */
 export function epicOf<T extends TaskNode>(
-  tasks: readonly T[],
+  tasks: readonly T[] | ReadonlyMap<string, T>,
   task: TaskNode,
 ): T | undefined {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const byId = Array.isArray(tasks)
+    ? new Map(tasks.map((t: T) => [t.id, t]))
+    : (tasks as ReadonlyMap<string, T>);
   const seen = new Set<string>();
   let parent = task.parentId ? byId.get(task.parentId) : undefined;
   while (parent && !seen.has(parent.id)) {

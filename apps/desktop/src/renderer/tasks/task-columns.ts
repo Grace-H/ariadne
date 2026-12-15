@@ -2,6 +2,7 @@ import {
   TASK_PRIORITIES,
   TASK_STATUS_LABELS,
   TASK_STATUSES,
+  epicOf,
   placementProblem,
   type DatabaseRow,
   type Property,
@@ -170,28 +171,6 @@ function tally(tasks: readonly Task[]) {
   return counts;
 }
 
-/**
- * The epic each task is in, by task id: the nearest epic above it. One
- * pass with a cache per task, so a deep tree costs no more than a flat one.
- */
-function epicsOf(tasks: readonly Task[]): Map<string, string | undefined> {
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const found = new Map<string, string | undefined>();
-  const epicAbove = (task: Task, seen: Set<string>): string | undefined => {
-    if (found.has(task.id)) return found.get(task.id);
-    const parent = task.parentId ? byId.get(task.parentId) : undefined;
-    let epic: string | undefined;
-    if (parent && !seen.has(parent.id)) {
-      seen.add(parent.id);
-      epic = parent.kind === 'epic' ? parent.id : epicAbove(parent, seen);
-    }
-    found.set(task.id, epic);
-    return epic;
-  };
-  for (const task of tasks) epicAbove(task, new Set([task.id]));
-  return found;
-}
-
 /** `task`'s own values, by built-in column, empty ones left out. */
 function ownValues(
   task: Task,
@@ -214,22 +193,47 @@ function ownValues(
   return values;
 }
 
-/** A row per task, `shown` in order, every task of `all` read for epics and progress. */
-function taskRows(shown: readonly Task[], all: readonly Task[]): DatabaseRow[] {
-  const counts = tally(all);
-  const epics = epicsOf(all);
-  return shown.map((task) => ({
-    id: task.id,
-    title: task.title,
-    values: {
-      ...task.fieldValues,
-      ...ownValues(task, epics.get(task.id), counts.get(task.id)),
-    },
-    createdAt: task.createdAt,
-    updatedAt: task.updatedAt,
-    createdBy: 'user',
-    editedBy: 'user',
-  }));
+interface TaskRowIndex {
+  byId: ReadonlyMap<string, Task>;
+  counts: ReturnType<typeof tally>;
+}
+
+/** The virtual grid needs every id, but only reads values for drawn
+ * rows unless a sort or calculation needs the whole column. Keep each
+ * result for the lifetime of this draw, including later scrolls.
+ * `values` is a getter on the prototype: spreading a TaskRow drops it, so
+ * copy a row with an explicit `values` (as `withPending` does). */
+class TaskRow implements DatabaseRow {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly createdBy = 'user';
+  readonly editedBy = 'user';
+  #task: Task;
+  #index: TaskRowIndex;
+  #values?: RowValues;
+
+  constructor(task: Task, index: TaskRowIndex) {
+    this.#task = task;
+    this.#index = index;
+    this.id = task.id;
+    this.title = task.title;
+    this.createdAt = task.createdAt;
+    this.updatedAt = task.updatedAt;
+  }
+
+  get values(): RowValues {
+    const { byId, counts } = this.#index;
+    return (this.#values ??= {
+      ...this.#task.fieldValues,
+      ...ownValues(
+        this.#task,
+        epicOf(byId, this.#task)?.id,
+        counts.get(this.id),
+      ),
+    });
+  }
 }
 
 /** A task change to store `value` in built-in column `id`. */
@@ -331,6 +335,7 @@ export function columnChange(
 
 /** What the table shows of `context`: its columns and its rows, in order. */
 export interface TableContent {
+  byId: ReadonlyMap<string, Task>;
   /** Every column it can show: built-in ones, then task properties. */
   properties: Property[];
   /** The tasks shown, as rows, sorted as the table's settings say. */
@@ -401,11 +406,16 @@ export function tableContent(
 ): TableContent {
   const properties = tableProperties(context);
   const shown = visible(context).sort(boardOrder);
-  const rows = taskRows(shown, context.tasks).map((row) =>
-    withPending(withWorkedOut(row, worked), pending),
+  const byId = new Map<string, Task>();
+  for (const task of context.tasks) byId.set(task.id, task);
+  const index = { byId, counts: tally(context.tasks) };
+  const rows = shown.map((task) =>
+    withPending(withWorkedOut(new TaskRow(task, index), worked), pending),
   );
+  const { sorts } = context.table;
   return {
+    byId,
     properties,
-    rows: queryRows({ properties, rows }, { sorts: context.table.sorts }),
+    rows: sorts.length ? queryRows({ properties, rows }, { sorts }) : rows,
   };
 }

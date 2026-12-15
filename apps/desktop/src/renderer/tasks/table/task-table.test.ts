@@ -443,7 +443,13 @@ describe('task table', () => {
       choices: [],
     };
     const t = tableSetup([inA, inB]);
-    t.setFields([ENGINE, NOTES]);
+    const owner = {
+      ...NOTES,
+      id: crypto.randomUUID(),
+      projectId: OTHER,
+      name: 'Owner',
+    };
+    t.setFields([ENGINE, NOTES, owner]);
     await t.view.show();
     const row = grid(t).querySelector(`tr[data-id="${inB.id}"]`)!;
     const blank = row.querySelector<HTMLButtonElement>('.db-cell[data-run]')!;
@@ -454,6 +460,13 @@ describe('task table', () => {
     );
     // Its own project's row keeps a cell per property.
     expect(cell(t, inA.id, NOTES.id).dataset.run).toBeUndefined();
+
+    // A redraw updates the cell after both blank columns in place.
+    const after = cell(t, inB.id, owner.id);
+    t.setTasks([inA, { ...inB, fieldValues: { [owner.id]: 'Lee' } }]);
+    await t.view.refresh();
+    expect(cell(t, inB.id, owner.id)).toBe(after);
+    expect(after.textContent).toBe('Lee');
 
     // The arrows step over the blank run as one cell.
     const before = cell(t, inB.id, 'progress');
