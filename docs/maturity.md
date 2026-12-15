@@ -1,6 +1,6 @@
 # Feature maturity
 
-Ariadne grew wide fast: most areas got a first version in a handful of issues and then the factory moved on. Thomas, 2026-12-11: "none of them feel finished ... each feature needs to be really looked at and see how it can become better." So depth is now the default. Every feature area has a score against the best tool for that job and a standing **depth epic** that lists what is missing. The factory keeps building those gaps until the area is finished, and the backlog is refilled from them so it never runs dry.
+Depth is the default: a first version of an area is not the end of it. Every feature area has a score against the best tool for that job and a standing **depth epic** that lists what is missing. The factory keeps building those gaps until the area is finished, and the backlog is refilled from them so it never runs dry.
 
 ## Areas
 
@@ -23,7 +23,7 @@ The inventory below is a snapshot: the live score, gap list and parts are in eac
 
 A new area (a new view or a feature big enough to have its own guide page) gets a row and a depth epic when it ships.
 
-**Look and interaction: Linear, in every area** (Thomas, 2026-12-11). Each area's reference above sets what it should do; Linear is the reference for how all of them look and feel: layered, calm chrome, rows edge to edge, icon and word on properties, quick quiet motion and every action a keystroke away. An area scores 4 only when it also meets that bar, as the **Polished** line of the Definition of finished and [design.md](design.md) set out.
+**Look and interaction: Linear, in every area.** Each area's reference above sets what it should do; Linear is the reference for how all of them look and feel: layered, calm chrome, rows edge to edge, icon and word on properties, quick quiet motion and every action a keystroke away. An area scores 4 only when it also meets that bar, as the **Polished** line of the Definition of finished and [design.md](design.md) set out.
 
 ## Scores
 
@@ -39,7 +39,7 @@ Score from the app, not the code: use the area as a user of the reference tool w
 
 ## Depth epics
 
-A depth epic is a GitHub issue labelled `epic` and `depth`, from Thomas's standing approval on 2026-12-11. It never needs `investigating`, `proposed` or a plan card: its parts are filed and built like any approved epic. It holds:
+A depth epic is a GitHub issue labelled `epic` and `depth`, from Thomas's standing approval. It never needs `investigating`, `proposed` or a plan card: its parts are filed and built like any approved epic. It holds:
 
 - **Goal**, **Reference** and **Score** (with the date and one line on why).
 - **Has today**: what the area already does, so nobody files it twice.
@@ -75,7 +75,7 @@ An area without a depth epic (one that scored 4) keeps its score in the table ab
 This is the one place for how depth work is ordered; AGENTS.md and roadmap.md point here.
 
 - Depth epics sit in **Now** of `backlog/roadmap`, in the order Claude ranks the areas (lowest score and most daily use first). Thomas can move them like any epic. Claude adds only depth epics to Now, so every other epic in Now is one Thomas put there.
-- While any area is below 4, depth parts rank ahead of the parts of new-capability epics, except the parts of an epic Thomas put in Now, `pinned` issues and anything in `startNow`. Since 2026-12-15 the active epic ([roadmap.md](roadmap.md#one-epic-at-a-time)) comes before depth parts; depth parts fill the slots it can't use.
+- While any area is below 4, depth parts rank ahead of the parts of new-capability epics, except the parts of an epic Thomas put in Now, `pinned` issues and anything in `startNow`. The active epic ([roadmap.md](roadmap.md#one-epic-at-a-time)) comes before depth parts; depth parts fill the slots it can't use.
 - New depth parts go at the end of `order` (round-robin across areas, as the top-up does), bugs keep the review rule, and Claude may move depth parts up for engineering reasons like any other issue.
 
 The retrospective tracks the scores: they should only go up.

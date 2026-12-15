@@ -21,7 +21,7 @@ A GitHub issue labelled `epic` (never `feature`, so the dispatcher does not buil
 
 Each part is a normal `feature` issue (size, **Done when**, `Follows`, `Areas`) with a `Part of #E.` line as its first line. An issue belongs to at most one epic. Bugs, review findings and small standalone features don't need one.
 
-**Depth epics** (labels `epic` and `depth`) are a standing kind: one per feature area, approved by Thomas on 2026-12-11, with a score against the area's reference tool and a gap list instead of a plan. They skip Investigating and Waiting on Thomas, and their parts are filed a few at a time as the backlog needs them. See [maturity.md](maturity.md).
+**Depth epics** (labels `epic` and `depth`) are a standing kind: one per feature area, with a score against the area's reference tool and a gap list instead of a plan. They skip Investigating and Waiting on Thomas, and their parts are filed a few at a time as the backlog needs them. See [maturity.md](maturity.md).
 
 ## States
 
@@ -45,7 +45,7 @@ The backlog view keeps the epic order in its database document `backlog/roadmap`
 
 ## One epic at a time
 
-Thomas, 2026-12-15: "if an epic gets approved, it is developed and fully finished before the next epic is picked up." A card answer covers the whole epic, not its first part. Thomas sorts epics in the view; Claude handles the issues.
+An approved epic is built until it is finished before the next one starts. A card answer covers the whole epic, not its first part. Thomas sorts epics in the view; Claude handles the issues.
 
 - The **active epic** is the first approved new-capability epic (not `depth`, `proposed` or `investigating`) in Now, then Next, in the view's order. The approved epics after it wait their turn in that order.
 - **Build it now**: the epic thread moves the epic to the top of Now, above the other approved epics (depth epics keep their places). Parts of the old active epic that are `in progress` finish; its other parts wait until the new epic is done.
