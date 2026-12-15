@@ -1,12 +1,7 @@
 import { app, net } from 'electron';
-import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import {
-  fetchGoodInstaller,
-  findGoodInstaller,
-  keepGoodInstaller,
-} from './good-installer.ts';
+import { keepGoodInstaller } from './good-installer.ts';
 import {
   cleanUpAfterUpdate,
   updaterCacheDirName,
@@ -19,17 +14,17 @@ import {
   beginTrial,
   recallRollback,
   rememberRollback,
-  removeTrial,
   TRIAL_FILE,
   TrialGuard,
-  writeTrial,
 } from './update-rollback.ts';
 import { relaunchArgs } from './background/start-mode.ts';
 import { windowsRuntimeRoot } from './host-runtime.ts';
 import { measureUpdate } from './update-fit.ts';
 import { PartialUpdates } from './partial-update.ts';
 import { folderSize, freeSpace } from './update-space.ts';
-import { isOlderVersion, UpdateController } from './update-state.ts';
+import { UpdateController } from './update-state.ts';
+import { WayBack, type WatchdogRuntime } from './update-way-back.ts';
+import { isOlderVersion } from './update-version.ts';
 
 /**
  * Where builds are published. Keep in step with `publish` in
@@ -60,14 +55,6 @@ export interface Updates {
   justRolledBack?: boolean;
 }
 
-/** How to run the rollback watchdog from outside the install folder. */
-export interface WatchdogRuntime {
-  /** Electron's executable in a copy of the app, run in Node mode. */
-  nodePath: string;
-  /** `rollback-watchdog.mjs` in that copy. */
-  script: string;
-}
-
 /**
  * Create this (empty) file in the app's data folder to make the next update's
  * new build close at once, as a broken build would, and so try the rollback.
@@ -86,8 +73,8 @@ export async function startUpdates(options: {
   watchdog: () => Promise<WatchdogRuntime | undefined>;
   /** This build failed its trial: stop the host and quit, for the rollback. */
   onBadStart: (reason: string) => void;
-  /** Why the host cannot be reached right now, if it cannot. */
-  hostProblem: () => string | undefined;
+  /** Why this build is not usable yet, if known: for a trial out of time. */
+  startProblem: () => string | undefined;
   /** No window shows, in the tray: the update comes back there. */
   inTray: () => boolean;
 }): Promise<Updates | undefined> {
@@ -162,27 +149,16 @@ export async function startUpdates(options: {
     console.warn('[updates] could not remove the old update token', error);
   }
 
-  /**
-   * A build installed by hand has no download to keep: fetch its installer
-   * from its release, so its first update has a way back.
-   */
-  let fetching: Promise<unknown> | undefined;
-  const ensureGoodInstaller = () => {
-    if (findGoodInstaller(goodDir, version)) return;
-    fetching ??= fetchGoodInstaller({
-      version,
-      goodDir,
-      owner: FEED.owner,
-      repo: FEED.repo,
-      fetch: (url, init) => net.fetch(url, init),
-    })
-      .catch((error: unknown) =>
-        console.warn("[updates] could not fetch this build's installer", error),
-      )
-      .finally(() => {
-        fetching = undefined;
-      });
-  };
+  const wayBack = new WayBack({
+    version,
+    goodDir,
+    trialFile,
+    watchdog: options.watchdog,
+    owner: FEED.owner,
+    repo: FEED.repo,
+    fetch: (url, init) => net.fetch(url, init),
+  });
+  const ensureGoodInstaller = () => void wayBack.ensureInstaller();
   // The user clicks before anything downloads or installs.
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
@@ -244,34 +220,9 @@ export async function startUpdates(options: {
       installInTray = options.inTray();
       return options.prepareInstall();
     },
-    startTrial: async (to) => {
-      const installer = findGoodInstaller(goodDir, version);
-      if (!installer)
-        throw new Error(`No installer of ${version} to go back to`);
-      const watchdog = await options.watchdog();
-      if (!watchdog) throw new Error('No place to run the watchdog from');
-      writeTrial(trialFile, {
-        from: version,
-        to,
-        installer,
-        startedAt: Date.now(),
-        state: 'installing',
-        ...(installInTray ? { inTray: true } : {}),
-      });
-      const child = spawn(watchdog.nodePath, [watchdog.script, trialFile], {
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-        // Outlives the app and the installer that replaces it.
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      });
-      child.once('error', (error) => {
-        console.warn('[updates] the rollback watchdog did not start', error);
-        removeTrial(trialFile);
-      });
-      child.unref();
-    },
-    cancelTrial: () => removeTrial(trialFile),
+    wayBack: () => wayBack.check(),
+    startTrial: (to) => wayBack.arm(to, { inTray: installInTray }),
+    cancelTrial: () => wayBack.disarm(),
     restart: () => {
       // In the tray, as before the update started.
       app.relaunch({
@@ -311,7 +262,7 @@ export async function startUpdates(options: {
             : Promise.resolve()
         ).then(ensureGoodInstaller),
       onBad: options.onBadStart,
-      lastProblem: options.hostProblem,
+      lastProblem: options.startProblem,
     });
   } else {
     setTimeout(ensureGoodInstaller, FIRST_CHECK_MS);

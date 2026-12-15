@@ -17,6 +17,12 @@ import { mailNavigation } from './mail/frame.ts';
 import { requestFlush } from './flush-request.ts';
 import { reloadAfterSave } from './reload-saved.ts';
 import { FLUSH_CHANNEL, FLUSHED_CHANNEL } from './host-channels.ts';
+import { WINDOW_START_CHANNEL } from './update-channels.ts';
+import {
+  NOT_STARTED,
+  watchFirstWindow,
+  type FirstWindowState,
+} from './first-window.ts';
 import { titleBarOverlay, windowBackground } from './theme.ts';
 import { DEFAULT_THEME, type ThemeInput } from './theme-palette.ts';
 import { isVideoSiteUrl, isWebUrl } from './web-links.ts';
@@ -25,12 +31,6 @@ import { WindowStateKeeper } from './window-state/keeper.ts';
 
 /** Whether the system draws the window buttons over the page (not macOS). */
 const DRAWS_WINDOW_BUTTONS = process.platform !== 'darwin';
-
-/** How the first window's start went; an update's trial waits on it. */
-export interface FirstWindowState {
-  loaded: boolean;
-  failed: string | undefined;
-}
 
 /**
  * The app's main windows: creating them, telling them things, and letting
@@ -44,7 +44,7 @@ export class AppWindows {
   /** Windows saving before they hide; showing one again calls the hide off. */
   readonly #hiding = new WeakSet<BrowserWindow>();
   #firstCreated = false;
-  readonly #first: FirstWindowState = { loaded: false, failed: undefined };
+  #first: Readonly<FirstWindowState> = NOT_STARTED;
   #onFirstChange: () => void = () => undefined;
   readonly #onCreate: ((window: BrowserWindow) => void)[] = [];
   readonly #onAllClosed: (last: BrowserWindow) => void;
@@ -355,7 +355,7 @@ export class AppWindows {
     this.#windows.add(window);
     if (!this.#firstCreated) {
       this.#firstCreated = true;
-      this.#watchFirst(window.webContents);
+      this.#first = this.#watchFirst(window.webContents);
     }
     window.on('closed', () => {
       this.#windows.delete(window);
@@ -420,25 +420,17 @@ export class AppWindows {
     return window;
   }
 
-  #watchFirst(contents: WebContents): void {
-    const first = this.#first;
-    const changed = () => this.#onFirstChange();
-    contents.once('did-finish-load', () => {
-      first.loaded = true;
-      changed();
-    });
-    contents.on(
-      'did-fail-load',
-      // eslint-disable-next-line max-params -- Electron's did-fail-load signature
-      (_event, _code, description, _url, mainFrame) => {
-        if (!mainFrame || first.loaded) return;
-        first.failed ??= `its window did not load (${description})`;
-        changed();
+  #watchFirst(contents: WebContents): Readonly<FirstWindowState> {
+    return watchFirstWindow({
+      contents,
+      reports: {
+        on: (listener: (event: IpcMainEvent, report: unknown) => void) =>
+          ipcMain.on(WINDOW_START_CHANNEL, listener),
+        off: (listener) => ipcMain.off(WINDOW_START_CHANNEL, listener),
       },
-    );
-    contents.on('render-process-gone', (_event, details) => {
-      first.failed ??= `its window stopped (${details.reason})`;
-      changed();
+      isFirst: (event) =>
+        event.sender === contents && event.senderFrame === contents.mainFrame,
+      changed: () => this.#onFirstChange(),
     });
   }
 

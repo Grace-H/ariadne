@@ -9,7 +9,7 @@ import {
   windowsRuntimeRoot,
   type StagedRuntime,
 } from './host-runtime.ts';
-import type { WatchdogRuntime } from './updates.ts';
+import type { WatchdogRuntime } from './update-way-back.ts';
 
 const requireFromHere = createRequire(import.meta.url);
 

@@ -394,7 +394,7 @@ export class TrialGuard {
     onBad: (reason: string) => void;
     /** How long the build gets in this process. */
     deadlineMs?: number;
-    /** Why it would miss the deadline, when known (the host's last error). */
+    /** Why it missed the deadline, when known, in words for the user. */
     lastProblem?: () => string | undefined;
     now?: () => number;
   }) {
@@ -472,12 +472,7 @@ export class TrialGuard {
   #startDeadline(): void {
     clearTimeout(this.#deadline);
     this.#deadline = setTimeout(() => {
-      const problem = this.#lastProblem?.();
-      this.fail(
-        problem
-          ? `it could not reach its background service (${problem})`
-          : 'it did not start in time',
-      );
+      this.fail(this.#lastProblem?.() ?? 'it did not start in time');
     }, this.#deadlineMs);
   }
 

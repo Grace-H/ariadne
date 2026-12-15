@@ -350,14 +350,24 @@ describe('TrialGuard', () => {
     expect(onGood).not.toHaveBeenCalled();
   });
 
-  it('fails at the deadline, with the host problem when known', () => {
+  it('fails at the deadline, saying why when known', () => {
     vi.useFakeTimers();
-    const { trial, onBad } = guard(1000, 'The host exited with code 1');
-    trial.windowReady();
+    const { trial, onBad } = guard(
+      1000,
+      'its window could not read your workspace',
+    );
+    trial.host('own');
     vi.advanceTimersByTime(1000);
     expect(onBad).toHaveBeenCalledWith(
-      'it could not reach its background service (The host exited with code 1)',
+      'its window could not read your workspace',
     );
+  });
+
+  it('fails at the deadline in plain words when nothing says why', () => {
+    vi.useFakeTimers();
+    const { onBad } = guard(1000);
+    vi.advanceTimersByTime(1000);
+    expect(onBad).toHaveBeenCalledWith('it did not start in time');
   });
 
   it('waits for an older host without a deadline, and stays alive for the watchdog', () => {

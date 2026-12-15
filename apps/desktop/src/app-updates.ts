@@ -17,7 +17,9 @@ import {
 import type { Notifier } from './notices/shown.ts';
 import { OPEN_SETTINGS_CHANNEL } from './background/channels.ts';
 import type { TrialGuard } from './update-rollback.ts';
-import { isOlderVersion, type UpdateState } from './update-state.ts';
+import type { UpdateState } from './update-state.ts';
+import { isOlderVersion } from './update-version.ts';
+import { firstWindowProblem } from './first-window.ts';
 import { FEED, startUpdates, type Updates } from './updates.ts';
 
 interface AppUpdatesOptions {
@@ -71,10 +73,10 @@ export function setUpUpdates(options: AppUpdatesOptions): AppUpdates {
         watchdog: watchdogRuntime,
         onBadStart: (reason) => onBadStart(options, reason),
         inTray: options.inTray,
-        hostProblem: () =>
+        startProblem: () =>
           client.state.status === 'reconnecting'
-            ? client.state.reason
-            : undefined,
+            ? `it could not reach its background service (${client.state.reason})`
+            : firstWindowProblem(windows.firstWindow),
       });
     } catch (error) {
       console.warn('[main] updates are not available', error);
@@ -98,11 +100,15 @@ export function setUpUpdates(options: AppUpdatesOptions): AppUpdates {
     await ready;
     return state();
   });
-  windows.handle(UPDATE_ACTION_CHANNEL, async (_event, action) => {
+  windows.handle(UPDATE_ACTION_CHANNEL, async (_event, action, shown) => {
     await ready;
     if (!updates) return;
+    // The build the window showed; a click on a line redrawn since is dropped.
+    const version = typeof shown === 'string' ? shown : '';
     if (action === 'check') await updates.controller.check();
-    else if (action === 'update') await updates.controller.update();
+    else if (action === 'update') await updates.controller.update({ version });
+    else if (action === 'update-anyway')
+      await updates.controller.update({ version, anyway: true });
   });
   const releaseChangelog = cachedReleaseChangelog((version) =>
     fetchReleaseChangelog({
@@ -152,8 +158,9 @@ function capitalize(text: string): string {
 
 /**
  * This build was just installed by an update: it is good once its window
- * loads and a host answers. A host still on the build before is finishing
- * agent work; the trial waits for this build's own host.
+ * made its views and read the workspace, and its own host answers. A host
+ * still on the build before is finishing agent work; the trial waits for
+ * this build's own host.
  */
 function judgeTrial(
   trial: TrialGuard,
@@ -163,7 +170,7 @@ function judgeTrial(
   const apply = () => {
     const first = windows.firstWindow;
     if (first.failed) trial.fail(first.failed);
-    else if (first.loaded) trial.windowReady();
+    else if (first.workspace) trial.windowReady();
   };
   windows.setFirstWindowListener(apply);
   apply();

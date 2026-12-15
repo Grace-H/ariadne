@@ -1,8 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  isNewerVersion,
-  isOlderVersion,
   UpdateController,
   type UpdateControllerOptions,
   type UpdateState,
@@ -20,11 +18,18 @@ class FakeUpdater extends EventEmitter {
   }));
   download = vi.fn<() => Promise<unknown>>(async () => []);
   quitAndInstall = vi.fn<(silent?: boolean, runAfter?: boolean) => void>();
-  checkForUpdates() {
-    return this.check();
+  /** The build electron-updater would download: the last one offered. */
+  held: string | undefined;
+  async checkForUpdates() {
+    const result = await this.check();
+    if (result?.isUpdateAvailable) this.held = result.updateInfo.version;
+    return result;
   }
-  downloadUpdate() {
-    return this.download();
+  async downloadUpdate() {
+    const files = await this.download();
+    // As electron-updater: the build it holds, whatever the line shows.
+    this.emit('update-downloaded', { version: this.held });
+    return files;
   }
 }
 
@@ -32,10 +37,12 @@ function setup({
   prepared = true,
   installer = true,
   fit,
+  wayBack,
 }: {
   prepared?: boolean;
   installer?: boolean;
   fit?: UpdateControllerOptions['fit'];
+  wayBack?: UpdateControllerOptions['wayBack'];
 } = {}) {
   const updater = new FakeUpdater();
   const prepareInstall = vi.fn(async () => prepared);
@@ -54,6 +61,7 @@ function setup({
     cancelTrial,
     installTimeoutMs: 50,
     ...(fit ? { fit } : {}),
+    ...(wayBack ? { wayBack } : {}),
   });
   const states: UpdateState['status'][] = [];
   controller.onState((state) => states.push(state.status));
@@ -252,13 +260,20 @@ describe('UpdateController', () => {
     );
   });
 
-  it('installs without a way back when the trial cannot start', async () => {
-    const { controller, updater, startTrial } = setup();
+  it('never installs without a way back the user did not accept', async () => {
+    const { controller, updater, startTrial, cancelTrial, restart } = setup();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    startTrial.mockRejectedValueOnce(new Error('No installer to go back to'));
+    startTrial.mockRejectedValueOnce(new Error('The watchdog did not start'));
     await controller.check();
     await controller.update();
-    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    expect(cancelTrial).toHaveBeenCalledOnce();
+    // The host stopped for the install: the app starts again.
+    expect(restart).toHaveBeenCalledOnce();
+    expect(controller.state).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('way back') as unknown,
+    });
   });
 
   it('starts no trial when the user keeps the app open', async () => {
@@ -518,26 +533,25 @@ describe('UpdateController', () => {
     });
   });
 
-  it('drops a newer build found once the download started', async () => {
-    const { controller, updater } = setup();
+  it('offers a build the feed changed to while the click waited', async () => {
+    const { controller, updater, startTrial } = setup();
     updater.check.mockResolvedValue(update('0.1.126'));
     await controller.check();
     let answer!: (value: Awaited<ReturnType<typeof updater.check>>) => void;
     updater.check.mockReturnValueOnce(new Promise((r) => (answer = r)));
     const background = controller.check({ quiet: true });
-    let finish!: () => void;
-    updater.download.mockReturnValue(
-      new Promise((r) => (finish = () => r([]))),
-    );
     const updating = controller.update();
     answer(update('0.1.128'));
-    await background;
+    await Promise.all([background, updating]);
+    // Nothing downloaded: the user chose 0.1.126, the updater holds 0.1.128.
+    expect(updater.download).not.toHaveBeenCalled();
     expect(controller.state).toMatchObject({
-      status: 'downloading',
-      version: '0.1.126',
+      status: 'available',
+      version: '0.1.128',
     });
-    finish();
-    await updating;
+    // A click of its own installs the build it names.
+    await controller.update();
+    expect(startTrial).toHaveBeenCalledWith('0.1.128');
     expect(updater.quitAndInstall).toHaveBeenCalledOnce();
   });
 
@@ -756,21 +770,177 @@ describe('UpdateController: size and free space', () => {
   });
 });
 
-describe('isOlderVersion', () => {
-  it('compares release builds and ignores dev hosts', () => {
-    expect(isOlderVersion('0.1.89', '0.1.92')).toBe(true);
-    expect(isOlderVersion('0.1.92', '0.1.92')).toBe(false);
-    expect(isOlderVersion('0.1.100', '0.1.92')).toBe(false);
-    expect(isOlderVersion('0.0.0', '0.1.92')).toBe(false);
-    expect(isOlderVersion('next', '0.1.92')).toBe(false);
+describe('UpdateController: the build the user chose', () => {
+  it('installs the build the line showed when the feed changes while measuring', async () => {
+    let measured: () => void = () => undefined;
+    const fit = vi
+      .fn<NonNullable<UpdateControllerOptions['fit']>>()
+      .mockResolvedValueOnce({})
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            measured = () => resolve({});
+          }),
+      );
+    const { controller, updater, startTrial } = setup({ fit });
+    updater.check.mockResolvedValue(update('0.1.126'));
+    await controller.check();
+    const updating = controller.update();
+    // While Update now measures, no check reaches the feed.
+    updater.check.mockResolvedValue(update('0.1.128'));
+    await controller.check({ quiet: true });
+    await controller.checkIfDue(0);
+    measured();
+    await updating;
+    expect(updater.check).toHaveBeenCalledOnce();
+    expect(updater.held).toBe('0.1.126');
+    expect(startTrial).toHaveBeenCalledWith('0.1.126');
+    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it('offers the build that came down when it is not the one shown', async () => {
+    const { controller, updater, startTrial, prepareInstall } = setup();
+    updater.check.mockResolvedValue(update('0.1.126'));
+    await controller.check();
+    updater.download.mockImplementation(async () => {
+      // The updater swapped its offer under the download.
+      updater.held = '0.1.128';
+      return [];
+    });
+    await controller.update();
+    expect(prepareInstall).not.toHaveBeenCalled();
+    expect(startTrial).not.toHaveBeenCalled();
+    expect(controller.state).toMatchObject({
+      status: 'ready',
+      version: '0.1.128',
+    });
+  });
+
+  it('treats a download that names no build as failed', async () => {
+    const { controller, updater, prepareInstall } = setup();
+    await controller.check();
+    updater.held = undefined;
+    updater.download.mockImplementation(async () => {
+      updater.held = undefined;
+      return [];
+    });
+    await controller.update();
+    expect(prepareInstall).not.toHaveBeenCalled();
+    expect(controller.state).toMatchObject({ status: 'error' });
   });
 });
 
-describe('isNewerVersion', () => {
-  it('replaces an offered build only with a newer one', () => {
-    expect(isNewerVersion('0.1.128', '0.1.126')).toBe(true);
-    expect(isNewerVersion('0.1.126', '0.1.126')).toBe(false);
-    expect(isNewerVersion('0.1.120', '0.1.126')).toBe(false);
-    expect(isNewerVersion('1.0.0-beta', '0.1.126')).toBe(true);
+describe('UpdateController: the way back', () => {
+  it('asks before installing a build that could not come back', async () => {
+    const wayBack = vi.fn<() => Promise<string | undefined>>(
+      async () => 'its installer could not be downloaded',
+    );
+    const { controller, updater, prepareInstall, startTrial } = setup({
+      wayBack,
+    });
+    const shown: UpdateState[] = [];
+    controller.onState((state) => shown.push(state));
+    await controller.check();
+    await controller.update();
+    expect(shown).toContainEqual({
+      current: '0.1.89',
+      status: 'installing',
+      version: '0.1.92',
+      checkingWayBack: true,
+    });
+    // Nothing closed: the line says why and waits for the user.
+    expect(prepareInstall).not.toHaveBeenCalled();
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    expect(controller.state).toEqual({
+      current: '0.1.89',
+      status: 'ready',
+      version: '0.1.92',
+      noWayBack: 'its installer could not be downloaded',
+    });
+
+    // Update now again checks again.
+    wayBack.mockResolvedValueOnce(undefined);
+    await controller.update();
+    expect(startTrial).toHaveBeenCalledWith('0.1.92');
+    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it('installs anyway once the user chose to', async () => {
+    const wayBack = vi.fn(async () => 'the watchdog could not be set up');
+    const { controller, updater, startTrial, restart } = setup({ wayBack });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    startTrial.mockRejectedValue(new Error('No place to run the watchdog'));
+    await controller.check();
+    await controller.update();
+    expect(controller.state).toMatchObject({ status: 'ready' });
+    await controller.update({ anyway: true });
+    expect(wayBack).toHaveBeenCalledOnce();
+    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('asks first even when anyway comes before the line said so', async () => {
+    const wayBack = vi.fn(async () => 'its installer could not be downloaded');
+    const { controller, updater } = setup({ wayBack });
+    await controller.check();
+    await controller.update({ anyway: true });
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    expect(controller.state).toMatchObject({
+      noWayBack: expect.any(String) as unknown,
+    });
+  });
+
+  it('takes a check that fails for no way back', async () => {
+    const wayBack = vi.fn(async () => {
+      throw new Error('disk gone');
+    });
+    const { controller, updater } = setup({ wayBack });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await controller.check();
+    await controller.update();
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    expect(controller.state).toMatchObject({
+      status: 'ready',
+      noWayBack: 'it could not be checked',
+    });
+  });
+});
+
+describe('UpdateController: a click on a line redrawn since', () => {
+  it('does nothing when the line changed under the press', async () => {
+    const { controller, updater } = setup();
+    updater.check.mockResolvedValue(update('0.1.126'));
+    await controller.check();
+    // A background check offers a newer build while the button is pressed.
+    updater.check.mockResolvedValue(update('0.1.128'));
+    await controller.check({ quiet: true });
+    expect(controller.state).toMatchObject({ version: '0.1.128' });
+    await controller.update({ version: '0.1.126' });
+    expect(updater.download).not.toHaveBeenCalled();
+    await controller.update({ version: '0.1.128' });
+    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it('measures the newer build it offers when the feed moved on', async () => {
+    const fit = vi
+      .fn<NonNullable<UpdateControllerOptions['fit']>>()
+      .mockImplementation(async (info) => ({
+        size: Number(info.version.split('.')[2]),
+      }));
+    const { controller, updater } = setup({ fit });
+    updater.check.mockResolvedValue(update('0.1.126'));
+    await controller.check();
+    let answer!: (value: Awaited<ReturnType<typeof updater.check>>) => void;
+    updater.check.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    const background = controller.check({ quiet: true });
+    const updating = controller.update({ version: '0.1.126' });
+    answer(update('0.1.128'));
+    await Promise.all([background, updating]);
+    expect(updater.download).not.toHaveBeenCalled();
+    expect(controller.state).toMatchObject({
+      status: 'available',
+      version: '0.1.128',
+      size: 128,
+    });
   });
 });

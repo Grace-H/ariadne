@@ -14,7 +14,9 @@ function setup(initial: UpdateState | undefined) {
       return () => undefined;
     }),
     checkForUpdates: vi.fn(async () => undefined),
-    updateNow: vi.fn(async () => undefined),
+    updateNow: vi.fn<
+      (version: string, options?: { anyway?: boolean }) => Promise<void>
+    >(async () => undefined),
   };
   const onAttention = vi.fn<(reason: string | undefined) => void>();
   createUpdatePanel(root, api, onAttention);
@@ -44,7 +46,7 @@ describe('update panel', () => {
     push({ current: '0.1.89', status: 'available', version: '0.1.92' });
     expect(root.textContent).toContain('Build 92 is available.');
     buttonNamed(root, 'Update now').click();
-    expect(api.updateNow).toHaveBeenCalledOnce();
+    expect(api.updateNow).toHaveBeenCalledWith('0.1.92');
     push({
       current: '0.1.89',
       status: 'downloading',
@@ -214,5 +216,39 @@ describe('update panel', () => {
     buttonNamed(root, 'Check again').click();
     expect(api.checkForUpdates).toHaveBeenCalledOnce();
     expect(api.updateNow).not.toHaveBeenCalled();
+  });
+
+  it('asks before installing a build with no way back', async () => {
+    const { root, api, push, onAttention } = setup({
+      current: '0.1.89',
+      status: 'installing',
+      version: '0.1.92',
+      checkingWayBack: true,
+    });
+    await tick();
+    expect(root.textContent).toContain(
+      'Making sure Ariadne can go back to build 89 if build 92 does not start',
+    );
+    push({
+      current: '0.1.89',
+      status: 'ready',
+      version: '0.1.92',
+      noWayBack: "this build's installer could not be downloaded",
+    });
+    expect(root.textContent).toContain(
+      "If build 92 does not start, Ariadne cannot go back to build 89 by itself: this build's installer could not be downloaded.",
+    );
+    expect(onAttention).toHaveBeenLastCalledWith(
+      expect.stringContaining('way back'),
+    );
+    const install = buttonNamed(root, 'Install anyway');
+    expect(install.getAttribute('aria-describedby')).toBe('update-no-way-back');
+    buttonNamed(root, 'Try again').click();
+    expect(api.updateNow).toHaveBeenLastCalledWith('0.1.92');
+    await tick();
+    buttonNamed(root, 'Install anyway').click();
+    expect(api.updateNow).toHaveBeenLastCalledWith('0.1.92', {
+      anyway: true,
+    });
   });
 });

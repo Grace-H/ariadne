@@ -1,3 +1,4 @@
+import { reportShell, reportWorkspace } from './start-report.ts';
 import { createPageEditor, pageBodyLabel, fromBase64 } from '@ariadne/editor';
 import { timeOpen } from './diagnostics/slow-window.ts';
 import { watchWindow } from './diagnostics/watch-window.ts';
@@ -152,7 +153,7 @@ function showHostState(state: HostConnectionState): void {
 const connectLoads = createConnectLoads({
   saveAll,
   loadProjects: () => projects.loadProjects(),
-  loadPages: () => sidebar.refresh(),
+  loadPages: () => sidebar.refresh().then(reportWorkspace),
   loadShortcuts: () => shortcuts.refresh(),
   loadTasks: () => chips.loadTasks(),
   catchUp: () =>
@@ -269,11 +270,8 @@ const sidebar = createPageSidebar(shell, {
 
 /** Saves pages and task descriptions. Resolves false if anything failed. */
 async function saveAll(): Promise<boolean> {
-  const [pagesSaved, tasksSaved] = await Promise.all([
-    sessions.saveNow(),
-    tasksView.saveNow(),
-  ]);
-  return pagesSaved && tasksSaved;
+  const saved = await Promise.all([sessions.saveNow(), tasksView.saveNow()]);
+  return saved.every(Boolean);
 }
 
 api.onFlushRequest(saveAll);
@@ -597,3 +595,4 @@ const mail = createMailSwitch({
 
 const openCalendarEvent = createCalendarSwitch({ views, shell });
 mountViewPlugins(views, shell, { ...viewLinks, openSettings });
+reportShell();

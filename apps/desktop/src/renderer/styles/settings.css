@@ -383,6 +383,7 @@ main[data-view='settings'] > #empty {
 }
 
 #update .update-finishing,
+#update .update-no-way-back,
 #update .update-rolled-back {
   flex: 1 1 100%;
   margin: 0;

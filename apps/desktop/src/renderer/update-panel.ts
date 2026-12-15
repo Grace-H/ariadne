@@ -16,7 +16,9 @@ function updateAttention(state: UpdateState): string | undefined {
     case 'available':
       return 'An update is available.';
     case 'ready':
-      return 'An update is ready to install.';
+      return state.noWayBack
+        ? 'An update waits for you: Ariadne could not prepare a way back.'
+        : 'An update is ready to install.';
     case 'error':
       return 'Checking for updates failed.';
     default:
@@ -76,10 +78,10 @@ export function createUpdatePanel(
    * Update now, or Check again while the update does not fit: a click would
    * only be refused again.
    */
-  const offerButton = (fit: UpdateFit, label: string) =>
+  const offerButton = (fit: UpdateFit & { version: string }, label: string) =>
     fit.space === 'short'
       ? actionButton('Check again', () => run(api.checkForUpdates))
-      : actionButton(label, () => run(api.updateNow));
+      : actionButton(label, () => run(() => api.updateNow(fit.version)));
 
   /** The update's size and whether it fits, under the line. */
   const appendFit = (fit: UpdateFit) => {
@@ -92,6 +94,26 @@ export function createUpdatePanel(
     // Focus stays on the line's button, now Check again: it reads the why.
     line.id = 'update-fit-note';
     root.querySelector('button')?.setAttribute('aria-describedby', line.id);
+  };
+
+  /**
+   * The update would install without a way back: say why, and let the user
+   * install anyway.
+   */
+  const appendNoWayBack = (version: string, reason: string) => {
+    const current = state ? buildLabel(state.current) : '';
+    root.append(
+      actionButton('Install anyway', () =>
+        run(() => api.updateNow(version, { anyway: true })),
+      ),
+      el('p', {
+        className: 'update-no-way-back',
+        id: 'update-no-way-back',
+        textContent: `If ${buildLabel(version)} does not start, Ariadne cannot go back to ${current} by itself: ${reason}. Try again in a moment, once you are online or have freed some disk space, or install anyway.`,
+      }),
+    );
+    for (const action of root.querySelectorAll('button'))
+      action.setAttribute('aria-describedby', 'update-no-way-back');
   };
 
   function render(): void {
@@ -155,15 +177,21 @@ export function createUpdatePanel(
       case 'installing':
         root.append(
           text(
-            `Installing ${buildLabel(state.version)}. Ariadne restarts in a moment.`,
+            state.checkingWayBack
+              ? `Making sure Ariadne can go back to ${current} if ${buildLabel(state.version)} does not start…`
+              : `Installing ${buildLabel(state.version)}. Ariadne restarts in a moment.`,
           ),
         );
         break;
       case 'ready':
         root.append(
           text(`${capitalize(buildLabel(state.version))} is ready.`),
-          offerButton(state, 'Restart to update'),
+          offerButton(
+            state,
+            state.noWayBack ? 'Try again' : 'Restart to update',
+          ),
         );
+        if (state.noWayBack) appendNoWayBack(state.version, state.noWayBack);
         appendFit(state);
         break;
       case 'error':

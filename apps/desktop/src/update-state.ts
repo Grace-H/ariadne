@@ -5,6 +5,7 @@ import {
   type DownloadProgress,
 } from './download-speed.ts';
 import type { UpdateFit, UpdateInfoLike } from './update-fit.ts';
+import { isNewerVersion } from './update-version.ts';
 
 /**
  * The one-click update flow, kept free of Electron so it can be tested: check
@@ -43,8 +44,21 @@ export type UpdateState = {
       /** Missing when it cannot be estimated. */
       secondsLeft?: number;
     }
-  | { status: 'installing'; version: string }
-  | ({ status: 'ready'; version: string } & UpdateFit)
+  | {
+      status: 'installing';
+      version: string;
+      /** Making sure this build can come back if `version` fails to start. */
+      checkingWayBack?: true;
+    }
+  | ({
+      status: 'ready';
+      version: string;
+      /**
+       * Why this build could not come back by itself if `version` failed to
+       * start: the install waits until the user chooses to go on anyway.
+       */
+      noWayBack?: string;
+    } & UpdateFit)
   | { status: 'error'; message: string }
 );
 
@@ -55,6 +69,11 @@ export interface UpdaterLike {
     listener: (progress: DownloadProgress) => void,
   ): unknown;
   on(event: 'error', listener: (error: Error) => void): unknown;
+  /** A download finished, or was found on disk already: which build it is. */
+  on(
+    event: 'update-downloaded',
+    listener: (info: { version: string }) => void,
+  ): unknown;
   off(event: 'error', listener: (error: Error) => void): unknown;
   checkForUpdates(): Promise<{
     isUpdateAvailable: boolean;
@@ -80,8 +99,15 @@ export interface UpdateControllerOptions {
   /** Starts the app again after an install that failed once the host stopped. */
   restart(): void;
   /**
+   * Before anything closes for the install: undefined when this build could
+   * come back if the new one fails to start (its installer and the watchdog
+   * are ready), else why not, in words for the user. May fetch the installer.
+   */
+  wayBack?(): Promise<string | undefined>;
+  /**
    * Right before the installer runs: arranges for this build to come back if
-   * `version` fails to start. A failure here does not stop the update.
+   * `version` fails to start. Throws when it cannot; the update then stops,
+   * unless the user chose to install without a way back.
    */
   startTrial?(version: string): Promise<void>;
   /** The installer did not take over: call the trial off. */
@@ -103,6 +129,8 @@ const STALLED_MS = 5_000;
 const DOWNLOAD_FAILED =
   'Could not download the update. Check your connection and try again.';
 const INSTALL_FAILED = 'Could not start the installer. Try again.';
+const NO_TRIAL =
+  'Could not set up a way back to this build, so the update did not install. Try again.';
 
 export class UpdateController {
   readonly #options: UpdateControllerOptions;
@@ -115,8 +143,15 @@ export class UpdateController {
   readonly #meter = new DownloadMeter(() => this.#now());
   /** What the feed said about the build on offer. */
   #info: UpdateInfoLike | undefined;
-  /** A click on Update now is checking the space before it downloads. */
+  /**
+   * A click on Update now is under way, until it downloads: no check may
+   * change the build the updater holds meanwhile.
+   */
   #starting = false;
+  /** The build the updater would download now: the last one the feed offered. */
+  #held: UpdateInfoLike | undefined;
+  /** The build the updater last downloaded, as it said. */
+  #downloaded: string | undefined;
   /** Drops the speed of a download that stopped reporting. */
   #stalled: ReturnType<typeof setTimeout> | undefined;
 
@@ -143,6 +178,9 @@ export class UpdateController {
         const now = this.#state;
         if (now.status === 'downloading') this.#showDownload(now, {});
       }, STALLED_MS);
+    });
+    options.updater.on('update-downloaded', ({ version }) => {
+      this.#downloaded = version;
     });
     // Failures arrive through the promises below. The emitter still needs a
     // listener, or an 'error' event with none throws.
@@ -194,13 +232,15 @@ export class UpdateController {
    * runs in the background: the line only changes when the answer brings
    * something new, and a network failure keeps what was there. A check while
    * a build is offered or downloaded always runs in the background, and
-   * offers a newer build in its place. Nothing interrupts a download or an
-   * install.
+   * offers a newer build in its place. Nothing interrupts Update now, a
+   * download or an install: a check would change the build the updater
+   * downloads.
    */
   async check({ quiet = false } = {}): Promise<void> {
     const before = this.#state;
     const { status, current } = before;
     if (
+      this.#starting ||
       status === 'checking' ||
       status === 'downloading' ||
       status === 'installing'
@@ -304,32 +344,79 @@ export class UpdateController {
   #ask(): ReturnType<UpdaterLike['checkForUpdates']> {
     if (this.#asking) return this.#asking;
     this.#lastAsked = this.#now();
-    const asking = this.#options.updater.checkForUpdates().finally(() => {
-      if (this.#asking === asking) this.#asking = undefined;
-    });
+    const asking = this.#options.updater
+      .checkForUpdates()
+      .then((result) => {
+        // electron-updater keeps only an available build to download.
+        if (result?.isUpdateAvailable) this.#held = result.updateInfo;
+        return result;
+      })
+      .finally(() => {
+        if (this.#asking === asking) this.#asking = undefined;
+      });
     this.#asking = asking;
     return asking;
   }
 
   /**
    * The one click: downloads the available build, then installs it and
-   * restarts. On a build that is already downloaded, only installs.
+   * restarts. On a build that is already downloaded, only installs. It acts
+   * on the build the line showed when clicked: if the updater holds or
+   * downloads another, that one is offered instead, for a click of its own.
+   * `version` is the build the window showed when the user clicked: a click
+   * on a line a check has redrawn since does nothing. `anyway` installs a
+   * downloaded build that has no way back, once the line said so.
    */
-  async update(): Promise<void> {
+  async update({
+    version,
+    anyway = false,
+  }: { version?: string; anyway?: boolean } = {}): Promise<void> {
     const state = this.#state;
     if (state.status !== 'ready' && state.status !== 'available') return;
+    if (version !== undefined && version !== state.version) return;
+    // A second click while the first is under way does nothing.
+    if (this.#starting) return;
+    this.#starting = true;
+    try {
+      await this.#update(
+        state,
+        anyway && state.status === 'ready' && state.noWayBack !== undefined,
+      );
+    } finally {
+      this.#starting = false;
+    }
+  }
+
+  async #update(
+    state: UpdateState & { status: 'available' | 'ready' },
+    anyway: boolean,
+  ): Promise<void> {
     const { current, version } = state;
+    // A check on its way may change the build the updater holds: let it land.
+    if (this.#asking) await this.#asking.catch(() => undefined);
     // Without a way to measure, the download starts on the click itself.
-    const fit = this.#options.fit ? await this.#fitBeforeUpdate(state) : {};
-    if (!fit) return;
+    const fit = this.#options.fit
+      ? await this.#fit(this.#info, state.status === 'ready')
+      : {};
+    // Anything new meanwhile (another build, a newer measure) is the user's
+    // to act on.
+    if (this.#state !== state) return;
     if (fit.space === 'short') {
       // Refuse before anything downloads or stops, and say why.
       this.#set({ current, status: state.status, version, ...fit });
       return;
     }
-    if (state.status === 'ready') return this.#install(version);
+    if (state.status === 'ready') return this.#install(version, anyway);
+    const held = this.#held;
+    if (held?.version !== version) {
+      // The feed moved on since the line was drawn: offer what it holds now,
+      // measured, for a click of its own.
+      if (held) await this.#offer(held, state);
+      return;
+    }
     this.#meter.reset();
     this.#set({ current, status: 'downloading', version, percent: 0 });
+    this.#forgetDownload();
     try {
       try {
         await this.#options.beforeDownload?.();
@@ -343,35 +430,51 @@ export class UpdateController {
     } finally {
       clearTimeout(this.#stalled);
     }
-    await this.#install(version);
+    const downloaded = this.#downloaded;
+    if (downloaded !== version) {
+      // Another build came down than the one the user chose: offer it.
+      this.#set(
+        downloaded
+          ? { current, status: 'ready', version: downloaded }
+          : { current, status: 'error', message: DOWNLOAD_FAILED },
+      );
+      return;
+    }
+    await this.#install(version, false);
   }
 
   /**
-   * Measures the room again right before Update now does anything. Undefined
-   * when another click is already measuring, or a check offered another
-   * build meanwhile: that one is the user's to start.
+   * Whether this build could come back if `version` fails to start;
+   * undefined when it can, else why not. Says what it checks meanwhile.
    */
-  async #fitBeforeUpdate(
-    state: UpdateState & { status: 'available' | 'ready' },
-  ): Promise<UpdateFit | undefined> {
-    if (this.#starting) return undefined;
-    this.#starting = true;
-    let fit: UpdateFit;
+  async #wayBack(version: string): Promise<string | undefined> {
+    if (!this.#options.wayBack) return undefined;
+    const { current } = this.#state;
+    this.#set({
+      current,
+      status: 'installing',
+      version,
+      checkingWayBack: true,
+    });
     try {
-      fit = await this.#fit(this.#info, state.status === 'ready');
-    } finally {
-      this.#starting = false;
+      return await this.#options.wayBack();
+    } catch (error) {
+      console.warn('[updates] could not check the way back', error);
+      return 'it could not be checked';
     }
-    // Anything new meanwhile (another build, a newer measure) is the user's
-    // to act on.
-    return this.#state === state ? fit : undefined;
   }
 
-  async #install(version: string): Promise<void> {
+  async #install(version: string, anyway: boolean): Promise<void> {
     const { current } = this.#state;
-    if (!this.#options.installerReady()) {
-      // Nothing to install: say so before stopping anything.
+    if (!this.#options.installerReady() || this.#downloaded !== version) {
+      // Nothing to install, or another build: say so before stopping anything.
       this.#set({ current, status: 'available', version });
+      return;
+    }
+    const noWayBack = anyway ? undefined : await this.#wayBack(version);
+    if (noWayBack) {
+      // The user decides: install anyway, or try again later.
+      this.#set({ current, status: 'ready', version, noWayBack });
       return;
     }
     this.#set({ current, status: 'installing', version });
@@ -389,7 +492,16 @@ export class UpdateController {
     try {
       await this.#options.startTrial?.(version);
     } catch (error) {
-      console.warn('[updates] installing without a way back', error);
+      if (!anyway) {
+        // Checked ready a moment ago, yet it failed: never install without
+        // the way back the user was promised. The host stopped: start again.
+        console.warn('[updates] no way back, so no install', error);
+        this.#cancelTrial();
+        this.#set({ current, status: 'error', message: NO_TRIAL });
+        this.#options.restart();
+        return;
+      }
+      console.warn('[updates] installing without a way back, as chosen', error);
     }
     // The host has stopped, so if the installer does not take over, this
     // session cannot go on as it was: start the app again. electron-updater
@@ -403,11 +515,7 @@ export class UpdateController {
       failed = true;
       clearTimeout(timer);
       updater.off('error', fail);
-      try {
-        this.#options.cancelTrial?.();
-      } catch {
-        // The restarted build removes the record too.
-      }
+      this.#cancelTrial();
       this.#set({ current, status: 'error', message: INSTALL_FAILED });
       this.#options.restart();
     };
@@ -421,6 +529,19 @@ export class UpdateController {
       updater.quitAndInstall(true, true);
     } catch {
       fail();
+    }
+  }
+
+  /** A new download replaces the last one: until it says which build, none. */
+  #forgetDownload(): void {
+    this.#downloaded = undefined;
+  }
+
+  #cancelTrial(): void {
+    try {
+      this.#options.cancelTrial?.();
+    } catch {
+      // The restarted build removes the record too.
     }
   }
 
@@ -449,28 +570,4 @@ function sameState(a: UpdateState, b: UpdateState): boolean {
     keys.length === Object.keys(b).length &&
     keys.every((key) => a[key] === b[key])
   );
-}
-
-/**
- * Whether `version` should replace `than` as the build on offer: newer, or
- * different when either cannot be read as a release number.
- */
-export function isNewerVersion(version: string, than: string): boolean {
-  return version !== than && !isOlderVersion(version, than);
-}
-
-/**
- * Whether `version` is a real release older than `than` (`0.1.89` before
- * `0.1.92`). A dev host's `0.0.0` and anything unreadable are not.
- */
-export function isOlderVersion(version: string, than: string): boolean {
-  const parse = (value: string) =>
-    /^\d+\.\d+\.\d+$/.test(value) ? value.split('.').map(Number) : undefined;
-  const a = parse(version);
-  const b = parse(than);
-  if (!a || !b || version === '0.0.0') return false;
-  for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return a[i]! < b[i]!;
-  }
-  return false;
 }
