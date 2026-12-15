@@ -22,6 +22,8 @@ import { createHostToken } from '../token.ts';
 import { TaskStore } from '../tasks/store.ts';
 import { Conversations, type ConversationChange } from './conversations.ts';
 import { NO_TOOLS_TEXT } from './provider-reply.ts';
+import type { MailAgent } from '../mail/agent.ts';
+import { InFlight } from './in-flight.ts';
 import { MAX_CALLS } from './reply-tools.ts';
 import { ReplyToolsUsed } from '@ariadne/contracts';
 
@@ -94,6 +96,7 @@ afterEach(async () => {
 function create(
   model: MockLanguageModelV4 | ModelFactory,
   settings?: Settings,
+  mail?: MailAgent,
 ): {
   conversations: Conversations;
   ai: AiService;
@@ -129,9 +132,11 @@ function create(
         actor: { kind: 'assistant' },
         artifacts,
         comments,
+        mail,
         around,
       }),
     ai,
+    mail,
     query: () => {
       throw new Error('Claude Code is not used for providers');
     },
@@ -749,5 +754,71 @@ describe('the stored tool history', () => {
       newGroup: false,
     }));
     expect(ReplyToolsUsed.safeParse(tools).success).toBe(true);
+  });
+});
+
+describe('stopping a reply while a tool is still writing', () => {
+  /** A mail inbox whose archive commits only when `release` is called. */
+  function slowMail() {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let moves = 0;
+    let mailStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      mailStarted = resolve;
+    });
+    const mail = {
+      unavailable: () => undefined,
+      conversationOf: () => ({ id: 7, subject: 'Invoice' }),
+      move: async () => {
+        mailStarted();
+        await held;
+        moves++;
+        return { folder: 'Archive', left: 0 };
+      },
+      undoMove: () => Promise.resolve(),
+    } as unknown as MailAgent;
+    return { mail, release, started, moves: () => moves };
+  }
+
+  it('lists a change that committed after Stop, with its Undo', async () => {
+    const { mail, release, started, moves } = slowMail();
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step('', [{ name: 'archive_mail', input: { id: 7 } }]),
+        step('Archived.'),
+      ],
+    });
+    const { conversations } = create(model, undefined, mail);
+    const reply = replied(conversations);
+    conversations.send(ID, 'Archive the invoice', { ai: LOCAL });
+    await started;
+    const stopped = conversations.stop(ID);
+    // Long enough for a reply that did not wait to be saved.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    release();
+    await stopped;
+    const message = await reply;
+    expect(moves()).toBe(1);
+    expect(message.error).toBe('Stopped.');
+    expect(message.changes).toHaveLength(1);
+    expect(message.changes[0]).toMatchObject({
+      ref: { kind: 'mail', title: 'Invoice' },
+    });
+    // The same after a restart: the change is stored with the answer.
+    expect(
+      conversations.get(ID).messages.find((m) => m.role === 'assistant')
+        ?.changes,
+    ).toHaveLength(1);
+  });
+
+  it('starts no tool call once the reply is stopped', async () => {
+    const abort = new AbortController();
+    const calls = new InFlight(abort.signal);
+    const hook = calls.around((_name, _args, run) => run());
+    const run = () => 'wrote';
+    expect(hook('create_task', {}, run)).toBe('wrote');
+    abort.abort();
+    expect(() => hook('create_task', {}, run)).toThrow('stopped');
   });
 });

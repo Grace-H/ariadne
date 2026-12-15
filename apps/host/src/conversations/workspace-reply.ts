@@ -12,6 +12,7 @@ import { addMemoryTool, type SuggestedFact } from './memory-tool.ts';
 import { systemPrompt, type ReplyProject } from './prompt.ts';
 import type { Reply } from './reply.ts';
 import { recordReplyUsage, type ReplySpender } from './reply-usage.ts';
+import { InFlight } from './in-flight.ts';
 import { refOf, toolStep, type ToolCall } from './tools.ts';
 
 export interface WorkspaceReplyRequest {
@@ -55,10 +56,11 @@ export async function replyWithTools(
     deps,
     testing ? undefined : request.project,
   );
+  const calls = new InFlight(abort.signal);
   const server = deps.tools(
     testing
       ? refuseTools
-      : recordChanges(deps, (change) => changes.push(change)),
+      : calls.around(recordChanges(deps, (change) => changes.push(change))),
   );
   if (suggested)
     addMemoryTool(server, suggested, {
@@ -66,34 +68,40 @@ export async function replyWithTools(
     });
   const tools: ReplyToolsUsed = [];
   let newGroup = false;
-  const result = await answerWith(deps, ai, {
-    server,
-    system: systemPrompt(deps.now(), {
-      memory: memories.personal?.text,
-      projectMemory: memories.project?.text,
-      project: request.project,
-      instructions: instructions?.text,
-      repositoryFiles: repositoryFiles?.text,
-    }),
-    // Guarded even when left out of the prompt, or still empty.
-    memoryPageIds: deps.projectMemory.guarded(request.project?.id ?? null),
-    prompt,
-    pictures,
-    abort,
-    refOf: (call: ToolCall) =>
-      refOf({ pages: () => pages.list(), tasks: () => tasks.list() }, call),
-    onText(text) {
-      if (tools.length && text.trim()) newGroup = true;
-      progress({ text });
-    },
-    onTool(call, failed) {
-      if (tools.length >= MAX_CALLS) return;
-      const label = (toolStep(call) ?? 'Used a tool').slice(0, 200);
-      tools.push({ label, failed, newGroup });
-      newGroup = false;
-    },
-    onStep: (step: string) => progress({ step }),
-  });
+  let result;
+  try {
+    result = await answerWith(deps, ai, {
+      server,
+      system: systemPrompt(deps.now(), {
+        memory: memories.personal?.text,
+        projectMemory: memories.project?.text,
+        project: request.project,
+        instructions: instructions?.text,
+        repositoryFiles: repositoryFiles?.text,
+      }),
+      // Guarded even when left out of the prompt, or still empty.
+      memoryPageIds: deps.projectMemory.guarded(request.project?.id ?? null),
+      prompt,
+      pictures,
+      abort,
+      refOf: (call: ToolCall) =>
+        refOf({ pages: () => pages.list(), tasks: () => tasks.list() }, call),
+      onText(text) {
+        if (tools.length && text.trim()) newGroup = true;
+        progress({ text });
+      },
+      onTool(call, failed) {
+        if (tools.length >= MAX_CALLS) return;
+        const label = (toolStep(call) ?? 'Used a tool').slice(0, 200);
+        tools.push({ label, failed, newGroup });
+        newGroup = false;
+      },
+      onStep: (step: string) => progress({ step }),
+    });
+  } finally {
+    // A tool the stop cut off may still commit; its change is kept, not lost.
+    await calls.settled();
+  }
   // Spent even when the conversation was deleted meanwhile.
   recordReplyUsage(deps.usage, result, { ai, ...request.spender });
   if (testing) return result;

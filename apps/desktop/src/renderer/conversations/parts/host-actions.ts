@@ -58,7 +58,10 @@ export function hostActions(
       attachments: AttachmentInput[],
       replaces: number | undefined,
     ): Promise<boolean> {
+      // Frozen at Send: saving the page takes a moment, in which the
+      // user may switch project, and the question stays where it was asked.
       const target = open();
+      const projectId = projects?.chosen()?.id ?? null;
       const sent = await (aboutPage?.() ?? Promise.resolve(undefined))
         .then((page) =>
           api.call('conversations.send', {
@@ -67,7 +70,7 @@ export function hostActions(
             ...(ai ? { ai } : {}),
             ...(page ? { page } : {}),
             attachments,
-            projectId: projects?.chosen()?.id ?? null,
+            projectId,
             ...(replaces === undefined ? {} : { replaces }),
           }),
         )
