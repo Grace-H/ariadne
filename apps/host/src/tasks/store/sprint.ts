@@ -75,6 +75,20 @@ export function inheritedSprint(
 }
 
 /**
+ * The sprint a task keeps: its own, unless the sprint is gone, or closed and
+ * the task is not done (the closed sprint keeps only what was done in it).
+ */
+export function sprintKept(
+  row: Pick<TaskRow, 'status' | 'sprintId'>,
+  sprint: { closedAt: unknown } | undefined,
+): string | null {
+  if (row.sprintId === null || !sprint) return null;
+  return sprint.closedAt !== null && row.status !== 'done'
+    ? null
+    : row.sprintId;
+}
+
+/**
  * Takes moved tasks that are no longer done out of a closed sprint, back
  * into the backlog: the closed sprint keeps only what was done in it, and
  * reopened work must show up for planning again.
@@ -82,7 +96,7 @@ export function inheritedSprint(
 export function leaveClosedSprints(tx: Tx, rows: TaskRow[]): TaskRow[] {
   return rows.map((row) => {
     if (row.status === 'done' || row.sprintId === null) return row;
-    if (requireSprint(tx, row.sprintId).closedAt === null) return row;
+    if (sprintKept(row, requireSprint(tx, row.sprintId)) !== null) return row;
     tx.update(tasks).set({ sprintId: null }).where(eq(tasks.id, row.id)).run();
     return { ...row, sprintId: null };
   });

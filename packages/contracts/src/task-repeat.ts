@@ -151,7 +151,13 @@ export function nextDueDate(
   repeat: TaskRepeat,
   { dueDate, doneDay }: { dueDate: string | null; doneDay: string },
 ): string {
-  if (repeat.from === 'done' || dueDate === null) return step(repeat, doneDay);
+  if (repeat.from === 'done' || dueDate === null) {
+    // Counted from the day it was done, a monthly repeat lands on that
+    // day's date, not the day the first due date had.
+    const fromDone =
+      repeat.rule === 'monthly' ? { ...repeat, day: undefined } : repeat;
+    return step(fromDone, doneDay);
+  }
   let next = step(repeat, dueDate);
   // Each step moves at least one day on, so the loop always ends.
   for (let steps = 0; next <= doneDay && steps < MAX_STEPS; steps += 1) {

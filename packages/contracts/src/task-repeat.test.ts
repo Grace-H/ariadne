@@ -107,6 +107,24 @@ describe('nextDueDate', () => {
     ).toEqual({ rule: 'monthly', day: 31, from: 'due' });
   });
 
+  it('anchors a monthly repeat to the day it was done when counted from done', () => {
+    const repeat = TaskRepeat.parse({ rule: 'monthly', day: 2, from: 'done' });
+    expect(
+      nextDueDate(repeat, { dueDate: '2026-11-02', doneDay: '2026-12-12' }),
+    ).toBe('2027-01-12');
+    expect(
+      nextDueDate(repeat, { dueDate: '2027-01-31', doneDay: '2027-01-31' }),
+    ).toBe('2027-02-28');
+    expect(nextDueDate(repeat, { dueDate: null, doneDay: '2027-02-28' })).toBe(
+      '2027-03-28',
+    );
+    // Counted from the due date, the original day stays.
+    const due = TaskRepeat.parse({ rule: 'monthly', day: 2, from: 'due' });
+    expect(
+      nextDueDate(due, { dueDate: '2026-12-02', doneDay: '2026-12-12' }),
+    ).toBe('2027-01-02');
+  });
+
   it('counts from the day it was done when the due date is too old', () => {
     const repeat = TaskRepeat.parse({ rule: 'daily', from: 'due' });
     expect(

@@ -202,4 +202,18 @@ describe('sprints', () => {
       }),
     ).toThrow('Sprint not found');
   });
+
+  it('restores unfinished work to the backlog when its sprint closed meanwhile', () => {
+    const sprint = tasks.sprints.create(twoWeeks);
+    const open = tasks.add('Open');
+    const done = tasks.add('Done');
+    tasks.setFields(open.id, { sprintId: sprint.id });
+    tasks.setFields(done.id, { sprintId: sprint.id });
+    tasks.move(done.id, { status: 'done', index: 0 });
+    tasks.trash.put([open.id, done.id]);
+    tasks.sprints.close(sprint.id, null);
+    tasks.trash.untrash([open.id, done.id]);
+    expect(tasks.get(open.id).sprintId).toBeNull();
+    expect(tasks.get(done.id).sprintId).toBe(sprint.id);
+  });
 });

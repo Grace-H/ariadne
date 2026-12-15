@@ -25,6 +25,7 @@ import {
 import { setBlock } from './store/blocks.ts';
 import { countBelow, moveTask } from './store/move.ts';
 import { checkPlacement } from './store/placement.ts';
+import { sprintKept } from './store/sprint.ts';
 import { taskFields } from './store/field-values.ts';
 import { TaskError, type TaskRow, type Tx } from './store/rows.ts';
 
@@ -216,12 +217,19 @@ function insertTasks(tx: Tx, snapshot: TrashSnapshot): TaskRow[] {
   const [root, ...inside] = snapshot.tasks;
   if (!root) return [];
   const place = placeOf(tx, root);
-  const sprint = (id: string | null) =>
-    id !== null && exists(tx, sprints, id) ? id : null;
+  // A sprint that is gone, or closed since, takes back only what was done
+  // in it; unfinished work returns to the backlog.
+  const sprint = (row: TaskRow) =>
+    row.sprintId === null
+      ? null
+      : sprintKept(
+          row,
+          tx.select().from(sprints).where(eq(sprints.id, row.sprintId)).get(),
+        );
   const rows: TaskRow[] = [root, ...inside].map((row) => ({
     ...row,
     projectId: place.projectId,
-    sprintId: sprint(row.sprintId),
+    sprintId: sprint(row),
     fromRun:
       row.fromRun !== null && exists(tx, agentRuns, row.fromRun)
         ? row.fromRun
