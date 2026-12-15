@@ -4,6 +4,7 @@ import {
   Extension,
   InputRule,
   Node,
+  getMarkRange,
   type Editor,
   type Range,
 } from '@tiptap/core';
@@ -370,8 +371,8 @@ export function selectedTitle(editor: Editor): string | undefined {
 /**
  * Puts a chip for `task` in place of the text it was made from, when that
  * text is still there as plain text in one paragraph. Spaces around it stay.
- * Otherwise, such as when the selection holds other chips, the text stays
- * and the chip goes after it.
+ * Otherwise, such as when the selection holds other chips or a link (the chip
+ * would drop its URL), the text stays and the chip goes after it.
  */
 export function replaceSelectionWithTask(
   editor: Editor,
@@ -396,7 +397,22 @@ export function replaceSelectionWithTask(
     });
   }
   const raw = plain ? state.doc.textBetween(from, to) : '';
-  if (plain && raw.replace(/\s+/g, ' ').trim() === selection.text) {
+  const link = state.schema.marks.link;
+  const linked = plain && !!link && state.doc.rangeHasMark(from, to, link);
+  const same = plain && raw.replace(/\s+/g, ' ').trim() === selection.text;
+  if (same && linked) {
+    // Keep the linked text; the chip follows it, without the link.
+    const end = to - (raw.length - raw.trimEnd().length);
+    // A link that goes on past the selection stays whole: the chip follows it.
+    const run = getMarkRange(state.doc.resolve(end), link);
+    const at = Math.max(end, run ? run.to : 0);
+    return editor
+      .chain()
+      .focus()
+      .insertContentAt(at, [{ type: 'text', text: ' ' }, chip])
+      .run();
+  }
+  if (same) {
     const start = from + (raw.length - raw.trimStart().length);
     const end = to - (raw.length - raw.trimEnd().length);
     return editor

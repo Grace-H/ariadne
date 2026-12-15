@@ -267,6 +267,67 @@ describe('making a task from a selection', () => {
     expect(chips).toEqual([B, A]);
   });
 
+  it('keeps a link when its text becomes a task', () => {
+    const task = { ...ship, title: 'login bug' };
+    const { editor } = setup([task]);
+    const html =
+      '<p>Fix the <a href="https://example.com/bug">login bug</a> now</p>';
+    editor.commands.setContent(html);
+    const links = () => {
+      const found: string[] = [];
+      editor.state.doc.descendants((node) => {
+        const href = node.marks.find((m) => m.type.name === 'link')?.attrs.href;
+        if (node.isText && href) found.push(`${node.text}=${String(href)}`);
+      });
+      return found;
+    };
+    replaceSelectionWithTask(
+      editor,
+      { from: 9, to: 18, text: 'login bug' },
+      task,
+    );
+    expect(editor.getText()).toBe('Fix the login bug T-12 login bug now');
+    expect(links()).toEqual(['login bug=https://example.com/bug']);
+
+    // Mixed linked and plain text, with a space inside the selection.
+    editor.commands.setContent(
+      '<p>Fix <a href="https://example.com/bug">the</a> login bug now</p>',
+    );
+    replaceSelectionWithTask(
+      editor,
+      { from: 5, to: 18, text: 'the login bug' },
+      task,
+    );
+    expect(editor.getText()).toBe('Fix the login bug T-12 login bug now');
+    expect(links()).toEqual(['the=https://example.com/bug']);
+
+    // Plain text is still replaced.
+    editor.commands.setContent('<p>Fix the login bug now</p>');
+    replaceSelectionWithTask(
+      editor,
+      { from: 9, to: 18, text: 'login bug' },
+      task,
+    );
+    expect(editor.getText()).toBe('Fix the T-12 login bug now');
+  });
+
+  it('keeps a link whole when the selection ends inside it', () => {
+    const task = { ...ship, title: 'login' };
+    const { editor } = setup([task]);
+    editor.commands.setContent(
+      '<p>Fix the <a href="https://example.com/bug">login bug</a> now</p>',
+    );
+    replaceSelectionWithTask(editor, { from: 9, to: 14, text: 'login' }, task);
+    const hrefs: string[] = [];
+    editor.state.doc.descendants((node) => {
+      const m = node.marks.find((x) => x.type.name === 'link');
+      if (node.isText && m) hrefs.push(`${node.text}`);
+    });
+    // The link is not split, and neither the space nor the chip is linked.
+    expect(hrefs).toEqual(['login bug']);
+    expect(editor.getText()).toBe('Fix the login bug T-12 login now');
+  });
+
   it('shows stored text, not "deleted", until tasks have loaded', () => {
     let ready = false;
     const element = document.createElement('div');

@@ -136,7 +136,7 @@ In a narrow window, or with a side panel open, there is no room beside the page:
 - Type `[[` and part of a title to link a page or an assistant conversation. The chip follows renames.
 - A page lists the pages that link to it under **Linked from** at the bottom: see [Backlinks](#backlinks).
 - To link a file from a project's folder, use **Link in page…** under **Files** on the [project home](/start/projects#files). Clicking its chip opens the file in its usual app.
-- Type `/task` and a title to create a task and mention it, or type a task key such as `T-12` followed by a space. Select text and press **Ctrl+Shift+Enter** (or **Make task** on the toolbar) to turn it into a task. Chips show when a task is done.
+- Type `/task` and a title to create a task and mention it, or type a task key such as `T-12` followed by a space. Select text and press **Ctrl+Shift+Enter** (or **Make task** on the toolbar) to turn it into a task. The text becomes the task's title; if it holds a link, the text and its link stay and the task chip goes after it. Chips show when a task is done.
 
 ## Dates and reminders
 
