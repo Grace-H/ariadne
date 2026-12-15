@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { constants, existsSync } from 'node:fs';
-import { access, stat } from 'node:fs/promises';
+import { access, rm, stat } from 'node:fs/promises';
 import { delimiter, dirname, join, resolve as resolvePath } from 'node:path';
 import type { Env } from './ai/sign-in-folder.ts';
 
@@ -281,13 +281,47 @@ export function branchName(title: string, id: string): string {
   return `ariadne/${words || 'run'}-${id.slice(0, 8)}`;
 }
 
-/** Makes a worktree at `dir` on a new branch that starts at `base`. */
+/** What Git lists for `dir` as a worktree of `root`; null when it lists none. */
+async function listedWorktree(
+  root: string,
+  dir: string,
+): Promise<{ branch: string | undefined; unfinished: boolean } | null> {
+  const listing = await git(root, 'worktree', 'list', '--porcelain');
+  const target = resolvePath(dir);
+  for (const entry of listing.split(/\r?\n\r?\n/)) {
+    const path = /^worktree (.+)$/m.exec(entry)?.[1];
+    if (path === undefined || resolvePath(path) !== target) continue;
+    return {
+      branch: /^branch refs\/heads\/(.+)$/m.exec(entry)?.[1],
+      // Git holds this lock until its checkout is complete.
+      unfinished: /^locked initializing$/m.test(entry),
+    };
+  }
+  return null;
+}
+
+/**
+ * Makes a worktree at `dir` on a new branch that starts at `base`. `dir`
+ * is the caller's own: one a quit left behind is adopted when it is the
+ * finished worktree of `branch`, and cleared away when Git never finished it.
+ */
 export async function addWorktree(
   root: string,
   dir: string,
   branch: string,
   base: string,
 ): Promise<void> {
+  const listed = await listedWorktree(root, dir).catch(() => null);
+  if (listed?.unfinished) {
+    // A quit mid-checkout leaves Git's lock, which blocks removing and pruning.
+    await git(root, 'worktree', 'unlock', '--', dir).catch(() => {});
+  } else if (listed?.branch === branch && existsSync(dir)) return;
+  // Forgets a copy whose folder is gone, so it can be made again.
+  await git(root, 'worktree', 'prune').catch(() => {});
+  if (existsSync(dir)) {
+    await removeWorktree(root, dir);
+    await rm(dir, { recursive: true, force: true });
+  }
   // A start that failed half way may have made the branch already.
   const exists = await git(
     root,
