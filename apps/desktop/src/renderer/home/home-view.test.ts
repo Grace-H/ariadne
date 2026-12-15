@@ -210,9 +210,13 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('opensHome', () => {
   it('opens Home on the first connection only, and never over a chosen view', () => {
-    expect(opensHome(true, undefined)).toBe(true);
-    expect(opensHome(false, undefined)).toBe(false);
-    expect(opensHome(true, 'tasks')).toBe(false);
+    expect(opensHome(true, undefined, '')).toBe(true);
+    expect(opensHome(false, undefined, '')).toBe(false);
+    expect(opensHome(true, 'tasks', '')).toBe(false);
+  });
+
+  it('leaves a window opened on a page showing that page', () => {
+    expect(opensHome(true, undefined, '#page=0f9b3c1e')).toBe(false);
   });
 });
 

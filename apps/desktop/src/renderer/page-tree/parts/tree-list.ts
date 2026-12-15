@@ -1,8 +1,10 @@
 import { didAction } from '../../tips/actions.ts';
 import { el } from '../../dom.ts';
 import { createVirtualList } from '../../virtual-list/virtual-list.ts';
-import { keyboardMove, type TreeRow } from '../tree.ts';
-import type { PageActions, TreeContext } from './context.ts';
+import { foldKey, keyboardMove, type TreeRow } from '../tree.ts';
+import type { TreeContext } from './context.ts';
+import { shownPages } from './listing.ts';
+import type { TreePageActions } from './page-actions.ts';
 import { wireDrag } from './drag.ts';
 import { renderTreeRow } from './tree-row.ts';
 
@@ -17,6 +19,8 @@ const MOVE_KEYS = {
 export interface TreeList {
   /** Shows `ctx.rows`. */
   setRows(): void;
+  /** Opens the page, as a click on its row does. */
+  open(id: string): Promise<void>;
   /** The drawn row of `id`, if it is drawn. */
   row(id: string): HTMLElement | undefined;
 }
@@ -28,7 +32,16 @@ export interface TreeList {
  */
 export function createTreeList(
   ctx: TreeContext,
-  actions: PageActions,
+  actions: TreePageActions,
+  {
+    fold,
+    openMenu,
+  }: {
+    /** Folds or unfolds a page's subpages and draws the tree again. */
+    fold(id: string, folded: boolean): void;
+    /** Opens a page's menu from its ⋯ button, or from the row for a key. */
+    openMenu(id: string, from: HTMLElement): void;
+  },
 ): TreeList {
   const { shell } = ctx;
   const open = (id: string) => {
@@ -48,7 +61,8 @@ export function createTreeList(
           shell.run(open(id));
         },
         add: (id) => shell.run(actions.createPage(id)),
-        remove: (id) => shell.run(actions.deletePage(id)),
+        fold: (id) => fold(id, !ctx.folds.has(id)),
+        menu: (id, button) => openMenu(id, button),
         drag: (row, id) => wireDrag(ctx, row, id, actions),
         key: (event, id) => shell.run(onItemKey(event, id)),
         focus(id) {
@@ -72,6 +86,35 @@ export function createTreeList(
     if (row) row.tabIndex = 0;
   }
 
+  /** Alt and an arrow moves the page: up, down, into the page above, out. */
+  async function moveByKey(event: KeyboardEvent, id: string): Promise<void> {
+    event.preventDefault();
+    // Among the pages the tree shows: hidden ones are no neighbours.
+    const target = keyboardMove(
+      shownPages(ctx),
+      id,
+      MOVE_KEYS[event.key as keyof typeof MOVE_KEYS],
+    );
+    if (target) await actions.movePage(id, target);
+  }
+
+  /** Left and Right fold and unfold, or go to the parent or first subpage. */
+  function foldByKey(
+    event: KeyboardEvent,
+    key: 'ArrowLeft' | 'ArrowRight',
+    id: string,
+  ): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const step = foldKey(ctx.rows, id, key);
+    if (!step) return;
+    event.preventDefault();
+    if (step.do !== 'focus') return fold(step.id, step.do === 'fold');
+    const row = ctx.rows.find((r) => r.page.id === step.id);
+    if (!row) return;
+    setRoving(step.id);
+    list.reveal(step.id)?.focus();
+  }
+
   async function onItemKey(event: KeyboardEvent, id: string): Promise<void> {
     const { rows } = ctx;
     const at = rows.findIndex((row) => row.page.id === id);
@@ -82,17 +125,13 @@ export function createTreeList(
       list.reveal(row.page.id)?.focus();
     };
 
-    if (event.altKey && event.key in MOVE_KEYS) {
-      event.preventDefault();
-      const target = keyboardMove(
-        shell.pages,
-        id,
-        MOVE_KEYS[event.key as keyof typeof MOVE_KEYS],
-      );
-      if (target) await actions.movePage(id, target);
-      return;
-    }
+    if (event.altKey && event.key in MOVE_KEYS) return moveByKey(event, id);
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      return foldByKey(event, event.key, id);
     switch (event.key) {
+      case 'F2':
+        event.preventDefault();
+        return actions.rename(id);
       case 'ArrowDown':
         return focusItem(rows[at + 1]);
       case 'ArrowUp':
@@ -115,6 +154,7 @@ export function createTreeList(
   }
 
   return {
+    open,
     setRows: () => list.setItems(ctx.rows),
     row: (id) => list.row(id),
   };

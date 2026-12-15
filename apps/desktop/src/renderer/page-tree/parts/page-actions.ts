@@ -10,6 +10,10 @@ import type { PageActions, TreeContext } from './context.ts';
 /** Adding, moving and trashing pages from the tree. */
 export interface TreePageActions extends PageActions {
   duplicate(id: string): Promise<void>;
+  /** Opens the page with its title selected, ready to type a new one. */
+  rename(id: string): Promise<void>;
+  /** Opens the page in a window of its own, beside this one. */
+  openInNewWindow(id: string): Promise<void>;
   /** Creates a page from a template at the top level and opens it. */
   createFromTemplate(choice: TemplateChoice): Promise<void>;
 }
@@ -44,6 +48,21 @@ export function createPageActions(
       label: 'Undo',
       run: () => shell.run(undoDuplicate(page.id, undo)),
     });
+  }
+
+  async function rename(id: string): Promise<void> {
+    shell.showPages(id);
+    if (shell.current?.id !== id) await shell.openPage(id);
+    if (shell.current?.id !== id) return;
+    ctx.titleInput.focus();
+    ctx.titleInput.select();
+  }
+
+  async function openInNewWindow(id: string): Promise<void> {
+    // The other window loads the page from the host: send edits first.
+    if (!(await shell.saveAll()))
+      throw new Error('Could not save the page. Try again in a moment.');
+    await shell.api.openPageWindow(id);
   }
 
   async function undoDuplicate(id: string, undo: PageCopyUndo) {
@@ -90,8 +109,11 @@ export function createPageActions(
       return moved ? { ...moved, title: p.title } : p;
     });
     shell.focusedId = id;
+    // A page moved into a folded page shows there.
+    const moved = byId.get(id);
+    if (moved?.parentId) ctx.folds.set(moved.parentId, false);
     renderTree();
-    return byId.get(id);
+    return moved;
   }
 
   /** Moves a page and its subpages to the trash, where it can be restored. */
@@ -109,5 +131,13 @@ export function createPageActions(
     );
   }
 
-  return { createPage, createFromTemplate, duplicate, movePage, deletePage };
+  return {
+    createPage,
+    createFromTemplate,
+    duplicate,
+    rename,
+    openInNewWindow,
+    movePage,
+    deletePage,
+  };
 }

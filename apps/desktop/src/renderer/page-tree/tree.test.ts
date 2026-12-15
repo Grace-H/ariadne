@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildTree,
   dropZone,
+  foldKey,
+  foldedAbove,
   keyboardMove,
   moveTarget,
   nextFocus,
@@ -213,5 +215,47 @@ describe('nextFocus', () => {
   it('moves to the nearest row above when nothing is left below', () => {
     expect(nextFocus(rows, 'C', ['C'])).toBe('B');
     expect(nextFocus(rows, 'A', ['A', 'A1', 'A2', 'B', 'C'])).toBeUndefined();
+  });
+});
+
+describe('folding', () => {
+  const nested = [...pages, page('A1a', 'A1', 0)];
+  const all = treeRows(buildTree(nested));
+
+  it('leaves the subpages of a folded page out of the rows', () => {
+    const rows = treeRows(buildTree(nested), new Set(['A']));
+    expect(rows.map((row) => row.page.id)).toEqual(['A', 'B', 'C']);
+    expect(rows[0]).toMatchObject({ hasChildren: true, expanded: false });
+    // Folding a lower page leaves the rest as they were.
+    expect(
+      treeRows(buildTree(nested), new Set(['A1'])).map((row) => row.page.id),
+    ).toEqual(['A', 'A1', 'A2', 'B', 'C']);
+    expect(all.find((row) => row.page.id === 'B')).toMatchObject({
+      hasChildren: false,
+      expanded: true,
+    });
+  });
+
+  it('decides what Left and Right do', () => {
+    expect(foldKey(all, 'A', 'ArrowLeft')).toEqual({ do: 'fold', id: 'A' });
+    expect(foldKey(all, 'A', 'ArrowRight')).toEqual({ do: 'focus', id: 'A1' });
+    expect(foldKey(all, 'A1a', 'ArrowLeft')).toEqual({ do: 'focus', id: 'A1' });
+    expect(foldKey(all, 'A1', 'ArrowLeft')).toEqual({ do: 'fold', id: 'A1' });
+    expect(foldKey(all, 'B', 'ArrowRight')).toBeUndefined();
+    expect(foldKey(all, 'A', 'ArrowLeft')).toBeDefined();
+    const shut = treeRows(buildTree(nested), new Set(['A']));
+    expect(foldKey(shut, 'A', 'ArrowRight')).toEqual({ do: 'unfold', id: 'A' });
+    // Left on a folded page goes to its parent; a top-level page has none.
+    expect(foldKey(shut, 'A', 'ArrowLeft')).toBeUndefined();
+    expect(foldKey(all, 'A2', 'ArrowLeft')).toEqual({ do: 'focus', id: 'A' });
+    expect(foldKey(all, 'nothing', 'ArrowLeft')).toBeUndefined();
+  });
+
+  it('finds the folded pages above a page', () => {
+    expect(foldedAbove(nested, 'A1a', new Set(['A', 'A1', 'B']))).toEqual([
+      'A1',
+      'A',
+    ]);
+    expect(foldedAbove(nested, 'B', new Set(['A']))).toEqual([]);
   });
 });

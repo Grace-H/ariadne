@@ -1,21 +1,37 @@
-import { PAGE_LINK_PREFIX } from '@ariadne/contracts';
 import { currentView } from '../../current-view.ts';
 import { el } from '../../dom.ts';
 import { setIcon } from '../../icons.ts';
-import { createMenu, createMenuButton, placeMenu } from '../../menu-button.ts';
+import {
+  createMenu,
+  createMenuButton,
+  placeMenu,
+  type MenuChoice,
+} from '../../menu-button.ts';
 import { $ } from '../../shell.ts';
 import type { TreeContext } from './context.ts';
 import type { TreePageActions } from './page-actions.ts';
 import { showPageCounts } from './page-counts.ts';
-import { moveDialog } from './move-dialog.ts';
+import {
+  createPageChoices,
+  type Choice,
+  type FavouriteStars,
+} from './page-choices.ts';
 import type { TreeList } from './tree-list.ts';
 
-interface Choice {
-  label: string;
-  id: string;
-  title: string;
-  separator?: boolean;
-  run(id: string): void | Promise<void>;
+/** One entry of the menu, with the action it runs. */
+interface Entry extends MenuChoice {
+  choice: Choice;
+}
+
+/** The sidebar's Favourites, as the page menu stars and unstars pages. */
+export function pageStars(shortcuts: {
+  isStarred(target: { kind: 'page'; id: string }): boolean;
+  toggle(target: { kind: 'page'; id: string }): Promise<void>;
+}): FavouriteStars {
+  return {
+    isStarred: (id) => shortcuts.isStarred({ kind: 'page', id }),
+    toggle: (id) => shortcuts.toggle({ kind: 'page', id }),
+  };
 }
 
 /** The header, a tree row and Ctrl+K use the same actions, each on its own page. */
@@ -23,59 +39,23 @@ export function createPageMenu(
   ctx: TreeContext,
   actions: TreePageActions,
   list: TreeList,
+  stars: () => FavouriteStars,
 ) {
   const { shell } = ctx;
   const article = $('#page');
   const button = $<HTMLButtonElement>('#page-actions');
   setIcon(button, 'more', 'Page actions');
-  let closeDialog: (() => void) | undefined;
-  const choices: Choice[] = [
-    {
-      id: 'duplicate',
-      label: 'Duplicate',
-      title: 'Duplicate page',
-      run: actions.duplicate,
-    },
-    {
-      id: 'move',
-      label: 'Move to…',
-      title: 'Move page to…',
-      run(id: string) {
-        const page = shell.pagesById.get(id);
-        if (page)
-          closeDialog = moveDialog(
-            shell,
-            page,
-            (target) => shell.run(actions.movePage(id, target)),
-            () => {
-              closeDialog = undefined;
-              if (document.activeElement === document.body)
-                (
-                  list.row(id) ??
-                  (ctx.roving ? list.row(ctx.roving) : undefined) ??
-                  $('#new-page')
-                ).focus();
-            },
-          );
-      },
-    },
-    {
-      id: 'copyLink',
-      label: 'Copy link',
-      title: 'Copy page link',
-      async run(id: string) {
-        await shell.api.copyText(PAGE_LINK_PREFIX + id);
-        shell.showNotice('Page link copied.');
-      },
-    },
-    {
-      id: 'trash',
-      label: 'Move to trash',
-      title: 'Move page to trash',
-      separator: true,
-      run: actions.deletePage,
-    },
-  ];
+  const { choices, closeDialog } = createPageChoices(ctx, actions, list, stars);
+  /** The menu's entries for page `id`. */
+  const choicesFor = (id: string | undefined): Entry[] =>
+    choices
+      .filter((choice) => !id || !choice.applies || choice.applies(id))
+      .map((choice) => ({
+        label: choice.label(id ?? ''),
+        choice,
+        ...(choice.shortcut ? { shortcut: choice.shortcut } : {}),
+        ...(choice.separator ? { separator: true } : {}),
+      }));
   const run = (choice: Choice, id?: string) => {
     if (id && shell.connected && shell.pagesById.has(id))
       shell.run(Promise.resolve(choice.run(id)));
@@ -84,12 +64,13 @@ export function createPageMenu(
     shell.commands.add({
       id: 'page.' + choice.id,
       title: choice.title,
-      keywords: [choice.label],
+      keywords: [choice.label('')],
       enabled: () =>
         shell.connected &&
         currentView() === 'page' &&
         !article.hidden &&
-        !!shell.current,
+        !!shell.current &&
+        (choice.applies?.(shell.current.id) ?? true),
       run: () => run(choice, shell.current?.id),
     });
   }
@@ -104,15 +85,17 @@ export function createPageMenu(
     opened: () => showPageCounts(menu, shell.current?.editor),
     choices: () => {
       headerId = shell.current?.id;
-      return choices;
+      return choicesFor(headerId);
     },
-    choose: (choice) => {
+    choose: ({ choice }) => {
       button.focus();
       run(choice, headerId);
     },
   });
-  const rowMenu = treeMenu(ctx, list, choices, run);
+  const rowMenu = treeMenu(ctx, list, choicesFor, run);
   return {
+    /** Opens page `id`'s menu beside `from`, its ⋯ button or its row. */
+    openFor: rowMenu.openFor,
     render() {
       if (header.isOpen && headerId !== shell.current?.id) header.close();
       rowMenu.render();
@@ -122,8 +105,7 @@ export function createPageMenu(
       if (!connected) {
         header.close();
         rowMenu.close();
-        closeDialog?.();
-        closeDialog = undefined;
+        closeDialog();
       }
     },
   };
@@ -131,7 +113,7 @@ export function createPageMenu(
 function treeMenu(
   ctx: TreeContext,
   list: TreeList,
-  choices: Choice[],
+  choicesFor: (id: string) => Entry[],
   run: (choice: Choice, id: string) => void,
 ) {
   const { shell, tree } = ctx;
@@ -139,32 +121,44 @@ function treeMenu(
   element.setAttribute('aria-label', 'Page actions');
   document.body.append(element);
   let rowId = '';
-  const rowMenu = createMenu({
+  const rowMenu = createMenu<Entry>({
     menu: element,
-    choices: () => choices,
+    choices: () => choicesFor(rowId),
     opener: () => list.row(rowId),
-    choose: (choice) => {
+    choose: ({ choice }) => {
       list.row(rowId)?.focus();
       run(choice, rowId);
     },
     closed: () => {
+      // The menu marked the row open; its fold says what it really is.
       const row = list.row(rowId);
-      if (row && ctx.rows.some((r) => r.page.id === rowId && r.hasChildren))
-        row.setAttribute('aria-expanded', 'true');
+      const shown = ctx.rows.find((r) => r.page.id === rowId);
+      if (shown?.hasChildren)
+        row?.setAttribute('aria-expanded', String(shown.expanded));
       else row?.removeAttribute('aria-expanded');
     },
   });
+  /** Opens the menu for the row of `id`, beside `anchor` or at the pointer. */
+  function openFor(id: string, anchor: Element, at?: MouseEvent) {
+    const row = list.row(id);
+    if (!row || !shell.connected) return;
+    rowMenu.close(false);
+    rowId = id;
+    row.focus();
+    rowMenu.open();
+    placeMenu(element, anchor, at);
+  }
   function open(event: MouseEvent | KeyboardEvent) {
     const row = (event.target as Element).closest<HTMLElement>(
       '[role="treeitem"]',
     );
     if (!row?.dataset.id || !shell.connected) return;
     event.preventDefault();
-    rowMenu.close(false);
-    rowId = row.dataset.id;
-    row.focus();
-    rowMenu.open();
-    placeMenu(element, row, event instanceof MouseEvent ? event : undefined);
+    openFor(
+      row.dataset.id,
+      row,
+      event instanceof MouseEvent ? event : undefined,
+    );
   }
   tree.addEventListener('contextmenu', open);
   tree.addEventListener('keydown', (event) => {
@@ -172,6 +166,7 @@ function treeMenu(
       open(event);
   });
   return {
+    openFor,
     render() {
       if (rowMenu.isOpen && !list.row(rowId)) rowMenu.close(false);
     },

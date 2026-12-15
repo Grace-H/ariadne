@@ -196,6 +196,8 @@ These work in a page and in a task's description. See [Find and replace](/use/pa
 | ------------ | ----------------------------------------- |
 | ↑ ↓ Home End | Move between pages                        |
 | Enter        | Open the page                             |
+| ← →          | Fold or unfold the subpages               |
+| F2           | Rename the page                           |
 | Shift+F10    | Open the page actions menu                |
 | Insert or +  | Add a subpage                             |
 | Delete       | Move to the trash                         |

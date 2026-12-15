@@ -1,6 +1,6 @@
 import { el } from '../../dom.ts';
 import { iconButton, type IconName } from '../../icons.ts';
-import { prependIcon } from '../../page-icons/icon-label.ts';
+import { pageGlyph } from '../../page-icons/page-glyph.ts';
 import { rowCount } from '../../databases/rows.ts';
 import type { Shell } from '../../shell.ts';
 import type { TreeRow } from '../tree.ts';
@@ -9,7 +9,10 @@ import type { TreeRow } from '../tree.ts';
 export interface RowHandlers {
   open(id: string): void;
   add(id: string): void;
-  remove(id: string): void;
+  /** Folds or unfolds the page's subpages. */
+  fold(id: string): void;
+  /** Opens the page's menu under its ⋯ button. */
+  menu(id: string, button: HTMLElement): void;
   /** Wires the row's drag and drop. */
   drag(row: HTMLElement, id: string): void;
   /** A key pressed on the row's tree item. */
@@ -36,7 +39,8 @@ export function renderTreeRow(
   item.setAttribute('aria-posinset', String(node.position));
   item.setAttribute('aria-setsize', String(node.siblings));
   item.style.setProperty('--level', String(node.level));
-  if (node.hasChildren) item.setAttribute('aria-expanded', 'true');
+  if (node.hasChildren)
+    item.setAttribute('aria-expanded', String(node.expanded));
 
   const row = el('div', { className: 'row', draggable: true });
   row.classList.toggle('selected', selected);
@@ -44,11 +48,16 @@ export function renderTreeRow(
     className: 'label',
     textContent: node.page.title || 'Untitled',
   });
-  prependIcon(label, node.page.icon);
-  row.append(label, ...badges(shell, node));
+  const daily = shell.dailyNotes.some((note) => note.pageId === id);
+  const menu = rowButton('more', 'Page actions', () => on.menu(id, menu));
+  menu.setAttribute('aria-haspopup', 'menu');
   row.append(
+    foldControl(node, () => on.fold(id)),
+    pageGlyph(node.page, daily),
+    label,
+    ...badges(shell, node),
     rowButton('plus', 'Add a page inside', () => on.add(id)),
-    rowButton('trash', 'Move to trash', () => on.remove(id)),
+    menu,
   );
   row.addEventListener('click', (event) => {
     if ((event.target as HTMLElement).closest('button')) return;
@@ -62,6 +71,24 @@ export function renderTreeRow(
   on.drag(row, id);
   item.append(row);
   return item;
+}
+
+/**
+ * The chevron before a page with subpages, which folds them. Pages without
+ * any keep its place empty, so every title lines up. The keyboard folds from
+ * the tree item itself (Left and Right), so the button is no tab stop.
+ */
+function foldControl(node: TreeRow, toggle: () => void): HTMLElement {
+  if (!node.hasChildren)
+    return el('span', { className: 'row-fold row-fold-space' });
+  const button = iconButton(
+    node.expanded ? 'chevronDown' : 'chevronRight',
+    node.expanded ? 'Fold subpages' : 'Unfold subpages',
+  );
+  button.classList.add('row-fold');
+  button.tabIndex = -1;
+  button.addEventListener('click', toggle);
+  return button;
 }
 
 /** A database's row count, Template, and the project of a top-level page. */

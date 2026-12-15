@@ -265,6 +265,7 @@ const sessions = createPageSessions(shell, {
 const sidebar = createPageSidebar(shell, {
   onPagesChanged: start.openOn(() => shortcuts.changed()),
   onTasksRestored: () => tasksView.refresh(),
+  favourites: () => shortcuts,
 });
 
 /** Saves pages, task descriptions and mail drafts. False if anything failed. */

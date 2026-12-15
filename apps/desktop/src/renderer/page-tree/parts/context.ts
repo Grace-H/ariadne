@@ -1,3 +1,4 @@
+import type { FoldSet } from '../../fold-set.ts';
 import type { Shell } from '../../shell.ts';
 import type { MoveTarget, TreeRow } from '../tree.ts';
 
@@ -11,6 +12,18 @@ export interface TreeContext {
   /** Says there are no pages. */
   readonly empty: HTMLElement;
   readonly titleInput: HTMLTextAreaElement;
+  /** The pages folded shut in this window. */
+  readonly folds: FoldSet;
+  /**
+   * The pages the app keeps (Memory, Instructions): opened from their own
+   * places, so the tree leaves them out.
+   */
+  kept: ReadonlySet<string>;
+  /**
+   * This window was opened on a page (Open in new window): it unfolds the
+   * way to it, where the page a window restores at start leaves folds alone.
+   */
+  unfoldFirst: boolean;
   /** The tree's rows in order, drawn or not. */
   rows: TreeRow[];
   /** The row that takes the tree's one tab stop (roving tabindex). */

@@ -196,6 +196,8 @@ function tables(): ShortcutEntry[] {
 const PAGE_TREE: readonly ShortcutEntry[] = [
   press('Move between pages', 'ArrowUp', 'ArrowDown', 'Home', 'End'),
   press('Open the page', 'Enter'),
+  press('Fold or unfold the subpages', 'ArrowLeft', 'ArrowRight'),
+  press('Rename the page', 'F2'),
   press('Add a subpage', 'Insert', '+'),
   press('Move to the trash', 'Delete'),
   press('Move the page up or down', 'Alt-ArrowUp', 'Alt-ArrowDown'),

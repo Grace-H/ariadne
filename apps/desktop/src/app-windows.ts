@@ -288,20 +288,27 @@ export class AppWindows {
     for (const window of this.#windows) this.#closable.add(window);
   }
 
-  /** Opens another window beside the focused one (New window, Ctrl+Shift+N). */
-  createBeside(): BrowserWindow {
+  /**
+   * Opens another window beside the focused one (New window, Ctrl+Shift+N),
+   * on page `pageId` when given.
+   */
+  createBeside({ pageId }: { pageId?: string } = {}): BrowserWindow {
     const from = this.focusedOrFirst();
-    return this.create(from ? this.#state.placeBeside(from) : undefined);
+    return this.create(
+      from ? this.#state.placeBeside(from) : undefined,
+      pageId === undefined ? {} : { pageId },
+    );
   }
 
   /**
    * Opens a window at `place`, else where the last one was left. A `hidden`
    * one loads without showing, in the tray (`background/`): it is placed,
-   * maximized and remembered once it first shows.
+   * maximized and remembered once it first shows. With `pageId` it opens
+   * that page instead of the one used last.
    */
   create(
     place: WindowState = this.#state.place(),
-    { hidden = false } = {},
+    { hidden = false, pageId }: { hidden?: boolean; pageId?: string } = {},
   ): BrowserWindow {
     const dark = nativeTheme.shouldUseDarkColors;
     const window = new BrowserWindow({
@@ -417,7 +424,7 @@ export class AppWindows {
         }
       });
     });
-    void window.loadURL(APP_URL);
+    void window.loadURL(pageId ? `${APP_URL}#page=${pageId}` : APP_URL);
     return window;
   }
 

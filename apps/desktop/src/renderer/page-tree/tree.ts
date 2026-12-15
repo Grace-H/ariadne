@@ -84,24 +84,34 @@ export interface TreeRow {
   position: number;
   siblings: number;
   hasChildren: boolean;
+  /** With children: whether they show below it. */
+  expanded: boolean;
   /** A database's rows, or 0. */
   rows: number;
 }
 
-/** The tree's rows from top to bottom, each page after its parent. */
-export function treeRows(roots: readonly TreeNode[]): TreeRow[] {
+/**
+ * The tree's rows from top to bottom, each page after its parent. The
+ * subpages of a page in `folded` are left out.
+ */
+export function treeRows(
+  roots: readonly TreeNode[],
+  folded: ReadonlySet<string> = new Set(),
+): TreeRow[] {
   const rows: TreeRow[] = [];
   const walk = (nodes: readonly TreeNode[], level: number) => {
     nodes.forEach((node, at) => {
+      const expanded = !folded.has(node.page.id);
       rows.push({
         page: node.page,
         level,
         position: at + 1,
         siblings: nodes.length,
         hasChildren: node.children.length > 0,
+        expanded,
         rows: node.rows,
       });
-      walk(node.children, level + 1);
+      if (expanded) walk(node.children, level + 1);
     });
   };
   walk(roots, 1);
@@ -241,4 +251,57 @@ export function nextFocus(
     .slice(at + 1)
     .concat(ids.slice(0, Math.max(at, 0)).reverse())
     .find((other) => !deleted.includes(other));
+}
+
+/**
+ * Where an arrow key goes from the row of `id`: Left folds an open page,
+ * else goes to its parent; Right opens a folded page, else goes to its first
+ * subpage. Undefined when the key has nowhere to go.
+ */
+export function foldKey(
+  rows: readonly TreeRow[],
+  id: string,
+  key: 'ArrowLeft' | 'ArrowRight',
+):
+  | { do: 'fold' | 'unfold'; id: string }
+  | { do: 'focus'; id: string }
+  | undefined {
+  const at = rows.findIndex((row) => row.page.id === id);
+  const row = rows[at];
+  if (!row) return undefined;
+  if (key === 'ArrowRight') {
+    if (!row.hasChildren) return undefined;
+    if (!row.expanded) return { do: 'unfold', id };
+    const next = rows[at + 1];
+    return next && next.level > row.level
+      ? { do: 'focus', id: next.page.id }
+      : undefined;
+  }
+  if (row.hasChildren && row.expanded) return { do: 'fold', id };
+  for (let up = at - 1; up >= 0; up--) {
+    const above = rows[up];
+    if (above && above.level < row.level)
+      return { do: 'focus', id: above.page.id };
+  }
+  return undefined;
+}
+
+/** The pages above `id`, nearest first, that are in `folded`. */
+export function foldedAbove(
+  pages: readonly Page[],
+  id: string,
+  folded: ReadonlySet<string>,
+): string[] {
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  const found: string[] = [];
+  const seen = new Set<string>([id]);
+  for (
+    let at = byId.get(id)?.parentId ?? undefined;
+    at !== undefined && !seen.has(at);
+    at = byId.get(at)?.parentId ?? undefined
+  ) {
+    seen.add(at);
+    if (folded.has(at)) found.push(at);
+  }
+  return found;
 }

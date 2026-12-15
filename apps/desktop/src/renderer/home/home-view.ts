@@ -47,13 +47,17 @@ const HOME_RUNS = 8;
 /**
  * Whether the window should open Home now: on its first connection to the
  * host, unless the user already chose another view. A reconnect never
- * switches views.
+ * switches views. A window opened on a page (Open in new window, `#page=`)
+ * shows that page.
  */
 export function opensHome(
   firstConnection: boolean,
   shownView: string | undefined,
+  address = location.hash,
 ): boolean {
-  return firstConnection && shownView === undefined;
+  return (
+    firstConnection && shownView === undefined && !address.startsWith('#page=')
+  );
 }
 
 /**

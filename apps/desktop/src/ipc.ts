@@ -28,6 +28,7 @@ import { updateApi } from './update-channels.ts';
 /** Host methods a window may call. Everything else stays in the main process. */
 export const RENDERER_METHODS = [
   'pages.list',
+  'pages.kept',
   'pages.create',
   'pages.createFromTemplate',
   'pages.duplicate',

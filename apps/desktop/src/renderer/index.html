@@ -126,8 +126,30 @@
           Project home
         </button>
         <nav id="shortcuts" aria-label="Favourites" hidden></nav>
-        <h2 class="sidebar-heading" id="pages-heading">Pages</h2>
+        <div class="section-head" id="pages-head">
+          <h2 class="sidebar-heading" id="pages-heading">
+            <button
+              id="pages-fold"
+              class="section-fold"
+              type="button"
+              aria-expanded="true"
+              aria-controls="page-tree"
+            >
+              Pages
+            </button>
+          </h2>
+          <button
+            id="pages-add"
+            class="section-add"
+            type="button"
+            aria-label="New page"
+            title="New page"
+            disabled
+          ></button>
+        </div>
         <ul id="page-tree" role="tree" aria-labelledby="pages-heading"></ul>
+      </div>
+      <div class="sidebar-foot">
         <details id="trash"></details>
       </div>
       <p id="notice" role="status" hidden></p>

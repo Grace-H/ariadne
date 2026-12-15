@@ -6,9 +6,10 @@
 
 #trash summary {
   display: flex;
-  align-items: baseline;
-  gap: 2px;
-  padding: 3px 4px;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 3px 8px;
   border-radius: var(--radius);
   color: var(--text-2);
   cursor: pointer;
@@ -25,6 +26,22 @@
 
 #trash summary .sidebar-heading {
   margin: 0;
+}
+
+#trash summary > .icon-glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+#trash summary .trash-count {
+  margin-left: -4px;
+}
+
+/* Open in the foot, it scrolls inside itself instead of crowding the lists. */
+#trash[open] {
+  max-height: 50vh;
+  overflow-y: auto;
 }
 
 .trash-note {

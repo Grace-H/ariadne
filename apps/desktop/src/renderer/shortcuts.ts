@@ -10,7 +10,8 @@ import type { AriadneBridge } from '../ipc.ts';
 import { el } from './dom.ts';
 import { prependIcon } from './page-icons/icon-label.ts';
 import { latestAnswer, type Asked } from './latest-answer.ts';
-import { icon } from './icons.ts';
+import { createFoldSet } from './fold-set.ts';
+import { icon, setIcon } from './icons.ts';
 import { markKind, untitledItem } from './item-kinds.ts';
 
 export interface ShortcutsOptions {
@@ -106,6 +107,8 @@ export function createShortcuts({
   const pending = new Map<string, { starred: boolean; asked: Asked }>();
   const keyOf = (target: RecentTarget) => `${target.kind}:${target.id}`;
 
+  /** Favourites folded shut in this window. */
+  const folds = createFoldSet('ariadne:favourites-folded');
   const favourites = section('Favourites', 'shortcuts-favourites');
   root.replaceChildren(favourites.element);
   // Outside `root`, which hides itself when Favourites is empty.
@@ -147,6 +150,7 @@ export function createShortcuts({
   function render(): void {
     const starred = shownFavourites();
     favourites.fill(starred);
+    favourites.syncAdd();
     root.hidden = starred.length === 0;
     for (const button of buttons) button.sync();
     onChange?.({
@@ -158,11 +162,41 @@ export function createShortcuts({
   function section(name: string, id: string) {
     const element = el('section', { className: 'shortcuts-section' });
     element.setAttribute('aria-labelledby', id);
-    const heading = el('h2', { id, textContent: name });
-    const list = el('ul');
-    element.append(heading, list);
+    const heading = el('h2', { id, className: 'sidebar-heading' });
+    const fold = el('button', { type: 'button', className: 'section-fold' });
+    fold.setAttribute('aria-expanded', 'true');
+    fold.setAttribute('aria-controls', `${id}-list`);
+    const add = el('button', { type: 'button', className: 'section-add' });
+    const list = el('ul', { id: `${id}-list` });
+    const head = el('div', { className: 'section-head' });
+    heading.append(fold);
+    head.append(heading, add);
+    const draw = () => {
+      const folded = folds.has(id);
+      fold.setAttribute('aria-expanded', String(!folded));
+      fold.replaceChildren(icon(folded ? 'chevronRight' : 'chevronDown'), name);
+      list.hidden = folded;
+    };
+    fold.addEventListener('click', () => {
+      folds.set(id, !folds.has(id));
+      draw();
+    });
+    add.addEventListener('click', () => {
+      if (current && (current.kind === 'page' || current.kind === 'task'))
+        void toggle({ kind: current.kind, id: current.id }).catch(onError);
+    });
+    draw();
+    element.append(head, list);
     return {
       element,
+      /** Adding stars what is open: off when nothing is, or it is starred. */
+      syncAdd() {
+        setIcon(add, 'plus', 'Add the open page to favourites');
+        add.disabled =
+          !current ||
+          (current.kind !== 'page' && current.kind !== 'task') ||
+          isStarred(current);
+      },
       fill(items: readonly Shortcut[]) {
         const hadFocus = list.contains(document.activeElement)
           ? (document.activeElement as HTMLElement).dataset.focusKey

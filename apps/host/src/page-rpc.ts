@@ -92,7 +92,15 @@ function tellClients(pages: PageStore, clients: Clients): void {
 
 /** The `pages.*` RPC methods: thin adapters over the page store and trash. */
 function pageHandlers<C extends { watching: Set<string> }>(
-  { pages, templates, tasks, databases }: Workspace,
+  {
+    pages,
+    templates,
+    tasks,
+    databases,
+    memory,
+    instructions,
+    projectMemory,
+  }: Workspace,
   take: () => ReturnType<typeof takePageReminders>,
 ): Pick<RpcHandlers<C>, PageMethod> {
   return {
@@ -103,6 +111,11 @@ function pageHandlers<C extends { watching: Set<string> }>(
     }),
     'pages.takeReminders': take,
     'pages.list': () => pages.list(),
+    'pages.kept': () => [
+      ...[memory.pageId()].flatMap((id) => (id === undefined ? [] : [id])),
+      ...instructions.projectsWithPages().map((entry) => entry.pageId),
+      ...projectMemory.projectsWithPages().map((entry) => entry.pageId),
+    ],
     'pages.create': ({ parentId, title, projectId }, connection) =>
       pages.create(parentId, title, connection, projectId),
     'pages.createFromTemplate': ({ template, parentId, projectId }) =>

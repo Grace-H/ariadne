@@ -210,9 +210,9 @@ button.nav-row[hidden] {
 }
 
 /* The tree is drawn flat (long ones only in part); each row is indented by
-   its level. */
+   its level, 12 px a level. */
 #page-tree > li {
-  padding-left: calc((var(--level, 1) - 1) * 16px);
+  padding-left: calc((var(--level, 1) - 1) * 12px);
 }
 
 .row {
@@ -248,11 +248,55 @@ button.nav-row[hidden] {
   visibility: hidden;
 }
 
-/* A page row's Add and Move to trash: one line of the row's text high, so the
-   row keeps its height. */
+/* A page row's fold, Add and ⋯: one line of the row's text high, so the row
+   keeps its height. */
 .row button.icon.square {
   width: 20px;
   height: 18px;
+}
+
+/* The chevron that folds a page's subpages is always there, quiet until the
+   pointer is on the row. Pages without subpages keep its place empty. */
+.row .row-fold {
+  flex: none;
+  visibility: visible;
+  color: var(--text-2);
+  opacity: 0.55;
+}
+
+.row:hover .row-fold,
+.row .row-fold:focus-visible {
+  opacity: 1;
+}
+
+.row .row-fold-space {
+  display: inline-block;
+  width: 20px;
+  height: 18px;
+}
+
+/* A page's emoji, or the quiet icon of a page, database or daily note. */
+.row .page-glyph,
+.row .page-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+}
+
+.row .page-icon {
+  margin-inline-end: 0;
+}
+
+.row .page-glyph > .icon-glyph {
+  width: 14px;
+  height: 14px;
+  color: var(--text-2);
+}
+
+.row.selected .page-glyph > .icon-glyph {
+  color: var(--text);
 }
 
 .row button.icon.square > .icon-glyph {
@@ -276,6 +320,91 @@ button.nav-row[hidden] {
 
 .row[data-drop='inside'] {
   border-color: var(--accent);
+}
+
+/* A section's heading folds it and shows + on hover (Favourites, Pages). */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 2px;
+  padding-right: 4px;
+}
+
+.section-head .sidebar-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.section-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.section-fold:hover {
+  color: var(--text);
+}
+
+.section-fold > .icon-glyph {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease);
+}
+
+/* The chevron shows while the pointer or the keys are on the heading, and
+   always while the section is folded, so a folded section is not mistaken
+   for an empty one. */
+.section-head:hover .section-fold > .icon-glyph,
+.section-head:focus-within .section-fold > .icon-glyph,
+.section-fold[aria-expanded='false'] > .icon-glyph {
+  opacity: 1;
+}
+
+.section-add {
+  flex: none;
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  /* Faded, not hidden, so screen readers still find it. */
+  opacity: 0;
+}
+
+.section-add > .icon-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.section-head:hover .section-add,
+.section-head:focus-within .section-add {
+  opacity: 1;
+}
+
+.section-add:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* The foot of the sidebar: Trash, always in reach below the lists. */
+.sidebar-foot {
+  flex: none;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border-top: 1px solid var(--border);
 }
 
 /* Favourites and Recent, above the page tree. */

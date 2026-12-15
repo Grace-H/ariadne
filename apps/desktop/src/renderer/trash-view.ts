@@ -7,6 +7,7 @@ import {
 } from '@ariadne/contracts';
 import type { AriadneBridge } from '../ipc.ts';
 import { createEmptyState } from './empty-state.ts';
+import { icon } from './icons.ts';
 import { latestAnswer } from './latest-answer.ts';
 
 export interface TrashViewOptions {
@@ -164,7 +165,7 @@ function skeleton() {
   heading.textContent = 'Trash';
   const count = document.createElement('span');
   count.className = 'trash-count';
-  summary.append(heading, count);
+  summary.append(icon('trash'), heading, count);
   const note = document.createElement('p');
   note.className = 'trash-note';
   note.textContent = `Deleted pages and tasks stay here for ${TRASH_DAYS} days.`;

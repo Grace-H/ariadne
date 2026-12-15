@@ -90,7 +90,7 @@ You can also open it from **Settings › General › Quick capture**, where you 
 
 ## Favourites
 
-Press the star next to a page, task or conversation title to add it to **Favourites** in the sidebar; the star fills in. Hover a favourite and press its filled star to remove it. The favourite you are looking at shows in bold.
+Press the star next to a page, task or conversation title to add it to **Favourites** in the sidebar; the star fills in. Hover a favourite and press its filled star to remove it, or choose **Add to favourites** from a page's **⋯** menu in the sidebar. Press the **Favourites** heading to fold the list; **+** on the heading adds the page or task you have open. The favourite you are looking at shows in bold.
 
 ## Jump back in
 

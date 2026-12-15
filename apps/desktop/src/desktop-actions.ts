@@ -7,10 +7,15 @@ import {
   MAX_COPY_CHARS,
   OPEN_EXTERNAL_CHANNEL,
   OPEN_FOLDER_CHANNEL,
+  OPEN_PAGE_WINDOW_CHANNEL,
   PICK_FOLDERS_CHANNEL,
 } from './desktop-channels.ts';
 import { openLinkedFolder } from './open-folder.ts';
 import { isWebUrl } from './web-links.ts';
+
+/** What a page id looks like, so nothing else goes into a window's address. */
+const PAGE_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * What windows may ask of the computer: open a web link, pick or open
@@ -33,6 +38,11 @@ export function handleDesktopActions({
     if (typeof text !== 'string' || text.length > MAX_COPY_CHARS)
       throw new Error('Only short text can be copied');
     await clipboard.writeText(text);
+  });
+  windows.handle(OPEN_PAGE_WINDOW_CHANNEL, (_event, id) => {
+    if (typeof id !== 'string' || !PAGE_ID.test(id))
+      throw new Error('Only a page can be opened in a window');
+    windows.createBeside({ pageId: id });
   });
   windows.handle(PICK_FOLDERS_CHANNEL, async (event, purpose) => {
     const window = BrowserWindow.fromWebContents(event.sender);

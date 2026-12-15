@@ -6,6 +6,7 @@ import { addsRows, followList, withRows } from '../../list-changes.ts';
 import { LAST_PAGE_KEY } from '../../shell.ts';
 import { withLocalTitle } from '../local-title.ts';
 import { buildTree, pagesOf } from '../tree.ts';
+import { DAILY_PARENT_TITLE } from '@ariadne/contracts';
 import { applyTitleDrafts, rescueRemoved } from '../trash-rescue.ts';
 import type { TreeContext } from './context.ts';
 
@@ -92,6 +93,15 @@ export function createPageListing(
     }
   }
 
+  /** The pages the app keeps, asked for again when pages come or go. */
+  const keptLists = latestAnswer();
+  async function listKept(): Promise<void> {
+    const asked = keptLists.ask();
+    // Failing leaves the last list: the tree must still draw.
+    const ids = await shell.api.call('pages.kept').catch(() => undefined);
+    if (ids && !asked.stale()) ctx.kept = new Set(ids);
+  }
+
   /**
    * Shows `listed` as the pages, keeping titles and icons still being
    * changed here. Daily notes are pages, so they are listed again only when
@@ -104,7 +114,7 @@ export function createPageListing(
     shell.pages = deps.withPending(
       listed.map((page) => withLocalTitle(shell, page)),
     );
-    if (addedOrRemoved) await listDailyNotes();
+    if (addedOrRemoved) await Promise.all([listDailyNotes(), listKept()]);
     // Pages back from the trash get the title typed before they went.
     const titled = await applyTitleDrafts(shell, shell.pages);
     if (titled.length > 0) {
@@ -137,7 +147,23 @@ export function createPageListing(
     if (shell.current) await shell.loadBacklinks();
   }
 
+  /** A page this window was opened on (Open in new window), until used. */
+  let asked = new URLSearchParams(location.hash.slice(1)).get('page');
+
   async function openFirstShown(): Promise<void> {
+    if (asked !== null) {
+      const id = asked;
+      asked = null;
+      // A reload keeps the address: it opens the page last used instead.
+      history.replaceState(null, '', location.pathname);
+      if (shell.pages.some((page) => page.id === id)) {
+        ctx.unfoldFirst = true;
+        // Not behind Home, which a new window may start on.
+        shell.showPages(id);
+        await shell.openPage(id);
+        return;
+      }
+    }
     const shown = shownPages(ctx);
     const last = localStorage.getItem(LAST_PAGE_KEY);
     const first = buildTree(shown, projectOrder(ctx))[0]?.page.id;
@@ -162,9 +188,33 @@ export function createPageListing(
   };
 }
 
-/** The pages the tree lists: the chosen project's, or all in use. */
-export function shownPages({ shell }: TreeContext): Page[] {
-  return pagesOf(shell.pages, shell.selectedProject, shell.archivedProjects);
+/**
+ * The pages the tree lists: the chosen project's, or all in use, without the
+ * pages the app keeps (Memory, Instructions) and the daily notes, which have
+ * their own places.
+ */
+export function shownPages({ shell, kept }: TreeContext): Page[] {
+  const daily = new Set(shell.dailyNotes.map((note) => note.pageId));
+  const hidden = (page: Page) => kept.has(page.id) || daily.has(page.id);
+  // The page the daily notes sit under goes with them, once it holds only them.
+  const holders = new Set<string>();
+  for (const page of shell.pages) {
+    if (page.parentId !== null && !hidden(page)) holders.add(page.parentId);
+  }
+  return pagesOf(
+    shell.pages,
+    shell.selectedProject,
+    shell.archivedProjects,
+  ).filter(
+    (page) =>
+      !hidden(page) &&
+      !(
+        page.title === DAILY_PARENT_TITLE &&
+        daily.size > 0 &&
+        !holders.has(page.id) &&
+        shell.pages.some((child) => child.parentId === page.id)
+      ),
+  );
 }
 
 /** Project ids in rail order, which top-level pages follow. */

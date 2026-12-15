@@ -42,6 +42,8 @@ function setup() {
       <button id="new-page">New page</button>
       <button id="new-from-template"></button>
       <div id="template-menu" hidden></div>
+      <button id="pages-fold" aria-expanded="true">Pages</button>
+      <button id="pages-add"></button>
       <ul id="page-tree" role="tree"></ul>
       <p id="empty" hidden></p>
       <details id="trash"></details>
@@ -77,7 +79,7 @@ function setup() {
   const calls: { method: string; params: unknown }[] = [];
   const hostEvents: ((event: unknown) => void)[] = [];
   /** What `pages.create` waits for; `slowCreate` swaps in one the test opens. */
-  const host = { holdCreate: Promise.resolve() };
+  const host = { holdCreate: Promise.resolve(), kept: [] as string[] };
   const slowCreate = () => {
     let open = () => {};
     host.holdCreate = new Promise<void>((resolve) => (open = resolve));
@@ -92,6 +94,8 @@ function setup() {
     switch (method) {
       case 'pages.list':
         return Promise.resolve(structuredClone(stored));
+      case 'pages.kept':
+        return Promise.resolve([...host.kept]);
       case 'daily.list':
       case 'tasks.listTrash':
         return Promise.resolve([]);
@@ -152,6 +156,7 @@ function setup() {
     api: {
       call,
       copyText: vi.fn(() => Promise.resolve()),
+      openPageWindow: vi.fn(() => Promise.resolve()),
       onHostEvent: (listener: (event: unknown) => void) => {
         hostEvents.push(listener);
         return () => {};
@@ -179,7 +184,7 @@ function setup() {
     opening: 0,
     renames: latestAnswer(),
     opens: latestAnswer(),
-    dailyNotes: [],
+    dailyNotes: [] as { date: string; pageId: string }[],
     pagesById: new Map(),
     shown: [] as (string | undefined)[],
     openPage(id: string) {
@@ -204,9 +209,17 @@ function setup() {
     renderHome: () => {},
   };
   let pagesChanged = 0;
+  const starred = new Set<string>();
   const sidebar = createPageSidebar(shell as unknown as Shell, {
     onPagesChanged: () => (pagesChanged += 1),
     onTasksRestored: () => Promise.resolve(),
+    favourites: () => ({
+      isStarred: (target) => starred.has(target.id),
+      toggle: (target) => {
+        starred.add(target.id);
+        return Promise.resolve();
+      },
+    }),
   });
   sidebar.setConnected(true);
   const tree = document.querySelector<HTMLElement>('#page-tree')!;
@@ -222,6 +235,8 @@ function setup() {
   return {
     shell,
     sidebar,
+    host,
+    starred,
     tree,
     calls,
     notices,
@@ -241,6 +256,7 @@ function setup() {
 
 afterEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.useRealTimers();
 });
 
@@ -373,18 +389,26 @@ describe('page sidebar', () => {
         '.page-action-menu:not([hidden]) [role=menuitem]',
       ),
     ];
-    const labels = ['Duplicate', 'Move to…', 'Copy link', 'Move to trash'];
+    const labels = [
+      'RenameF2',
+      'Add to favourites',
+      'Duplicate',
+      'Move to…',
+      'Copy link',
+      'Open in new window',
+      'Move to trashDel',
+    ];
     const header = document.querySelector<HTMLButtonElement>('#page-actions')!;
     header.click();
     expect(actions().map((item) => item.textContent)).toEqual(labels);
-    actions()[2]!.click();
+    actions()[4]!.click();
     expect(t.shell.api.copyText).toHaveBeenCalledWith('ariadne:page/' + GAME);
     expect(document.activeElement).toBe(header);
     t.item(NOTES).dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true }),
     );
     expect(actions().map((item) => item.textContent)).toEqual(labels);
-    actions()[2]!.click();
+    actions()[4]!.click();
     expect(t.shell.api.copyText).toHaveBeenLastCalledWith(
       'ariadne:page/' + NOTES,
     );
@@ -398,8 +422,11 @@ describe('page sidebar', () => {
     const commands = () => t.shell.commands.list().map((c) => c.title);
     expect(commands()).toEqual(
       expect.arrayContaining([
+        'Rename page',
+        'Add page to favourites',
         'Duplicate page',
         'Move page to…',
+        'Open page in new window',
         'Copy page link',
         'Move page to trash',
       ]),
@@ -470,7 +497,7 @@ describe('page sidebar', () => {
     document
       .querySelectorAll<HTMLElement>(
         '.page-action-menu:not([hidden]) [role=menuitem]',
-      )[1]!
+      )[3]!
       .click();
     const field = document.querySelector<HTMLInputElement>('.dialog input')!;
     field.value = 'looM';
@@ -491,7 +518,7 @@ describe('page sidebar', () => {
     document
       .querySelectorAll<HTMLElement>(
         '.page-action-menu:not([hidden]) [role=menuitem]',
-      )[1]!
+      )[3]!
       .click();
     const input = document.querySelector<HTMLInputElement>('.dialog input')!;
     input.value = 'Game';
@@ -794,5 +821,196 @@ describe('page sidebar', () => {
       data: { trash: false, rows: { changed: [], removed: [] } },
     });
     expect(listed()).toBe(before + 1);
+  });
+
+  describe('folding', () => {
+    const folded = (t: ReturnType<typeof setup>) => t.titles();
+
+    it('folds a page from its chevron, remembers it, and unfolds a page that gets a subpage', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      const chevron = () =>
+        t.item(GAME).querySelector<HTMLButtonElement>('.row-fold')!;
+      expect(chevron().getAttribute('aria-label')).toBe('Fold subpages');
+      // Pages without subpages keep the place, with no button.
+      expect(t.item(NOTES).querySelector('button.row-fold')).toBeNull();
+      expect(t.item(NOTES).querySelector('.row-fold-space')).not.toBeNull();
+
+      chevron().click();
+      expect(folded(t)).toEqual(['Game', 'Notes', 'Recipes']);
+      expect(t.item(GAME).getAttribute('aria-expanded')).toBe('false');
+      expect(chevron().getAttribute('aria-label')).toBe('Unfold subpages');
+
+      // A window opened next starts from the fold, as a relaunch does.
+      sessionStorage.clear();
+      const again = setup();
+      await again.sidebar.refresh();
+      expect(folded(again)).toEqual(['Game', 'Notes', 'Recipes']);
+
+      // Add a page inside: it shows, so the parent unfolds.
+      again
+        .item(GAME)
+        .querySelector<HTMLButtonElement>('[aria-label="Add a page inside"]')!
+        .click();
+      await again.settle();
+      expect(again.item(GAME).getAttribute('aria-expanded')).toBe('true');
+      expect(folded(again)).toContain('Levels');
+    });
+
+    it('folds and unfolds with Left and Right, and moves between parent and child', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      t.item(GAME).focus();
+      t.key(GAME, 'ArrowLeft');
+      expect(folded(t)).toEqual(['Game', 'Notes', 'Recipes']);
+      // Folded: Left has nowhere to go, Right unfolds.
+      t.key(GAME, 'ArrowLeft');
+      expect(folded(t)).toEqual(['Game', 'Notes', 'Recipes']);
+      t.key(GAME, 'ArrowRight');
+      expect(folded(t)).toEqual([
+        'Game',
+        'Levels',
+        'Bosses',
+        'Notes',
+        'Recipes',
+      ]);
+      // Open: Right goes to the first subpage, Left from it to the parent.
+      t.key(GAME, 'ArrowRight');
+      expect(document.activeElement).toBe(t.item(LEVELS));
+      t.key(LEVELS, 'ArrowLeft');
+      expect(document.activeElement).toBe(t.item(GAME));
+      // A page with no subpages ignores Right.
+      t.key(NOTES, 'ArrowRight');
+      expect(document.activeElement).toBe(t.item(GAME));
+    });
+
+    it('keeps each window its own folds and forgets pages that are gone', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      t.key(GAME, 'ArrowLeft');
+      expect(
+        JSON.parse(sessionStorage.getItem('ariadne:tree-folded')!),
+      ).toEqual([GAME]);
+      t.shell.pages = t.shell.pages.filter(
+        (p) => p.id !== GAME && p.parentId !== GAME,
+      );
+      t.sidebar.renderTree();
+      expect(
+        JSON.parse(sessionStorage.getItem('ariadne:tree-folded')!),
+      ).toEqual([]);
+    });
+
+    it('unfolds the way to a page that is opened', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      t.key(GAME, 'ArrowLeft');
+      await t.shell.openPage(BOSSES);
+      t.sidebar.renderTree();
+      expect(t.item(BOSSES)).not.toBeNull();
+      expect(t.item(GAME).getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('folds the Pages section and shows it again', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      const fold = document.querySelector<HTMLButtonElement>('#pages-fold')!;
+      fold.click();
+      expect(t.tree.hidden).toBe(true);
+      expect(fold.getAttribute('aria-expanded')).toBe('false');
+      fold.click();
+      expect(t.tree.hidden).toBe(false);
+      expect(fold.getAttribute('aria-expanded')).toBe('true');
+      document.querySelector<HTMLButtonElement>('#pages-add')!.click();
+      await t.settle();
+      expect(t.calls.at(-1)?.method).toBe('pages.create');
+    });
+  });
+
+  it('gives every row an icon: the emoji, or a quiet one for a page and a database', async () => {
+    const t = setup();
+    t.shell.pages = [];
+    await t.sidebar.refresh();
+    const mark = (id: string) =>
+      t.item(id).querySelector('.page-glyph svg')?.getAttribute('data-icon');
+    expect(mark(GAME)).toBe('file');
+    expect(mark(RECIPES)).toBe('database');
+    t.shell.pages = t.shell.pages.map((p) =>
+      p.id === GAME ? { ...p, icon: '🎲' } : p,
+    );
+    t.sidebar.renderTree();
+    expect(t.item(GAME).querySelector('.page-icon')?.textContent).toBe('🎲');
+    expect(t.item(GAME).querySelector('.page-glyph')).toBeNull();
+  });
+
+  it('leaves the pages the app keeps and the daily notes out of the tree', async () => {
+    const t = setup();
+    t.host.kept = [NOTES];
+    await t.sidebar.refresh();
+    expect(t.titles()).toEqual(['Game', 'Levels', 'Bosses', 'Recipes']);
+    t.shell.dailyNotes = [{ date: '2026-12-15', pageId: BOSSES }];
+    t.sidebar.renderTree();
+    expect(t.titles()).toEqual(['Game', 'Levels', 'Recipes']);
+  });
+
+  it('opens a row’s menu from its ⋯ button, with Rename, Favourites and Open in new window', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    const more = t
+      .item(NOTES)
+      .querySelector<HTMLButtonElement>('button[aria-label="Page actions"]')!;
+    const choose = (label: string) =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '.page-action-menu:not([hidden]) [role=menuitem]',
+        ),
+      ]
+        .find((item) => item.textContent?.startsWith(label))!
+        .click();
+    more.click();
+    choose('Add to favourites');
+    await t.settle();
+    expect(t.starred.has(NOTES)).toBe(true);
+    more.click();
+    // Starred now: the menu offers the opposite.
+    expect(
+      [
+        ...document.querySelectorAll(
+          '.page-action-menu:not([hidden]) [role=menuitem]',
+        ),
+      ].map((i) => i.textContent),
+    ).toContain('Remove from favourites');
+    choose('Open in new window');
+    await t.settle();
+    expect(t.shell.api.openPageWindow).toHaveBeenCalledWith(NOTES);
+    expect(t.errors).toEqual([]);
+  });
+
+  it('renames from the keyboard: F2 opens the page with its title selected', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    t.key(NOTES, 'F2');
+    await t.settle();
+    expect(t.opened.at(-1)).toBe(NOTES);
+    expect(document.activeElement).toBe(t.titleInput);
+  });
+
+  it('shows a page moved into a folded page, and moves among shown pages only', async () => {
+    sessionStorage.setItem('ariadne:tree-folded', JSON.stringify([NOTES]));
+    const t = setup();
+    t.host.kept = [NOTES];
+    await t.sidebar.refresh();
+    t.host.kept = [];
+    t.key(RECIPES, 'ArrowRight', { altKey: true });
+    await t.settle();
+    // Notes is hidden as a kept page: it is no neighbour to nest under.
+    expect(t.calls.some((c) => c.method === 'pages.move')).toBe(false);
+    await t.sidebar.refresh();
+    t.key(RECIPES, 'ArrowRight', { altKey: true });
+    await t.settle();
+    expect(t.calls.at(-1)).toMatchObject({
+      method: 'pages.move',
+      params: { id: RECIPES, parentId: NOTES },
+    });
+    expect(t.item(NOTES).getAttribute('aria-expanded')).toBe('true');
   });
 });

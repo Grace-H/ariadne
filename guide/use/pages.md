@@ -12,13 +12,19 @@ Open **⋯** (Page actions) above the title to see the word count, character cou
 - While a new page is on its way, the button says **Creating page…** and the open page waits: nothing you type changes it, and a second click doesn't make a second page.
 - **New page ▾** starts a page from a template, such as **Game design doc** or **Daily note**, or one of **Your templates**.
 - Drag a page in the sidebar onto another to nest it, or onto its top or bottom edge to reorder it. With a page selected in the tree, **Alt+arrow keys** do the same, **Insert** adds a subpage and **Delete** moves it to the trash.
-- **Add icon** in the header gives the page an emoji, shown in the tree, in links and in search.
+- **Add icon** in the header gives the page an emoji, shown in the tree, in links and in search. A page without one shows a quiet page icon, a database a database icon, so every row has an icon.
+- **Fold** the pages inside a page with the chevron before its title, or press **←** on it; **→** unfolds it again. Each window remembers its own folds, and a page you open or add a subpage to unfolds the way to it. The **Pages** and **Favourites** headings fold the same way, and show a **+** when you point at them: **+** on **Pages** adds a page, **+** on **Favourites** adds the open page.
+- Point at a row to see **+** (add a page inside) and **⋯** (page actions).
+- Your **Memory**, each project's **Memory** and **Instructions**, and your daily notes don't show in the tree. Open Memory and Instructions from the project's home, and a daily note with **Today**.
 
-Open **⋯** (Page actions) above the title, or right-click a page in the sidebar. With the keyboard, press **Shift+F10** on a page in the tree. **Ctrl+K** offers the same actions for the open page.
+Open **⋯** on a row, right-click it, or press **Shift+F10** (or the menu key) on a page in the tree. **⋯** (Page actions) above the title and **Ctrl+K** offer the same actions for the open page.
 
+- **Rename** opens the page with its title selected, so you can type a new one. In the tree, press **F2**.
+- **Add to favourites** (or **Remove from favourites**) puts the page in **Favourites** at the top of the sidebar.
 - **Duplicate** opens a copy next to the original with “copy” added to its title. It copies all subpages and gives you fresh copies of the tasks mentioned anywhere in the group (up to 50 tasks). If a task appears twice, both mentions point to the same new task.
 - **Move to…** lets you search for a page to nest under or a [project](/start/projects) to move to. Choose **No project** to move to the top level outside all projects. The subpages go with it. Use ↑ and ↓ to choose, Enter to move or Esc to cancel.
 - **Copy link** copies the page’s address. Paste it in another page to make a link that follows renames.
+- **Open in new window** shows the page in a window of its own beside this one.
 - **Move to trash** moves the page and its subpages to the [Trash](#trash).
 
 Choose **Undo** in the notice to take back a duplicate, move or trip to the trash in one step. Undoing a duplicate also trashes its new tasks unless you’ve changed them or used them elsewhere. You can also ask the [assistant](/use/assistant#organise-and-recover-pages) or an agent to duplicate a page, move it before or after another page, change its icon, start from a template or restore a page from History or the Trash.
@@ -197,7 +203,7 @@ A page can be a database: its subpages become its rows, shown as a table with a 
 
 ## Trash
 
-Press the trash can on a page's row (**Move to trash**), or **Delete** in the tree, to move it and its subpages to the **Trash** at the bottom of the sidebar. Trashed pages stay 30 days. If you were typing in a page when another window trashed it, the text is saved to the page, and a title you had not saved yet is kept on this computer and put back on the page when you restore it. **Restore** puts a page back where it was, with its history; **Delete forever** and **Empty trash** ask once more before removing them for good, and **Empty trash** removes only what the list showed when you pressed it the first time: anything trashed in another window meanwhile stays. [Deleted tasks](/use/tasks#delete-and-restore-tasks) wait in the same Trash, with their key before their title, and **Empty trash** removes them too.
+Choose **Move to trash** from a page's **⋯** menu, or press **Delete** in the tree, to move it and its subpages to the **Trash** at the foot of the sidebar. Its row shows how many pages and tasks wait there; open it to see them. Trashed pages stay 30 days. If you were typing in a page when another window trashed it, the text is saved to the page, and a title you had not saved yet is kept on this computer and put back on the page when you restore it. **Restore** puts a page back where it was, with its history; **Delete forever** and **Empty trash** ask once more before removing them for good, and **Empty trash** removes only what the list showed when you pressed it the first time: anything trashed in another window meanwhile stays. [Deleted tasks](/use/tasks#delete-and-restore-tasks) wait in the same Trash, with their key before their title, and **Empty trash** removes them too.
 
 ## File archive
 

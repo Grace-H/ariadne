@@ -193,6 +193,18 @@ export const PageMethods = {
       .transform(() => undefined),
     result: z.array(Page),
   },
+  /**
+   * The pages the app keeps for you: your Memory, each project's Memory and
+   * each project's Instructions. They are opened from their own places, so
+   * the page tree leaves them out.
+   */
+  'pages.kept': {
+    params: z
+      .undefined()
+      .or(z.null())
+      .transform(() => undefined),
+    result: z.array(PageId),
+  },
   'pages.create': {
     params: z
       .object({

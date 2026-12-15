@@ -37,6 +37,8 @@ export function createPageMaker(
     creating = true;
     // The open page takes no typing until the new one shows.
     const release = holdOpenPage();
+    // A new subpage shows under its parent, not hidden in a fold.
+    if (parentId) ctx.folds.set(parentId, false);
     try {
       const page = await api.call('pages.create', {
         parentId,

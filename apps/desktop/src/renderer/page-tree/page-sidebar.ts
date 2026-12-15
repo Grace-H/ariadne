@@ -1,9 +1,6 @@
 import type { ListChange, Page } from '@ariadne/contracts';
 import { refreshPageLinks } from '@ariadne/editor';
 import { $, type Shell } from '../shell.ts';
-import { importCsv } from '../databases/import-csv.ts';
-import { templateChoices } from '../template-menu.ts';
-import { createMenuButton } from '../menu-button.ts';
 import { createPageIconControl } from '../page-icons/page-icon-control.ts';
 import { createPageFlag } from '../page-flags.ts';
 import {
@@ -11,11 +8,13 @@ import {
   type DatabasePage,
 } from '../databases/database-page.ts';
 import { onLinkNames } from '../databases/link-names.ts';
-import { icon } from '../icons.ts';
-import { withLocalTitle } from './local-title.ts';
 import { buildTree, rowShowing, treeRows, type MoveTarget } from './tree.ts';
 import type { TreeContext } from './parts/context.ts';
-import { createPageMenu } from './parts/page-menu.ts';
+import { createFoldSet } from '../fold-set.ts';
+import { createFoldKeeper } from './parts/folds.ts';
+import { createNewPageControls } from './parts/new-page-controls.ts';
+import { createPagesHeading } from './parts/pages-heading.ts';
+import { createPageMenu, pageStars } from './parts/page-menu.ts';
 import { createPageActions } from './parts/page-actions.ts';
 import {
   createPageListing,
@@ -30,6 +29,8 @@ export interface PageSidebarOptions {
   onPagesChanged(): void;
   /** Called after tasks came back from the trash: the task view lists them. */
   onTasksRestored(): Promise<void>;
+  /** The sidebar's Favourites, for the page menu's star. */
+  favourites(): Parameters<typeof pageStars>[0];
 }
 
 export interface PageSidebar {
@@ -54,11 +55,8 @@ export interface PageSidebar {
  */
 export function createPageSidebar(
   shell: Shell,
-  { onPagesChanged, onTasksRestored }: PageSidebarOptions,
+  { onPagesChanged, onTasksRestored, favourites }: PageSidebarOptions,
 ): PageSidebar {
-  const newPageButton = $<HTMLButtonElement>('#new-page');
-  const templateButton = $<HTMLButtonElement>('#new-from-template');
-  templateButton.replaceChildren(icon('chevronDown'));
   const pageIcon = createPageIconControl(shell, onPagesChanged);
   const templateFlag = createPageFlag({
     shell,
@@ -75,6 +73,9 @@ export function createPageSidebar(
     tree: $<HTMLUListElement>('#page-tree'),
     empty: $('#empty'),
     titleInput: $<HTMLTextAreaElement>('#page-title'),
+    folds: createFoldSet('ariadne:tree-folded'),
+    kept: new Set(),
+    unfoldFirst: false,
     rows: [],
     roving: undefined,
     dragged: undefined,
@@ -89,17 +90,30 @@ export function createPageSidebar(
     renderTree,
     refresh: listing.refresh,
   });
-  const treeList = createTreeList(ctx, actions);
-  const pageMenu = createPageMenu(ctx, actions, treeList);
+  const treeList = createTreeList(ctx, actions, {
+    fold(id, folded) {
+      if (ctx.folds.set(id, folded)) renderTree();
+    },
+    openMenu: (id, from) => pageMenu.openFor(id, from),
+  });
+  const pageMenu = createPageMenu(ctx, actions, treeList, () =>
+    pageStars(favourites()),
+  );
   const trash = createSidebarTrash(shell, {
     refresh: listing.refresh,
     onPagesChanged,
     onTasksRestored,
   });
 
+  const keepFolds = createFoldKeeper(ctx);
+
   function renderTree(): void {
     const hadFocus = ctx.tree.contains(document.activeElement);
-    const rows = treeRows(buildTree(shownPages(ctx), projectOrder(ctx)));
+    keepFolds();
+    const rows = treeRows(
+      buildTree(shownPages(ctx), projectOrder(ctx)),
+      ctx.folds.ids,
+    );
     ctx.rows = rows;
     const shown = (id: string | undefined) => rowShowing(rows, shell.pages, id);
     ctx.roving =
@@ -119,34 +133,10 @@ export function createPageSidebar(
     shell.renderHome();
   }
 
-  newPageButton.addEventListener('click', () =>
-    shell.run(actions.createPage(null)),
-  );
-  shell.commands.add({
-    id: 'page.new',
-    title: 'New page',
-    keywords: ['create', 'add', 'document'],
-    enabled: () => shell.connected,
-    run: () => shell.run(actions.createPage(null)),
-  });
-  const templateMenu = createMenuButton({
-    button: templateButton,
-    menu: $('#template-menu'),
-    choices: () =>
-      templateChoices(shell.pages.map((page) => withLocalTitle(shell, page))),
-    choose: (choice) =>
-      shell.run(
-        choice.importCsv
-          ? importCsv(shell)
-          : actions.createFromTemplate(choice),
-      ),
-  });
-  shell.commands.add({
-    id: 'database.importCsv',
-    title: 'Import CSV as a database',
-    keywords: ['csv', 'spreadsheet', 'import', 'table', 'database'],
-    enabled: () => shell.connected,
-    run: () => shell.run(importCsv(shell)),
+  const newPage = createNewPageControls(shell, actions);
+  const pagesHeading = createPagesHeading(ctx, {
+    addPage: () => shell.run(actions.createPage(null)),
+    drawRows: () => treeList.setRows(),
   });
 
   return {
@@ -159,14 +149,13 @@ export function createPageSidebar(
     refreshTrash: () => trash.refresh(),
     editorOptions: databasePage.editorOptions,
     setConnected(connected) {
-      newPageButton.disabled = !connected;
-      templateButton.disabled = !connected;
+      newPage.setConnected(connected);
+      pagesHeading.setConnected(connected);
       templateFlag.setConnected(connected);
       databasePage.setConnected(connected);
       pageIcon.setConnected(connected);
       pageMenu.setConnected(connected);
       trash.setConnected(connected);
-      if (!connected) templateMenu.close();
     },
   };
 }

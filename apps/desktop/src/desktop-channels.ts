@@ -9,6 +9,9 @@ export const OPEN_FOLDER_CHANNEL = 'ariadne:open-folder';
 /** Puts text on the clipboard, which a window's own page may not do. */
 export const COPY_TEXT_CHANNEL = 'ariadne:copy-text';
 
+/** Opens a page in a new window beside the one that asked. */
+export const OPEN_PAGE_WINDOW_CHANNEL = 'ariadne:open-page-window';
+
 /** Allow a whole Assistant answer, even when it is one code block. */
 export const MAX_COPY_CHARS = 50_000;
 
@@ -30,6 +33,8 @@ export interface DesktopApi {
   openFolder(path: string): Promise<void>;
   /** Puts plain text on the clipboard, such as a command to run. */
   copyText(text: string): Promise<void>;
+  /** Opens page `id` in a new window beside this one. */
+  openPageWindow(id: string): Promise<void>;
 }
 
 /** What a folder is chosen for: linking to a project, sharing with its agents, or cloning into. */
@@ -44,5 +49,7 @@ export function desktopApi(ipc: RendererIpc): DesktopApi {
     openFolder: (path) =>
       ipc.invoke(OPEN_FOLDER_CHANNEL, path) as Promise<void>,
     copyText: (text) => ipc.invoke(COPY_TEXT_CHANNEL, text) as Promise<void>,
+    openPageWindow: (id) =>
+      ipc.invoke(OPEN_PAGE_WINDOW_CHANNEL, id) as Promise<void>,
   };
 }
