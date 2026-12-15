@@ -1,5 +1,6 @@
 import type { ModelInfo, Options } from '@anthropic-ai/claude-agent-sdk';
 import {
+  CLAUDE_1M_MODELS,
   MAX_MODEL_LABEL_CHARS,
   MAX_RUN_MODELS,
   ModelId,
@@ -109,9 +110,16 @@ export function claudeModels(listed: readonly ModelInfo[]): RunModel[] {
     )
       continue;
     if (model.value === 'default') continue;
-    const id = ModelId.safeParse(model.resolvedModel ?? model.value);
+    // Resolving a 1M alias can lose the context window and duplicate the base model.
+    const extended = CLAUDE_1M_MODELS.find((m) => m.id === model.value);
+    const id = ModelId.safeParse(
+      extended?.id ?? model.resolvedModel ?? model.value,
+    );
     if (!id.success || models.some((m) => m.id === id.data)) continue;
-    models.push({ id: id.data, label: claudeLabel(model, id.data) });
+    models.push({
+      id: id.data,
+      label: extended?.label ?? claudeLabel(model, id.data),
+    });
     if (models.length === MAX_RUN_MODELS) break;
   }
   return models;

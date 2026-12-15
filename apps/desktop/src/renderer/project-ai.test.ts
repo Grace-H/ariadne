@@ -71,6 +71,8 @@ describe('modelChoices', () => {
       ['Claude Code', 'Claude Fable 5.2', 'Claude Fable 5.2 · Claude Code'],
       ['Claude Code', 'Claude Sonnet 5.5', 'Claude Sonnet 5.5 · Claude Code'],
       ['Claude Code', 'Claude Haiku 5.5', 'Claude Haiku 5.5 · Claude Code'],
+      ['Claude Code', 'Claude Opus (1M)', 'Claude Opus (1M) · Claude Code'],
+      ['Claude Code', 'Claude Sonnet (1M)', 'Claude Sonnet (1M) · Claude Code'],
       ['Local model server', 'qwen3:8b', 'qwen3:8b · Local model server'],
     ]);
   });
@@ -97,6 +99,7 @@ describe('modelChoices', () => {
         'Claude Code',
         'Claude Opus 5.5 · Claude Code',
       ],
+      ['claude:opus[1m]', 'Claude Code', 'Claude Opus (1M) · Claude Code'],
       [
         'local:claude-opus-5-5',
         'Local model server',

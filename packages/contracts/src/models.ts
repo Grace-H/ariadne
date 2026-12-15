@@ -15,12 +15,20 @@ export type ProviderId = z.infer<typeof ProviderId>;
 export const ModelId = z
   .string()
   // `@` and `:` pick a variant on local servers (`qwen3:8b`, `gemma@q4`).
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$/, 'Not a model name')
+  .regex(
+    /^(?:[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}|(?:opus|sonnet)\[1m\])$/,
+    'Not a model name',
+  )
   // Some providers put the name in the URL path.
   .refine(
     (name) => !name.includes('..') && !name.includes('//'),
     'Not a model name',
   );
+
+export const CLAUDE_1M_MODELS = [
+  { id: 'opus[1m]', label: 'Claude Opus (1M)' },
+  { id: 'sonnet[1m]', label: 'Claude Sonnet (1M)' },
+] as const;
 
 /**
  * Claude's models when Claude Code can't list its own (not installed,
@@ -34,6 +42,7 @@ export const CLAUDE_MODELS: readonly { id: string; label: string }[] = [
   { id: 'claude-fable-5-2', label: 'Claude Fable 5.2' },
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+  ...CLAUDE_1M_MODELS,
 ];
 
 /**

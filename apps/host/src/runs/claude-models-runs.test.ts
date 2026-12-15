@@ -1,11 +1,18 @@
 import type { ModelInfo, Options } from '@anthropic-ai/claude-agent-sdk';
+import type { RunQuery } from '../claude-code/claude-code.ts';
 import { CLAUDE_MODELS } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   claudeModels,
   listClaudeModels,
 } from '../claude-code/claude-models.ts';
-import { create, fakeClaude, useRunsFixture } from './runs-test-setup.ts';
+import {
+  create,
+  fakeClaude,
+  projectId,
+  settled,
+  useRunsFixture,
+} from './runs-test-setup.ts';
 
 useRunsFixture();
 
@@ -59,10 +66,62 @@ describe('Claude models', () => {
     ]);
   });
 
+  it.each(['opus', 'sonnet'])(
+    'lists and forwards the 1M %s alias unchanged',
+    async (family) => {
+      const base = LISTED.find((m) => m.value === family)!;
+      const alias = family + '[1m]';
+      const claude = fakeClaude(() => []);
+      const runs = create(claude, {
+        askClaudeModels: async () => [base, { ...base, value: alias }],
+      });
+      const models = await runs.models('claude');
+      expect(
+        claudeModels([
+          {
+            value: alias,
+            displayName: base.displayName + ' (1M)',
+            description: '',
+          },
+        ]),
+      ).toEqual(models.slice(1));
+      expect(models.map((m) => m.id)).toEqual([base.resolvedModel, alias]);
+      expect(models[1]?.label).toContain('1M');
+      const run = await runs.start({
+        projectId,
+        prompt: 'Summarize the project',
+        model: models[1]!.id,
+        permissionMode: 'acceptEdits',
+      });
+      await settled(runs, run.id);
+      expect(claude.calls[0]?.model).toBe(alias);
+    },
+  );
+
+  it('fails a run on an unavailable 1M alias with what Claude Code said', async () => {
+    const query: RunQuery = () =>
+      // eslint-disable-next-line require-yield -- a run that fails before it says anything
+      (async function* () {
+        throw new Error(
+          'There\u2019s an issue with the selected model (opus[1m]). It may not exist or you may not have access to it.',
+        );
+      })();
+    const runs = create(query);
+    const run = await runs.start({
+      projectId,
+      prompt: 'Summarize the project',
+      model: 'opus[1m]',
+      permissionMode: 'acceptEdits',
+    });
+    const ended = await settled(runs, run.id);
+    expect(ended.status).toBe('failed');
+    expect(ended.error).toContain('selected model (opus[1m])');
+  });
+
   it('keeps an alias without a resolved id, and leaves out what is no model name', () => {
     expect(
       claudeModels([
-        { value: 'opus[1m]', displayName: 'Opus (1M)', description: '' },
+        { value: 'opus[2m]', displayName: 'Opus (2M)', description: '' },
         { value: 'best', displayName: 'Best', description: 'Something else' },
         { value: 'best', displayName: 'Best again', description: '' },
         { value: 'odd', displayName: '', description: '' },
