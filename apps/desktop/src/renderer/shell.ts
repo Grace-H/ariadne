@@ -49,13 +49,15 @@ export function onCommandKey(
   const shiftMatches = (event: KeyboardEvent) =>
     shift ? event.shiftKey : !event.shiftKey || shiftAllowed(key);
   document.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || (key !== '/' && dialogOpen())) return;
+    if (event.defaultPrevented) return;
     if (
       commandKey(event) &&
       !event.altKey &&
       shiftMatches(event) &&
       event.key.toLowerCase() === letter
     ) {
+      // Ordinary typing never gets here, so it never scans for dialogs.
+      if (key !== '/' && dialogOpen()) return;
       event.preventDefault();
       if (!event.repeat) run();
     }

@@ -13,8 +13,8 @@ export function onFindKey(
 ): void {
   scope.addEventListener('keydown', (event) => {
     if (!(event instanceof KeyboardEvent)) return;
-    if (!active() || event.defaultPrevented || dialogOpen()) return;
-    if (findKeyAction(event, isMac()) !== 'find') return;
+    if (!active() || event.defaultPrevented) return;
+    if (findKeyAction(event, isMac()) !== 'find' || dialogOpen()) return;
     event.preventDefault();
     find();
   });

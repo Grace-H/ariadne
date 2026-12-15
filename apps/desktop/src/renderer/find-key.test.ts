@@ -25,4 +25,15 @@ describe('the find key in Agent runs', () => {
     dialog.remove();
     expect(find).toHaveBeenCalledTimes(1);
   });
+
+  it('does not look for dialogs on ordinary keys', () => {
+    onFindKey(() => true, vi.fn());
+    const scan = vi.spyOn(document, 'querySelectorAll');
+    try {
+      for (const key of 'plain typing') press({ key });
+      expect(scan).not.toHaveBeenCalled();
+    } finally {
+      scan.mockRestore();
+    }
+  });
 });

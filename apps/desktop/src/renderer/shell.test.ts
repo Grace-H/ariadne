@@ -71,4 +71,19 @@ describe('onCommandKey', () => {
     expect(search).not.toHaveBeenCalled();
     expect(sheet).toHaveBeenCalledTimes(1);
   });
+
+  it('does not look for dialogs while the user types ordinary keys', () => {
+    onCommandKey('k', vi.fn());
+    onCommandKey('/', vi.fn());
+    const scan = vi.spyOn(document, 'querySelectorAll');
+    for (const key of 'Buy milk and eggs for the week'.split('')) {
+      press({ key });
+    }
+    press({ key: 'k', altKey: true });
+    expect(scan).not.toHaveBeenCalled();
+    // A real command key still checks, and still yields to a dialog.
+    document.body.innerHTML = '<div class="dialog-backdrop"></div>';
+    press({ key: 'k', ctrlKey: true });
+    expect(scan).toHaveBeenCalledTimes(1);
+  });
 });

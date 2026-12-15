@@ -142,9 +142,9 @@ export function createAppHistory(options: AppHistoryOptions): AppHistory {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || dialogOpen()) return;
+    if (event.defaultPrevented) return;
     const step = keyStep(event);
-    if (!step) return;
+    if (!step || dialogOpen()) return;
     event.preventDefault();
     if (!event.repeat) go(step);
   });

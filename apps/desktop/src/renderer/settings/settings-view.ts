@@ -285,8 +285,8 @@ function onFindKey(
   search: Pick<SettingsSearch, 'focus' | 'searching'>,
 ): void {
   document.addEventListener('keydown', (event) => {
-    if (!active() || event.defaultPrevented || dialogOpen()) return;
-    if (findKeyAction(event, isMac()) !== 'find') return;
+    if (!active() || event.defaultPrevented) return;
+    if (findKeyAction(event, isMac()) !== 'find' || dialogOpen()) return;
     event.preventDefault();
     const pane = shown();
     const own = pane?.querySelector<HTMLInputElement>('input[type="search"]');
