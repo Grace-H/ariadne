@@ -67,6 +67,9 @@ const dataDir = temp('data');
 const profileDir = temp('profile');
 const foldersRoot = path.join(os.tmpdir(), 'ariadne-benchmark-folders');
 
+/** Starts with the host running that are timed, the median kept. */
+const WARM_STARTS = 3;
+
 const report = createReport();
 let seeded;
 let seedSeconds;
@@ -141,11 +144,26 @@ async function measure(seeded) {
   await quit(app);
   app = undefined;
   await startHost(dataDir);
-  ({ app, window } = await launch({ dataDir, profileDir }));
+  // Chromium keeps the compiled window script from a profile's third launch
+  // on, as it does for the user's every day start. The cold start was the
+  // first launch, this one the second; the timed ones that follow are
+  // warm, and their median ignores the one that fills the cache.
+  const warming = await launch({ dataDir, profileDir });
+  await startTime(warming.window);
+  await quit(warming.app);
+  const warmStarts = [];
+  for (let at = 0; at < WARM_STARTS; at++) {
+    ({ app, window } = await launch({ dataDir, profileDir }));
+    warmStarts.push(await startTime(window));
+    if (at < WARM_STARTS - 1) {
+      await quit(app);
+      app = undefined;
+    }
+  }
   report.time(
     'start.warm',
     'start, host running: sidebar and Home usable',
-    [await startTime(window)],
+    warmStarts,
     BUDGETS.warmStart,
   );
   await checkStartOpened(window, 'start.warm.held');

@@ -4,6 +4,7 @@ import {
   FILE_URL_SCHEME,
   MAIL_URL_SCHEME,
 } from '@ariadne/contracts';
+import { APP_SCHEME, serveApp } from './app-origin.ts';
 import { setUpEmbeddedViews } from './embedded-views.ts';
 import { serveFiles } from './files/handlers.ts';
 import type { HostClient } from './host-client.ts';
@@ -29,6 +30,11 @@ export function registerAppSchemes(): void {
       privileges: { standard: true, secure: true },
     },
     { scheme: MAIL_URL_SCHEME, privileges: { standard: true, secure: true } },
+    // The window's own files; `codeCache` keeps V8's compiled code (#1377).
+    {
+      scheme: APP_SCHEME,
+      privileges: { standard: true, secure: true, codeCache: true },
+    },
   ]);
 }
 
@@ -49,7 +55,7 @@ export function setUpSession(
         grantsWindowPermission(permission, details, isAppWindow(contents)),
       ),
   );
-  // Pages load from disk, so players get no Referer. YouTube refuses to play
+  // The window's page is not on the web (an app scheme), so players get no Referer. YouTube refuses to play
   // without one (error 153) and asks apps to send their app id instead.
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: PLAYER_URLS },
@@ -59,6 +65,7 @@ export function setUpSession(
       callback({ requestHeaders: headers });
     },
   );
+  serveApp();
   serveFiles(client);
   setUpEmbeddedViews(client);
   serveMail(client);

@@ -33,6 +33,7 @@ import { setUpSentLaterNotices } from './mail/sent-later.ts';
 import { setUpMeetingAlerts } from './meeting-alerts/setup.ts';
 import { setUpBackground } from './background/setup.ts';
 import { setUpNoticePause } from './notices/pause-setup.ts';
+import { keepLegacyStorage } from './legacy-storage/legacy-storage.ts';
 
 /**
  * Electron main process. Finds or starts the host, keeps one connection to it,
@@ -137,6 +138,7 @@ function run(): void {
 
   void app.whenReady().then(async () => {
     setUpSession(client, (contents) => windows.isOwnContents(contents));
+    await keepLegacyStorage((frame) => windows.isOwnFrame(frame));
     client.start();
     quickCapture.start();
     appMenu = setUpAppMenu({

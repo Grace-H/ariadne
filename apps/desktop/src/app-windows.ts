@@ -10,6 +10,7 @@ import {
   type WebFrameMain,
 } from 'electron';
 import { join } from 'node:path';
+import { APP_URL } from './app-origin.ts';
 import { frameMayOpen } from './diagram-frames.ts';
 import { allowEmbeddedViews } from './embedded-views.ts';
 import { openPdfLinks } from './files/pdf-links.ts';
@@ -380,7 +381,7 @@ export class AppWindows {
     // other, and mail links in the mail app.
     window.webContents.on('will-frame-navigate', (event) => {
       if (event.isMainFrame) return;
-      if (!frameMayOpen(event.url, import.meta.dirname)) {
+      if (!frameMayOpen(event.url)) {
         event.preventDefault();
         return;
       }
@@ -416,7 +417,7 @@ export class AppWindows {
         }
       });
     });
-    void window.loadFile(join(import.meta.dirname, 'index.html'));
+    void window.loadURL(APP_URL);
     return window;
   }
 

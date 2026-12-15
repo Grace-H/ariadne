@@ -203,6 +203,8 @@ What we learned from reviews, CI failures and reverts. Before starting work, rea
 - `createMenu` closes without giving the keys back when an item is picked (`pick` calls `close(false)`): whoever handles the choice puts focus somewhere sensible, usually back on the button that opened it, or it lands on the page body. Only the real app showed it; happy-dom also lacks `showPopover`, so a test that opens a floating menu stubs it. (PR for #1071, app run)
 - The window's save before close (`saveAll`, answered on `ariadne:flush`) only waits for editors that report into it: Mail's compose and reply forms saved on a timer and on blur, so a quit within their pause lost the words. Every form with a save timer reports a promise of whether the host acknowledged its latest text, and a failed save forgets what it sent, so the next flush sends the same text again instead of treating it as saved. (PR for #1385 build)
 
+- A window script loaded from a `file://` page is compiled again at every start: V8's code cache needs a page with a real origin and, for a custom scheme, `registerSchemesAsPrivileged` with `standard` and `codeCache`. Read a start's cost with a trace (`--trace-startup=disabled-by-default-v8.cpu_profiler,devtools.timeline --trace-startup-format=json`) rather than a reload's profile, which reuses compiled code in memory. The cache fills on the third launch of a profile, so time a start only after two warm-up launches. Changing a window's origin drops its `localStorage`: copy it over (`legacy-storage/`). (#1377)
+
 ## Editor and Markdown
 
 - Tiptap injects a `<style>` tag unless `injectCSS: false`. Turn it off and ship the editor's core CSS in the stylesheet, so the CSP needs no `'unsafe-inline'`. (PR #307 review)

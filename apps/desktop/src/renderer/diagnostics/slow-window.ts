@@ -50,7 +50,8 @@ interface Batch {
 function scriptFile(url: string | undefined): string {
   if (!url || !URL.canParse(url)) return '';
   const parsed = new URL(url);
-  if (!['file:', 'http:', 'https:'].includes(parsed.protocol)) return '';
+  if (!['file:', 'ariadne-app:', 'http:', 'https:'].includes(parsed.protocol))
+    return '';
   return parsed.pathname.split('/').at(-1) ?? '';
 }
 

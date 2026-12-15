@@ -105,7 +105,7 @@ describe('long frames', () => {
           duration: 150,
           invokerType: 'event-listener',
           sourceFunctionName: 'redraw',
-          sourceURL: 'file:///C:/Users/someone/Ariadne/renderer.js?v=2#x',
+          sourceURL: 'ariadne-app://app/renderer.js?v=2#x',
         },
       ],
     });

@@ -1,14 +1,15 @@
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { APP_SCHEME, APP_URL } from './app-origin.ts';
 
 /*
  * A window may hold frames of the app's own files only for drawing
  * diagrams (renderer/diagrams/diagram-frame.html): its policy lets frames
- * load from `'self'`, which for a window loaded from a file is every file.
+ * load from `'self'`, which is everything the app scheme serves, and no
+ * frame has a reason to open a file from the computer.
  */
 
-/** Whether a frame in a window loaded from `dir` may go to `url`. */
-export function frameMayOpen(url: string, dir: string): boolean {
-  if (!url.startsWith('file:')) return true;
-  return url === pathToFileURL(join(dir, 'diagram-frame.html')).href;
+/** Whether a frame in the window may go to `url`. */
+export function frameMayOpen(url: string): boolean {
+  if (url.startsWith('file:')) return false;
+  if (!url.startsWith(`${APP_SCHEME}:`)) return true;
+  return url === `${APP_URL}diagram-frame.html`;
 }
