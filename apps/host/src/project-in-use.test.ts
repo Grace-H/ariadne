@@ -20,8 +20,15 @@ describe('projectInUse', () => {
         is(t, SQLiteTable) ? getTableName(t) : 'live_pages',
       );
       // Left out on purpose: folders belong to the project, the trash holds
-      // work that can be restored alone, and usage is history that stays.
-      const apart = ['project_folders', 'pages', 'task_trash', 'usage_entries'];
+      // work that can be restored alone, usage is history that stays, and a
+      // project's own task statuses go with it (its tasks are checked).
+      const apart = [
+        'project_folders',
+        'pages',
+        'task_trash',
+        'usage_entries',
+        'task_statuses',
+      ];
       expect(found.length).toBeGreaterThan(0);
       expect(
         found.filter((n) => !apart.includes(n) && !listed.includes(n)),

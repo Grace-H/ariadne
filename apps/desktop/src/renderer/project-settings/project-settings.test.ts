@@ -61,6 +61,7 @@ function setup(
           ? Promise.resolve(suggest)
           : host.call(method, params),
       pickFolders: () => Promise.resolve(folders),
+      onHostEvent: () => () => {},
     } as never,
     projects: host.active,
     archived: host.archived,
@@ -145,6 +146,7 @@ describe('Settings › Projects', () => {
     expect(headings(t.root)).toEqual([
       'Name and tile',
       'Folders',
+      'Task statuses',
       'Repository instructions',
       'Memory',
       'Shared files',

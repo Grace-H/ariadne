@@ -1,5 +1,6 @@
 import { iconButton } from '../../icons.ts';
 import type { BulkTaskChange, Task, TaskStatus } from '@ariadne/contracts';
+import { moveTo } from '../../task-statuses/statuses.ts';
 import type { NewTaskTarget } from '../../new-task.ts';
 import type { TaskControls } from '../task-controls.ts';
 import { statusMark } from '../../task-marks/task-marks.ts';
@@ -7,7 +8,12 @@ import { markSelected } from '../../task-selection/task-selection.ts';
 import { foldedGroups, setFolded } from '../folded-groups.ts';
 import { isFiltered } from '../task-fields.ts';
 import { listGroups, shownGroups, type ListGroup } from '../task-groups.ts';
-import { openKeyButton, scoped, type TasksContext } from '../tasks-context.ts';
+import {
+  openKeyButton,
+  scoped,
+  statusesOfTask,
+  type TasksContext,
+} from '../tasks-context.ts';
 import {
   createVirtualList,
   DRAW_ALL_UP_TO,
@@ -93,7 +99,7 @@ export function createTasksList(options: TasksListOptions): TasksList {
     if (group.status) section.dataset.status = group.status;
     made += 1;
     // A status keeps the id its + has always been found by.
-    const titleId = group.status ? `tasks-${group.status}` : `tasks-g${made}`;
+    const titleId = group.status ? `tasks-${group.key}` : `tasks-g${made}`;
     const list = document.createElement('ul');
     list.id = `${titleId}-rows`;
     const head = createListGroupHead({
@@ -137,6 +143,9 @@ export function createTasksList(options: TasksListOptions): TasksList {
     return {
       name: group.name,
       ...(group.status ? { status: group.status } : {}),
+      ...(group.projectStatus && moveTo(group.projectStatus).statusId
+        ? { statusId: group.projectStatus.id }
+        : {}),
       place: (task) => {
         const move = probe(task);
         if (move && 'fields' in move) context.setFields(task, move.fields);
@@ -157,7 +166,11 @@ export function createTasksList(options: TasksListOptions): TasksList {
     item.dataset.id = task.id;
     item.dataset.status = task.status;
 
-    const status = statusMark(task, (to) => context.move(task.id, to));
+    const status = statusMark(
+      task,
+      (to, statusId) => context.move(task.id, to, undefined, { statusId }),
+      statusesOfTask(context, task),
+    );
     status.dataset.focusKey = `${task.id}:status`;
 
     const key = openKeyButton(context, task);

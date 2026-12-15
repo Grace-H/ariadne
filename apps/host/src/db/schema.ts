@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { milestones } from './milestones-schema.ts';
 import { projects } from './projects-schema.ts';
+import { taskStatuses } from './task-statuses-schema.ts';
 
 /** Small key/value facts about the workspace itself, such as when it was created. */
 export const workspaceMeta = sqliteTable('workspace_meta', {
@@ -25,6 +26,7 @@ export const workspaceMeta = sqliteTable('workspace_meta', {
 // Projects, in their own file so the chat's tables can point at them.
 export { projects };
 export { milestones } from './milestones-schema.ts';
+export { taskStatuses } from './task-statuses-schema.ts';
 export { projectUpdates } from './projects-schema.ts';
 
 /** Folders on disk linked to a project. Ariadne only keeps the path. */
@@ -169,6 +171,14 @@ export const tasks = sqliteTable(
     number: integer('number').notNull().unique(),
     title: text('title').notNull().default(''),
     status: text('status', { enum: ['todo', 'doing', 'done'] }).notNull(),
+    /**
+     * The project status it is in, which belongs to its project and is of
+     * the stage `status`. Null (or one that no longer fits) means its
+     * project's first status of that stage; deleting the status clears it.
+     */
+    statusId: text('status_id').references(() => taskStatuses.id, {
+      onDelete: 'set null',
+    }),
     position: integer('position').notNull(),
     priority: text('priority', {
       enum: ['none', 'low', 'medium', 'high', 'urgent'],
@@ -227,6 +237,7 @@ export const tasks = sqliteTable(
     index('tasks_project').on(table.projectId),
     index('tasks_sprint').on(table.sprintId),
     index('tasks_milestone').on(table.milestoneId),
+    index('tasks_status_id').on(table.statusId),
     index('tasks_remind_at').on(table.remindAt),
   ],
 );

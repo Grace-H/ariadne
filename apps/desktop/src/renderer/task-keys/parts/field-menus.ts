@@ -1,5 +1,10 @@
 import type { BulkTaskChange, Task } from '@ariadne/contracts';
-import { findTask, type TasksContext } from '../../tasks/tasks-context.ts';
+import {
+  boardStatuses,
+  findTask,
+  statusesOfTask,
+  type TasksContext,
+} from '../../tasks/tasks-context.ts';
 import { changeOf } from '../../task-selection/task-selection.ts';
 import { didAction } from '../../tips/actions.ts';
 import type { KeyField } from '../task-key-commands.ts';
@@ -94,6 +99,10 @@ export function createFieldMenus({
       tasks,
       labels: context.labels,
       projects: context.projects(),
+      statuses:
+        tasks.length === 1
+          ? statusesOfTask(context, first)
+          : boardStatuses(context),
     });
     const key = CSS.escape(`${first.id}:open`);
     const anchor =

@@ -1,6 +1,6 @@
 import {
   currentSprint,
-  TASK_STATUSES,
+  type ProjectTaskStatus,
   type CustomField,
   type Property,
   type PropertyValue,
@@ -26,7 +26,8 @@ import {
   type TaskFilters,
 } from './task-fields.ts';
 import { followList, withRows, type ListFollower } from '../list-changes.ts';
-import { boardOrder, groupByStatus } from './task-moves.ts';
+import { boardOrder } from './task-moves.ts';
+import { columnKeyOf, moveTo, statusesFor } from '../task-statuses/statuses.ts';
 import type { TableSettings } from './table-settings.ts';
 import { didAction } from '../tips/actions.ts';
 import type { Asked, LatestAnswer } from '../latest-answer.ts';
@@ -85,6 +86,11 @@ export interface TasksContext {
   sprints: Sprint[];
   /** Every project's milestones, by target day. */
   milestones: Milestone[];
+  /**
+   * The statuses projects set for themselves (#1035); a project not listed
+   * has the built-in To do, Doing and Done.
+   */
+  statuses: ProjectTaskStatus[];
   /** Every project's custom fields. */
   fields: CustomField[];
   /**
@@ -142,14 +148,16 @@ export interface TasksContext {
   /** Applies only a task's fields (not its status) from the host. */
   mergeFields(changed: Task): void;
   /**
-   * Moves a task to `index` within `status` (the end if left out). Returns
-   * false when it first asks what to do with open subtasks.
+   * Moves a task to `index` within `status` (the end if left out), into the
+   * project status `statusId` when one is named (the index then counts the
+   * tasks in that status). Returns false when it first asks what to do with
+   * open subtasks.
    */
   move(
     id: string,
     status: TaskStatus,
     index?: number,
-    subtasks?: SubtasksOnDone,
+    options?: MoveOptions,
   ): boolean;
   /**
    * Sends a change of fields; the answer settles it. With `sent`, the
@@ -232,25 +240,70 @@ export function laneFor(context: TasksContext, task: Task): string | undefined {
   return grouped(context) ? laneOf(context.tasks, task) : undefined;
 }
 
+/** What else a move says: what to do with open subtasks, and the status. */
+export interface MoveOptions {
+  subtasks?: SubtasksOnDone | undefined;
+  statusId?: string | undefined;
+}
+
 /**
- * The tasks each status shows: filtered, in the chosen order. On a grouped
- * board, only those in `lane`; epics are rows there, not cards.
+ * The statuses the board and list show: those of the project shown, or the
+ * built-in three when every project's tasks are shown together.
+ */
+export function boardStatuses(context: TasksContext): ProjectTaskStatus[] {
+  return statusesFor(context.statuses, context.project);
+}
+
+/** The statuses `task` can be in: those of its project. */
+export function statusesOfTask(
+  context: TasksContext,
+  task: Pick<Task, 'projectId'>,
+): ProjectTaskStatus[] {
+  return statusesFor(context.statuses, task.projectId);
+}
+
+/**
+ * Moves `task` to the status with id `value` of its project, to the end of
+ * it. Returns false when it first asks what to do with open subtasks.
+ */
+export function moveToStatus(
+  context: TasksContext,
+  task: Task,
+  value: string,
+): boolean {
+  const status = statusesOfTask(context, task).find((s) => s.id === value);
+  if (!status) return true;
+  const to = moveTo(status);
+  return context.move(task.id, to.status, undefined, {
+    statusId: to.statusId,
+  });
+}
+
+/**
+ * The tasks each status shows, by status id (the stage for a built-in
+ * status): filtered, in the chosen order. On a grouped board, only those in
+ * `lane`; epics are rows there, not cards.
  */
 export function shownColumns(
   context: TasksContext,
   lane?: string,
-): Record<TaskStatus, Task[]> {
-  const columns = groupByStatus(
+): Record<string, Task[]> {
+  const statuses = boardStatuses(context);
+  const shown =
     lane === undefined
       ? visible(context)
       : visible(context).filter(
           (task) =>
             task.kind !== 'epic' && laneOf(context.tasks, task) === lane,
-        ),
+        );
+  const columns: Record<string, Task[]> = Object.fromEntries(
+    statuses.map((status) => [status.id, [] as Task[]]),
   );
-  for (const status of TASK_STATUSES) {
-    columns[status] = sortTasks(
-      columns[status],
+  for (const task of [...shown].sort((a, b) => a.position - b.position))
+    columns[columnKeyOf(task, statuses)]?.push(task);
+  for (const status of statuses) {
+    columns[status.id] = sortTasks(
+      columns[status.id] ?? [],
       context.filters.sort,
       context.fields,
     );
@@ -386,7 +439,13 @@ export function followTasks(
 /** What the view lists again on every refresh. */
 type Listed = Pick<
   TasksContext,
-  'tasks' | 'labels' | 'sprints' | 'milestones' | 'fields' | 'properties'
+  | 'tasks'
+  | 'labels'
+  | 'sprints'
+  | 'milestones'
+  | 'statuses'
+  | 'fields'
+  | 'properties'
 >;
 
 /**
@@ -404,16 +463,25 @@ export async function listAll(
   let before: Asked;
   do {
     before = context.changes.last();
-    const [tasks, labels, sprints, milestones, fields, properties] =
+    const [tasks, labels, sprints, milestones, statuses, fields, properties] =
       await Promise.all([
         follower.load(() => api.call('tasks.list', { includeArchived: true })),
         api.call('taskLabels.list'),
         api.call('sprints.list'),
         api.call('milestones.list'),
+        api.call('taskStatuses.list'),
         api.call('customFields.list'),
         api.call('tasks.properties'),
       ]);
-    listed = { tasks, labels, sprints, milestones, fields, properties };
+    listed = {
+      tasks,
+      labels,
+      sprints,
+      milestones,
+      statuses,
+      fields,
+      properties,
+    };
     // A change of ours landed while the list was on its way: it may be stale.
   } while (before.stale() && !asked.stale());
   return asked.stale() ? undefined : listed;

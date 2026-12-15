@@ -2,6 +2,7 @@ import type { BulkTaskChange, Task } from '@ariadne/contracts';
 import { createTaskDrag } from '../task-drag.ts';
 import type { GroupMove, ListGroup } from '../task-groups.ts';
 import { dropIndex, groupByStatus } from '../task-moves.ts';
+import { tasksInStatus } from '../../task-statuses/statuses.ts';
 import {
   findTask,
   type TaskFieldChange,
@@ -91,18 +92,25 @@ export function createListDrops({
   /** Moves `task` into status group `group`, before `beforeId` if placed. */
   function moveTo(task: Task, group: ListGroup, beforeId?: string): void {
     const status = group.status ?? task.status;
+    // A status the project set counts the tasks in it, else those in the stage.
+    const statusId =
+      group.projectStatus && group.projectStatus.projectId !== null
+        ? group.projectStatus.id
+        : undefined;
     if (!placed()) {
-      context.move(task.id, status);
+      context.move(task.id, status, undefined, { statusId });
       return;
     }
-    const others = groupByStatus(context.tasks)[status].filter(
-      (t) => t.id !== task.id,
-    );
+    const others = (
+      group.projectStatus
+        ? tasksInStatus(context.tasks, group.projectStatus)
+        : groupByStatus(context.tasks)[status]
+    ).filter((t) => t.id !== task.id);
     const at = others.findIndex((t) => t.id === beforeId);
     // Below the last row shown, not below every hidden one too.
     const last = group.tasks.filter((t) => t.id !== task.id).at(-1);
     const end = last ? others.indexOf(last) + 1 : others.length;
-    context.move(task.id, status, at < 0 ? end : at);
+    context.move(task.id, status, at < 0 ? end : at, { statusId });
   }
 
   function setFields(task: Task, fields: TaskFieldChange): void {

@@ -88,7 +88,12 @@ describe('changeOf', () => {
 });
 
 describe('changeWords', () => {
-  const names = { label: () => 'Bug', project: () => 'Game' };
+  const names = {
+    label: () => 'Bug',
+    project: () => 'Game',
+    status: ({ status }: { status: string }) =>
+      status === 'done' ? 'Done' : 'Doing',
+  };
   it('says what happened to how many tasks', () => {
     expect(changeWords({ field: 'priority', priority: 'high' }, 3, names)).toBe(
       'Priority set to High on 3 tasks.',

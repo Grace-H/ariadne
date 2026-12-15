@@ -2,10 +2,10 @@ import {
   byTargetDate,
   TASK_PRIORITIES,
   weekOf,
-  TASK_STATUSES,
   type CustomField,
   type Milestone,
   type Project,
+  type ProjectTaskStatus,
   type Sprint,
   type Task,
   type TaskLabel,
@@ -20,8 +20,10 @@ import {
   type ListGrouping,
   type TaskSort,
 } from './task-fields.ts';
-import { boardOrder, STATUS_LABELS } from './task-moves.ts';
+import { boardOrder } from './task-moves.ts';
+import { columnKeyOf, moveTo } from '../task-statuses/statuses.ts';
 import {
+  boardStatuses,
   scoped,
   visible,
   type TaskFieldChange,
@@ -35,8 +37,12 @@ import {
  * through it and the selection agree on what shows where.
  */
 
-/** What moving a task into a group changes: its status, or some fields. */
-export type GroupMove = { status: TaskStatus } | { fields: TaskFieldChange };
+/**
+ * What moving a task into a group changes: its status (the project's own
+ * one, when it has them), or some fields.
+ */
+export type GroupMove =
+  { status: TaskStatus; statusId?: string } | { fields: TaskFieldChange };
 
 export interface ListGroup {
   /** Unique within its grouping: a status, a priority, an id or `none`. */
@@ -44,8 +50,10 @@ export interface ListGroup {
   name: string;
   /** The group's tasks, in the order chosen. */
   tasks: Task[];
-  /** Draws the status's icon in the head. */
+  /** The stage of the status the group is, when it is one. */
   status?: TaskStatus;
+  /** The status the group is, which draws its icon and colour in the head. */
+  projectStatus?: ProjectTaskStatus;
   /** Draws the priority's bars in the head. */
   priority?: TaskPriority;
   /**
@@ -69,6 +77,8 @@ export interface GroupSource {
   labels: readonly TaskLabel[];
   sprints: readonly Sprint[];
   milestones: readonly Milestone[];
+  /** The statuses of the project shown, or the built-in three. */
+  statuses: readonly ProjectTaskStatus[];
   /** The custom fields of the project shown. */
   fields: readonly CustomField[];
   projects: readonly Project[];
@@ -109,15 +119,20 @@ interface Grouping {
 
 const setFields = (change: TaskFieldChange): GroupMove => ({ fields: change });
 
-function byStatus(): Grouping {
+function byStatus(source: GroupSource): Grouping {
+  const { statuses } = source;
   return {
-    heads: TASK_STATUSES.map((status) => ({
-      key: status,
-      name: STATUS_LABELS[status],
-      status,
-      moveIn: () => ({ status }),
-    })),
-    keysOf: (task) => [task.status],
+    heads: statuses.map((status) => {
+      const to = moveTo(status);
+      return {
+        key: status.id,
+        name: status.name,
+        status: to.status,
+        projectStatus: status,
+        moveIn: () => to,
+      };
+    }),
+    keysOf: (task) => [columnKeyOf(task, statuses)],
   };
 }
 
@@ -405,11 +420,11 @@ function groupingOf(grouping: ListGrouping, source: GroupSource): Grouping {
   const fieldId = fieldIdOf(grouping);
   if (fieldId !== undefined) {
     const field = source.fields.find((f) => f.id === fieldId);
-    return field ? byChoice(field, source.project) : byStatus();
+    return field ? byChoice(field, source.project) : byStatus(source);
   }
   switch (grouping) {
     case 'status':
-      return byStatus();
+      return byStatus(source);
     case 'priority':
       return byPriority();
     case 'project':
@@ -427,7 +442,7 @@ function groupingOf(grouping: ListGrouping, source: GroupSource): Grouping {
     case 'none':
       return NO_GROUPING;
   }
-  return byStatus();
+  return byStatus(source);
 }
 
 /**
@@ -485,6 +500,7 @@ function cacheInputs(context: TasksContext): readonly unknown[] {
     context.labels,
     context.sprints,
     context.milestones,
+    context.statuses,
     context.fields,
     context.today(),
     context.projects(),
@@ -503,6 +519,7 @@ function groupsOf(context: TasksContext, tasks: readonly Task[]): ListGroup[] {
     labels: context.labels,
     sprints: context.sprints,
     milestones: context.milestones,
+    statuses: boardStatuses(context),
     fields: fieldsInScope(context.fields, context.project),
     projects:
       context.project === undefined

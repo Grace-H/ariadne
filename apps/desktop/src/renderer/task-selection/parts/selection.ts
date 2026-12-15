@@ -1,14 +1,18 @@
 import {
+  DEFAULT_STATUSES,
   TASK_PRIORITIES,
   TASK_STATUSES,
+  stageOf,
   type BulkTaskChange,
   type Project,
+  type ProjectTaskStatus,
   type TaskLabel,
+  type TaskStatus,
 } from '@ariadne/contracts';
 import type { PickerChoice } from '../../picker/choices.ts';
 import { PRIORITY_LABELS } from '../../tasks/task-fields.ts';
-import { STATUS_LABELS } from '../../tasks/task-moves.ts';
-import { PRIORITY_ICONS, STATUS_ICONS } from '../../task-marks/mark-icons.ts';
+import { KIND_ICONS } from '../../task-statuses/statuses.ts';
+import { PRIORITY_ICONS } from '../../task-marks/mark-icons.ts';
 
 /** The tasks selected, and the one a Shift-click counts from. */
 export interface Selected {
@@ -68,6 +72,17 @@ export function kept(selected: Selected, order: readonly string[]): Selected {
 export const tasksWord = (count: number): string =>
   `${count} ${count === 1 ? 'task' : 'tasks'}`;
 
+/**
+ * A status's value in a picker: `status:<stage>`, and for one a project
+ * set `status:<stage>:<id>`, so a parser needs no list of statuses.
+ */
+export function statusValue(status: ProjectTaskStatus): string {
+  const stage = stageOf(status.kind);
+  return status.projectId === null
+    ? `status:${stage}`
+    : `status:${stage}:${status.id}`;
+}
+
 /** The pickers' first choice, which names the field and changes nothing. */
 const heading = (text: string): PickerChoice => ({ value: '', text });
 
@@ -78,9 +93,12 @@ const heading = (text: string): PickerChoice => ({ value: '', text });
 export function bulkChoices({
   labels,
   projects,
+  statuses = DEFAULT_STATUSES,
 }: {
   labels: readonly TaskLabel[];
   projects: readonly Project[];
+  /** The statuses to offer: the project shown's, else the built-in three. */
+  statuses?: readonly ProjectTaskStatus[];
 }): Record<
   'status' | 'priority' | 'today' | 'project' | 'label',
   PickerChoice[]
@@ -88,10 +106,11 @@ export function bulkChoices({
   return {
     status: [
       heading('Status'),
-      ...TASK_STATUSES.map((s) => ({
-        value: `status:${s}`,
-        text: STATUS_LABELS[s],
-        icon: STATUS_ICONS[s],
+      ...statuses.map((s) => ({
+        value: statusValue(s),
+        text: s.name,
+        icon: KIND_ICONS[s.kind],
+        ...(s.projectId !== null && { color: s.color }),
       })),
     ],
     priority: [
@@ -141,8 +160,15 @@ export function changeOf(
   const rest = value.slice(at + 1);
   switch (kind) {
     case 'status': {
-      const status = TASK_STATUSES.find((s) => s === rest);
-      return status && { field: 'status', status };
+      const [stage = '', statusId] = rest.split(':');
+      const status = TASK_STATUSES.find((s) => s === stage);
+      return (
+        status && {
+          field: 'status' as const,
+          status,
+          ...(statusId ? { statusId } : {}),
+        }
+      );
     }
     case 'priority': {
       const priority = TASK_PRIORITIES.find((p) => p === rest);
@@ -164,12 +190,19 @@ export function changeOf(
 export function changeWords(
   change: BulkTaskChange,
   count: number,
-  names: { label(id: string): string; project(id: string): string },
+  names: {
+    label(id: string): string;
+    project(id: string): string;
+    status(change: {
+      status: TaskStatus;
+      statusId?: string | undefined;
+    }): string;
+  },
 ): string {
   const on = `on ${tasksWord(count)}`;
   switch (change.field) {
     case 'status':
-      return `${tasksWord(count)} moved to ${STATUS_LABELS[change.status]}.`;
+      return `${tasksWord(count)} moved to ${names.status(change)}.`;
     case 'priority':
       return `Priority set to ${PRIORITY_LABELS[change.priority]} ${on}.`;
     case 'dueDate':

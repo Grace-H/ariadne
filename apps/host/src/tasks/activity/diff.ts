@@ -1,4 +1,7 @@
-import type { TaskActivityChange } from '@ariadne/contracts';
+import {
+  TASK_STATUS_LABELS,
+  type TaskActivityChange,
+} from '@ariadne/contracts';
 import type { TaskSnapshot } from './snapshot.ts';
 
 type Change<F extends TaskActivityChange['field']> = Extract<
@@ -21,6 +24,7 @@ const REFS: readonly RefField[] = ['project', 'sprint', 'milestone', 'parent'];
 const ORDER: readonly TaskActivityChange['field'][] = [
   'title',
   'status',
+  'projectStatus',
   'repeatedAs',
   'kind',
   'project',
@@ -71,18 +75,32 @@ function inOrder(changes: TaskActivityChange[]): TaskActivityChange[] {
   );
 }
 
+/** The status a snapshot is in, named by its project or built in. */
+const statusRef = (task: TaskSnapshot) =>
+  task.projectStatus ?? {
+    id: task.status,
+    name: TASK_STATUS_LABELS[task.status],
+  };
+
 function scalarChanges(
   before: TaskSnapshot,
   after: TaskSnapshot,
 ): TaskActivityChange[] {
+  const ownStatus =
+    before.projectStatus !== null || after.projectStatus !== null;
   const changes: TaskActivityChange[] = SCALARS.filter(
-    (field) => before[field] !== after[field],
+    (field) =>
+      before[field] !== after[field] && !(field === 'status' && ownStatus),
   ).map(
     (field) =>
       ({ field, from: before[field], to: after[field] }) as Change<
         typeof field
       >,
   );
+  const was = statusRef(before);
+  const now = statusRef(after);
+  if (ownStatus && was.id !== now.id)
+    changes.push({ field: 'projectStatus', from: was, to: now });
   if (!sameJson(before.repeat, after.repeat))
     changes.push({ field: 'repeat', from: before.repeat, to: after.repeat });
   return changes;

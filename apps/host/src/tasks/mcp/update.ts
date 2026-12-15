@@ -2,11 +2,10 @@ import {
   SubtasksOnDone,
   TaskKind,
   TaskPriority,
-  TaskStatus,
   type Task,
 } from '@ariadne/contracts';
 import { z } from 'zod';
-import type { TaskStore } from '../store.ts';
+import { TaskError, type TaskStore } from '../store.ts';
 import {
   BlockRefsArg,
   DueDateArg,
@@ -16,12 +15,12 @@ import {
   Title,
 } from './args.ts';
 import { fieldValuesByName, FieldValuesArg } from './fields.ts';
+import { chooseStatus, StatusArg, statusLabel } from './statuses.ts';
 import {
   blocksText,
   failure,
   fieldsText,
   taskNames,
-  STATUS_LABEL,
   text,
   type ToolResult,
 } from './text.ts';
@@ -34,7 +33,7 @@ export const UpdateInput = {
     .optional()
     .describe('Restore an archived task to Done'),
   title: Title.optional(),
-  status: TaskStatus.optional(),
+  status: StatusArg.optional(),
   index: z.number().int().nonnegative().optional(),
   subtasks: SubtasksOnDone.optional().describe(
     'When moving to done: done also finishes every open task inside it; open (the default) leaves them',
@@ -78,6 +77,11 @@ export function updateTask(
     );
   }
   const task = tasks.find(ref);
+  // Refuse a status the project lacks before anything else changes.
+  if (args.status !== undefined && args.parent === undefined) {
+    const problem = chooseStatus(tasks, task.projectId, args.status);
+    if (typeof problem === 'string') return failure(problem);
+  }
   const done = tasks.hold(() => [
     ...setFields(tasks, task, args, origin),
     ...rename(tasks, task, args.title, origin),
@@ -157,45 +161,77 @@ function rename(
   return [`renamed to “${title}”`];
 }
 
+type Chosen = Exclude<ReturnType<typeof chooseStatus>, string>;
+
 function move(
   tasks: TaskStore,
-  task: Task,
+  before: Task,
   { status, index, subtasks }: TaskUpdate,
   origin: unknown,
 ): string[] {
-  const target = status ?? task.status;
-  // Open tasks inside one that is about to be finished.
-  const open =
-    target === 'done' && (task.status !== 'done' || subtasks === 'done')
-      ? tasks.openInside(task.id)
-      : [];
+  // Read again: this call may have moved it to another project.
+  const task = tasks.get(before.id);
+  const chosen =
+    status === undefined
+      ? undefined
+      : chooseStatus(tasks, task.projectId, status);
+  if (typeof chosen === 'string') throw new TaskError(chosen);
+  const target = chosen?.status ?? task.status;
+  const open = openToFinish(tasks, task, target, subtasks);
   const finishing = subtasks === 'done' && open.length > 0;
-  const stays = target === task.status && index === undefined;
+  const stays = inStatus(task, chosen) && index === undefined;
   if (stays && !finishing) return [];
   const known = new Set(tasks.all().map((t) => t.id));
   const moved = tasks.move(
     task.id,
-    { status: target, index, subtasks },
+    { status: target, statusId: chosen?.statusId, index, subtasks },
     origin,
   );
   if (moved.length === 0) return [];
   const keys = open.map((t) => t.key).join(', ');
-  const done: string[] = [];
-  if (stays) {
-    // Already done: only what was open inside it moved.
-    done.push(`finished ${keys} inside it`);
-  } else {
-    const position =
-      index === undefined ? '' : `, position ${tasks.indexOf(task.id) + 1}`;
-    const along = finishing ? ` with ${keys}` : '';
-    done.push(`moved to ${STATUS_LABEL[target]}${position}${along}`);
-  }
+  const done = stays
+    ? // Already done: only what was open inside it moved.
+      [`finished ${keys} inside it`]
+    : [movedText(tasks, task, { index, along: finishing ? keys : '' })];
   if (subtasks !== 'done' && open.length > 0) {
     done.push(
       `still has open tasks inside: ${keys} (pass subtasks: done to finish them too)`,
     );
   }
   return [...done, ...copiesText(moved, known)];
+}
+
+/** Open tasks inside one that is about to be finished. */
+function openToFinish(
+  tasks: TaskStore,
+  task: Task,
+  target: Task['status'],
+  subtasks: TaskUpdate['subtasks'],
+): Task[] {
+  return target === 'done' && (task.status !== 'done' || subtasks === 'done')
+    ? tasks.openInside(task.id)
+    : [];
+}
+
+/** Whether `task` is in the status `chosen` names (any when none is). */
+function inStatus(task: Task, chosen: Chosen | undefined): boolean {
+  return (
+    chosen === undefined ||
+    (chosen.statusId ?? chosen.status) === (task.statusId ?? task.status) ||
+    (chosen.statusId === undefined && chosen.status === task.status)
+  );
+}
+
+/** `moved to Doing, position 2 with T-4`. */
+function movedText(
+  tasks: TaskStore,
+  task: Task,
+  { index, along }: { index: number | undefined; along: string },
+): string {
+  const position =
+    index === undefined ? '' : `, position ${tasks.indexOf(task.id) + 1}`;
+  const state = statusLabel(tasks, tasks.get(task.id));
+  return `moved to ${state}${position}${along ? ` with ${along}` : ''}`;
 }
 
 /** The copies repeating tasks left, such as `left its next copy T-9 due 2026-12-17`. */

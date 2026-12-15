@@ -16,7 +16,7 @@ export type ProjectChanges = Omit<RpcInput<'projects.update'>, 'id'>;
  * project's settings with.
  */
 export interface ProjectSettingsContext {
-  readonly api: Pick<AriadneBridge, 'call' | 'pickFolders'>;
+  readonly api: Pick<AriadneBridge, 'call' | 'pickFolders' | 'onHostEvent'>;
   /** Each project's instructions as the window last heard them. */
   readonly instructions: Pick<
     InstructionsFollower,

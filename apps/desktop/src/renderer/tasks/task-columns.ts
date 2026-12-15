@@ -1,12 +1,13 @@
 import {
+  DEFAULT_STATUSES,
   byTargetDate,
   TASK_PRIORITIES,
-  TASK_STATUS_LABELS,
-  TASK_STATUSES,
+  stageOf,
   epicOf,
   placementProblem,
   type DatabaseRow,
   type Milestone,
+  type ProjectTaskStatus,
   type Property,
   type PropertyChoice,
   type PropertyValue,
@@ -18,8 +19,10 @@ import {
 } from '@ariadne/contracts';
 import { queryRows } from '@ariadne/database';
 import { PRIORITY_LABELS } from './task-fields.ts';
+import { columnKeyOf, moveTo } from '../task-statuses/statuses.ts';
 import { boardOrder } from './task-moves.ts';
 import {
+  boardStatuses,
   findTask,
   scoped,
   visible,
@@ -85,10 +88,10 @@ interface ColumnSources {
   milestones: readonly Milestone[];
   /** The epics a task can go into. */
   epics: readonly Task[];
+  /** The statuses a task can be in: the project shown's, else the built-in. */
+  statuses: readonly ProjectTaskStatus[];
 }
 
-const STATUS_GROUPS = { todo: 'todo', doing: 'doing', done: 'done' } as const;
-const STATUS_COLORS = { todo: 'gray', doing: 'blue', done: 'green' } as const;
 const PRIORITY_COLORS = {
   low: 'gray',
   medium: 'yellow',
@@ -118,11 +121,11 @@ function taskColumns(sources: ColumnSources): Property[] {
   return [
     property('key', 'Key', 'text'),
     property('status', 'Status', 'status', {
-      choices: TASK_STATUSES.map((status) => ({
-        id: status,
-        name: TASK_STATUS_LABELS[status],
-        group: STATUS_GROUPS[status],
-        color: STATUS_COLORS[status],
+      choices: sources.statuses.map((status) => ({
+        id: status.id,
+        name: status.name,
+        group: stageOf(status.kind),
+        color: status.color,
       })),
     }),
     property('priority', 'Priority', 'select', {
@@ -189,10 +192,11 @@ function ownValues(
   task: Task,
   epic: string | undefined,
   count: { done: number; total: number } | undefined,
+  statuses: readonly ProjectTaskStatus[],
 ): RowValues {
   const values: RowValues = {
     key: task.key,
-    status: task.status,
+    status: columnKeyOf(task, statuses),
     type: task.kind,
   };
   if (task.priority !== 'none') values.priority = task.priority;
@@ -210,6 +214,7 @@ function ownValues(
 interface TaskRowIndex {
   byId: ReadonlyMap<string, Task>;
   counts: ReturnType<typeof tally>;
+  statuses: readonly ProjectTaskStatus[];
 }
 
 /** The virtual grid needs every id, but only reads values for drawn
@@ -238,13 +243,14 @@ class TaskRow implements DatabaseRow {
   }
 
   get values(): RowValues {
-    const { byId, counts } = this.#index;
+    const { byId, counts, statuses } = this.#index;
     return (this.#values ??= {
       ...this.#task.fieldValues,
       ...ownValues(
         this.#task,
         epicOf(byId, this.#task)?.id,
         counts.get(this.id),
+        statuses,
       ),
     });
   }
@@ -260,7 +266,7 @@ export type ColumnChange =
       /** What was left out of the value, to say so. */
       note?: string;
     }
-  | { kind: 'status'; status: Task['status'] }
+  | { kind: 'status'; status: Task['status']; statusId?: string }
   /** Can't be set this way, and why. */
   | { kind: 'refused'; why: string };
 
@@ -311,6 +317,16 @@ function placed(
 const asText = (value: PropertyValue | null): string | null =>
   typeof value === 'string' ? value : null;
 
+/** What choosing status `value` among `statuses` does to a task. */
+export function statusChange(
+  value: PropertyValue | null,
+  statuses: readonly ProjectTaskStatus[],
+): ColumnChange {
+  const status = statuses.find((s) => s.id === value);
+  if (!status) return { kind: 'refused', why: 'A task always has a status.' };
+  return { kind: 'status', ...moveTo(status) };
+}
+
 /** What storing `value` (null to take it off) in column `id` of `task` does. */
 export function columnChange(
   id: TaskColumn,
@@ -319,12 +335,8 @@ export function columnChange(
   tasks: readonly Task[],
 ): ColumnChange {
   switch (id) {
-    case 'status': {
-      const status = TASK_STATUSES.find((s) => s === value);
-      return status
-        ? { kind: 'status', status }
-        : { kind: 'refused', why: 'A task always has a status.' };
-    }
+    case 'status':
+      return statusChange(value, DEFAULT_STATUSES);
     case 'priority': {
       const priority = TASK_PRIORITIES.find((p) => p === value) ?? 'none';
       return { kind: 'fields', fields: { priority } };
@@ -405,6 +417,7 @@ export function tableProperties(context: TasksContext): Property[] {
         (m) => context.project === undefined || m.projectId === context.project,
       ),
       epics: scoped(context).filter((task) => task.kind === 'epic'),
+      statuses: boardStatuses(context),
     }),
     ...context.properties.filter(
       (p) => context.project === undefined || p.databaseId === context.project,
@@ -427,7 +440,11 @@ export function tableContent(
   const shown = visible(context).sort(boardOrder);
   const byId = new Map<string, Task>();
   for (const task of context.tasks) byId.set(task.id, task);
-  const index = { byId, counts: tally(context.tasks) };
+  const index = {
+    byId,
+    counts: tally(context.tasks),
+    statuses: boardStatuses(context),
+  };
   const rows = shown.map((task) =>
     withPending(withWorkedOut(new TaskRow(task, index), worked), pending),
   );

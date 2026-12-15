@@ -6,7 +6,6 @@ import {
   TaskKind,
   TaskPriority,
   TaskRepeat,
-  TASK_STATUSES,
   TaskStatus,
   TaskToday,
   type Task,
@@ -20,6 +19,8 @@ import type { TaskFields, TaskStore } from './store.ts';
 const TrackedFields = z.object({
   title: z.string(),
   status: TaskStatus,
+  /** The project status it was in; null for a built-in one. */
+  statusId: z.string().nullable(),
   position: z.number().int(),
   priority: TaskPriority,
   dueDate: z.string().nullable(),
@@ -85,8 +86,9 @@ export function taskDiffs(
     const change: TaskDiff = { id: old.id, before: {}, after: {} };
     for (const key of TRACKED) {
       // A move to another status goes back to its old place in it too.
-      const moved = key === 'position' && old.status !== task.status;
-      if (!moved && sameValue(old[key], task[key])) continue;
+      const moved = key === 'position' && statusKey(old) !== statusKey(task);
+      if (!moved && sameValue(readField(old, key), readField(task, key)))
+        continue;
       setField(change.before, key, old);
       setField(change.after, key, task);
     }
@@ -175,20 +177,30 @@ interface ValuesRestore extends Pick<TaskDiff, 'before' | 'after'> {
 /** Each task's place among the others in its status. */
 function placesIn(tasks: readonly Task[]): Map<string, number> {
   const places = new Map<string, number>();
-  for (const status of TASK_STATUSES)
+  const keys = new Set(tasks.map(statusKey));
+  for (const key of keys)
     tasks
-      .filter((t) => t.status === status)
+      .filter((t) => statusKey(t) === key)
       .sort((a, b) => a.position - b.position)
       .forEach((t, at) => places.set(t.id, at));
   return places;
 }
 
+/** The status a task sits under: its project's, or its stage. */
+const statusKey = (task: Pick<Task, 'status' | 'statusId'>): string =>
+  task.statusId ?? task.status;
+
+/** A tracked field of a task; a built-in status is `null`, not missing. */
+function readField(task: Task, key: keyof TrackedFields): unknown {
+  return key === 'statusId' ? (task.statusId ?? null) : task[key];
+}
+
 function setField(
   into: TaskDiff['before'],
   key: keyof TrackedFields,
-  from: TrackedFields,
+  from: Task,
 ): void {
-  (into as Record<string, unknown>)[key] = from[key];
+  (into as Record<string, unknown>)[key] = readField(from, key);
 }
 
 /** The fields of `before` that `still` hold what the change set. */
@@ -300,6 +312,50 @@ function restoreProjects(
   }
 }
 
+/** Puts a task back in its old status and place, if it was moved and not since. */
+function restoreMove(
+  tasks: TaskStore,
+  {
+    id,
+    before,
+    now,
+    index,
+    statusHolds,
+    origin,
+  }: {
+    id: string;
+    before: TaskDiff['before'];
+    now: Task;
+    index: number | undefined;
+    /** The status is still what the change set. */
+    statusHolds: boolean;
+    origin: unknown;
+  },
+): void {
+  // Moved to another status, or within its own.
+  const moved = 'status' in before ? statusHolds : 'position' in before;
+  if (!moved) return;
+  // A status removed since leaves the stage's default.
+  const statusId =
+    before.statusId &&
+    tasks.statuses
+      .list(now.projectId ?? undefined)
+      .some((s) => s.id === before.statusId)
+      ? before.statusId
+      : undefined;
+  tasks.move(
+    id,
+    {
+      status: before.status ?? now.status,
+      statusId,
+      // A status that is gone leaves no per-status place: go to the end.
+      index:
+        before.statusId && !statusId ? undefined : (index ?? before.position),
+    },
+    origin,
+  );
+}
+
 /** What `restoreTasks` takes back. */
 export interface TaskRestore {
   /** The tasks changed, in the order to put them back (`taskDiffs`). */
@@ -351,12 +407,14 @@ export function restoreTasks(
         restoreOwn(tasks, { id, before, still, origin });
         if (still('today') && before.today !== undefined)
           today.push({ id, today: before.today });
-        const status = before.status ?? now.status;
-        // Moved to another status, or within its own.
-        const moved =
-          'status' in before ? still('status') : 'position' in before;
-        if (moved)
-          tasks.move(id, { status, index: index ?? before.position }, origin);
+        restoreMove(tasks, {
+          id,
+          before,
+          now,
+          index,
+          statusHolds: still('status'),
+          origin,
+        });
       }
       tasks.today.restore(today, origin);
     }),

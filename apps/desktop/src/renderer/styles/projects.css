@@ -207,3 +207,48 @@ main[data-view='projects'] > #empty {
 .remember-selection[hidden] {
   display: none;
 }
+
+/* Settings › Projects › Task statuses (#1035). */
+.status-group {
+  margin: var(--space-3) 0;
+}
+
+.status-group-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.status-group .hint {
+  margin: 0 0 var(--space-1);
+}
+
+.status-rows {
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 2px 0;
+}
+
+.status-row .field:not(.picker) {
+  flex: 1;
+  min-width: 120px;
+  max-width: 260px;
+}
+
+.status-remove {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) 0 var(--space-2) var(--space-5);
+  font-size: var(--text-sm);
+}

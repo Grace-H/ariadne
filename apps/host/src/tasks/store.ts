@@ -8,11 +8,10 @@ import {
   type TaskStatus,
 } from '@ariadne/contracts';
 import { eq } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import * as Y from 'yjs';
 import type { WorkspaceDb } from '../db/index.ts';
 import type { ListChanges } from '../list-changes.ts';
-import { taskDocs, taskLabels, tasks } from '../db/schema.ts';
+import { taskLabels, tasks } from '../db/schema.ts';
 import { authorOf } from '../origins.ts';
 import {
   changeLabel,
@@ -21,12 +20,7 @@ import {
   MAX_LABELS,
 } from './store/labels.ts';
 import { filterTasks, type TaskFilter } from './store/filter.ts';
-import {
-  countBelow,
-  endPosition,
-  moveTask,
-  type TaskMove,
-} from './store/move.ts';
+import { indexInStatus, moveTask, type TaskMove } from './store/move.ts';
 import {
   inheritedSprint,
   leaveClosedSprints,
@@ -38,6 +32,7 @@ import { TimeEntryStore } from './time.ts';
 import { TaskTemplates } from './templates.ts';
 import { SavedViewStore } from './saved-views.ts';
 import { MilestoneStore } from './milestones.ts';
+import { StatusStore } from './statuses.ts';
 import { SprintStore } from './sprints.ts';
 import { CustomFieldStore } from './custom-fields.ts';
 import { TaskArchive } from './archive.ts';
@@ -66,16 +61,11 @@ import {
   nextReminder,
   takeDueReminders,
 } from './store/reminders.ts';
-import { checkPlacement, placementChange } from './store/placement.ts';
+import { insertTask } from './store/insert.ts';
+import { placementChange } from './store/placement.ts';
 import type { NewTask, TaskFields, TaskPlacement } from './store/fields.ts';
 import { TodayList } from './today.ts';
-import {
-  replaceLabels,
-  requireProject,
-  requireRun,
-  requireTask,
-  takeNumber,
-} from './store/queries.ts';
+import { replaceLabels, requireTask } from './store/queries.ts';
 import {
   byName,
   now,
@@ -111,6 +101,8 @@ export class TaskStore {
   readonly sprints: SprintStore;
   /** The milestones of projects, which tasks count towards. */
   readonly milestones: MilestoneStore;
+  /** The statuses projects set for their tasks. */
+  readonly statuses: StatusStore;
   readonly time: TimeEntryStore;
   readonly templates: TaskTemplates;
   readonly views: SavedViewStore;
@@ -139,6 +131,7 @@ export class TaskStore {
     this.views = new SavedViewStore(db);
     this.sprints = new SprintStore(db, changed, this.activity);
     this.milestones = new MilestoneStore(db, changed, this.activity);
+    this.statuses = new StatusStore(db, changed, this);
     this.fields = new CustomFieldStore(db, changed, this.activity);
     this.trash = new TaskTrash(db, changed, this.activity);
     this.comments = new TaskComments(db, changed, this.activity);
@@ -217,10 +210,9 @@ export class TaskStore {
     return this.#toTask(requireTask(this.#db, id));
   }
 
-  /** How many tasks come before task `id` in its status. */
+  /** How many tasks come before task `id` in its status (not its stage). */
   indexOf(id: string): number {
-    const { status, position } = requireTask(this.#db, id);
-    return countBelow(this.#db, status, id, position);
+    return indexInStatus(this.#db, requireTask(this.#db, id));
   }
 
   /** Finds a task by key (any case, `T-01` works too) or id. */
@@ -401,48 +393,21 @@ export class TaskStore {
       parentId = null,
       projectId = null,
       fromRun = null,
+      statusId,
     }: TaskPlacement = {},
   ): Task {
     const task = this.#db.transaction((tx) => {
-      const id = randomUUID();
-      if (kind !== 'task' || parentId !== null) {
-        checkPlacement(tx, id, { kind, parentId });
-      }
-      const project =
-        parentId !== null ? requireTask(tx, parentId).projectId : projectId;
-      if (parentId === null) requireProject(tx, project);
-      requireRun(tx, fromRun);
-      const row: Omit<TaskRow, 'milestoneId'> = {
-        id,
-        number: takeNumber(tx),
+      const made = insertTask(tx, {
         title,
         status,
-        position: endPosition(tx, status),
-        priority: 'none',
-        dueDate: null,
         kind,
         parentId,
-        archiveState: 'active',
-        doneAt: status === 'done' ? now() : null,
-        projectId: project,
-        sprintId: inheritedSprint(tx, parentId) ?? null,
-        repeat: null,
-        remindAt: null,
-        todayOn: null,
-        todayPosition: null,
+        projectId,
         fromRun,
-        createdAt: now(),
-        updatedAt: now(),
-      };
-      tx.insert(tasks).values(row).run();
-      tx.insert(taskDocs)
-        .values({
-          taskId: row.id,
-          state: Buffer.from(Y.encodeStateAsUpdate(new Y.Doc())),
-        })
-        .run();
-      this.activity.created(tx, [id], origin);
-      return toTask({ ...row, milestoneId: null });
+        statusId,
+      });
+      this.activity.created(tx, [made.id], origin);
+      return made.task;
     });
     this.#emit({ kind: 'list', origin });
     return task;

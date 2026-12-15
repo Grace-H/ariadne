@@ -49,7 +49,7 @@ function option(
     item.setAttribute('aria-description', 'Current');
   }
   item.append(icon('check'));
-  if (choice.icon) item.append(choiceIcon(choice.icon));
+  if (choice.icon) item.append(choiceIcon(choice.icon, choice.color));
   item.append(choice.text);
   // Keep the focus in the field; the click picks.
   item.addEventListener('mousedown', (event) => event.preventDefault());

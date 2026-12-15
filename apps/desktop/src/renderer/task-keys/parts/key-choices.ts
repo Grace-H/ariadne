@@ -1,5 +1,15 @@
-import type { Project, Task, TaskLabel } from '@ariadne/contracts';
-import { bulkChoices } from '../../task-selection/task-selection.ts';
+import type {
+  LabelColor,
+  Project,
+  ProjectTaskStatus,
+  Task,
+  TaskLabel,
+} from '@ariadne/contracts';
+import {
+  bulkChoices,
+  statusValue,
+} from '../../task-selection/task-selection.ts';
+import { statusOfTask } from '../../task-statuses/statuses.ts';
 import type { IconName } from '../../icons.ts';
 import type { KeyField } from '../task-key-commands.ts';
 
@@ -32,6 +42,8 @@ export interface KeyChoice {
   current?: boolean;
   /** A status's or priority's icon, before its words. */
   icon?: IconName;
+  /** A custom status's colour. */
+  color?: LabelColor;
 }
 
 export interface KeyChoicesInput {
@@ -39,13 +51,19 @@ export interface KeyChoicesInput {
   tasks: readonly Task[];
   labels: readonly TaskLabel[];
   projects: readonly Project[];
+  /** The statuses to offer: the one task's project's, else the project shown's. */
+  statuses: readonly ProjectTaskStatus[];
 }
 
 /** The value a field of one task has now, as its menu names it. */
-function currentValue(field: MenuField, task: Task): string | undefined {
+function currentValue(
+  field: MenuField,
+  task: Task,
+  statuses: readonly ProjectTaskStatus[],
+): string | undefined {
   switch (field) {
     case 'status':
-      return `status:${task.status}`;
+      return statusValue(statusOfTask(task, statuses));
     case 'priority':
       return `priority:${task.priority}`;
     case 'project':
@@ -78,19 +96,20 @@ function labelToggles(task: Task, labels: readonly TaskLabel[]): KeyChoice[] {
  */
 export function keyChoices(
   field: MenuField,
-  { tasks, labels, projects }: KeyChoicesInput,
+  { tasks, labels, projects, statuses }: KeyChoicesInput,
 ): KeyChoice[] {
   const [only] = tasks.length === 1 ? tasks : [];
   if (field === 'label' && only) return labelToggles(only, labels);
-  const now = only && currentValue(field, only);
-  const offered = bulkChoices({ labels, projects })[field];
+  const now = only && currentValue(field, only, statuses);
+  const offered = bulkChoices({ labels, projects, statuses })[field];
   return offered
     .filter((choice) => choice.value !== '')
-    .map(({ value, text, group, icon }) => ({
+    .map(({ value, text, group, icon, color }) => ({
       value,
       text,
       ...(group ? { group } : {}),
       ...(icon ? { icon } : {}),
+      ...(color ? { color } : {}),
       ...(value === now ? { current: true } : {}),
     }));
 }

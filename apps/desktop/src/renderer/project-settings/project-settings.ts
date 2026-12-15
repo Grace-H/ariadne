@@ -18,7 +18,7 @@ import { PROJECT_SETTINGS_GROUPS } from './groups.ts';
 
 /** What Settings › Projects needs from the window's projects. */
 export interface ProjectSettingsLink {
-  readonly api: Pick<AriadneBridge, 'call' | 'pickFolders'>;
+  readonly api: Pick<AriadneBridge, 'call' | 'pickFolders' | 'onHostEvent'>;
   /** Each project's instructions and its repositories' own files. */
   readonly instructions: {
     readonly follower: ProjectSettingsContext['instructions'];

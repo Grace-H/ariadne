@@ -16,6 +16,12 @@
   --icon-color: var(--status-done);
 }
 
+/* A status a project set takes the colour it was given. */
+.task-status-icon[data-color],
+.picker-icon[data-color] {
+  --icon-color: var(--color-fg);
+}
+
 /* Priority bars in the text colour, Urgent in danger; no priority is a
    quiet dash. */
 [data-icon='priorityLow'],

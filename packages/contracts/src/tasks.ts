@@ -130,6 +130,8 @@ export const Task = z.object({
   key: TaskKey,
   title: TaskTitle,
   status: TaskStatus,
+  /** The status of its project it is in (`task-statuses.ts`); none while it has no own. */
+  statusId: z.string().min(1).max(64).optional(),
   /**
    * Its place within its status: tasks sort by it, with room between them
    * (see `positionBetween`). It may be negative; only the order counts.
@@ -188,6 +190,8 @@ export const TaskMethods = {
       .object({
         title: TaskTitle.default(''),
         status: TaskStatus.default('todo'),
+        /** The status of the task's project to start in; needs its project. */
+        statusId: z.string().min(1).max(64).optional(),
         kind: TaskKind.default('task'),
         parentId: TaskId.nullable().default(null),
         /** Without a parent; a task inside another takes its parent's. */
@@ -214,6 +218,8 @@ export const TaskMethods = {
     params: z.object({
       id: TaskId,
       status: TaskStatus,
+      /** The status of its project to move to, of stage `status`; `index` counts in it. */
+      statusId: z.string().min(1).max(64).optional(),
       index: z.number().int().nonnegative(),
       subtasks: SubtasksOnDone.optional(),
     }),

@@ -26,8 +26,16 @@ export const BulkIds = z
 
 /** One change made to every task named. */
 export const BulkTaskChange = z.discriminatedUnion('field', [
-  /** Moves each to the end of `status`; open subtasks stay as they are. */
-  z.object({ field: z.literal('status'), status: TaskStatus }),
+  /**
+   * Moves each to the end of `status`; open subtasks stay as they are. With
+   * `statusId`, the tasks of that status's project go to it; the others go
+   * to their own project's first status of that stage.
+   */
+  z.object({
+    field: z.literal('status'),
+    status: TaskStatus,
+    statusId: z.string().min(1).max(64).optional(),
+  }),
   z.object({ field: z.literal('priority'), priority: TaskPriority }),
   /** Null clears it. */
   z.object({ field: z.literal('dueDate'), dueDate: TaskDueDate.nullable() }),

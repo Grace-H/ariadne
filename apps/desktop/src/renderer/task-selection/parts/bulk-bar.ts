@@ -1,4 +1,9 @@
-import type { BulkTaskChange, Project, TaskLabel } from '@ariadne/contracts';
+import type {
+  BulkTaskChange,
+  Project,
+  ProjectTaskStatus,
+  TaskLabel,
+} from '@ariadne/contracts';
 import { deleteButton } from '../../armed-button.ts';
 import { el } from '../../dom.ts';
 import {
@@ -27,6 +32,7 @@ interface BulkBarState {
   canUndo: boolean;
   labels: readonly TaskLabel[];
   projects: readonly Project[];
+  statuses: readonly ProjectTaskStatus[];
 }
 
 export interface BulkBar {

@@ -1,9 +1,10 @@
-import type {
-  CustomField,
-  Project,
-  Sprint,
-  Task,
-  TaskLabel,
+import {
+  DEFAULT_STATUSES,
+  type CustomField,
+  type Project,
+  type Sprint,
+  type Task,
+  type TaskLabel,
 } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { typicalMs } from '../../../../../test-fixtures/timing.ts';
@@ -78,6 +79,7 @@ function source(tasks: Task[], more: Partial<GroupSource> = {}): GroupSource {
     labels: [BUG, UI],
     sprints: [CLOSED, OPEN],
     milestones: [],
+    statuses: DEFAULT_STATUSES,
     fields: [ENGINE],
     projects: [GAME],
     project: undefined,

@@ -227,9 +227,14 @@ export class Picker extends HTMLButtonElement {
   #draw(): void {
     const choice = this.#choices[this.#index];
     this.#text.textContent = choice?.shown ?? choice?.text ?? this.#placeholder;
-    if (this.#glyph?.dataset.icon !== choice?.icon) {
+    if (
+      this.#glyph?.dataset.icon !== choice?.icon ||
+      this.#glyph?.dataset.color !== choice?.color
+    ) {
       this.#glyph?.remove();
-      this.#glyph = choice?.icon ? choiceIcon(choice.icon) : undefined;
+      this.#glyph = choice?.icon
+        ? choiceIcon(choice.icon, choice.color)
+        : undefined;
       if (this.#glyph) this.prepend(this.#glyph);
     }
     this.#refresh();
@@ -390,7 +395,7 @@ export class Picker extends HTMLButtonElement {
     if (choice.title) item.title = choice.title;
     item.append(
       icon('check'),
-      ...(choice.icon ? [choiceIcon(choice.icon)] : []),
+      ...(choice.icon ? [choiceIcon(choice.icon, choice.color)] : []),
       el('span', { className: 'picker-text', textContent: choice.text }),
     );
     item.addEventListener('click', () => this.#pick(index));
@@ -547,9 +552,10 @@ export class Picker extends HTMLButtonElement {
 }
 
 /** A choice's icon, before its words (`.picker-icon`). */
-export function choiceIcon(name: IconName): SVGSVGElement {
+export function choiceIcon(name: IconName, color?: string): SVGSVGElement {
   const glyph = icon(name);
   glyph.classList.add('picker-icon');
+  if (color) glyph.dataset.color = color;
   return glyph;
 }
 

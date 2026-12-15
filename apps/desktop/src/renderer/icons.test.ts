@@ -28,6 +28,7 @@ describe('icons', () => {
         'tasks',
         'pages',
         'search',
+        'statusBacklog',
         'statusTodo',
         'statusDoing',
         'statusDone',

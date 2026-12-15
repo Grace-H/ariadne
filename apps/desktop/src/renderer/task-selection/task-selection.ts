@@ -1,10 +1,12 @@
-import { TASK_STATUSES, type BulkTaskChange } from '@ariadne/contracts';
+import type { BulkTaskChange, TaskStatus } from '@ariadne/contracts';
 import type { Asked } from '../latest-answer.ts';
 import { isFiltered } from '../tasks/task-fields.ts';
 import { didAction } from '../tips/actions.ts';
 import { tableContent } from '../tasks/task-columns.ts';
 import { listOrder } from '../tasks/task-groups.ts';
+import { STATUS_LABELS } from '../tasks/task-moves.ts';
 import {
+  boardStatuses,
   grouped,
   shownColumns,
   visible,
@@ -22,7 +24,7 @@ import {
   type Selected,
 } from './parts/selection.ts';
 
-export { bulkChoices, changeOf } from './parts/selection.ts';
+export { bulkChoices, changeOf, statusValue } from './parts/selection.ts';
 // A database's table selects its rows the same way (#998).
 export {
   clicked,
@@ -80,7 +82,8 @@ export function shownOrder(context: TasksContext): string[] {
   }
   const columns = shownColumns(context);
   // A grouped board shows epics as rows, not cards.
-  return TASK_STATUSES.flatMap((status) => columns[status])
+  return boardStatuses(context)
+    .flatMap((status) => columns[status.id] ?? [])
     .filter((task) => !grouped(context) || task.kind !== 'epic')
     .map((task) => task.id);
 }
@@ -139,6 +142,16 @@ const names = (context: TasksContext) => ({
     context.labels.find((l) => l.id === id)?.name ?? 'Label',
   project: (id: string) =>
     context.projects().find((p) => p.id === id)?.name ?? 'a project',
+  status: (change: { status: TaskStatus; statusId?: string | undefined }) =>
+    context.statuses.find((s) => s.id === change.statusId)?.name ??
+    STATUS_LABELS[change.status],
+});
+
+/** What the bar's pickers offer: the labels, projects and statuses. */
+const barChoices = (context: TasksContext) => ({
+  labels: context.labels,
+  projects: context.projects(),
+  statuses: boardStatuses(context),
 });
 
 /**
@@ -193,19 +206,12 @@ export function createTaskSelection(
   pane: HTMLElement,
 ): TaskSelection {
   let state: Selected = NOTHING;
-  /**
-   * What undoes the last change, while the tasks stay selected; or, for a
-   * change to the task with focus, until the selection changes.
-   */
+  /** What undoes the last change, while the tasks stay selected (or focused). */
   let undo: string | undefined;
-  /**
-   * The last change went to the task with focus, not the selection: it can
-   * be undone only while no other change (a delete, a field) came since.
-   */
+  /** The last change went to the focused task: undone until another comes. */
   let undoFocused: Asked | undefined;
   /** A change, delete or undo on its way; the bar waits for it. */
   let busy = false;
-
   const bar = createBulkBar({
     today: context.today,
     change: (change) => context.run(apply(change, [...state.ids])),
@@ -227,15 +233,13 @@ export function createTaskSelection(
     context.render();
   }
 
-  function drawBar(): void {
+  const drawBar = (): void =>
     bar.draw({
       count: state.ids.size,
       busy,
       canUndo: undo !== undefined,
-      labels: context.labels,
-      projects: context.projects(),
+      ...barChoices(context),
     });
-  }
 
   /** Runs `work` with the bar waiting, then draws it again. */
   async function waiting(work: () => Promise<void>): Promise<void> {
@@ -253,7 +257,7 @@ export function createTaskSelection(
   /** Sends `change` for tasks `ids`; Undo takes it back. */
   const apply = (change: BulkTaskChange, ids: readonly string[]) =>
     waiting(async () => {
-      if (ids.length === 0) return;
+      if (!ids.length) return;
       const undoes = await sendChange(context, change, ids);
       if (undoes === false) return;
       undo = undoes;
@@ -263,7 +267,7 @@ export function createTaskSelection(
   const deleteSelected = () =>
     waiting(async () => {
       const ids = [...state.ids];
-      if (ids.length === 0) return;
+      if (!ids.length) return;
       const next = nextShown(shownOrder(context), state.ids);
       context.changes.drop();
       try {

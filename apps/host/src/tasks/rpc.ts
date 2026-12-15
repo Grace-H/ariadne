@@ -22,6 +22,7 @@ type TaskMethod = Extract<
   | `taskLabels.${string}`
   | `sprints.${string}`
   | `milestones.${string}`
+  | `taskStatuses.${string}`
   | `customFields.${string}`
   | `timeEntries.${string}`
 >;
@@ -136,7 +137,10 @@ function planningHandlers<C>(
   tasks: TaskStore,
 ): Pick<
   RpcHandlers<C>,
-  Extract<TaskMethod, `sprints.${string}` | `milestones.${string}`>
+  Extract<
+    TaskMethod,
+    `sprints.${string}` | `milestones.${string}` | `taskStatuses.${string}`
+  >
 > {
   return {
     'sprints.list': () => tasks.sprints.list(),
@@ -158,6 +162,19 @@ function planningHandlers<C>(
       tasks.milestones.delete(id, connection),
     'milestones.restore': ({ milestone, taskIds }, connection) =>
       tasks.milestones.restore(milestone, taskIds, connection),
+    'taskStatuses.list': (params) => tasks.statuses.list(params?.projectId),
+    'taskStatuses.customize': ({ projectId }, connection) =>
+      tasks.statuses.customize(projectId, connection),
+    'taskStatuses.create': (fields, connection) =>
+      tasks.statuses.create(fields, connection),
+    'taskStatuses.update': ({ id, ...fields }, connection) =>
+      tasks.statuses.update(id, fields, connection),
+    'taskStatuses.move': ({ id, index }, connection) =>
+      tasks.statuses.move(id, index, connection),
+    'taskStatuses.remove': ({ id, moveTo }, connection) =>
+      tasks.statuses.remove(id, moveTo, connection),
+    'taskStatuses.restore': (removed, connection) =>
+      tasks.statuses.restore(removed, connection),
   };
 }
 
@@ -189,8 +206,8 @@ function taskHandlers<C>({
       tasks.add(title, task, connection),
     'tasks.rename': ({ id, title }, connection) =>
       tasks.rename(id, title, connection),
-    'tasks.move': ({ id, status, index, subtasks }, connection) =>
-      tasks.move(id, { status, index, subtasks }, connection),
+    'tasks.move': ({ id, status, statusId, index, subtasks }, connection) =>
+      tasks.move(id, { status, statusId, index, subtasks }, connection),
     'tasks.setFields': ({ id, ...fields }, connection) =>
       tasks.setFields(id, fields, connection),
     'tasks.changeMany': ({ ids, change }, connection) =>

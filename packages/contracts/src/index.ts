@@ -101,6 +101,7 @@ import { TaskArchiveMethods, TaskArchiveEvents } from './task-archive.ts';
 import { TaskWorkedOutMethods } from './task-worked-out.ts';
 import { TaskTrashMethods } from './task-trash.ts';
 import { TaskEvents, TaskMethods } from './tasks.ts';
+import { TaskStatusMethods } from './task-statuses.ts';
 import { TimeEvents, TimeMethods } from './time.ts';
 import { UsageEvents, UsageMethods } from './usage.ts';
 import { UsageSummaryEvents, UsageSummaryMethods } from './usage-summary.ts';
@@ -208,6 +209,7 @@ export * from './milestones.ts';
 export * from './task-days.ts';
 export * from './sprints.ts';
 export * from './tasks.ts';
+export * from './task-statuses.ts';
 export {
   MAX_WORKED_OUT_TASKS,
   WorkedOutTask,
@@ -469,6 +471,7 @@ export const RpcMethods = {
   ...AnchorMethods,
   ...SearchMethods,
   ...TaskMethods,
+  ...TaskStatusMethods,
   ...TaskArchiveMethods,
   ...TaskWorkedOutMethods,
   ...TaskBulkMethods,

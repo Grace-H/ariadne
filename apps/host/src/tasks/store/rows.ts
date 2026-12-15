@@ -64,17 +64,20 @@ export interface TaskExtras {
   labels?: readonly string[] | undefined;
   fieldValues?: RowValues | undefined;
   blockedBy?: readonly string[] | undefined;
+  /** The project status it is in, when its project has statuses of its own. */
+  statusId?: string | undefined;
 }
 
 export function toTask(
   row: TaskRow,
-  { labels = [], fieldValues = {}, blockedBy = [] }: TaskExtras = {},
+  { labels = [], fieldValues = {}, blockedBy = [], statusId }: TaskExtras = {},
 ): Task {
   return {
     id: row.id,
     key: `T-${row.number}`,
     title: row.title,
     status: row.status,
+    ...(statusId !== undefined && { statusId }),
     position: row.position,
     priority: row.priority,
     dueDate: row.dueDate,

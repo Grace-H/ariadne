@@ -1,7 +1,6 @@
 import {
   localDay,
   type HostEvent,
-  type SubtasksOnDone,
   type Task,
   type TaskStatus,
 } from '@ariadne/contracts';
@@ -17,9 +16,9 @@ import { storedFilters } from './task-fields.ts';
 import { createTaskFilterBar } from './parts/task-filter-bar.ts';
 import {
   copiesAndRepeats,
-  groupByStatus,
+  moveAt,
   openInside,
-  planMoveWithSubtasks,
+  planMoveToWithSubtasks,
   withChanged,
   withFields,
 } from './task-moves.ts';
@@ -32,6 +31,7 @@ import {
   followTasks,
   listAll,
   sendFields,
+  type MoveOptions,
   type TasksContext,
 } from './tasks-context.ts';
 import { createTasksEmpty } from './parts/tasks-empty.ts';
@@ -137,6 +137,7 @@ export function createTasksView({
     labels: [],
     sprints: [],
     milestones: [],
+    statuses: [],
     fields: [],
     properties: [],
     labelsLoaded: false,
@@ -399,17 +400,13 @@ export function createTasksView({
     id: string,
     status: TaskStatus,
     index?: number,
-    subtasks?: SubtasksOnDone,
+    { subtasks, statusId }: MoveOptions = {},
   ): boolean {
     const { tasks } = context;
     const task = tasks.find((t) => t.id === id);
     if (!task) return true;
-    const others = groupByStatus(tasks)[status].filter((t) => t.id !== id);
-    const at = Math.min(index ?? others.length, others.length);
-    const now = groupByStatus(tasks)[task.status].indexOf(task);
-    if (task.status === status && (index === undefined || now === at)) {
-      return true;
-    }
+    const { at, unchanged } = moveAt(tasks, task, { status, index, statusId });
+    if (unchanged) return true;
     const open =
       status === 'done' && task.status !== 'done' ? openInside(tasks, id) : [];
     if (open.length > 0 && subtasks === undefined) {
@@ -426,7 +423,7 @@ export function createTasksView({
         )
         .then((choice) => {
           if (choice) {
-            move(id, status, index, choice);
+            move(id, status, index, { subtasks: choice, statusId });
             announcer.textContent =
               choice === 'done'
                 ? `${task.key} and ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} inside moved to Done.`
@@ -438,13 +435,15 @@ export function createTasksView({
       return false;
     }
     context.changes.drop();
-    context.tasks = planMoveWithSubtasks(tasks, id, status, at, subtasks);
+    const to = { status, index: at, statusId, stored: context.statuses };
+    context.tasks = planMoveToWithSubtasks(tasks, id, to, subtasks);
     render();
     movesInFlight += 1;
     api
       .call('tasks.move', {
         id,
         status,
+        ...(statusId ? { statusId } : {}),
         index: at,
         ...(subtasks ? { subtasks } : {}),
       })

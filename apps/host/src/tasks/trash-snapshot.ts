@@ -20,11 +20,12 @@ import {
   taskDocs,
   taskLabelLinks,
   taskLabels,
+  taskStatuses,
   tasks,
   timeEntries,
 } from '../db/schema.ts';
 import { setBlock } from './store/blocks.ts';
-import { countBelow, moveTask } from './store/move.ts';
+import { indexInStatus, moveTask } from './store/move.ts';
 import { checkPlacement } from './store/placement.ts';
 import { sprintKept } from './store/sprint.ts';
 import { taskFields } from './store/field-values.ts';
@@ -45,6 +46,8 @@ const TaskRowShape = z.object({
   number: z.number().int(),
   title: z.string(),
   status: TaskStatus,
+  /** The project status it was in; null for a built-in one. */
+  statusId: z.string().nullable().default(null),
   /** Its place among the other tasks in its status, from 0. */
   position: z.number().int(),
   priority: TaskPriority,
@@ -111,9 +114,7 @@ export function takeSnapshot(
     tasks: list.flatMap((id) => {
       const row = byId.get(id);
       if (!row) return [];
-      return [
-        { ...row, position: countBelow(tx, row.status, id, row.position) },
-      ];
+      return [{ ...row, position: indexInStatus(tx, row) }];
     }),
     docs: tx
       .select()
@@ -214,6 +215,21 @@ export function restoreSnapshots(
   return [...ids];
 }
 
+/** A status of the project the task is back in, or none if it is gone. */
+function statusKept(
+  tx: Tx,
+  statusId: string | null,
+  projectId: string | null,
+): string | null {
+  if (statusId === null || projectId === null) return null;
+  const kept = tx
+    .select({ projectId: taskStatuses.projectId })
+    .from(taskStatuses)
+    .where(eq(taskStatuses.id, statusId))
+    .get();
+  return kept?.projectId === projectId ? statusId : null;
+}
+
 /** Inserts a snapshot's task rows and descriptions; returns the rows. */
 function insertTasks(tx: Tx, snapshot: TrashSnapshot): TaskRow[] {
   const [root, ...inside] = snapshot.tasks;
@@ -244,6 +260,7 @@ function insertTasks(tx: Tx, snapshot: TrashSnapshot): TaskRow[] {
     projectId: place.projectId,
     sprintId: sprint(row),
     milestoneId: milestone(row),
+    statusId: statusKept(tx, row.statusId, place.projectId),
     fromRun:
       row.fromRun !== null && exists(tx, agentRuns, row.fromRun)
         ? row.fromRun
@@ -382,6 +399,10 @@ function placeInColumns(tx: Tx, restored: readonly TaskRow[]): void {
         .run();
     });
     for (const row of returning)
-      moveTask(tx, row.id, { status, index: row.position });
+      moveTask(tx, row.id, {
+        status,
+        statusId: row.statusId ?? undefined,
+        index: row.position,
+      });
   }
 }

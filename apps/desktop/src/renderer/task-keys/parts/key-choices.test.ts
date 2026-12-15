@@ -1,5 +1,9 @@
 // @vitest-environment happy-dom
-import type { Project, TaskLabel } from '@ariadne/contracts';
+import {
+  DEFAULT_STATUSES,
+  type Project,
+  type TaskLabel,
+} from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { task } from '../../tasks/tasks-test-setup.ts';
 import { keyChoices, matchingChoices } from './key-choices.ts';
@@ -13,11 +17,21 @@ const projects = [{ id: 'p1', name: 'Cave Game', icon: '' }] as Project[];
 describe('keyChoices', () => {
   it('marks what one task has now', () => {
     const one = { ...task('A', 'doing', 0), priority: 'high' as const };
-    const status = keyChoices('status', { tasks: [one], labels, projects });
+    const status = keyChoices('status', {
+      tasks: [one],
+      labels,
+      projects,
+      statuses: DEFAULT_STATUSES,
+    });
     expect(status.filter((c) => c.current).map((c) => c.value)).toEqual([
       'status:doing',
     ]);
-    const project = keyChoices('project', { tasks: [one], labels, projects });
+    const project = keyChoices('project', {
+      tasks: [one],
+      labels,
+      projects,
+      statuses: DEFAULT_STATUSES,
+    });
     expect(project.map((c) => [c.text, c.current ?? false])).toEqual([
       ['No project', true],
       ['Cave Game', false],
@@ -26,7 +40,14 @@ describe('keyChoices', () => {
 
   it('lists each label of one task once, to put on or take off', () => {
     const one = { ...task('A', 'todo', 0), labels: ['l2'] };
-    expect(keyChoices('label', { tasks: [one], labels, projects })).toEqual([
+    expect(
+      keyChoices('label', {
+        tasks: [one],
+        labels,
+        projects,
+        statuses: DEFAULT_STATUSES,
+      }),
+    ).toEqual([
       { value: 'label+:l1', text: 'Bug', current: false },
       { value: 'label-:l2', text: 'Docs', current: true },
     ]);
@@ -34,7 +55,12 @@ describe('keyChoices', () => {
 
   it('offers labels to add and to take off on several tasks', () => {
     const tasks = [task('A', 'todo', 0), task('B', 'todo', 1)];
-    const choices = keyChoices('label', { tasks, labels, projects });
+    const choices = keyChoices('label', {
+      tasks,
+      labels,
+      projects,
+      statuses: DEFAULT_STATUSES,
+    });
     expect(choices.map((c) => `${c.group}: ${c.text}`)).toEqual([
       'Add: Bug',
       'Add: Docs',
@@ -54,6 +80,7 @@ describe('matchingChoices', () => {
     tasks: [task('A', 'todo', 0)],
     labels,
     projects: projectsToo,
+    statuses: DEFAULT_STATUSES,
   });
 
   it('keeps the choices whose words start with what was typed', () => {

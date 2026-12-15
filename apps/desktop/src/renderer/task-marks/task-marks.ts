@@ -6,8 +6,9 @@
  * task, Today, Upcoming and the tasks block in pages all draw them here.
  */
 import {
+  DEFAULT_STATUSES,
   TASK_PRIORITIES,
-  TASK_STATUSES,
+  type ProjectTaskStatus,
   type TaskStatus,
 } from '@ariadne/contracts';
 import { el } from '../dom.ts';
@@ -15,17 +16,29 @@ import { icon, iconButton } from '../icons.ts';
 import type { PickerChoice } from '../picker/choices.ts';
 import { createPicker, type Picker } from '../picker/picker.ts';
 import { dueText, PRIORITY_LABELS } from '../tasks/task-fields.ts';
-import { STATUS_LABELS } from '../tasks/task-moves.ts';
-import { PRIORITY_ICONS, STATUS_ICONS } from './mark-icons.ts';
+import {
+  asStatus,
+  columnKeyOf,
+  KIND_ICONS,
+  moveTo,
+  type StatusLike,
+} from '../task-statuses/statuses.ts';
+import { PRIORITY_ICONS } from './mark-icons.ts';
 
 /** The statuses as a picker's choices, each with its icon. */
-function statusChoices(): PickerChoice[] {
-  return TASK_STATUSES.map((value) => ({
-    value,
-    text: STATUS_LABELS[value],
-    icon: STATUS_ICONS[value],
+function statusChoices(
+  statuses: readonly ProjectTaskStatus[] = DEFAULT_STATUSES,
+): PickerChoice[] {
+  return statuses.map((status) => ({
+    value: status.id,
+    text: status.name,
+    icon: KIND_ICONS[status.kind],
+    color: status.projectId === null ? undefined : status.color,
   }));
 }
+
+/** `statuses` as picker choices; the picker's `setChoices` takes them. */
+export { statusChoices };
 
 /** The priorities as a picker's choices, each with its bars. */
 export function priorityChoices(): PickerChoice[] {
@@ -36,46 +49,68 @@ export function priorityChoices(): PickerChoice[] {
   }));
 }
 
-/** A status's icon, in its colour; decoration, its word says it. */
-export function statusIcon(status: TaskStatus): SVGSVGElement {
-  const glyph = icon(STATUS_ICONS[status]);
+/**
+ * A status's icon, in its colour; decoration, its word says it. A status a
+ * project set takes its own colour; the built-in ones their state's.
+ */
+export function statusIcon(status: StatusLike): SVGSVGElement {
+  const shown = asStatus(status);
+  const glyph = icon(KIND_ICONS[shown.kind]);
   glyph.classList.add('task-status-icon');
+  if (shown.projectId !== null) glyph.dataset.color = shown.color;
   return glyph;
 }
 
 /** A menu of the statuses with their icons, with `className` after `picker`. */
-export function statusPicker(className: string): Picker {
-  return createPicker({ className, choices: statusChoices() });
+export function statusPicker(
+  className: string,
+  statuses?: readonly ProjectTaskStatus[],
+): Picker {
+  return createPicker({ className, choices: statusChoices(statuses) });
 }
 
 /**
  * The status circle at the start of a task's row: a press opens the status
  * menu, Space finishes the task or opens it again, and letters go on to
  * the view's own keys (J, K, S…). Its name says the task and its status.
+ * `statuses` are those of the task's project; `move` is told the stage and,
+ * for a status the project set, its id.
  */
 export function statusMark(
-  task: { key: string; status: TaskStatus },
-  move: (status: TaskStatus) => void,
+  task: {
+    key: string;
+    status: TaskStatus;
+    statusId?: string | undefined;
+  },
+  move: (status: TaskStatus, statusId?: string) => void,
+  statuses: readonly ProjectTaskStatus[] = DEFAULT_STATUSES,
 ): Picker {
+  const current = columnKeyOf(task, statuses);
   const mark: Picker = createPicker({
     className: 'task-status-mark',
-    choices: statusChoices(),
-    value: task.status,
+    choices: statusChoices(statuses),
+    value: current,
     iconOnly: true,
     letters: false,
-    onSpace: () => move(mark.value === 'done' ? 'todo' : 'done'),
+    onSpace: () => move(task.status === 'done' ? 'todo' : 'done'),
   });
   mark.setAttribute('aria-label', `${task.key} status`);
   mark.setAttribute('aria-keyshortcuts', 'Space');
+  const nameOf = (id: string) => statuses.find((s) => s.id === id)?.name ?? id;
   const describe = () => {
-    mark.title = `${STATUS_LABELS[mark.value as TaskStatus]}: change status (Space ${
-      mark.value === 'done' ? 'reopens' : 'finishes'
+    const done = task.status === 'done';
+    mark.title = `${nameOf(mark.value)}: change status (Space ${
+      done ? 'reopens' : 'finishes'
     } it)`;
   };
   describe();
   mark.addEventListener('change', () => {
     describe();
-    move(mark.value as TaskStatus);
+    const chosen = statuses.find((s) => s.id === mark.value);
+    if (chosen) {
+      const to = moveTo(chosen);
+      move(to.status, to.statusId);
+    }
   });
   return mark;
 }
@@ -100,7 +135,7 @@ export function statusToggle(
     'aria-label',
     `${done ? 'Reopen' : 'Finish'} ${task.key}`,
   );
-  toggle.title = `${STATUS_LABELS[task.status]}: ${done ? 'reopen' : 'finish'} it`;
+  toggle.title = `${asStatus(task.status).name}: ${done ? 'reopen' : 'finish'} it`;
   toggle.addEventListener('click', () => finish(!done));
   return toggle;
 }
@@ -117,24 +152,25 @@ export interface StatusHead {
  * heading `title`, and a + that adds a task with that status (`add`).
  */
 export function statusHead(
-  status: TaskStatus,
+  status: StatusLike,
   title: HTMLElement,
-  add?: (status: TaskStatus) => void,
+  add?: () => void,
 ): StatusHead {
+  const shown = asStatus(status);
   const count = el('span', { className: 'task-group-count' });
   title.classList.add('task-group-title');
   title.replaceChildren(
-    statusIcon(status),
-    el('span', { textContent: STATUS_LABELS[status] }),
+    statusIcon(shown),
+    el('span', { textContent: shown.name }),
     ' ',
     count,
   );
   const element = el('div', { className: 'task-group-head' }, title);
   if (add) {
-    const plus = iconButton('plus', `Add a task to ${STATUS_LABELS[status]}`);
+    const plus = iconButton('plus', `Add a task to ${shown.name}`);
     plus.classList.add('task-group-add');
     plus.dataset.focusKey = `add:${title.id}`;
-    plus.addEventListener('click', () => add(status));
+    plus.addEventListener('click', () => add());
     element.append(plus);
   }
   return {

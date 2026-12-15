@@ -1,3 +1,4 @@
+import type { LabelColor } from '@ariadne/contracts';
 import type { IconName } from '../icons.ts';
 
 /** One entry of a picker's menu. */
@@ -18,6 +19,8 @@ export interface PickerChoice {
   readonly shown?: string;
   /** An icon before its words, in the menu and on the button (a status). */
   readonly icon?: IconName;
+  /** The colour of its icon, when it is not the icon's own (a project's status). */
+  readonly color?: LabelColor | undefined;
 }
 
 /** How long typed letters stay together as one search. */

@@ -156,6 +156,8 @@ export function setup(
           return sprints;
         case 'milestones.list':
           return milestones;
+        case 'taskStatuses.list':
+          return [];
         case 'tasks.properties':
           return [...fieldProperties(fields), ...workedProperties];
         case 'tasks.workedOut': {

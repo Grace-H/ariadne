@@ -53,6 +53,8 @@ const set = <T extends z.ZodType>(item: T) => ({
 export const TaskActivityChange = z.discriminatedUnion('field', [
   z.object({ field: z.literal('title'), ...from(z.string()) }),
   z.object({ field: z.literal('status'), ...from(TaskStatus) }),
+  /** A move between statuses a project set for itself. */
+  z.object({ field: z.literal('projectStatus'), ...from(ActivityRef) }),
   z.object({ field: z.literal('priority'), ...from(TaskPriority) }),
   z.object({ field: z.literal('dueDate'), ...from(TaskDueDate.nullable()) }),
   z.object({ field: z.literal('kind'), ...from(TaskKind) }),

@@ -5,6 +5,7 @@ import type { WorkspaceDb } from '../../db/index.ts';
 import {
   sprints,
   taskBlocks,
+  taskStatuses,
   taskLabelLinks,
   taskLabels,
   tasks,
@@ -44,6 +45,8 @@ export function taskListChanges(db: WorkspaceDb): ListChanges<Task> {
     marks: [
       { table: getTableName(taskLabels), mark: 'whole' },
       { table: getTableName(sprints), mark: 'whole' },
+      // A status renamed or removed changes the tasks that sit under it.
+      { table: getTableName(taskStatuses), mark: 'whole' },
       // Task fields only until #933 adds database properties, which must
       // not reload every task: that part narrows this mark.
       { table: getTableName(properties), mark: 'whole' },

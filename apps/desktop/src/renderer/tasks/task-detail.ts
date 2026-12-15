@@ -1,12 +1,11 @@
 import {
   childrenOf,
   noWorkFolderReason,
-  placementProblem,
   progressOf,
   type PageRef,
   type Task,
-  type TaskStatus,
 } from '@ariadne/contracts';
+import { canHoldTasks, subtaskRow } from './parts/subtask-row.ts';
 import { restoreTaskButton } from './parts/task-archive.ts';
 import type { LabelPicker } from '../label-picker.ts';
 import { openLinksOnClick } from '../link-clicks.ts';
@@ -26,9 +25,15 @@ import {
   type TaskDescriptions,
 } from './task-descriptions.ts';
 import type { TaskControls } from './task-controls.ts';
-import { statusMark, statusPicker } from '../task-marks/task-marks.ts';
+import { statusChoices, statusPicker } from '../task-marks/task-marks.ts';
+import { columnKeyOf } from '../task-statuses/statuses.ts';
 import { isFiltered } from './task-fields.ts';
-import type { TaskFocus, TasksContext } from './tasks-context.ts';
+import {
+  moveToStatus,
+  statusesOfTask,
+  type TaskFocus,
+  type TasksContext,
+} from './tasks-context.ts';
 import { keepOnOneLine, showSaveState } from '../view-head.ts';
 import { milestonePicker } from '../milestones/milestone-field.ts';
 import { sprintPicker } from '../sprints/sprint-field.ts';
@@ -88,42 +93,6 @@ export interface TaskDetail {
   catchUp(): Promise<void>;
   /** The open task's properties, for Ctrl+K and the host's coming and going. */
   readonly properties: Pick<TaskProperties, 'commands' | 'setConnected'>;
-}
-
-/** True when a new task could go inside `task`. */
-function canHoldTasks(tasks: readonly Task[], task: Task): boolean {
-  const probe = '00000000-0000-4000-8000-000000000000';
-  return (
-    placementProblem(
-      [...tasks, { id: probe, key: 'T-0', kind: 'task', parentId: null }],
-      probe,
-      { kind: 'task', parentId: task.id },
-    ) === undefined
-  );
-}
-
-/** A row for a task inside the open one: status circle, key and title. */
-function subtaskRow(
-  child: Task,
-  {
-    context,
-    controls,
-    open: openChild,
-  }: { context: TasksContext; controls: TaskControls; open: () => void },
-): HTMLLIElement {
-  const item = el('li');
-  item.dataset.status = child.status;
-  const status = statusMark(child, (to) => context.move(child.id, to));
-  status.dataset.focusKey = `sub:${child.id}:status`;
-  const open = el('button', { type: 'button' });
-  open.className = 'task-subtask-open';
-  open.dataset.focusKey = `sub:${child.id}:open`;
-  const key = el('span', { className: 'task-key', textContent: child.key });
-  const title = el('span', { textContent: child.title || 'Untitled' });
-  open.append(key, title);
-  open.addEventListener('click', openChild);
-  item.append(status, open, ...controls.treeBadges(child, false));
-  return item;
 }
 
 /**
@@ -446,7 +415,7 @@ export function createTaskDetail({
   });
   detailStatus.addEventListener('change', () => {
     const task = context.tasks.find((t) => t.id === context.openId);
-    if (task) context.move(task.id, detailStatus.value as TaskStatus);
+    if (task) moveToStatus(context, task, detailStatus.value);
   });
 
   function renderDetail(): void {
@@ -461,7 +430,9 @@ export function createTaskDetail({
     if (document.activeElement !== detailTitle) {
       detailTitle.value = typing.get(task.id) ?? task.title;
     }
-    detailStatus.value = task.status;
+    const statuses = statusesOfTask(context, task);
+    detailStatus.setChoices(statusChoices(statuses));
+    detailStatus.value = columnKeyOf(task, statuses);
     todayButton.draw(task);
   }
 

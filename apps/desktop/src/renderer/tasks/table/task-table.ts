@@ -31,6 +31,7 @@ import type { TaskSelection } from '../../task-selection/task-selection.ts';
 import { didAction } from '../../tips/actions.ts';
 import {
   columnChange,
+  statusChange,
   isReadOnly,
   isTaskColumn,
   tableContent,
@@ -39,7 +40,12 @@ import {
 import { blockedMark } from '../parts/task-blocks.ts';
 import { repeatMark } from '../parts/task-repeat.ts';
 import type { TableSettings } from '../table-settings.ts';
-import { findTask, scoped, type TasksContext } from '../tasks-context.ts';
+import {
+  boardStatuses,
+  findTask,
+  scoped,
+  type TasksContext,
+} from '../tasks-context.ts';
 import {
   createWorkedOut,
   needsWorkedOut,
@@ -374,10 +380,15 @@ export class TaskTable {
     if (!task) return;
     context.pinned.add(rowId);
     if (isTaskColumn(property.id)) {
-      const change = columnChange(property.id, value, task, context.tasks);
+      const change =
+        property.id === 'status'
+          ? statusChange(value, boardStatuses(context))
+          : columnChange(property.id, value, task, context.tasks);
       if (change.kind === 'refused') return context.announce(change.why);
       if (change.kind === 'status') {
-        context.move(rowId, change.status);
+        context.move(rowId, change.status, undefined, {
+          statusId: change.statusId,
+        });
         return;
       }
       if (change.note) context.announce(change.note);

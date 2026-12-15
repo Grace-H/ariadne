@@ -64,6 +64,7 @@ const PHRASES: {
     from ? `renamed it from “${from}” to “${to}”` : `named it “${to}”`,
   status: ({ from, to }) =>
     `moved it from ${TASK_STATUS_LABELS[from]} to ${TASK_STATUS_LABELS[to]}`,
+  projectStatus: ({ from, to }) => `moved it from ${from.name} to ${to.name}`,
   priority: ({ from, to }) =>
     to === 'none'
       ? `removed the priority (was ${PRIORITY_WORDS[from]})`

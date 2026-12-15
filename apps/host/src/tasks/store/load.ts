@@ -4,6 +4,7 @@ import { taskBlocks, tasks } from '../../db/schema.ts';
 import { blockersOf } from './blocks.ts';
 import { valuesOf } from './field-values.ts';
 import { labelsOf } from './queries.ts';
+import { statusIdOfRow, statusesByProject } from './status.ts';
 import { boardOrder, toTask, type TaskRow, type Tx } from './rows.ts';
 
 export function listTasks(tx: Tx, includeArchived: boolean): Task[] {
@@ -27,11 +28,13 @@ export function loadTasks(
   const labels = labelsOf(tx, ids);
   const values = valuesOf(tx, ids);
   const blockers = blockersOf(tx, ids);
+  const statuses = statusesByProject(tx);
   return rows.map((row) =>
     toTask(row, {
       labels: labels.get(row.id),
       fieldValues: values.get(row.id),
       blockedBy: blockers.get(row.id),
+      statusId: statusIdOfRow(row, statuses),
     }),
   );
 }

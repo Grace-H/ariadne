@@ -1,8 +1,14 @@
-import { TASK_STATUSES, type Task, type TaskStatus } from '@ariadne/contracts';
+import { stageOf, type ProjectTaskStatus, type Task } from '@ariadne/contracts';
 import type { TaskControls } from '../task-controls.ts';
 import { createTaskDrag } from '../task-drag.ts';
 import { laneOf, sortLabel } from '../task-fields.ts';
-import { dropIndex, groupByStatus, STATUS_LABELS } from '../task-moves.ts';
+import { dropIndex } from '../task-moves.ts';
+import {
+  columnKeyOf,
+  moveTo,
+  tasksInStatus,
+} from '../../task-statuses/statuses.ts';
+import type { NewTaskTarget } from '../../new-task.ts';
 import { markSelected } from '../../task-selection/task-selection.ts';
 import { statusHead, type StatusHead } from '../../task-marks/task-marks.ts';
 import { didAction } from '../../tips/actions.ts';
@@ -12,6 +18,7 @@ import {
   type VirtualList,
 } from '../../virtual-list/virtual-list.ts';
 import {
+  boardStatuses,
   grouped,
   laneFor,
   scoped,
@@ -55,8 +62,8 @@ const CARD_KEYS: Partial<Record<string, string>> = {
 };
 
 /** A column's key: its row (an epic, `none`, or the plain board's) and status. */
-const columnKey = (status: TaskStatus, lane?: string) =>
-  `${lane ?? ''}/${status}`;
+const columnKey = (status: ProjectTaskStatus, lane?: string) =>
+  `${lane ?? ''}/${status.id}`;
 
 /**
  * The tasks as a board: one column per status, or a row of columns per epic
@@ -67,8 +74,8 @@ export function createTasksBoard(
   controls: TaskControls,
   /** Draws what waited for the drag to end. */
   drawWaiting: () => void,
-  /** Starts adding a task with `status`, from a column's +. */
-  addIn: (status: TaskStatus) => void,
+  /** Starts adding a task to a column, from its +. */
+  addIn: (target: NewTaskTarget) => void,
 ): TasksBoard {
   const { root } = context;
   const board = document.createElement('div');
@@ -83,47 +90,76 @@ export function createTasksBoard(
     drawWaiting();
   });
 
-  /**
-   * Moves a card with Alt and an arrow key, and says where it went. Up and
-   * down swap it with the card shown next to it, wherever hidden cards sit.
-   */
-  function nudge(task: Task, key: string): boolean {
+  /** Alt+Up or Down: swaps `task` with the card shown next to it. */
+  function swapWithNeighbour(
+    task: Task,
+    current: ProjectTaskStatus,
+    { cards, index, down }: { cards: Task[]; index: number; down: boolean },
+  ): { target: ProjectTaskStatus; to: number } | boolean {
     const { filters } = context;
-    const lane = laneFor(context, task);
+    if (filters.sort !== 'manual') {
+      context.announce(
+        `Sorted by ${sortLabel(filters.sort, context.fields).toLowerCase()}. Choose Manual order to reorder cards.`,
+      );
+      return true;
+    }
+    const neighbour = cards[index + (down ? 1 : -1)];
+    if (!neighbour) return true;
+    const others = tasksInStatus(context.tasks, current).filter(
+      (t) => t.id !== task.id,
+    );
+    return { target: current, to: others.indexOf(neighbour) + (down ? 1 : 0) };
+  }
+
+  /**
+   * Where Alt and an arrow key send `task`: the status it goes to and its
+   * place there, or whether the key was handled with no move (true) or not
+   * at all (false). Up and down swap it with the card shown next to it,
+   * wherever hidden cards sit.
+   */
+  function nudgeTarget(
+    task: Task,
+    key: string,
+    lane: string | undefined,
+  ): { target: ProjectTaskStatus; to: number | undefined } | boolean {
+    const { filters } = context;
     const shown = shownColumns(context, lane);
-    const all = groupByStatus(context.tasks);
-    const index = shown[task.status].findIndex((t) => t.id === task.id);
-    const column = TASK_STATUSES.indexOf(task.status);
-    let status = task.status;
-    let to: number | undefined;
-    if (key === 'ArrowUp' || key === 'ArrowDown') {
-      if (filters.sort !== 'manual') {
-        context.announce(
-          `Sorted by ${sortLabel(filters.sort, context.fields).toLowerCase()}. Choose Manual order to reorder cards.`,
-        );
-        return true;
-      }
-      const down = key === 'ArrowDown';
-      const neighbour = shown[task.status][index + (down ? 1 : -1)];
-      if (!neighbour) return true;
-      const others = all[task.status].filter((t) => t.id !== task.id);
-      to = others.indexOf(neighbour) + (down ? 1 : 0);
-    } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      const next = TASK_STATUSES[column + (key === 'ArrowLeft' ? -1 : 1)];
-      if (!next) return true;
-      status = next;
-      // Beside the card at the same height in the next column.
-      const beside = shown[next][index];
-      if (filters.sort === 'manual') {
-        to = beside ? all[next].indexOf(beside) : all[next].length;
-      }
-    } else return false;
+    const statuses = boardStatuses(context);
+    const here = columnKeyOf(task, statuses);
+    const index = (shown[here] ?? []).findIndex((t) => t.id === task.id);
+    const column = statuses.findIndex((s) => s.id === here);
+    const current = statuses[column];
+    if (!current) return false;
+    if (key === 'ArrowUp' || key === 'ArrowDown')
+      return swapWithNeighbour(task, current, {
+        cards: shown[here] ?? [],
+        index,
+        down: key === 'ArrowDown',
+      });
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
+    const next = statuses[column + (key === 'ArrowLeft' ? -1 : 1)];
+    if (!next) return true;
+    if (filters.sort !== 'manual') return { target: next, to: undefined };
+    // Beside the card at the same height in the next column.
+    const beside = (shown[next.id] ?? [])[index];
+    const there = tasksInStatus(context.tasks, next);
+    return { target: next, to: beside ? there.indexOf(beside) : there.length };
+  }
+
+  /** Moves a card with Alt and an arrow key, and says where it went. */
+  function nudge(task: Task, key: string): boolean {
+    const lane = laneFor(context, task);
+    const result = nudgeTarget(task, key, lane);
+    if (typeof result === 'boolean') return result;
+    const { target, to } = result;
     // A question about open subtasks speaks for itself.
-    if (!context.move(task.id, status, to)) return true;
-    const column2 = shownColumns(context, lane)[status];
-    const at = column2.findIndex((t) => t.id === task.id);
+    const dest = moveTo(target);
+    if (!context.move(task.id, dest.status, to, { statusId: dest.statusId }))
+      return true;
+    const column = shownColumns(context, lane)[target.id] ?? [];
+    const at = column.findIndex((t) => t.id === task.id);
     context.announce(
-      `${task.key} moved to ${STATUS_LABELS[status]}, ${at + 1} of ${column2.length}.`,
+      `${task.key} moved to ${target.name}, ${at + 1} of ${column.length}.`,
     );
     return true;
   }
@@ -131,16 +167,19 @@ export function createTasksBoard(
   /** Puts focus on another card with a plain arrow key. */
   function step(task: Task, key: string): boolean {
     const columns = shownColumns(context, laneFor(context, task));
-    const index = columns[task.status].findIndex((t) => t.id === task.id);
-    const column = TASK_STATUSES.indexOf(task.status);
+    const statuses = boardStatuses(context);
+    const here = columnKeyOf(task, statuses);
+    const cardsHere = columns[here] ?? [];
+    const index = cardsHere.findIndex((t) => t.id === task.id);
+    const column = statuses.findIndex((s) => s.id === here);
     let target: Task | undefined;
-    if (key === 'ArrowUp') target = columns[task.status][index - 1];
-    else if (key === 'ArrowDown') target = columns[task.status][index + 1];
+    if (key === 'ArrowUp') target = cardsHere[index - 1];
+    else if (key === 'ArrowDown') target = cardsHere[index + 1];
     else if (key === 'ArrowLeft' || key === 'ArrowRight') {
       // The nearest card in the next column that has any.
       const delta = key === 'ArrowLeft' ? -1 : 1;
-      for (let c = column + delta; !target && TASK_STATUSES[c]; c += delta) {
-        const cards = columns[TASK_STATUSES[c] as TaskStatus];
+      for (let c = column + delta; !target && statuses[c]; c += delta) {
+        const cards = columns[statuses[c]?.id ?? ''] ?? [];
         target = cards[Math.min(index, cards.length - 1)];
       }
     } else return false;
@@ -204,12 +243,19 @@ export function createTasksBoard(
     const members = scoped(context).filter(
       (t) => t.kind !== 'epic' && laneOf(tasks, t) === id,
     );
-    const all = groupByStatus(members);
+    const statuses = boardStatuses(context);
+    const totals = new Map<string, number>();
+    for (const t of members) {
+      const key = columnKeyOf(t, statuses);
+      totals.set(key, (totals.get(key) ?? 0) + 1);
+    }
     const shown = shownColumns(context, id);
     const row = document.createElement('div');
     row.className = 'task-lane-columns';
     row.append(
-      ...TASK_STATUSES.map((s) => fill(s, shown[s], all[s].length, id)),
+      ...statuses.map((s) =>
+        fill(s, shown[s.id] ?? [], totals.get(s.id) ?? 0, id),
+      ),
     );
     section.setAttribute('aria-labelledby', title.id);
     section.append(head, row);
@@ -223,7 +269,7 @@ export function createTasksBoard(
 
   /** Shows `cards` in a status column, made the first time it is needed. */
   function fill(
-    status: TaskStatus,
+    status: ProjectTaskStatus,
     cards: Task[],
     total: number,
     lane?: string,
@@ -255,13 +301,13 @@ export function createTasksBoard(
    * only move within their row there: the row comes from the epic. A long
    * column draws only the cards in view.
    */
-  function boardColumn(status: TaskStatus, lane?: string): Column {
+  function boardColumn(status: ProjectTaskStatus, lane?: string): Column {
     const column = document.createElement('section');
     column.className = 'task-column';
-    column.dataset.status = status;
+    column.dataset.status = stageOf(status.kind);
     const title = document.createElement(lane === undefined ? 'h2' : 'h3');
     title.id =
-      lane === undefined ? `board-${status}` : `board-${lane}-${status}`;
+      lane === undefined ? `board-${status.id}` : `board-${lane}-${status.id}`;
     /** The dragged card belongs in this column's row. */
     const accepts = () => {
       if (lane === undefined) return true;
@@ -272,7 +318,12 @@ export function createTasksBoard(
     const head = statusHead(
       status,
       title,
-      lane === undefined ? addIn : undefined,
+      lane === undefined
+        ? () => {
+            const to = moveTo(status);
+            addIn({ name: status.name, ...to });
+          }
+        : undefined,
     );
     const list = document.createElement('ul');
     list.setAttribute('aria-labelledby', title.id);
@@ -337,17 +388,24 @@ export function createTasksBoard(
       // drop), so land before the card the marker showed, wherever it is now.
       const beforeId = indexAt(event.clientY).before?.dataset.id;
       drag.end();
-      const others = groupByStatus(context.tasks)[status].filter(
+      const others = tasksInStatus(context.tasks, status).filter(
         (t) => t.id !== id,
       );
       const at = others.findIndex((t) => t.id === beforeId);
       // Below the last card shown, not below every hidden one too.
-      const shownHere = shownColumns(context, lane)[status];
+      const shownHere = shownColumns(context, lane)[status.id] ?? [];
       const last = shownHere.filter((t) => t.id !== id).at(-1);
       const end = last ? others.indexOf(last) + 1 : others.length;
       // A sorted column has no order of its own: the card only changes status.
-      if (context.filters.sort !== 'manual') context.move(id, status);
-      else context.move(id, status, at < 0 ? end : at);
+      const dest = moveTo(status);
+      if (context.filters.sort !== 'manual')
+        context.move(id, dest.status, undefined, {
+          statusId: dest.statusId,
+        });
+      else
+        context.move(id, dest.status, at < 0 ? end : at, {
+          statusId: dest.statusId,
+        });
     });
     return shown;
   }
@@ -430,10 +488,15 @@ export function createTasksBoard(
       if (grouped(context)) {
         board.replaceChildren(...lanes().map(lane));
       } else {
-        const all = groupByStatus(scoped(context));
+        const statuses = boardStatuses(context);
+        const totals = new Map<string, number>();
+        for (const t of scoped(context)) {
+          const key = columnKeyOf(t, statuses);
+          totals.set(key, (totals.get(key) ?? 0) + 1);
+        }
         const shownHere = shownColumns(context);
-        const parts = TASK_STATUSES.map((s) =>
-          fill(s, shownHere[s], all[s].length),
+        const parts = statuses.map((s) =>
+          fill(s, shownHere[s.id] ?? [], totals.get(s.id) ?? 0),
         );
         // Columns already in place stay put, with their measured heights and
         // the scroll position.

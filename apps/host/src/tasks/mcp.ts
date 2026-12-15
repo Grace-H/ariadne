@@ -10,6 +10,7 @@ import {
   TaskStatus,
   TRASH_DAYS,
   type Project,
+  type Task,
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -33,7 +34,6 @@ import {
   taskNames,
   line,
   lines,
-  STATUS_LABEL,
   text,
   type ToolResult,
 } from './mcp/text.ts';
@@ -47,6 +47,12 @@ import {
 import { updateTask, UpdateInput, type TaskUpdate } from './mcp/update.ts';
 import { registerLabels, registerFields } from './mcp/labels-fields.ts';
 import { registerMilestones } from './mcp/milestones.ts';
+import {
+  chooseStatus,
+  registerStatuses,
+  statusLabel,
+  StatusArg,
+} from './mcp/statuses.ts';
 import { registerSprints } from './mcp/sprints.ts';
 import { registerTime } from './mcp/time.ts';
 import { registerTaskTemplates } from './mcp/templates.ts';
@@ -65,9 +71,12 @@ const MAX_MARKDOWN = 200_000;
 
 const ListInput = {
   status: z
-    .enum(['open', 'all', ...TaskStatus.options])
+    .string()
+    .max(60)
     .optional()
-    .describe('open (the default), all, todo, doing or done'),
+    .describe(
+      "open (the default), all, todo, doing or done, or the name of a project's status such as In review",
+    ),
   priority: z
     .enum(PRIORITY_FILTERS)
     .optional()
@@ -93,7 +102,7 @@ const ListInput = {
 
 const CreateInput = {
   title: Title,
-  status: TaskStatus.optional(),
+  status: StatusArg.optional(),
   kind: TaskKind.optional().describe('task (the default) or epic'),
   parent: TaskRef.optional().describe(
     'The epic or task it goes inside (key or id)',
@@ -263,6 +272,7 @@ export function registerTaskTools(server: McpServer, tools: TaskTools): void {
   registerFields(server, planning);
   registerSprints(server, planning);
   registerMilestones(server, planning);
+  registerStatuses(server, planning);
   registerTime(server, planning);
   registerTaskTemplates(server, planning);
   registerViews(server, planning);
@@ -305,22 +315,34 @@ function deleteTask(
   return text(`Moved ${task.key} “${task.title}”${also} to the trash.`);
 }
 
+/** Why a listing came back empty: filters ruled everything out, or nothing exists. */
+function noTasksText(
+  filter: Exclude<ReturnType<typeof listFilter>, string>,
+  status: string | undefined,
+  where: string,
+): string {
+  const { priority, due, labelId, insideId, fromRun } = filter;
+  if (priority !== 'any' || due !== 'any' || labelId || insideId || fromRun)
+    return `No tasks${where} match those filters.`;
+  return filter.status === 'all' && filter.statusName === undefined
+    ? `There are no tasks${where} yet.`
+    : `No ${status ?? filter.status} tasks${where}.`;
+}
+
 function listTasks({ tasks, scope }: TaskTools, args: ListArgs): ToolResult {
   const project = scope(args.project);
   const filter = listFilter(tasks, args, project);
   if (typeof filter === 'string') return text(filter);
-  const shown = tasks.list(filter);
-  const where = project ? ` in ${projectName(project)}` : '';
-  if (shown.length === 0) {
-    const { priority, due, labelId, insideId, fromRun } = filter;
-    if (priority !== 'any' || due !== 'any' || labelId || insideId || fromRun)
-      return text(`No tasks${where} match those filters.`);
-    return text(
-      filter.status === 'all'
-        ? `There are no tasks${where} yet.`
-        : `No ${filter.status} tasks${where}.`,
+  const wantedStatus = filter.statusName;
+  const shown = tasks
+    .list(filter)
+    .filter(
+      (task) =>
+        wantedStatus === undefined ||
+        statusLabel(tasks, task).toLowerCase() === wantedStatus,
     );
-  }
+  const where = project ? ` in ${projectName(project)}` : '';
+  if (shown.length === 0) return text(noTasksText(filter, args.status, where));
   // Due dates mean little to an agent that does not know the day.
   const dated = filter.due !== 'any' || shown.some((task) => task.dueDate);
   const heading = [
@@ -345,13 +367,15 @@ function listFilter(
     from_run: fromRun,
   }: ListArgs,
   project: Project | undefined,
-): Required<TaskFilter> | string {
+): (Required<TaskFilter> & { statusName?: string }) | string {
+  const stage = ['open', 'all', ...TaskStatus.options].includes(status);
   const insideId = inside === undefined ? undefined : tasks.find(inside).id;
   const labelId = label === undefined ? undefined : tasks.findLabel(label)?.id;
   if (label !== undefined && !labelId)
     return `There is no label called “${label}”.`;
   return {
-    status,
+    status: stage ? (status as TaskFilter['status']) : 'all',
+    ...(!stage && { statusName: status.trim().toLowerCase() }),
     priority,
     due,
     labelId,
@@ -407,7 +431,7 @@ export function readTask(
   return text(
     `# ${task.key} ${task.title || 'Untitled'}\n\n${
       task.kind === 'epic' ? 'Epic, status' : 'Status'
-    }: ${STATUS_LABEL[task.status]}${task.archived ? ' (archived)' : ''}${
+    }: ${statusLabel(tasks, task)}${task.archived ? ' (archived)' : ''}${
       fields ? `, ${fields}` : ''
     } (id: ${task.id})${
       task.fromRun ? `\n\nMade from the plan of agent run ${task.fromRun}.` : ''
@@ -419,6 +443,55 @@ export function readTask(
   );
 }
 
+/** The status a new task in project `projectId` is asked to start in, or why not. */
+function chooseNewStatus(
+  tasks: TaskStore,
+  projectId: string | null | undefined,
+  status: string | undefined,
+): ReturnType<typeof chooseStatus> | undefined {
+  return status === undefined
+    ? undefined
+    : chooseStatus(tasks, projectId ?? null, status);
+}
+
+/** `Created T-3 “Title” in Game, in Doing, due … (id: …).` */
+function createdText(
+  tasks: TaskStore,
+  task: Task,
+  project: Project | undefined,
+): string {
+  const details = fieldsText(task, taskNames(tasks, [task]), tasks.all());
+  const kind = task.kind === 'epic' ? 'epic ' : '';
+  const where = project ? ` in ${projectName(project)},` : '';
+  return `Created ${kind}${task.key} “${task.title}”${where} in ${statusLabel(tasks, task)}${details ? `, ${details}` : ''} (id: ${task.id}).`;
+}
+
+/** Where a new task may go and the status it may start in, or why not. */
+function newPlacement(
+  tasks: TaskStore,
+  {
+    project,
+    parentTask,
+    status,
+  }: {
+    project: Project | undefined;
+    parentTask: Task | undefined;
+    status: string | undefined;
+  },
+):
+  | string
+  | { chosen: Exclude<ReturnType<typeof chooseStatus>, string> | undefined } {
+  if (project && parentTask && parentTask.projectId !== project.id) {
+    return `${parentTask.key} is not in ${projectName(project)}. Leave out the project, or pick a parent inside it.`;
+  }
+  const chosen = chooseNewStatus(
+    tasks,
+    parentTask?.projectId ?? project?.id,
+    status,
+  );
+  return typeof chosen === 'string' ? chosen : { chosen };
+}
+
 function createTask(
   { tasks, scope, files, origin }: TaskTools,
   {
@@ -428,6 +501,7 @@ function createTask(
     project: ref,
     due_date,
     from_run,
+    status,
     ...fields
   }: CreateArgs,
 ): ToolResult {
@@ -437,15 +511,14 @@ function createTask(
     : [];
   const project = scope(ref);
   const parentTask = parent ? tasks.find(parent) : undefined;
-  if (project && parentTask && parentTask.projectId !== project.id) {
-    return failure(
-      `${parentTask.key} is not in ${projectName(project)}. Leave out the project, or pick a parent inside it.`,
-    );
-  }
+  const placed = newPlacement(tasks, { project, parentTask, status });
+  if (typeof placed === 'string') return failure(placed);
+  const { chosen } = placed;
   const task = tasks.add(
     title,
     {
       ...fields,
+      ...(chosen && { status: chosen.status, statusId: chosen.statusId }),
       dueDate: due_date,
       parentId: parentTask?.id ?? null,
       projectId: project?.id ?? null,
@@ -460,12 +533,5 @@ function createTask(
       origin,
     );
   }
-  const details = fieldsText(task, taskNames(tasks, [task]), tasks.all());
-  return text(
-    `Created ${task.kind === 'epic' ? 'epic ' : ''}${task.key} “${task.title}”${
-      project ? ` in ${projectName(project)},` : ''
-    } in ${STATUS_LABEL[task.status]}${
-      details ? `, ${details}` : ''
-    } (id: ${task.id}).`,
-  );
+  return text(createdText(tasks, task, project));
 }

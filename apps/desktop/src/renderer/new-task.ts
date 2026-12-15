@@ -23,6 +23,8 @@ export interface NewTaskTarget {
   name: string;
   /** The status new tasks get; To do when left out. */
   status?: TaskStatus;
+  /** The status of the project shown it starts in, when it sets its own. */
+  statusId?: string;
   /** Puts a task just made into the group, such as by setting a label. */
   place?(task: Task): void;
 }
@@ -73,13 +75,16 @@ export function createNewTaskBox(context: TasksContext): NewTaskBox {
     // the text back, to be read the same way.
     chips.update();
     const projectId = fields.projectId ?? context.project;
-    const { status, place } = target ?? {};
+    const { status, statusId, place } = target ?? {};
     context.run(
       context.api
         .call('tasks.create', {
           title,
           ...fields,
           ...(status === undefined ? {} : { status }),
+          ...(statusId === undefined || projectId !== context.project
+            ? {}
+            : { statusId }),
           ...(projectId === undefined ? {} : { projectId }),
         })
         .then(

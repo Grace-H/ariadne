@@ -126,6 +126,35 @@ export class BulkTaskChanges {
   }
 }
 
+/** Moves `task` to the stage and status `change` names, if it is not there. */
+function applyStatus(
+  tasks: TaskStore,
+  task: Task,
+  change: Extract<BulkTaskChange, { field: 'status' }>,
+  origin: unknown,
+): void {
+  // Read again: an earlier change in this call may have moved it.
+  const now = tasks.get(task.id);
+  // Another project's status is not for this task: it takes the first
+  // status of that stage its own project has.
+  const own =
+    change.statusId !== undefined &&
+    now.projectId !== null &&
+    tasks.statuses
+      .list(now.projectId)
+      .some((status) => status.id === change.statusId);
+  const statusId = own ? change.statusId : undefined;
+  const there =
+    now.status === change.status &&
+    (statusId === undefined || statusId === now.statusId);
+  if (!there)
+    tasks.move(
+      task.id,
+      { status: change.status, statusId, subtasks: 'open' },
+      origin,
+    );
+}
+
 function applyChange(
   tasks: TaskStore,
   task: Task,
@@ -134,12 +163,7 @@ function applyChange(
 ): void {
   switch (change.field) {
     case 'status':
-      if (task.status !== change.status)
-        tasks.move(
-          task.id,
-          { status: change.status, subtasks: 'open' },
-          origin,
-        );
+      applyStatus(tasks, task, change, origin);
       return;
     case 'priority':
       tasks.setFields(task.id, { priority: change.priority }, origin);

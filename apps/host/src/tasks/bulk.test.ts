@@ -374,4 +374,38 @@ describe('BulkTaskChanges', () => {
     ]);
     expect(tasks.get(child).parentId).toBe(parent);
   });
+
+  it('moves tasks to a project status, and one undo puts each back in its own', () => {
+    const game = projects.create('Game').id;
+    const review = tasks.statuses.create({
+      projectId: game,
+      name: 'In review',
+      kind: 'started',
+    });
+    const a = tasks.add('Art', { projectId: game }).id;
+    const b = tasks.add('Build', { projectId: game }).id;
+    // Not in the project: it takes the stage, not the status.
+    const c = tasks.add('Copy').id;
+    later();
+
+    const result = bulk.change([a, b, c], {
+      field: 'status',
+      status: 'doing',
+      statusId: review.id,
+    });
+
+    expect(field([a, b, c], 'statusId')).toEqual([
+      review.id,
+      review.id,
+      undefined,
+    ]);
+    expect(field([a, b, c], 'status')).toEqual(['doing', 'doing', 'doing']);
+    if (!result.undo) throw new Error('No undo');
+    bulk.undo(result.undo);
+    expect(field([a, b, c], 'status')).toEqual(['todo', 'todo', 'todo']);
+    expect(tasks.get(a).statusId).toBe(
+      tasks.statuses.list(game).find((s) => s.name === 'To do')?.id,
+    );
+    expect(tasks.get(c).statusId).toBeUndefined();
+  });
 });

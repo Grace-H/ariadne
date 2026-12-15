@@ -54,12 +54,12 @@ export function createListGroupHead({
       toggle.setAttribute('aria-expanded', String(!folded));
       toggle.title = folded ? 'Show the group' : 'Fold the group';
       // The icon and name change only with the group, not on every redraw.
-      const look = `${group.name}|${group.status ?? ''}|${group.priority ?? ''}`;
+      const look = `${group.name}|${group.projectStatus?.id ?? group.status ?? ''}|${group.projectStatus?.color ?? ''}|${group.priority ?? ''}`;
       if (look !== shown) {
         shown = look;
         name.textContent = group.name;
         const mark = group.status
-          ? statusIcon(group.status)
+          ? statusIcon(group.projectStatus ?? group.status)
           : group.priority
             ? icon(PRIORITY_ICONS[group.priority])
             : undefined;

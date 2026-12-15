@@ -35,6 +35,8 @@ export const STATUS_LABEL = TASK_STATUS_LABELS;
 export interface TaskNames {
   labels: ReadonlyMap<string, string>;
   fields: readonly Property[];
+  /** Names of the statuses projects set, by id. */
+  statuses: ReadonlyMap<string, string>;
   rows: ReadonlyMap<string, DatabaseRow>;
   words: LinkWords;
 }
@@ -45,6 +47,9 @@ export function taskNames(tasks: TaskStore, shown: readonly Task[]): TaskNames {
   return {
     labels: new Map(tasks.labels().map((label) => [label.id, label.name])),
     fields: tasks.fields.properties(),
+    statuses: new Map(
+      tasks.statuses.list().map((status) => [status.id, status.name]),
+    ),
     rows,
     words: tasks.fields.words([...rows.values()].map((row) => row.values)),
   };
@@ -134,7 +139,8 @@ export function line(
   all: readonly Task[],
 ): string {
   const fields = fieldsText(task, names, all);
-  return `- ${task.key} [${task.status}${task.archived ? ', archived' : ''}${task.kind === 'epic' ? ', epic' : ''}] ${
+  const own = task.statusId && names.statuses.get(task.statusId);
+  return `- ${task.key} [${task.status}${own ? `: ${own}` : ''}${task.archived ? ', archived' : ''}${task.kind === 'epic' ? ', epic' : ''}] ${
     task.title || 'Untitled'
   }${fields ? ` {${fields}}` : ''} (id: ${task.id})`;
 }

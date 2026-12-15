@@ -6,7 +6,6 @@ import {
   type TaskKind,
   type TaskLabel,
   type TaskPriority,
-  type TaskStatus,
 } from '@ariadne/contracts';
 import {
   createFieldInputs,
@@ -21,9 +20,12 @@ import { priorityChoices, statusPicker } from '../task-marks/task-marks.ts';
 import {
   findTask,
   grouped,
+  moveToStatus,
   scoped,
+  statusesOfTask,
   type TasksContext,
 } from './tasks-context.ts';
+import { columnKeyOf } from '../task-statuses/statuses.ts';
 import {
   createDatePicker,
   type DatePicker,
@@ -358,12 +360,13 @@ export function createTaskControls(
   }
 
   function rowStatus(task: Task): Picker {
-    const status = statusPicker('task-status-select');
-    status.value = task.status;
+    const statuses = statusesOfTask(context, task);
+    const status = statusPicker('task-status-select', statuses);
+    status.value = columnKeyOf(task, statuses);
     status.dataset.focusKey = `${task.id}:status`;
     status.setAttribute('aria-label', `${task.key} status`);
     status.addEventListener('change', () =>
-      context.move(task.id, status.value as TaskStatus),
+      moveToStatus(context, task, status.value),
     );
     return status;
   }

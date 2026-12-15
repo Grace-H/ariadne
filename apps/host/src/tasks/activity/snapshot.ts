@@ -21,6 +21,7 @@ import { linkWords } from '../../databases/link-input.ts';
 import { blockersOf } from '../store/blocks.ts';
 import { taskFields, valuesOf } from '../store/field-values.ts';
 import { labelsOf } from '../store/queries.ts';
+import { statusIdOfRow, statusesByProject } from '../store/status.ts';
 import type { Tx } from '../store/rows.ts';
 
 /** A custom field's value as the task shows it. */
@@ -37,6 +38,8 @@ export interface TaskSnapshot {
   ref: ActivityTaskRef;
   title: string;
   status: TaskStatus;
+  /** The status its project set that it is in; null for a built-in one. */
+  projectStatus: ActivityRef | null;
   priority: TaskPriority;
   dueDate: string | null;
   kind: TaskKind;
@@ -58,6 +61,7 @@ export function blankSnapshot(task: TaskSnapshot): TaskSnapshot {
     ref: task.ref,
     title: task.title,
     status: 'todo',
+    projectStatus: null,
     priority: 'none',
     dueDate: null,
     kind: 'task',
@@ -210,12 +214,24 @@ export function snapshotTasks(
       ...idsIn(blocked.values()),
     ]),
   );
+  const statuses = statusesByProject(tx);
   const result = new Map<string, TaskSnapshot>();
   for (const row of rows) {
+    const statusId = statusIdOfRow(row, statuses);
+    const projectStatus =
+      statusId === undefined
+        ? undefined
+        : (row.projectId === null
+            ? []
+            : (statuses.get(row.projectId) ?? [])
+          ).find((status) => status.id === statusId);
     result.set(row.id, {
       ref: { id: row.id, key: `T-${row.number}`, title: row.title },
       title: row.title,
       status: row.status,
+      projectStatus: projectStatus
+        ? { id: projectStatus.id, name: projectStatus.name }
+        : null,
       priority: row.priority,
       dueDate: row.dueDate,
       kind: row.kind,

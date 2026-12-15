@@ -51,6 +51,7 @@ export function fakeProjectsHost(initial: Project[] = []) {
     if (method === 'ai.localServer')
       return { url: 'http://localhost:11434/v1', models: ['qwen3:8b'] };
     if (method === 'runs.models') return { models: [] };
+    if (method === 'taskStatuses.list') return [];
     if (
       method === 'runs.cloudContext' ||
       method === 'runs.approveCloudContext'

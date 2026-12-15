@@ -36,6 +36,8 @@ export interface TaskPlacement {
   projectId?: string | null | undefined;
   /** The agent run whose plan it comes from, which must exist. */
   fromRun?: string | null | undefined;
+  /** The status of its project to start in; it sets the stage too. */
+  statusId?: string | undefined;
 }
 
 type NewTaskFields = 'priority' | 'dueDate' | 'repeat' | 'remindAt';
