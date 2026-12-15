@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { Task } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import { typicalMs } from '../../../../../test-fixtures/timing.ts';
 import { createTodaySection } from './today-section.ts';
 
 const TODAY = '2026-12-11';
@@ -261,5 +262,120 @@ describe('Today section', () => {
     box.click();
     expect(t.titles('.today-yesterday')).toEqual(['Old B']);
     expect(document.activeElement?.textContent).toContain('Old B');
+  });
+});
+
+function thousand(day = TODAY) {
+  return Array.from({ length: 1000 }, (_, i) =>
+    task(`Row ${i + 1}`, on(day, i)),
+  );
+}
+
+/** happy-dom has no layout. Move the list's box as its parent scrolls. */
+function scrolling(section: HTMLElement) {
+  const list = section.querySelector<HTMLElement>('.today-list')!;
+  let top = 0;
+  list.getBoundingClientRect = () => new DOMRect(0, -top, 760, 32000);
+  list.getClientRects = () =>
+    [list.getBoundingClientRect()] as unknown as DOMRectList;
+  return (pixels: number) => {
+    top = pixels;
+    section.dispatchEvent(new Event('scroll'));
+  };
+}
+
+describe('Long Today lists', () => {
+  it('opens 1,000 tasks and scrolls a 200 px step within the view and frame budgets', () => {
+    const tasks = thousand();
+    expect(typicalMs(() => setup(tasks))).toBeLessThan(300);
+    const { section, titles } = setup(tasks);
+    const scroll = scrolling(section.element);
+    expect(titles()[0]).toBe('Row 1');
+    expect(titles().length).toBeLessThan(100);
+    let offset = 0;
+    expect(
+      typicalMs(() => {
+        offset += 200;
+        scroll(offset);
+      }),
+    ).toBeLessThan(34);
+    expect(titles()).not.toContain('Row 1');
+    scroll(32000 - window.innerHeight);
+    expect(titles().at(-1)).toBe('Row 1000');
+    expect(titles().length).toBeLessThan(100);
+  });
+
+  it('keeps focus through scrolling and a keyboard move, then deletes to the real neighbour', () => {
+    const { section, call, state } = setup(thousand());
+    const open = section.element.querySelector<HTMLElement>('.today-open')!;
+    open.focus();
+    scrolling(section.element)(16000);
+    expect(document.activeElement).toBe(open);
+    press(open, 'ArrowDown', { altKey: true });
+    expect(call).toHaveBeenCalledWith('tasks.planToday', {
+      ids: [state.tasks[0]!.id],
+      day: TODAY,
+      index: 1,
+    });
+    expect(
+      document.activeElement?.closest('li')?.getAttribute('aria-posinset'),
+    ).toBe('2');
+    press(document.activeElement!, 'Delete');
+    expect(
+      document.activeElement?.querySelector('.today-title')?.textContent,
+    ).toBe('Row 3');
+  });
+
+  it('keeps focus on a real neighbour when the list shrinks around a far row', () => {
+    const { section, state, titles } = setup(thousand());
+    const scroll = scrolling(section.element);
+    scroll(600 * 32);
+    const open = section.element.querySelector<HTMLElement>(
+      '[aria-posinset="601"] .today-open',
+    )!;
+    open.focus();
+    // Its neighbours above and below go at once.
+    state.tasks = state.tasks.filter((t, i) => i < 590 || i === 600 || i > 700);
+    section.render();
+    expect(titles()).toContain('Row 601');
+    expect(document.activeElement?.closest('.today-item')).not.toBeNull();
+    expect(
+      document.activeElement?.closest('.today-item')?.getAttribute('data-id'),
+    ).toBe(state.tasks[590]!.id);
+    // Planned running out: the empty state takes over, focus does not vanish.
+    state.tasks = [];
+    section.render();
+    expect(section.element.textContent).toContain('Nothing planned');
+  });
+
+  it('keeps a drag source and drops before a distant task in the full order (index 499 for the 501st row: the source leaves first)', () => {
+    const { section, call, state } = setup(thousand());
+    const source = section.element.querySelector('.today-item')!;
+    source.dispatchEvent(new DragEvent('dragstart'));
+    scrolling(section.element)(16000);
+    expect(source.isConnected).toBe(true);
+    const target = section.element.querySelector('[aria-posinset="501"]')!;
+    target.dispatchEvent(new DragEvent('drop'));
+    expect(call).toHaveBeenCalledWith('tasks.planToday', {
+      ids: [state.tasks[0]!.id],
+      day: TODAY,
+      index: 499,
+    });
+  });
+
+  it('windows From yesterday too and keeps the whole group available to Clear', () => {
+    const { section, call, titles, state } = setup(thousand('2026-12-10'));
+    expect(titles('.today-yesterday').length).toBeLessThan(100);
+    scrolling(section.element)(32000 - window.innerHeight);
+    expect(titles('.today-yesterday').at(-1)).toBe('Row 1000');
+    section.element
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Remove all of them from Today"]',
+      )!
+      .click();
+    expect(call).toHaveBeenCalledWith(
+      'tasks.changeMany',
+      expect.objectContaining({ ids: state.tasks.map((t) => t.id) }),
+    );
   });
 });

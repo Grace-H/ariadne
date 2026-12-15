@@ -2,6 +2,11 @@ import type { Task } from '@ariadne/contracts';
 import { button, el } from '../dom.ts';
 import { iconButton } from '../icons.ts';
 import { duePill, statusToggle } from '../task-marks/task-marks.ts';
+import {
+  createVirtualList,
+  markPosition,
+} from '../virtual-list/virtual-list.ts';
+import type { TodayDrag } from './today-drag.ts';
 
 /** What a row in Today can do. */
 export interface TodayRowActions {
@@ -15,7 +20,7 @@ export interface TodayRowActions {
 }
 
 /** The focus key of a row's main button, which a redraw finds again. */
-export const rowKey = (id: string) => `today:${id}`;
+const rowKey = (id: string) => `today:${id}`;
 
 /** The key, title and due date that open the task. */
 function openButton(
@@ -69,7 +74,7 @@ function rowKeys(
  * one from yesterday (`planned` undefined), and a button that takes it out.
  * `planned` is the list it sits in, for Alt+↑ ↓.
  */
-export function todayRow(
+function todayRow(
   task: Task,
   { planned, today }: { planned?: readonly Task[] | undefined; today: string },
   actions: TodayRowActions,
@@ -84,15 +89,46 @@ export function todayRow(
     const keep = button('Keep', () => actions.set([task.id], true), {
       className: 'quiet small',
     });
+    keep.dataset.focusKey = `${rowKey(task.id)}:keep`;
     keep.setAttribute('aria-label', `Keep ${task.key} for today`);
     parts.push(keep);
   }
   const remove = iconButton('close', `Remove ${task.key} from Today`, 'Delete');
+  remove.dataset.focusKey = `${rowKey(task.id)}:remove`;
   remove.addEventListener('click', () => actions.set([task.id], false));
   const item = el('li', { className: 'today-item' }, ...parts, remove);
   item.dataset.id = task.id;
   if (done) item.dataset.done = 'true';
   return item;
+}
+
+// Each section keeps its two lists for its lifetime, including their measured
+// heights. Only planned tasks can be reordered.
+export function createTodayList(actions: TodayRowActions, drag?: TodayDrag) {
+  const container = el('ul', { className: 'today-list' });
+  let tasks: readonly Task[] = [];
+  let today = '';
+  const list = createVirtualList<Task>({
+    container,
+    key: (task) => task.id,
+    rowHeight: 32,
+    spacer: () => el('li'),
+    keep: () => [drag?.id],
+    render(task, index) {
+      const row = todayRow(task, { today, planned: drag && tasks }, actions);
+      drag?.draggable(row, task, tasks);
+      return markPosition(row, index, tasks.length);
+    },
+  });
+  return {
+    container,
+    show(next: readonly Task[], day: string) {
+      tasks = next;
+      today = day;
+      list.setItems(tasks);
+    },
+    reveal: list.reveal,
+  };
 }
 
 /**
@@ -103,9 +139,9 @@ export function fromYesterday(
   tasks: readonly Task[],
   {
     actions,
-    today,
+    list,
     id,
-  }: { actions: TodayRowActions; today: string; id: string },
+  }: { actions: TodayRowActions; list: HTMLElement; id: string },
 ): HTMLElement {
   const ids = tasks.map((task) => task.id);
   const title = el('h3', { id, textContent: 'From yesterday' });
@@ -117,11 +153,6 @@ export function fromYesterday(
     className: 'quiet small',
   });
   clear.setAttribute('aria-label', 'Remove all of them from Today');
-  const list = el(
-    'ul',
-    { className: 'today-list' },
-    ...tasks.map((task) => todayRow(task, { today }, actions)),
-  );
   list.setAttribute('aria-labelledby', id);
   return el(
     'section',

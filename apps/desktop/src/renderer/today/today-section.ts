@@ -10,8 +10,7 @@ import {
 import { createTodayDrag } from './today-drag.ts';
 import {
   fromYesterday,
-  rowKey,
-  todayRow,
+  createTodayList,
   type TodayRowActions,
 } from './today-rows.ts';
 
@@ -70,26 +69,47 @@ function createUndoLine(onUndo: () => void) {
   };
 }
 
-/** The row next to the focused one that stays, by its focus key. */
+function focusedTask(): string | undefined {
+  return document.activeElement?.closest<HTMLElement>('.today-item')?.dataset
+    .id;
+}
+
+/**
+ * The task to focus once `leaving` go: the next staying one in `tasks`, the
+ * whole order (it may be outside the drawn rows), else the previous one.
+ * Nothing when the focused task is not in `tasks`.
+ */
 function neighbour(
-  area: HTMLElement,
+  tasks: readonly Task[],
   leaving: readonly string[],
 ): string | undefined {
-  const at = document.activeElement?.closest<HTMLElement>('.today-item');
-  if (!at) return undefined;
-  const rows = [...area.querySelectorAll<HTMLElement>('.today-item')];
-  const stays = (row: HTMLElement) => !leaving.includes(row.dataset.id ?? '');
-  const index = rows.indexOf(at);
-  const row =
-    rows.slice(index + 1).find(stays) ?? rows.slice(0, index).findLast(stays);
-  return row?.dataset.id && rowKey(row.dataset.id);
+  const id = focusedTask();
+  if (!id) return undefined;
+  const index = tasks.findIndex((task) => task.id === id);
+  if (index === -1) return undefined;
+  const stays = (task: Task) => !leaving.includes(task.id);
+  return (
+    tasks.slice(index + 1).find(stays) ?? tasks.slice(0, index).findLast(stays)
+  )?.id;
+}
+
+/** Order already captures each task's day and place. Today words the due dates. */
+function listKey(lists: ReturnType<typeof todayLists>, today: string): string {
+  return JSON.stringify([
+    today,
+    ...[lists.planned, lists.fromYesterday].map((list) =>
+      list.map((t) => [t.id, t.key, t.title, t.status, t.dueDate]),
+    ),
+  ]);
 }
 
 /**
  * Today on Home and today's note: the tasks chosen for today, in the user's
  * order, to tick, reorder (by drag, or Alt+↑ ↓) and take out, then the
  * unfinished ones from earlier days under From yesterday, to keep or clear
- * in one click. A change shows at once and offers Undo in place.
+ * in one click. A change shows at once and offers Undo in place. Its two
+ * virtual lists listen to scrolls and resizes for as long as the window
+ * lives, as the view that holds the section does (one per window).
  */
 export function createTodaySection(options: TodaySectionOptions): TodaySection {
   const heading = el('h2', { textContent: 'Today' });
@@ -120,9 +140,19 @@ export function createTodaySection(options: TodaySectionOptions): TodaySection {
     move: (id, index, planned) => changes.move(id, index, planned),
   };
 
+  const plannedList = createTodayList(actions, drag);
+  plannedList.container.setAttribute('aria-label', 'Today');
+  const earlierList = createTodayList(actions);
+  let order: Task[] = [];
+
+  function reveal(id: string) {
+    return plannedList.reveal(id) ?? earlierList.reveal(id);
+  }
+
   function focusHeading(): void {
     heading.tabIndex = -1;
-    heading.focus();
+    // A long list stays where it is scrolled to, as the change shows there.
+    heading.focus({ preventScroll: true });
   }
 
   async function runUndo(): Promise<void> {
@@ -138,11 +168,11 @@ export function createTodaySection(options: TodaySectionOptions): TodaySection {
    */
   function leaving<T>(ids: readonly string[], change: () => T): T {
     const hadFocus = element.contains(document.activeElement);
-    const next = hadFocus ? neighbour(body, ids) : undefined;
+    const next = hadFocus ? neighbour(order, ids) : undefined;
     const result = change();
     if (hadFocus && !element.contains(document.activeElement)) {
-      const selector = next && `[data-focus-key="${CSS.escape(next)}"]`;
-      const target = selector && body.querySelector<HTMLElement>(selector);
+      const target =
+        next && reveal(next)?.querySelector<HTMLElement>('.today-open');
       if (target) target.focus();
       else focusHeading();
     }
@@ -160,21 +190,14 @@ export function createTodaySection(options: TodaySectionOptions): TodaySection {
     if (document.activeElement === heading) undoLine.focus();
   }
 
-  function draw(
-    planned: Task[],
-    earlier: Task[],
-    today: string,
-  ): HTMLElement[] {
+  function draw(planned: Task[], earlier: Task[], today: string): void {
+    const focused = body.contains(document.activeElement)
+      ? focusedTask()
+      : undefined;
+    order = [...planned, ...earlier];
     const parts: HTMLElement[] = [];
     if (planned.length > 0) {
-      const rows = planned.map((task) => {
-        const item = todayRow(task, { planned, today }, actions);
-        drag.draggable(item, task, planned);
-        return item;
-      });
-      const list = el('ul', { className: 'today-list' }, ...rows);
-      list.setAttribute('aria-label', 'Today');
-      parts.push(list);
+      parts.push(plannedList.container);
     } else {
       const empty = createEmptyState({
         compact: true,
@@ -187,11 +210,16 @@ export function createTodaySection(options: TodaySectionOptions): TodaySection {
       parts.push(
         fromYesterday(earlier, {
           actions,
-          today,
+          list: earlierList.container,
           id: `${options.className}-yesterday`,
         }),
       );
-    return parts;
+    body.replaceChildren(...parts);
+    plannedList.show(planned, today);
+    earlierList.show(earlier, today);
+    // A move can put the focused task outside the new window of rows.
+    if (focused && !body.querySelector(`[data-id="${CSS.escape(focused)}"]`))
+      reveal(focused);
   }
 
   function render(): void {
@@ -206,18 +234,11 @@ export function createTodaySection(options: TodaySectionOptions): TodaySection {
     }
     const today = options.today();
     const lists = todayLists(changes.shown(), today);
-    // The lists' order already holds each task's day and place; the day
-    // itself words the due dates.
-    const key = JSON.stringify([
-      today,
-      ...[lists.planned, lists.fromYesterday].map((list) =>
-        list.map((t) => [t.id, t.key, t.title, t.status, t.dueDate]),
-      ),
-    ]);
+    const key = listKey(lists, today);
     if (key === drawn) return;
     drawn = key;
     keepingFocus(element, () =>
-      body.replaceChildren(...draw(lists.planned, lists.fromYesterday, today)),
+      draw(lists.planned, lists.fromYesterday, today),
     );
   }
 
