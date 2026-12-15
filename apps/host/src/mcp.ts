@@ -533,7 +533,7 @@ export function workspaceServer({
   });
   if (mail) registerMailTools(server, mail, actor);
   registerRememberTool(server, { memory, actor, guard });
-  registerWorkTools(server, { ...work, projects });
+  registerWorkTools(server, { ...work, projects, actor });
   return server;
 }
 
@@ -560,6 +560,7 @@ function registerWorkTools(
     conversationMoves,
     assistantPrompts,
     projects,
+    actor,
   }: Pick<
     WorkspaceTools,
     | 'needsYou'
@@ -568,10 +569,11 @@ function registerWorkTools(
     | 'conversationMoves'
     | 'assistantPrompts'
     | 'projects'
+    | 'actor'
   >,
 ): void {
   if (needsYou) registerNeedsYouTool(server, needsYou, projects);
-  if (runSearch) registerRunTools(server, runSearch, projects);
+  if (runSearch) registerRunTools(server, runSearch, projects, actor);
   if (assistantPrompts) registerPromptTool(server, assistantPrompts);
   if (conversationSearch)
     registerConversationTools(server, {

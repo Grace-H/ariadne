@@ -56,6 +56,8 @@ It shows what the agent was told last: when it started, or when a reply or **Sen
 
 When you change the project's instructions while a run is working (here or in the cloud), its header says **Instructions changed since this run started**. **Send the new version** (or **Send the run the new instructions** in Ctrl+K) sends the page as it is now to the agent as a message, shown in the run as a note; **Dismiss** hides the notice until the next change; until then **What it was told** still offers **Send the new version**. If you removed the instructions, the button tells the agent so. While the run waits for your answer to a question, answer it first: sending would turn its question down. A cloud run whose instructions were too long to start with lists none, so the notice offers to send them. A run that has stopped working shows no notice: your next reply gives it the new version.
 
+You can also ask the assistant to send the latest project instructions to a working run. Name the run so the assistant can find it. The assistant says which run it told. If the run is waiting for your answer, answer it first; if it already has the latest version, the assistant says so and sends nothing.
+
 ![A working run's header: Instructions changed since this run started, with Send the new version, and What it was told open](/shots/run-told.png)
 
 ### What it remembered

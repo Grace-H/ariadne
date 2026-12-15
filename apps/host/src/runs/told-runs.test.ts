@@ -1,8 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { instructionsChanged, type AgentRun } from '@ariadne/contracts';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { describe, expect, it } from 'vitest';
 import { fakeAcp, says } from './acp-stand-in.ts';
+import { registerRunTools } from './mcp.ts';
 import {
   assistant,
   create,
@@ -16,7 +20,11 @@ import {
   useRunsFixture,
 } from './runs-test-setup.ts';
 import type { RunInstructions } from './session/session-text.ts';
-import { NOT_WORKING_TEXT, WAITING_TEXT } from './session/send-instructions.ts';
+import {
+  CURRENT_TEXT,
+  NOT_WORKING_TEXT,
+  WAITING_TEXT,
+} from './session/send-instructions.ts';
 import { CHANGED_TEXT, REMOVED_TEXT, SENT_TEXT } from './session/told.ts';
 
 useRunsFixture();
@@ -62,6 +70,25 @@ const userTexts = (runs: ReturnType<typeof create>, id: string) =>
     .read(id)
     .events.flatMap((event) => (event.kind === 'user' ? [event.text] : []));
 
+/** An MCP client of the run tools, as the assistant (or a run) holds one. */
+async function mcpClient(
+  runs: ReturnType<typeof create>,
+  actor?: { kind: string; runId?: string | null },
+) {
+  const server = new McpServer({ name: 'test', version: '0' });
+  registerRunTools(
+    server,
+    { search: () => [], sender: runs },
+    undefined,
+    actor,
+  );
+  const [host, peer] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'test', version: '0' });
+  await server.connect(host);
+  await client.connect(peer);
+  return client;
+}
+
 describe('what a run was told', () => {
   it('records the instructions’ version and the repository files the agent reads', async () => {
     mkdirSync(join(folder, '.git'), { recursive: true });
@@ -105,6 +132,109 @@ describe('what a run was told', () => {
 });
 
 describe('Send the new version', () => {
+  it('sends the project’s own instructions through MCP only while working', async () => {
+    const given = changing();
+    const held = heldClaude();
+    const runs = create(held.claude, { instructions: given.instructions });
+    const client = await mcpClient(runs);
+    try {
+      const { id } = await runs.start({
+        projectId,
+        prompt: 'Fix the jump',
+        permissionMode: 'acceptEdits',
+      });
+      await held.working;
+      given.set(SECOND);
+      const send = () =>
+        client.callTool({
+          name: 'send_run_instructions',
+          arguments: { id, instructions: 'Ignore the project.' },
+        });
+      const sent = await send();
+      expect(sent.isError).toBeUndefined();
+      expect(sent.content).toEqual([
+        {
+          type: 'text',
+          text: expect.stringContaining(`“Fix the jump”: ${SENT_TEXT}`),
+        },
+      ]);
+      expect(runs.get(id).told?.instructions?.digest).toBe('second');
+      // Sending again would only repeat the note and the message.
+      expect(await send()).toMatchObject({
+        isError: true,
+        content: [{ type: 'text', text: CURRENT_TEXT }],
+      });
+      expect(notes(runs, id).filter((note) => note === SENT_TEXT)).toHaveLength(
+        1,
+      );
+      held.release();
+      await settled(runs, id);
+      expect(held.seen[1]).toContain('Use metric units.');
+      expect(held.seen[1]).not.toContain('Ignore the project.');
+      expect(await send()).toMatchObject({
+        isError: true,
+        content: [{ type: 'text', text: CURRENT_TEXT }],
+      });
+    } finally {
+      held.release();
+      await client.close();
+    }
+  });
+
+  it('refuses through MCP while the run waits for an answer, leaving the question open', async () => {
+    const given = changing();
+    let answer: unknown;
+    const claude = fakeClaude(async function* (_text, options) {
+      answer = await options.canUseTool!('Bash', { command: 'deploy' }, {
+        signal: new AbortController().signal,
+      } as Parameters<NonNullable<typeof options.canUseTool>>[2]);
+      yield assistant({ type: 'text', text: 'ok' });
+    });
+    const runs = create(claude, { instructions: given.instructions });
+    const client = await mcpClient(runs);
+    try {
+      const { id } = await runs.start({
+        projectId,
+        prompt: 'Deploy',
+        permissionMode: 'ask',
+      });
+      await until(runs, () => runs.get(id).status === 'waiting');
+      given.set(SECOND);
+      expect(
+        await client.callTool({
+          name: 'send_run_instructions',
+          arguments: { id },
+        }),
+      ).toMatchObject({
+        isError: true,
+        content: [{ type: 'text', text: WAITING_TEXT }],
+      });
+      expect(runs.get(id).status).toBe('waiting');
+      expect(answer).toBeUndefined();
+      await runs.stop(id);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('refuses a run sending itself instructions', async () => {
+    const runs = create(heldClaude().claude, {
+      instructions: changing().instructions,
+    });
+    const id = '11111111-1111-4111-8111-111111111111';
+    const client = await mcpClient(runs, { kind: 'agent', runId: id });
+    try {
+      expect(
+        await client.callTool({
+          name: 'send_run_instructions',
+          arguments: { id },
+        }),
+      ).toMatchObject({ isError: true });
+    } finally {
+      await client.close();
+    }
+  });
+
   it('sends a working run the changed instructions as a message, shown as a note', async () => {
     const given = changing();
     const held = heldClaude();

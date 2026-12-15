@@ -104,6 +104,7 @@ export function runFeature({
     agentTools: {
       runSearch: {
         search: (params) => search.search(params),
+        sender: agentRuns,
         copies: agentRuns.copies,
       },
     },

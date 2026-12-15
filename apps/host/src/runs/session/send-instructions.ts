@@ -1,4 +1,9 @@
-import { toldKey, type AgentRun, type CloudSource } from '@ariadne/contracts';
+import {
+  toldKey,
+  type AgentRun,
+  type CloudSource,
+  type Told,
+} from '@ariadne/contracts';
 import { readTold } from '../../project-context/told-json.ts';
 import type { RunRecords, RunRow } from '../records/records.ts';
 import { RunError } from '../run-error.ts';
@@ -25,11 +30,26 @@ export interface InstructionsSender {
 export const WAITING_TEXT =
   'This run is waiting for your answer. Answer it first, then send the new version.';
 
+export const CURRENT_TEXT =
+  'This run already has the project’s instructions as they are now.';
+
 const NOT_APPROVED_TEXT =
   'This project has not approved sending its instructions to the cloud. Approve them under Cloud runs in the project’s settings first.';
 
 export const NOT_WORKING_TEXT =
   'This run is no longer working. Its next reply takes the project’s instructions as they are now.';
+
+/** Whether a run was told these instructions already (or their absence). */
+function hasInstructions(
+  told: Told | null,
+  current: ReturnType<InstructionsOf>,
+): boolean {
+  // A run from before told was kept can't say: sending is allowed.
+  return (
+    told !== null &&
+    (told.instructions?.digest ?? null) === (current?.told.digest ?? null)
+  );
+}
 
 /**
  * Sends run `id`'s agent its project's instructions as they are now, as a
@@ -53,8 +73,10 @@ export async function sendInstructions(
     throw new RunError(NOT_APPROVED_TEXT);
   // Sending now would decline the question it waits on.
   if (row.status === 'waiting') throw new RunError(WAITING_TEXT);
-  const update = instructionsUpdate(instructionsOf(row.projectId));
+  const current = instructionsOf(row.projectId);
+  const update = instructionsUpdate(current);
   const before = readTold(row.told);
+  if (hasInstructions(before, current)) throw new RunError(CURRENT_TEXT);
   const told = JSON.stringify({
     at: now().toISOString(),
     instructions: update.told,

@@ -322,9 +322,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   ),
   'runs.pushForCloud': userOnly('pushes the user’s branch to GitHub'),
   'runs.reply': gap('answer a running agent with a message'),
-  'runs.sendInstructions': gap(
-    'send a working run its project’s instructions as they are now',
-  ),
+  'runs.sendInstructions': tools('send_run_instructions'),
   'runs.dismissInstructions': plumbing(
     'hides the offer to send changed instructions in the run’s header',
   ),

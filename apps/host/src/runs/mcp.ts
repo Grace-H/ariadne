@@ -13,11 +13,14 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { findProject, ProjectRef, projectName } from '../mcp-projects.ts';
 import { ProjectError, type ProjectStore } from '../projects.ts';
+import type { AgentRuns } from './runs.ts';
+import { REMOVED_TEXT, SENT_TEXT } from './session/told.ts';
 import type { WorkingCopies } from './working-copies.ts';
 import type { RunSearch } from './records/search.ts';
 
 /** What the run tools search with: the host's word index of runs. */
 export type RunFinder = Pick<RunSearch, 'search'> & {
+  sender?: Pick<AgentRuns, 'sendInstructions'>;
   copies?: Pick<WorkingCopies, 'list' | 'remove'>;
 };
 
@@ -38,7 +41,34 @@ export function registerRunTools(
   server: McpServer,
   search: RunFinder,
   projects: ProjectStore | undefined,
+  actor?: { kind: string; runId?: string | null },
 ): void {
+  const { sender } = search;
+  if (sender)
+    server.registerTool(
+      'send_run_instructions',
+      {
+        title: 'Send updated project instructions to a run',
+        description:
+          'Send a working run its project’s current instructions, or tell it they were removed. Use the id from find_runs. If the run is waiting for an answer, the user must answer first.',
+        inputSchema: { id: RunId },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+        },
+      },
+      async ({ id }) => {
+        // An agent telling itself would only write to its own session.
+        if (actor?.runId === id)
+          return text('A run can’t send itself instructions.', true);
+        const run = await sender.sendInstructions(id);
+        const sent = run.told?.instructions
+          ? `${SENT_TEXT} (version of ${run.told.at})`
+          : REMOVED_TEXT;
+        return text(`“${run.title}”: ${sent}`);
+      },
+    );
   if (search.copies) registerCopies(server, search.copies);
   server.registerTool(
     'find_runs',
