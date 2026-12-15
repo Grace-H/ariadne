@@ -39,6 +39,7 @@ import {
 } from '../project-files/inside.ts';
 import { isInside } from '../projects.ts';
 import { freeName } from './names.ts';
+import { stampOf } from './stamp.ts';
 
 /** Files a file manager keeps for itself, never listed. */
 const SYSTEM_FILES = new Set(['.ds_store', 'desktop.ini', 'thumbs.db']);
@@ -470,10 +471,13 @@ export class SharedFiles {
     const located = await Promise.all(
       paths.map((path) => this.#item(projectId, path)),
     );
-    const token = this.#folders.deletes.add(
-      projectId,
-      located.map((at) => at.path),
+    const items = await Promise.all(
+      located.map(async (at) => ({
+        path: at.path,
+        mark: (await stampOf(at.path)) ?? '',
+      })),
     );
+    const token = this.#folders.deletes.add(projectId, items);
     this.#changed(projectId);
     return token;
   }
@@ -487,28 +491,41 @@ export class SharedFiles {
 
   /**
    * A Delete's files, for main to move to the trash. Each one's folder is
-   * checked again, since a link may have taken a folder's place since.
+   * checked again, since a link may have taken a folder's place since, and
+   * so is the item itself: one that is not the file or folder Delete was
+   * chosen for (replaced, or changed) stays and shows again, `changed`.
    */
-  async takeDeleted(token: string): Promise<string[]> {
+  async takeDeleted(
+    token: string,
+  ): Promise<{ paths: string[]; changed: string[] }> {
     const taken = this.#folders.deletes.take(token);
     if (!taken)
       throw new FolderError(
         'Ariadne restarted before the files went to the trash, so they stayed.',
       );
     const root = this.#folders.pathOf(taken.projectId);
-    if (root === null) return [];
-    const inside = await Promise.all(
-      taken.paths.map((path) =>
-        locateInside(dirname(path), [root]).then(
+    if (root === null) return { paths: [], changed: [] };
+    const verdicts = await Promise.all(
+      taken.paths.map(async (path) => {
+        const inside = await locateInside(dirname(path), [root]).then(
           () => true,
           () => false,
-        ),
-      ),
+        );
+        if (!inside) return 'outside';
+        const now = await stampOf(path);
+        return now !== undefined && now === taken.marks.get(path)
+          ? 'same'
+          : 'changed';
+      }),
     );
-    const paths = taken.paths.filter((_, at) => inside[at]);
-    const left = taken.paths.filter((_, at) => !inside[at]);
-    if (left.length > 0) this.#folders.deletes.release(left);
-    return paths;
+    const paths = taken.paths.filter((_, at) => verdicts[at] === 'same');
+    const left = taken.paths.filter((_, at) => verdicts[at] !== 'same');
+    const changed = taken.paths.filter((_, at) => verdicts[at] === 'changed');
+    if (left.length > 0) {
+      for (const projectId of this.#folders.deletes.release(left))
+        this.#changed(projectId);
+    }
+    return { paths, changed };
   }
 
   trashFailed(paths: readonly string[]): void {

@@ -6,6 +6,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -221,7 +222,10 @@ describe('deleting shared files', () => {
 
   it('hands their paths to the trash once, and no Undo after', async () => {
     const token = await files.delete(game, [join(root, 'notes.md')]);
-    expect(await files.takeDeleted(token)).toEqual([join(root, 'notes.md')]);
+    expect(await files.takeDeleted(token)).toEqual({
+      paths: [join(root, 'notes.md')],
+      changed: [],
+    });
     await expect(files.takeDeleted(token)).rejects.toThrow('restarted');
     expect(() => files.undoDelete(token)).toThrow();
     // Hidden while the trash works, though the file is still there.
@@ -245,7 +249,82 @@ describe('deleting shared files', () => {
     const token = await files.delete(game, [join(root, 'shots', 'one.png')]);
     rmSync(join(root, 'shots'), { recursive: true });
     symlinkSync(outside, join(root, 'shots'));
-    expect(await files.takeDeleted(token)).toEqual([]);
+    expect(await files.takeDeleted(token)).toEqual({ paths: [], changed: [] });
+  });
+
+  describe('when the item is not the one Delete was chosen for', () => {
+    const notes = () => join(root, 'notes.md');
+
+    async function keptBack(token: string, path: string) {
+      changes = [];
+      expect(await files.takeDeleted(token)).toEqual({
+        paths: [],
+        changed: [path],
+      });
+      // Shown again, and the lists read their folder again.
+      expect((await names()).sort()).toEqual(['notes.md', 'shots']);
+      expect(changes).toEqual([{ projectId: game }]);
+    }
+
+    it('keeps a file back that was removed and made again', async () => {
+      const token = await files.delete(game, [notes()]);
+      rmSync(notes());
+      writeFileSync(notes(), 'something else entirely');
+      await keptBack(token, notes());
+    });
+
+    it('keeps a file back that a folder took the name of', async () => {
+      const token = await files.delete(game, [notes()]);
+      rmSync(notes());
+      mkdirSync(notes());
+      await keptBack(token, notes());
+    });
+
+    it('keeps a folder back that a file took the name of', async () => {
+      const shots = join(root, 'shots');
+      const token = await files.delete(game, [shots]);
+      rmSync(shots, { recursive: true });
+      writeFileSync(shots, 'x');
+      changes = [];
+      expect(await files.takeDeleted(token)).toEqual({
+        paths: [],
+        changed: [shots],
+      });
+    });
+
+    it('keeps a file back that was written to meanwhile', async () => {
+      const token = await files.delete(game, [notes()]);
+      writeFileSync(notes(), 'longer than before');
+      await keptBack(token, notes());
+    });
+
+    it('keeps a file back that only its time of change differs', async () => {
+      const token = await files.delete(game, [notes()]);
+      const later = new Date(Date.now() + 60_000);
+      utimesSync(notes(), later, later);
+      await keptBack(token, notes());
+    });
+
+    it('keeps a file back that went away', async () => {
+      const token = await files.delete(game, [notes()]);
+      rmSync(notes());
+      expect(await files.takeDeleted(token)).toEqual({
+        paths: [],
+        changed: [notes()],
+      });
+    });
+
+    it('hands over the untouched ones beside a changed one', async () => {
+      const token = await files.delete(game, [
+        notes(),
+        join(root, 'shots', 'one.png'),
+      ]);
+      writeFileSync(notes(), 'changed');
+      expect(await files.takeDeleted(token)).toEqual({
+        paths: [join(root, 'shots', 'one.png')],
+        changed: [notes()],
+      });
+    });
   });
 
   it('shows them again when nobody took them for the trash in time', async () => {

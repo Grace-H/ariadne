@@ -176,7 +176,7 @@ A project's **shared folder** is a real folder on your computer for the files yo
 - **New folder** (Ctrl+Alt+N) makes a folder and puts its name in a field for you to type over.
 - **Rename** (F2) puts the name in a field: Enter keeps it, Esc puts it back. A name that a computer would refuse, or one that is taken, says why.
 - **Link in page…** on a picked file opens a small list of the project's pages: type to find one and pick it, and a chip that opens the file goes at the end of that page, which then opens. Esc closes the list.
-- **Delete** (Delete) moves the picked files and folders to your computer's trash, with **Undo** in the notice. Until the notice goes, nothing has left the folder; after it, **Put back** in your computer's trash returns them to where they were.
+- **Delete** (Delete) moves the picked files and folders to your computer's trash, with **Undo** in the notice. Until the notice goes, nothing has left the folder; after it, **Put back** in your computer's trash returns them to where they were. If a file was replaced or changed in that time (another file took its name, say), it stays in the folder and a notice names it, so a different file is never trashed by mistake.
 - **Pick several** with Shift+click or Shift+↑ ↓, Ctrl+click or Ctrl+Space, or Ctrl+A for all, then **Delete** them together.
 - **No folder yet**, or **Folder not found**: the list offers **Make a shared folder** or **Make it again**, and **Choose a folder…** or **Find it…**.
 

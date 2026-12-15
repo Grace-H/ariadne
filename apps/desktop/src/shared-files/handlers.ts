@@ -14,8 +14,7 @@ export function handleSharedFiles({
 }): void {
   windows.handle(TRASH_SHARED_CHANNEL, async (_event, token) => {
     await trashSharedFiles(token, {
-      take: async (taken) =>
-        (await client.call('sharedFiles.takeDeleted', { token: taken })).paths,
+      take: (taken) => client.call('sharedFiles.takeDeleted', { token: taken }),
       trashItem: (path) => shell.trashItem(path),
       failed: async (paths) => {
         await client.call('sharedFiles.trashFailed', { paths });

@@ -15,6 +15,8 @@ const TAKEN_HIDE_MS = 60_000;
 interface Pending {
   projectId: string;
   paths: string[];
+  /** How each path looked when Delete was chosen (`stampOf`). */
+  marks: ReadonlyMap<string, string>;
   at: number;
   /** Main took them for the trash. */
   taken: boolean;
@@ -35,13 +37,20 @@ export class PendingDeletes {
     this.#now = now;
   }
 
-  /** Hides `paths` of project `projectId`; the token undoes or takes them. */
-  add(projectId: string, paths: readonly string[]): string {
+  /**
+   * Hides `items` of project `projectId`; the token undoes or takes them.
+   * Each item's `mark` is what it looked like now, for `take` to hand back.
+   */
+  add(
+    projectId: string,
+    items: readonly { path: string; mark: string }[],
+  ): string {
     this.#expire();
     const token = randomUUID();
     this.#byToken.set(token, {
       projectId,
-      paths: [...paths],
+      paths: items.map((item) => item.path),
+      marks: new Map(items.map((item) => [item.path, item.mark])),
       at: this.#now(),
       taken: false,
     });
@@ -58,13 +67,21 @@ export class PendingDeletes {
   }
 
   /** A Delete's files, for the trash; none once undone, taken or expired. */
-  take(token: string): { projectId: string; paths: string[] } | undefined {
+  take(
+    token: string,
+  ):
+    | { projectId: string; paths: string[]; marks: ReadonlyMap<string, string> }
+    | undefined {
     this.#expire();
     const pending = this.#byToken.get(token);
     if (!pending || pending.taken) return undefined;
     pending.taken = true;
     pending.at = this.#now();
-    return { projectId: pending.projectId, paths: pending.paths };
+    return {
+      projectId: pending.projectId,
+      paths: pending.paths,
+      marks: pending.marks,
+    };
   }
 
   /** Shows `paths` again (the trash refused them); the projects they were in. */

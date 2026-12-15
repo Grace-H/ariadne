@@ -3,14 +3,14 @@ import { trashSharedFiles, type TrashSharedDeps } from './trash.ts';
 
 const TOKEN = '6a0f3a52-3f0e-4b6f-9b0e-2b8a1f9c1d10';
 
-function deps(paths: string[], refuse: string[] = []) {
+function deps(paths: string[], refuse: string[] = [], changed: string[] = []) {
   const trashed: string[] = [];
   const failed: string[][] = [];
   const asked: string[] = [];
   const made: TrashSharedDeps = {
     take: async (token) => {
       asked.push(token);
-      return paths;
+      return { paths, changed };
     },
     trashItem: async (path) => {
       if (refuse.includes(path)) throw new Error('no trash here');
@@ -46,5 +46,22 @@ describe('moving deleted shared files to the trash', () => {
     );
     expect(trashed).toEqual(['/s/a.md']);
     expect(failed).toEqual([['/s/b.md']]);
+  });
+
+  it('says what the host kept back because it changed, and trashes the rest', async () => {
+    const { made, trashed, failed } = deps(['/s/a.md'], [], ['/s/b.md']);
+    await expect(trashSharedFiles(TOKEN, made)).rejects.toThrow(
+      'b.md changed since you deleted it, so it stays in the shared folder.',
+    );
+    expect(trashed).toEqual(['/s/a.md']);
+    // The host showed it again itself.
+    expect(failed).toEqual([]);
+  });
+
+  it('names both what changed and what the trash refused', async () => {
+    const { made } = deps(['/s/a.md'], ['/s/a.md'], ['/s/b.md', '/s/c.md']);
+    await expect(trashSharedFiles(TOKEN, made)).rejects.toThrow(
+      /b\.md, c\.md changed since you deleted them, so they stay.*refused a\.md/,
+    );
   });
 });

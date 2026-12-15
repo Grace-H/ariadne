@@ -139,9 +139,7 @@ export function sharedFileFeature(
         files.undoDelete(token);
         return {};
       },
-      'sharedFiles.takeDeleted': async ({ token }) => ({
-        paths: await files.takeDeleted(token),
-      }),
+      'sharedFiles.takeDeleted': ({ token }) => files.takeDeleted(token),
       'sharedFiles.trashFailed': ({ paths }) => {
         files.trashFailed(paths);
         return {};

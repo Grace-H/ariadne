@@ -168,7 +168,11 @@ export const SharedFileMethods = {
    */
   'sharedFiles.takeDeleted': {
     params: z.object({ token: z.uuid() }),
-    result: z.object({ paths: z.array(FolderPath) }),
+    result: z.object({
+      paths: z.array(FolderPath),
+      /** Kept back: not the file or folder Delete was chosen for any more. */
+      changed: z.array(FolderPath),
+    }),
   },
   /**
    * The trash refused some of a Delete's files (a network drive with no
