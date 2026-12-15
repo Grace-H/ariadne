@@ -15,10 +15,10 @@ Why this way (checked 2026-12-14):
 
 Two checks keep Codex from outrunning the review lane:
 
-- Codex skips a run while 3 or more Codex pull requests are open (AGENTS.md, Working as Codex, step 2).
-- The dispatcher only labels new `codex` issues while fewer than 3 are open, and keeps about 10 labelled.
+- Codex skips a run while 5 or more `codex` issues are outstanding (AGENTS.md, Working as Codex, step 2). An issue is outstanding while an open pull request closes it or its cloud task started in the last 6 hours. The count is of issue numbers, so an issue whose task has just opened its pull request counts once, not twice.
+- The dispatcher only labels new `codex` issues while fewer than 5 are outstanding by that same count, and keeps about 10 open `codex` issues with no pull request yet.
 
-With runs every 2 hours from 08:00 to 02:00 that is at most 10 Codex pull requests a day, and in practice no more than the lane merges; the lane's own `maxCodexReviewsPerDay` still applies. A run that starts before the last one has pushed can briefly go one over the cap. To change the pace, change the schedule, or the number 3 in AGENTS.md (Labelling and Working as Codex, step 2) and on this page.
+With runs every 2 hours from 08:00 to 02:00 that is at most 10 Codex pull requests a day, and in practice no more than the lane merges; the lane's own `maxCodexReviewsPerDay` still applies. A run that starts before the last one has pushed can briefly go one over the cap. To change the pace, change the schedule, or the number 5 in AGENTS.md (Labelling and Working as Codex, step 2) and on this page.
 
 ## Set it up (Thomas, once)
 
