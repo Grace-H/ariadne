@@ -180,4 +180,46 @@ describe('the tokens of a reply that ends early', () => {
       database.close();
     }
   });
+
+  it('shows a page filling in while the model writes the call', async () => {
+    const event = (e: object) =>
+      ({ type: 'stream_event', event: e }) as unknown as SDKMessage;
+    const query: RunQuery = () =>
+      (async function* () {
+        yield event({
+          type: 'content_block_start',
+          index: 0,
+          content_block: {
+            type: 'tool_use',
+            name: 'mcp__ariadne__create_page',
+          },
+        });
+        yield event({
+          type: 'content_block_delta',
+          index: 0,
+          delta: {
+            type: 'input_json_delta',
+            partial_json: '{"title":"Trip","markdown":"Day one is",',
+          },
+        });
+      })();
+    const writing: { step: string; preview: string }[] = [];
+    await reply({
+      query,
+      claudePath: '/claude',
+      env: {},
+      cwd: '/tmp',
+      server: {} as McpServer,
+      system: '',
+      prompt: 'Hello',
+      abort: new AbortController(),
+      refOf: () => undefined,
+      onText: () => {},
+      onStep: () => {},
+      onWriting: (now) => writing.push(now),
+    });
+    expect(writing).toEqual([
+      { step: 'Writing “Trip”… 3 words', preview: 'Day one is' },
+    ]);
+  });
 });

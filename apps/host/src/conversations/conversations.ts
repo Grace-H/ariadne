@@ -37,7 +37,7 @@ import {
   type ConversationOptions,
 } from './deps.ts';
 import type { ReplySpender } from './reply-usage.ts';
-import { replyWithTools } from './workspace-reply.ts';
+import { replyWithTools, type ReplyProgress } from './workspace-reply.ts';
 import type { SuggestedFact } from './memory-tool.ts';
 import type { ReplyProject } from './prompt.ts';
 import {
@@ -54,7 +54,7 @@ export type ConversationChange =
   | { kind: 'deleted'; id: string }
   | { kind: 'removed'; conversationId: string; ids: number[] }
   | { kind: 'message'; conversationId: string; message: ConversationMessage }
-  | { kind: 'progress'; conversationId: string; text?: string; step?: string };
+  | ({ kind: 'progress'; conversationId: string } & ReplyProgress);
 
 /** Most replies on their way at once. */
 const MAX_ANSWERING = 4;

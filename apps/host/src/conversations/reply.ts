@@ -14,6 +14,11 @@ import {
   SIGN_IN_ERRORS,
 } from '../claude-code/claude-code.ts';
 import { InputQueue } from '../claude-code/input-queue.ts';
+import {
+  PageWritingStream,
+  type PageWriting,
+  type StreamEvent,
+} from './page-writing.ts';
 import { ClaudeTurnUsage } from '../usage/claude-turn.ts';
 import { claudeLimit, type LimitReport } from '../usage/limit-reports.ts';
 import { claudeUsage, type UsageBatch } from '../usage/reports.ts';
@@ -82,7 +87,15 @@ export interface ReplyRequest {
   refOf(call: ToolCall): ConversationRef | undefined;
   onText(text: string): void;
   onStep(step: string): void;
+  /** A page the model is still typing, as far as it has got. */
+  onWriting?(writing: WritingNow): void;
   onTool?(call: ToolCall, failed: boolean): void;
+}
+
+/** A page write on its way, in words for the user. */
+export interface WritingNow {
+  step: string;
+  preview: string;
 }
 
 export interface Reply {
@@ -172,6 +185,7 @@ class ReplyState {
   readonly #limits = new Map<string, LimitReport>();
   readonly #request: ReplyRequest;
   readonly #text = new ReplyText();
+  readonly #writing = new PageWritingStream();
   readonly #calls = new Map<string, ToolCall>();
   readonly #reads = new Map<string, ConversationRef>();
   /** Text streamed since the model's last message started. */
@@ -209,7 +223,7 @@ class ReplyState {
       // Stop before the first request rather than bill an API account.
       this.error = signInProblem(message.apiKeySource);
     } else if (message.type === 'stream_event') {
-      this.#stream(message.event);
+      this.#stream(message);
     } else if (message.type === 'assistant') {
       this.#assistant(message);
     } else if (message.type === 'user') {
@@ -245,7 +259,13 @@ class ReplyState {
     };
   }
 
-  #stream(event: Extract<SDKMessage, { type: 'stream_event' }>['event']) {
+  #stream(message: Extract<SDKMessage, { type: 'stream_event' }>) {
+    const event = message.event;
+    const writing =
+      this.#request.onWriting && !message.parent_tool_use_id
+        ? this.#writing.event(event as StreamEvent)
+        : undefined;
+    if (writing) this.#request.onWriting?.(this.#writingNow(writing));
     if (event.type === 'message_start') {
       this.#streamed = false;
     } else if (
@@ -260,6 +280,27 @@ class ReplyState {
       this.#text.stream(event.delta.text);
       this.#request.onText(gap + event.delta.text);
     }
+  }
+
+  /** The step and text to show for a page the model is typing. */
+  #writingNow(writing: PageWriting): WritingNow {
+    const title =
+      writing.title ??
+      (writing.id
+        ? this.#request.refOf({
+            name: 'read_page',
+            input: { id: writing.id },
+          })?.title
+        : undefined);
+    const words = `${writing.words} ${writing.words === 1 ? 'word' : 'words'}`;
+    const verb = writing.kind === 'create' ? 'Writing' : 'Adding to';
+    const name = title
+      ? `“${title.replace(/\s+/g, ' ').slice(0, 80)}”`
+      : 'a page';
+    return {
+      step: `${verb} ${name}… ${words}`,
+      preview: writing.preview,
+    };
   }
 
   #assistant(message: Extract<SDKMessage, { type: 'assistant' }>): void {

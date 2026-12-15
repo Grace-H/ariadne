@@ -16,7 +16,7 @@ import { acpReply, onAcpAgent } from './acp-reply.ts';
 import type { Picture } from './attachments.ts';
 import { codexReply } from './codex-reply.ts';
 import { providerReply } from './provider-reply.ts';
-import { reply, type Reply } from './reply.ts';
+import { reply, type Reply, type WritingNow } from './reply.ts';
 import type { ToolCall } from './tools.ts';
 import type { ConversationRef } from '@ariadne/contracts';
 
@@ -46,6 +46,7 @@ export interface CommonRequest {
   refOf(call: ToolCall): ConversationRef | undefined;
   onText(text: string): void;
   onStep(step: string): void;
+  onWriting?(writing: WritingNow): void;
   onTool?(call: ToolCall, failed: boolean): void;
 }
 

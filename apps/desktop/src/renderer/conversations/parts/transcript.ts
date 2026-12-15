@@ -288,6 +288,19 @@ function foundMark(list: HTMLElement) {
   };
 }
 
+/** The latest words of a page the model is writing, if it is. */
+function writingPreview(live: LiveReply | undefined): HTMLElement[] {
+  return live?.preview
+    ? [el('pre', { className: 'chat-writing', textContent: live.preview })]
+    : [];
+}
+
+/** Keeps the newest words of a page being written in view. */
+function showWritingEnd(row: HTMLElement): void {
+  const writing = row.querySelector('.chat-writing');
+  if (writing) writing.scrollTop = writing.scrollHeight;
+}
+
 /** The messages of the open conversation, as a log. */
 export function createTranscript(options: TranscriptOptions): Transcript {
   const { open } = options;
@@ -340,6 +353,7 @@ export function createTranscript(options: TranscriptOptions): Transcript {
     const step = live?.step ?? 'Thinking…';
     return [
       el('p', { className: 'chat-step', textContent: step }),
+      ...writingPreview(live),
       ...(live?.text ? [richText(live.text, open, undefined, 'live')] : []),
     ];
   }
@@ -408,6 +422,7 @@ export function createTranscript(options: TranscriptOptions): Transcript {
         found.mark();
       }),
     );
+    if (liveItem) showWritingEnd(liveItem);
     options.problemChecks?.drawn(conversation.messages());
     if (follow) element.scrollTop = element.scrollHeight;
   }
@@ -423,6 +438,7 @@ export function createTranscript(options: TranscriptOptions): Transcript {
       keepingFocus(row, () =>
         row.replaceChildren(...liveContent(conversation.live)),
       );
+      showWritingEnd(row);
       if (follow) element.scrollTop = element.scrollHeight;
     });
   }

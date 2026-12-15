@@ -502,7 +502,9 @@ export const ConversationEvents = [
   }),
   /**
    * A reply on its way: more `text`, or a `step` it took, such as reading a
-   * page. The stored reply replaces all of it.
+   * page. A `step` may come with the `preview` of a page the model is still
+   * writing: its latest words, replaced by each one that follows and gone
+   * when the next step comes without one. The stored reply replaces all of it.
    */
   z.object({
     type: z.literal('event'),
@@ -511,6 +513,7 @@ export const ConversationEvents = [
       conversationId: ConversationId,
       text: z.string().optional(),
       step: z.string().optional(),
+      preview: z.string().max(4_000).optional(),
     }),
   }),
 ] as const;

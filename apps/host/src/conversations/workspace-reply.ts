@@ -15,6 +15,13 @@ import { recordReplyUsage, type ReplySpender } from './reply-usage.ts';
 import { InFlight } from './in-flight.ts';
 import { refOf, toolStep, type ToolCall } from './tools.ts';
 
+/** Words, a step or a page being written, so far in a reply. */
+export interface ReplyProgress {
+  text?: string;
+  step?: string;
+  preview?: string;
+}
+
 export interface WorkspaceReplyRequest {
   abort: AbortController;
   prompt: string;
@@ -30,7 +37,7 @@ export interface WorkspaceReplyRequest {
   /** The project its conversation is in, which it is told about. */
   project?: ReplyProject | undefined;
   /** Words or a step so far, for whoever watches the reply. */
-  progress: (update: { text: string } | { step: string }) => void;
+  progress: (update: ReplyProgress) => void;
 }
 
 /**
@@ -97,6 +104,7 @@ export async function replyWithTools(
         newGroup = false;
       },
       onStep: (step: string) => progress({ step }),
+      onWriting: ({ step, preview }) => progress({ step, preview }),
     });
   } finally {
     // A tool the stop cut off may still commit; its change is kept, not lost.

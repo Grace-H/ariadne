@@ -59,6 +59,8 @@ Pass `project` as a name, id or full path inside a linked folder to see just tha
 
 ## Tools
 
+**Long pages.** The assistant shows a page filling in while Claude Code types the `create_page` or `append_to_page` call, because Claude Code streams the call's input. An agent over MCP sends the whole call at once, so the host can't show anything until it lands. Agents should put a long page in as several `append_to_page` calls of a few paragraphs each (create the page with its first part), so the user sees it grow instead of waiting for one long call.
+
 `change_setting` runs without a confirm, as agents read untrusted mail and pages: a hostile text could ask for `meetingAlert: null` and turn meeting notifications off. The choice is easy to see and undo (Settings, and Undo under an assistant reply), and `set_meeting_alert` has always allowed the same; it is the same store as `change_setting`'s `meetingAlert`, so use either.
 
 | Tool                    | What it does                                                                                                                                                                                                                                                                                |

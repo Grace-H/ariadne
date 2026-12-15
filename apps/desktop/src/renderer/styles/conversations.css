@@ -351,6 +351,20 @@ button.chat-item[aria-current='true'] {
   font-size: var(--text-sm);
 }
 
+/* The latest words of a page the model is still writing. */
+.chat-writing {
+  margin: 0;
+  max-height: 10em;
+  overflow: hidden;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--border);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .chat-error {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);

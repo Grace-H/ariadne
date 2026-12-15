@@ -90,6 +90,16 @@ describe('OpenConversation', () => {
     expect(open.live).toBeUndefined();
   });
 
+  it('shows the words of a page being written until the next step', () => {
+    const open = new OpenConversation('a', false);
+    open.progress({ step: 'Writing “Trip”… 2 words', preview: 'Day one' });
+    open.progress({ step: 'Writing “Trip”… 4 words', preview: 'Day one is' });
+    open.progress({ text: 'Done.' });
+    expect(open.live?.preview).toBe('Day one is');
+    open.progress({ step: 'Creating page “Trip”' });
+    expect(open.live?.preview).toBeUndefined();
+  });
+
   it('keeps a change undone when an older copy of its reply comes later', () => {
     const open = new OpenConversation('a', false);
     const change = (undone: boolean) => ({

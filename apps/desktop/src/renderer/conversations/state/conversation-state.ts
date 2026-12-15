@@ -63,6 +63,8 @@ const MAX_LIVE_CHARS = 50_000;
 export interface LiveReply {
   text: string;
   step: string | undefined;
+  /** The latest words of a page the model is writing, until its call lands. */
+  preview?: string | undefined;
 }
 
 /**
@@ -145,14 +147,19 @@ export class OpenConversation {
   progress({
     text,
     step,
+    preview,
   }: {
     text?: string | undefined;
     step?: string | undefined;
+    preview?: string | undefined;
   }): void {
     const live = (this.live ??= { text: '', step: undefined });
     // The host keeps no more than this of a reply either.
     if (text) live.text = (live.text + text).slice(0, MAX_LIVE_CHARS);
-    if (step) live.step = step;
+    if (step) {
+      live.step = step;
+      live.preview = preview || undefined;
+    }
   }
 }
 

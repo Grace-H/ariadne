@@ -276,6 +276,7 @@ export function conversationEvent(change: ConversationChange): HostEvent {
           conversationId: change.conversationId,
           ...(change.text === undefined ? {} : { text: change.text }),
           ...(change.step === undefined ? {} : { step: change.step }),
+          ...(change.preview === undefined ? {} : { preview: change.preview }),
         },
       };
   }
