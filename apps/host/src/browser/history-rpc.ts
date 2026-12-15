@@ -6,6 +6,7 @@ import {
   type SiteSuggestion,
 } from '@ariadne/contracts';
 import type { Connection, HostContext, HostFeature } from '../host-feature.ts';
+import type { Ask } from '../confirmations/confirmations.ts';
 import { Bookmarks } from './bookmarks.ts';
 import { BrowserHistory, type VisitedSite } from './history.ts';
 import { TopSites } from './top-sites.ts';
@@ -22,16 +23,18 @@ export interface BrowserSites {
   history: BrowserHistory;
   bookmarks: Bookmarks;
   topSites: TopSites;
+  /** Asks the user in the app before agents forget visits (#1614). */
+  ask?: Ask;
   historyCleared(): void;
   hide(url: string, origin?: Connection): boolean;
   restore(urls: string[] | undefined, origin?: Connection): number;
 }
 
 /** The browser's history and bookmarks, kept in the workspace. */
-export function browserHistoryFeature({
-  db,
-  clients,
-}: Pick<HostContext, 'db' | 'clients'>): HostFeature<SiteMethod> & {
+export function browserHistoryFeature(
+  { db, clients }: Pick<HostContext, 'db' | 'clients'>,
+  ask?: Ask,
+): HostFeature<SiteMethod> & {
   agentTools: { browserSites: BrowserSites };
 } {
   const history = new BrowserHistory(db);
@@ -57,6 +60,7 @@ export function browserHistoryFeature({
     history,
     bookmarks,
     topSites,
+    ...(ask ? { ask } : {}),
     historyCleared() {
       topSites.forgetUnvisited();
       tilesChanged(undefined);

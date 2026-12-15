@@ -1,3 +1,4 @@
+import type { Ask } from '../confirmations/confirmations.ts';
 import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -52,12 +53,16 @@ function change(path: string, text = 'new level') {
   git(path, 'commit', '-qm', 'New level');
 }
 
-async function agent(runs: AgentRuns) {
+async function agent(runs: AgentRuns, ask?: Ask) {
   const server = workspaceServer({
     pages: new PageStore(database.db),
     tasks,
     projects,
-    runSearch: { search: () => [], copies: runs.copies },
+    runSearch: {
+      search: () => [],
+      copies: runs.copies,
+      ...(ask ? { ask } : {}),
+    },
   });
   const [host, peer] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '0' });
@@ -108,7 +113,11 @@ describe('working copies', () => {
     const runs = service();
     const { id, path, branch } = await queued(runs);
     change(path);
-    const client = await agent(runs);
+    const asked: string[] = [];
+    const client = await agent(runs, (request) => {
+      asked.push(request.title);
+      return Promise.resolve('allowed');
+    });
     try {
       const list = await client.callTool({
         name: 'list_working_copies',
@@ -118,7 +127,7 @@ describe('working copies', () => {
       const remove = (args: object) =>
         client.callTool({
           name: 'remove_working_copy',
-          arguments: { id, confirm: true, ...args },
+          arguments: { id, ...args },
         });
       expect((await remove({ confirmLocal: true })).isError).toBe(true);
       git(folder, 'merge', '--ff-only', branch);
@@ -131,8 +140,33 @@ describe('working copies', () => {
       git(path, 'restore', 'level.txt');
       expect((await remove({})).isError).toBeFalsy();
       expect(existsSync(path)).toBe(false);
+      expect(asked.at(-1)).toContain('Fix the jump');
     } finally {
       await client.close();
+    }
+  });
+
+  it('removes nothing unless the user says yes in the app, whatever the model sends', async () => {
+    const runs = service();
+    const { id, path } = await queued(runs);
+    change(path);
+    git(path, 'push', '-q', 'origin', 'HEAD');
+    for (const answer of ['declined', 'unanswered', undefined] as const) {
+      const client = await agent(
+        runs,
+        answer ? () => Promise.resolve(answer) : undefined,
+      );
+      try {
+        const removed = (await client.callTool({
+          name: 'remove_working_copy',
+          arguments: { id, confirm: true },
+        })) as { isError?: boolean; content: { text: string }[] };
+        expect(removed.isError).toBe(true);
+        expect(removed.content[0]!.text).toMatch(/Nothing was removed/);
+        expect(existsSync(path)).toBe(true);
+      } finally {
+        await client.close();
+      }
     }
   });
 

@@ -203,6 +203,28 @@ export class BrowserHistory {
     return this.#forget(profile, 'visited_at >= ?', since);
   }
 
+  /** The address of visit `id` in `profile`, if it is there. */
+  urlOf(profile: string, id: number): string | undefined {
+    const row = this.#db.$client
+      .prepare('SELECT url FROM browser_visits WHERE profile = ? AND id = ?')
+      .get(profile, id) as { url: string } | undefined;
+    return row?.url;
+  }
+
+  /** How many visits `remove` would forget. */
+  count(profile: string, target: { id: number } | { site: string }): number {
+    const [condition, value] =
+      'id' in target
+        ? (['id = ?', target.id] as const)
+        : ([`${siteSql()} = ?`, target.site] as const);
+    const row = this.#db.$client
+      .prepare(
+        `SELECT COUNT(*) AS n FROM browser_visits WHERE profile = ? AND ${condition}`,
+      )
+      .get(profile, value) as { n: number };
+    return row.n;
+  }
+
   /** Forgets just one visit or every visit to one exact origin in this profile. */
   remove(profile: string, target: { id: number } | { site: string }): number {
     return 'id' in target

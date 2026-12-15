@@ -298,6 +298,8 @@ export const RENDERER_METHODS = [
   'needsYou.answer',
   'needsYou.done',
   'needsYou.undone',
+  'confirmations.list',
+  'confirmations.answer',
   'runs.get',
   'runs.folderMissing',
   'runs.findFolder',

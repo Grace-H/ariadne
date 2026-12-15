@@ -75,6 +75,7 @@ import { CopyMethods } from './working-copies.ts';
 import { ReviewCommandEvent, ReviewCommandMethods } from './review-command.ts';
 import { RunEvents, RunMethods } from './runs.ts';
 import { NeedsYouEvents, NeedsYouMethods } from './needs-you.ts';
+import { ConfirmationEvents, ConfirmationMethods } from './confirmations.ts';
 import { AgentToldMethods } from './agent-told-methods.ts';
 import {
   RepositoryInstructionsEvents,
@@ -195,6 +196,7 @@ export * from './github-repositories.ts';
 export * from './repository-clone.ts';
 export * from './run-attention.ts';
 export * from './needs-you.ts';
+export * from './confirmations.ts';
 export * from './run-filters.ts';
 export * from './run-plan.ts';
 export * from './run-comments.ts';
@@ -430,6 +432,7 @@ export const HostEvent = z.discriminatedUnion('event', [
   ReviewCommandEvent,
   ...RunEvents,
   ...NeedsYouEvents,
+  ...ConfirmationEvents,
   ...RunCommentEvents,
   ...RunFolderEvents,
   ...ScheduleEvents,
@@ -518,6 +521,7 @@ export const RpcMethods = {
   ...RunMethods,
   ...CopyMethods,
   ...NeedsYouMethods,
+  ...ConfirmationMethods,
   ...AgentToldMethods,
   ...RepositoryInstructionsMethods,
   ...RepositoryCloneMethods,

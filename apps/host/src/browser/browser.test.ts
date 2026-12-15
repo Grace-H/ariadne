@@ -1,5 +1,6 @@
 import {
   type Bookmark,
+  type Confirmation,
   type BrowserVisit,
   BrowserRequest,
   hostSubprotocols,
@@ -279,7 +280,26 @@ describe('the browser data tools without a running desktop', () => {
       navigated: true,
     });
 
-  it('requires confirmation and one exact target, and forgets only visits in the chosen profile', async () => {
+  /** Answers the next question the host asks the user, as the app's window does. */
+  async function answerNext(
+    app: Awaited<ReturnType<typeof connectClient>>,
+    allow: boolean,
+  ) {
+    for (let tries = 0; tries < 200; tries++) {
+      const { confirmations } = result<{ confirmations: Confirmation[] }>(
+        await app.call('confirmations.list'),
+      );
+      const [asked] = confirmations;
+      if (asked) {
+        await app.call('confirmations.answer', { id: asked.id, allow });
+        return asked;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('The host asked no question.');
+  }
+
+  it('asks the user before forgetting, takes one exact target, and forgets only visits in the chosen profile', async () => {
     const app = await connectClient(host.url, TOKEN);
     await visit(app, site + '/a');
     await visit(app, site + '/b');
@@ -291,25 +311,38 @@ describe('the browser data tools without a running desktop', () => {
     );
     const id = visits.find((v) => v.url === site + '/a')!.id;
     for (const args of [
-      { id },
-      { site, confirm: false },
-      { id, site, confirm: true },
-      { confirm: true },
-      { site: site + '/a', confirm: true },
-      { site: 'not a URL', confirm: true },
-      { site, confirm: 'yes' },
+      { id, site },
+      {},
+      { site: site + '/a' },
+      { site: 'not a URL' },
     ])
       expect((await callTool('remove_history', args)).isError).toBe(true);
+    // The model's own `confirm: true` is not the user's answer: nothing asks, nothing goes.
+    const unanswered = callTool('remove_history', { id, confirm: true });
+    const asked = await answerNext(app, false);
+    expect(asked.title).toBe(`Forget the visit to ${site}/a?`);
+    expect(await unanswered).toMatchObject({
+      isError: true,
+      text: expect.stringContaining('said no'),
+    });
     expect(
       result(await app.call('browserHistory.list', { profile: 'personal' })),
     ).toEqual(visits);
-    expect(
-      (await callTool('remove_history', { id, confirm: true })).text,
-    ).toMatch(/^Removed 1 visit\. The profile still holds \d+ visits?\.$/);
+    const [forgotOne, askedOne] = await Promise.all([
+      callTool('remove_history', { id }),
+      answerNext(app, true),
+    ]);
+    expect(askedOne).toMatchObject({ action: 'Forget', asker: 'An agent' });
+    expect(forgotOne.text).toMatch(
+      /^Removed 1 visit\. The profile still holds \d+ visits?\.$/,
+    );
     expect((await callTool('browser_history')).text).not.toContain(site + '/a');
-    expect(
-      (await callTool('remove_history', { site, confirm: true })).text,
-    ).toMatch(/^Removed 2 visits\. /);
+    const [forgotSite, askedSite] = await Promise.all([
+      callTool('remove_history', { site }),
+      answerNext(app, true),
+    ]);
+    expect(askedSite.title).toBe(`Forget 2 visits to ${site}?`);
+    expect(forgotSite.text).toMatch(/^Removed 2 visits\. /);
     expect((await callTool('browser_history')).text).toContain(
       site + '.other/a',
     );
@@ -348,12 +381,14 @@ describe('the browser data tools without a running desktop', () => {
     expect(
       app.events.filter((e) => e.event === 'topSites.changed'),
     ).toHaveLength(1);
-    await callTool('remove_history', { site, confirm: true });
-    await callTool('remove_history', {
-      site,
-      profile: 'p-work',
-      confirm: true,
-    });
+    await Promise.all([
+      callTool('remove_history', { site }),
+      answerNext(app, true),
+    ]);
+    await Promise.all([
+      callTool('remove_history', { site, profile: 'p-work' }),
+      answerNext(app, true),
+    ]);
     expect(
       result(await app.call('browserHistory.newTab', { profile: 'personal' })),
     ).toMatchObject({ removed: 0 });

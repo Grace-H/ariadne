@@ -8,6 +8,7 @@ import {
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { notRemoved } from '../confirmations/confirmations.ts';
 import { failure, text } from '../mcp-answer.ts';
 import { DaySpanInput } from '../search-scope.ts';
 import type { Bookmarks } from './bookmarks.ts';
@@ -108,30 +109,57 @@ export function registerSiteTools(
   );
 }
 
+/** What the user is asked, from what the host knows, not what the model says. */
+function forgetQuestion(
+  sites: BrowserSites,
+  profile: string,
+  target: { id: number } | { site: string },
+  visits: number,
+) {
+  const what =
+    'site' in target
+      ? `${visits} ${visits === 1 ? 'visit' : 'visits'} to ${target.site}`
+      : `the visit to ${(sites.history.urlOf(profile, target.id) ?? 'a page').slice(0, 120)}`;
+  return {
+    title: `Forget ${what}?`,
+    detail: `${profile === 'personal' ? 'Your Personal profile' : `The browser profile ${profile}`} will forget ${what} for good. This cannot be undone.`,
+    action: 'Forget',
+    asker: 'An agent',
+  };
+}
+
 function registerHistoryRemoval(server: McpServer, sites: BrowserSites): void {
   server.registerTool(
     'remove_history',
     {
       title: 'Remove browsing history',
       description:
-        'Permanently forget one visit by id from browser_history or all visits to one exact site (scheme, host and port) in one profile. Ask the user to confirm the target first. There is no undo.',
+        'Permanently forget one visit by id from browser_history or all visits to one exact site (scheme, host and port) in one profile. Ariadne asks the user in the app and forgets the visits only after they click Forget; if they say no or do not answer, nothing is removed. There is no undo.',
       inputSchema: {
         profile: Profile,
         id: z.number().int().positive().optional(),
         site: Site.optional(),
-        confirm: z
-          .boolean()
-          .optional()
-          .describe('Set true only after the user confirms.'),
       },
       annotations: destructive,
     },
-    ({ profile = 'personal', id, site, confirm }) => {
+    async ({ profile = 'personal', id, site }, extra) => {
       if ((id === undefined) === (site === undefined))
         return failure('Give exactly one visit id or one site.');
-      if (!confirm)
+      const target =
+        site === undefined ? { id: id! } : { site: new URL(site).origin };
+      const visits = sites.history.count(profile, target);
+      if (visits === 0) return text('Nothing to remove: no such visits.');
+      // Only the user's own click in the app lets this go ahead.
+      const answer = await sites.ask?.(
+        forgetQuestion(sites, profile, target, visits),
+        extra.signal,
+      );
+      if (answer !== 'allowed')
+        return failure(notRemoved(answer ?? 'unanswered'));
+      // Visits that came while the question waited were never shown.
+      if (sites.history.count(profile, target) !== visits)
         return failure(
-          'Ask the user to confirm permanent removal, then set confirm to true.',
+          'The visits changed while the user was asked. Nothing was removed; try again.',
         );
       const removed = sites.history.remove(
         profile,

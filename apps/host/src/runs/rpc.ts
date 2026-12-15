@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import type { RpcHandlers } from '../rpc.ts';
 import { findProgram } from '../git.ts';
+import type { Ask } from '../confirmations/confirmations.ts';
 import { makePlanTasks } from './plan-tasks.ts';
 import { RunSearch } from './records/search.ts';
 import { AgentRuns } from './runs.ts';
@@ -13,15 +14,18 @@ type RunMethod = Extract<RpcMethodName, `runs.${string}`>;
  * Claude Code, Codex and ACP runs in the user's project folders. Also
  * hands out the runs themselves, for features that start them.
  */
-export function runFeature({
-  db,
-  workspace,
-  clients,
-  tracker,
-  agentKeys,
-  claude,
-  dataFolder,
-}: HostContext): HostFeature<Exclude<RunMethod, 'runs.attention'>> & {
+export function runFeature(
+  {
+    db,
+    workspace,
+    clients,
+    tracker,
+    agentKeys,
+    claude,
+    dataFolder,
+  }: HostContext,
+  ask?: Ask,
+): HostFeature<Exclude<RunMethod, 'runs.attention'>> & {
   agentRuns: AgentRuns;
 } {
   // Found at start, so a run's credential helper names `gh` by its path:
@@ -119,6 +123,7 @@ export function runFeature({
         search: (params) => search.search(params),
         sender: agentRuns,
         copies: agentRuns.copies,
+        ...(ask ? { ask } : {}),
       },
     },
   };

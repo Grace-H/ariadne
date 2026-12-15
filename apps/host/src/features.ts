@@ -23,6 +23,7 @@ import { captureFeature } from './capture/rpc.ts';
 import { linkFeature } from './links.ts';
 import { mailFeature } from './mail/rpc.ts';
 import { memoryFeature } from './memory.ts';
+import { confirmationsFeature } from './confirmations/rpc.ts';
 import { needsYouFeature } from './needs-you/rpc.ts';
 import { pageFeature } from './page-rpc.ts';
 import { projectFileFeature } from './project-files/rpc.ts';
@@ -53,7 +54,9 @@ import { usageFeature } from './usage/rpc.ts';
  * line here; `startHost` serves their methods and closes them in this order.
  */
 export function startFeatures(context: HostContext) {
-  const runs = runFeature(context);
+  const confirmations = confirmationsFeature(context);
+  const ask = confirmations.confirmations.ask;
+  const runs = runFeature(context, ask);
   const needsYou = needsYouFeature(context, runs.agentRuns);
   const backups = backupFeature(context);
   const projectFiles = projectFileFeature(context);
@@ -62,10 +65,11 @@ export function startFeatures(context: HostContext) {
   const backlinks = backlinkFeature(context);
   const settings = settingsFeature(context, calendars.agentTools.calendars);
   const usage = usageFeature(context);
-  const browserHistory = browserHistoryFeature(context);
+  const browserHistory = browserHistoryFeature(context, ask);
   const resources = resourcesFeature();
   const sharedFiles = sharedFileFeature(context);
   return [
+    confirmations,
     settings,
     pageFeature(context),
     backlinks,

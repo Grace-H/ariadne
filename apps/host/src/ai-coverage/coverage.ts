@@ -328,6 +328,10 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'needsYou.done': userOnly('the user’s own list of what waits on them'),
   'needsYou.undone': userOnly('the user’s own list of what waits on them'),
   'needsYou.history': SYNC,
+  'confirmations.list': SYNC,
+  'confirmations.answer': userOnly(
+    'only the user answers a question about removing something for good',
+  ),
 
   // Agent runs
   'runs.list': tools('find_runs'),
@@ -352,6 +356,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'runs.stop': gap('stop an agent run'),
   'runs.answer': userOnly('answers an agent’s permission question'),
   'runs.workingCopies': tools('list_working_copies'),
+  // Asks the user in the app first; the model's say-so is never enough (#1614).
   'runs.removeCopy': tools('remove_working_copy'),
   'runs.setCopyDays': SETTING,
   'runs.commands': userOnly(
@@ -475,6 +480,8 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'browserHistory.keepProfiles': SYNC,
   'browserHistory.suggest': SYNC,
   'browserHistory.newTab': tools('top_sites'),
+  // `remove_history` is not one of this area's methods: it asks the user in
+  // the app before it forgets visits (#1614).
   'browserHistory.removeTopSite': tools('hide_top_site'),
   'browserHistory.restoreTopSites': gap('restore top sites'),
   'browserHistory.recordIcon': SYNC,

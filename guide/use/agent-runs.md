@@ -169,6 +169,10 @@ Keeping a branch, opening a pull request or discarding a run removes its working
 
 To remove several copies or have Ariadne clean up merged runs, open [Settings › AI › Agents › Working copies](/settings/ai#working-copies).
 
+### When an agent asks to remove something for good
+
+An agent can ask to remove a pushed working copy, or to forget visits from your browser history. Ariadne never takes the agent's word for it: a box opens in the window you are in, saying what would go and that it cannot be undone. **Keep it** is focused, so Enter and **Esc** both say no. Only clicking the red button (**Remove copy** or **Forget**) goes ahead. If you say no, or do not answer within two minutes, nothing is removed and the agent is told so. When several questions wait, they come one at a time.
+
 ### Run tests or a dev server
 
 On **Changes**, open **Run command…** and choose a script. Use the arrow keys and **Enter**, or click its name. The menu shows the command from the project's `package.json` at the commit the run started from. It lists `test`, `check`, `dev`, `start` and `serve`, including variants such as `test:unit`.

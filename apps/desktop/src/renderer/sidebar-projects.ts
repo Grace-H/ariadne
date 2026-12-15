@@ -38,6 +38,7 @@ import { createCloneUi } from './repository-clone/clone-ui.ts';
 import type { SharedFolderFollower } from './project-shared-files/follow-shared-folder.ts';
 import { movedProjects } from './rail/rail-moves.ts';
 import { createProjectRail } from './rail/project-rail.ts';
+import { createConfirmations } from './confirmations/confirm-dialog.ts';
 import { followNeedsYouCount } from './needs-you/count.ts';
 import { saveFromRail, type RailSaveOptions } from './rail/rail-save.ts';
 import { linkFolders } from './project-files/link-folders.ts';
@@ -285,6 +286,7 @@ export function createSidebarProjects(
     archive: (project) => run(setArchived(project, true)),
   });
   followNeedsYouCount(api, ({ byProject }) => rail.setWaiting(byProject));
+  createConfirmations(api);
 
   function renderPageProject(): void {
     if (!pageProject.render()) return;

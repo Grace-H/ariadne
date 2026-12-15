@@ -13,6 +13,11 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { findProject, ProjectRef, projectName } from '../mcp-projects.ts';
 import { ProjectError, type ProjectStore } from '../projects.ts';
+import {
+  askerOf,
+  notRemoved,
+  type Ask,
+} from '../confirmations/confirmations.ts';
 import type { AgentRuns } from './runs.ts';
 import { REMOVED_TEXT, SENT_TEXT } from './session/told.ts';
 import type { WorkingCopies } from './working-copies.ts';
@@ -22,6 +27,8 @@ import type { RunSearch } from './records/search.ts';
 export type RunFinder = Pick<RunSearch, 'search'> & {
   sender?: Pick<AgentRuns, 'sendInstructions'>;
   copies?: Pick<WorkingCopies, 'list' | 'remove'>;
+  /** Asks the user in the app before a copy goes (#1614). */
+  ask?: Ask;
 };
 
 /** Most runs one `find_runs` lists. */
@@ -69,7 +76,7 @@ export function registerRunTools(
         return text(`“${run.title}”: ${sent}`);
       },
     );
-  if (search.copies) registerCopies(server, search.copies);
+  if (search.copies) registerCopies(server, search.copies, search.ask, actor);
   server.registerTool(
     'find_runs',
     {
@@ -136,6 +143,8 @@ export function registerRunTools(
 function registerCopies(
   server: McpServer,
   copies: NonNullable<RunFinder['copies']>,
+  ask: Ask | undefined,
+  actor: { kind: string } | undefined,
 ): void {
   server.registerTool(
     'list_working_copies',
@@ -152,12 +161,32 @@ function registerCopies(
     {
       title: 'Remove a pushed working copy',
       description:
-        'Remove the working copy of a finished run only if its work was pushed and it has no local changes. Keeps the branch. Ask the user first.',
-      inputSchema: { id: RunId, confirm: z.literal(true) },
+        'Remove the working copy of a finished run only if its work was pushed and it has no local changes. Keeps the branch. Ariadne asks the user in the app first and removes it only after they click Remove; if they say no or do not answer, nothing is removed.',
+      inputSchema: { id: RunId },
       annotations: { destructiveHint: true },
     },
-    async ({ id }) => {
+    async ({ id }, extra) => {
       try {
+        const [copy] = (await copies.list({ id })).copies;
+        if (!copy) return text('There is no working copy for that run.', true);
+        if (copy.busy || copy.problem !== null || copy.state === 'local')
+          return text(
+            copy.busy
+              ? 'The run is still working. Nothing was removed.'
+              : 'This copy has unpushed work or cannot be read. Nothing was removed; the user can review it in Settings › Agents.',
+            true,
+          );
+        const answer = await ask?.(
+          {
+            title: `Remove the working copy of “${copy.title.slice(0, 100)}”?`,
+            detail: `The folder ${copy.path} goes. Its branch ${copy.branch || '(none)'} stays. The folder cannot be brought back.`,
+            action: 'Remove copy',
+            asker: askerOf(actor),
+          },
+          extra.signal,
+        );
+        if (answer !== 'allowed')
+          return text(notRemoved(answer ?? 'unanswered'), true);
         await copies.remove(id, 'agent');
         return text('Removed the working copy and kept the branch.');
       } catch (error) {

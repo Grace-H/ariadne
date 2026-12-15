@@ -1,0 +1,9 @@
+/* The question before something is removed for good (#1614): a small alert
+   dialog, Keep first. Dialog, hint and danger button per docs/design.md. */
+.confirm-backdrop .dialog {
+  width: min(440px, 100%);
+}
+
+.confirm-detail {
+  overflow-wrap: anywhere;
+}
