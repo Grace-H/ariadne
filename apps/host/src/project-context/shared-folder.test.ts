@@ -14,7 +14,7 @@ import { ProjectStore } from '../projects.ts';
 import { TaskStore } from '../tasks/store.ts';
 import type { HostEvent } from '@ariadne/contracts';
 import { openWorkspace } from '../workspace.ts';
-import { folderNameFor, SharedFolders } from './shared-folder.ts';
+import { addedAt, folderNameFor, SharedFolders } from './shared-folder.ts';
 import { projectSharedFolderFeature } from './shared-folder-rpc.ts';
 
 let dir: string;
@@ -282,5 +282,18 @@ describe('the shared folder feature', () => {
         undefined as never,
       ),
     ).rejects.toThrow(/Restore the project/);
+  });
+});
+
+describe('when a file came in', () => {
+  it('is its birth time, or its last change where there is none', () => {
+    expect(addedAt({ birthtimeMs: 2000, ctimeMs: 3000 })).toBe(2000);
+    expect(addedAt({ birthtimeMs: 0, ctimeMs: 3000 })).toBe(3000);
+  });
+
+  // The list's last opening is kept in whole milliseconds, and Windows
+  // times files finer: a file made in that millisecond is not after it.
+  it('is in whole milliseconds, like the time the list was opened', () => {
+    expect(addedAt({ birthtimeMs: 1000.4567, ctimeMs: 0 })).toBe(1000);
   });
 });

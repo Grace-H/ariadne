@@ -69,8 +69,10 @@ export function addedAt(info: {
   ctimeMs: number;
 }): number {
   // Linux file systems without a birth time report 0: the last change is
-  // the best there is.
-  return info.birthtimeMs > 0 ? info.birthtimeMs : info.ctimeMs;
+  // the best there is. Whole milliseconds, as the time the list was last
+  // opened is kept: Windows times a file to a tenth of a microsecond, so a
+  // file made in the same millisecond as that opening would read as new.
+  return Math.floor(info.birthtimeMs > 0 ? info.birthtimeMs : info.ctimeMs);
 }
 
 /** Files stated side by side while counting new ones. */

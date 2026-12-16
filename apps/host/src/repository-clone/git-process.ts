@@ -32,6 +32,9 @@ export interface GitProcessOptions {
   onLine: (line: string) => void;
 }
 
+/** How long output may still come once Git has exited. */
+const PIPES_GRACE_MS = 1000;
+
 /**
  * Runs a Git command that may take minutes (`clone`, `lfs pull`) and passes
  * on each line it prints. Its input is closed, and on macOS and Linux it
@@ -73,6 +76,13 @@ export function startGit(
       end(null);
     });
     child.on('close', (code) => end(code));
+    // A program Git started can outlive it and hold the output pipes open,
+    // most of all on Windows, where `taskkill /T` misses a child started
+    // while it runs: once Git itself is over, its output gets a moment
+    // more, so a cancel can't wait for ever.
+    child.on('exit', (code) => {
+      setTimeout(() => end(code), PIPES_GRACE_MS).unref();
+    });
   });
   return {
     ended,
