@@ -47,7 +47,8 @@ The backlog view keeps the epic order in its database document `backlog/roadmap`
 
 An approved epic is built until it is finished before the next one starts. A card answer covers the whole epic, not its first part. Thomas sorts epics in the view; Claude handles the issues.
 
-- The **active epic** is the first approved new-capability epic (not `depth`, `proposed` or `investigating`) in Now, then Next, in the view's order. The approved epics after it wait their turn in that order.
+- The **active epic** is the first approved new-capability epic (not `depth`, `proposed`, `investigating` or `codex`) in Now, then Next, in the view's order. The approved epics after it wait their turn in that order.
+- The **Codex epic** (labelled `codex`) is built by Codex beside the active epic, one at a time, and keeps its place in the view (AGENTS.md, Codex epic).
 - **Build it now**: the epic thread moves the epic to the top of Now, above the other approved epics (depth epics keep their places). Parts of the old active epic that are `in progress` finish; its other parts wait until the new epic is done.
 - **Build it next**: the epic goes right after the active epic.
 - Issue order follows from the epics. Every dispatch rebuilds `order` in `backlog/rank` with `/mnt/project-files/factory-view/sort-rank.py`: (1) the active epic's open parts, prerequisites first; (2) open bugs and quality-review findings that aren't parts of a new-capability epic; (3) depth gaps, in their current order; (4) the other approved epics' parts, epic by epic in roadmap order; (5) loose features, in their current order. Inside each group the current order is kept apart from prerequisites. Parked issues stay parked and `startNow` still wins. An issue Thomas drags in the Queue is `pinned`; pinned issues outside the active epic go right after its parts, in his order.

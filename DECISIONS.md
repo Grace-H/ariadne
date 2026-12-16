@@ -418,3 +418,7 @@ Issue #1080. A queued run (and a schedule) made its worktree from the commit che
 ## 2026-12-16: Releases follow epics
 
 Thomas's choice. The Windows installer was built every night that `main` changed, so each morning's build held a slice of whatever was in progress. Now a build is released when an approved epic closes (the closing thread starts the Windows build on `main`), so each update brings a finished feature with the fixes merged beside it. A fix for something Thomas uses daily that is broken gets its own build right after its merge. A daily scheduled check still builds once `main` changed and the last build is 3 days old, so fixes never wait long for a slow epic. Windows-only test failures show at each build. Easy to reverse in `windows-build.yml`.
+
+## 2026-12-16: Codex builds a whole epic beside Claude's
+
+Thomas's choice. Besides single issues, Codex now takes one approved epic end to end, picked by Claude so its `Areas` stay clear of Claude's active epic. Claude still reviews and merges every pull request, and a Claude thread checks the finished epic in the real app before it closes and its release goes out. The first is #882 (pages as databases: the tasks views on the shared database engine, the assistant filling a property, AI editing views), which touches tasks and databases while Claude's active epic #896 works on projects, repositories and runs. Easy to reverse: remove `codex` from the epic and its parts.
