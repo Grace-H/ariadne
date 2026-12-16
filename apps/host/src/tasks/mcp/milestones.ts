@@ -121,7 +121,7 @@ function registerCreate(server: McpServer, tools: PlanningTools): void {
       const project = scope(input.project);
       if (!project) return failure(`No project ${input.project}.`);
       const members = (input.tasks ?? []).map((ref) => tasks.find(ref));
-      return tasks.planSprint(() => {
+      return tasks.transaction(() => {
         const milestone = tasks.milestones.create(
           project.id,
           {
@@ -175,7 +175,7 @@ function registerUpdate(server: McpServer, tools: PlanningTools): void {
       const remove = (input.remove_tasks ?? []).map((ref) => tasks.find(ref));
       const problem = editProblem(input, add, remove);
       if (problem) return failure(problem);
-      return tasks.planSprint(() => {
+      return tasks.transaction(() => {
         const milestone = tasks.milestones.update(
           input.id,
           {

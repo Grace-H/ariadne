@@ -51,7 +51,7 @@ export function createConfirmations(api: ConfirmApi): void {
       problem.hidden = true;
       title.textContent = first.title;
       detail.textContent = first.detail;
-      asker.textContent = `${first.asker} asks. Nothing is removed until you click ${first.action}.`;
+      asker.textContent = `${first.asker} asks. Nothing changes until you click ${first.action}.`;
       remove.textContent = first.action;
       keep.focus();
     }

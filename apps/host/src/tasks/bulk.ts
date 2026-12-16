@@ -1,7 +1,6 @@
 import {
   insideAny,
   MAX_TASK_LABELS,
-  TASK_STATUSES,
   type BulkTaskChange,
   type Task,
 } from '@ariadne/contracts';
@@ -9,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { WorkspaceDb } from '../db/index.ts';
 import { RpcError } from '../rpc.ts';
 import { TaskError, type TaskStore } from './store.ts';
+import { boardOrder } from './store/rows.ts';
 import type { Trashed } from './trash.ts';
 import {
   restoreTasks,
@@ -61,18 +61,8 @@ export class BulkTaskChanges {
       change.field === 'project'
         ? targets.filter((task) => !insideAny(before, task.id, new Set(ids)))
         : targets;
-    this.#tasks.hold(() =>
-      this.#db.transaction(() => {
-        for (const task of moved) {
-          try {
-            applyChange(this.#tasks, task, change, origin);
-          } catch (error) {
-            throw error instanceof RpcError
-              ? new TaskError(`${task.key}: ${error.message}`)
-              : error;
-          }
-        }
-      }),
+    changeMany(this.#tasks, moved, (task) =>
+      applyChange(this.#tasks, task, change, origin),
     );
     const after = this.#tasks.all();
     const was = new Map(before.map((t) => [t.id, t]));
@@ -121,9 +111,50 @@ export class BulkTaskChanges {
       throw new TaskError(
         'A task was deleted meanwhile. Select the tasks again.',
       );
-    const rank = (task: Task) => TASK_STATUSES.indexOf(task.status);
-    return found.sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+    return found.sort(boardOrder);
   }
+}
+
+/** Resolve a batch against one snapshot, including aliases like t-01. */
+export function namedTasks(
+  all: readonly Task[],
+  refs: readonly string[],
+): Task[] {
+  const lookup = new Map<string, Task>();
+  for (const task of all) {
+    lookup.set(task.id, task);
+    lookup.set(task.key, task);
+  }
+  const found = new Set<Task>();
+  for (const ref of refs) {
+    const wanted = ref.trim();
+    const key = /^t-\d+$/i.test(wanted)
+      ? `T-${Number(wanted.slice(2))}`
+      : wanted;
+    const task = lookup.get(key);
+    if (!task) throw new TaskError(`No task ${wanted}`);
+    found.add(task);
+  }
+  return [...found];
+}
+
+/** Shared by the board and MCP. The caller keeps its own undo history. */
+export function changeMany(
+  tasks: TaskStore,
+  targets: readonly Task[],
+  apply: (task: Task) => void,
+): void {
+  tasks.transaction(() => {
+    for (const task of targets) {
+      try {
+        apply(task);
+      } catch (error) {
+        throw error instanceof RpcError
+          ? new TaskError(`${task.key}: ${error.message}`)
+          : error;
+      }
+    }
+  });
 }
 
 /** Moves `task` to the stage and status `change` names, if it is not there. */

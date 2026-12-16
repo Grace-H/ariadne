@@ -62,7 +62,7 @@ function plan({ tasks, origin }: PlanningTools, input: NewSprint | EditSprint) {
   if ('id' in input && remove.some((task) => task.sprintId !== input.id))
     return failure('Only remove tasks in this sprint.');
 
-  return tasks.planSprint(() => {
+  return tasks.transaction(() => {
     const sprint =
       'id' in input
         ? tasks.sprints.update(

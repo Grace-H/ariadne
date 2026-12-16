@@ -226,8 +226,8 @@ export class TaskStore {
     return this.#toTask(row);
   }
 
-  /** Change a sprint and its tasks together, or leave both as they were. */
-  planSprint<T>(work: () => T): T {
+  /** Commit related task changes together before publishing their events. */
+  transaction<T>(work: () => T): T {
     return this.hold(() => this.#db.transaction(work));
   }
 

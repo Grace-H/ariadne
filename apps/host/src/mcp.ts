@@ -519,6 +519,8 @@ export function workspaceServer({
     origin,
     calendars: calendars?.store,
     projects: projects && (() => projects.list()),
+    ask: work.ask,
+    asker: askerOf(actor),
   });
   registerCalendarTools(server, calendars);
   if (comments) registerCommentTools(server, comments, pages);
@@ -591,3 +593,7 @@ function isBadRequest(error: unknown): boolean {
     (error as { code: unknown }).code === 'bad_request'
   );
 }
+
+/** Who asks the user a question, in words. */
+const askerOf = (actor: TaskActor): string =>
+  actor.kind === 'assistant' ? 'The assistant' : 'An agent';

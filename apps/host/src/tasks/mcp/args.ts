@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 
 // Arguments several task tools share.
+export const Description = z.string().max(200_000);
 
 /** How an agent names a task: its key (`T-12`) or its id. */
 export const TaskRef = z

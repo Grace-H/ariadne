@@ -79,6 +79,8 @@ Ask “What meetings do I have next week?” or “Who organised the review, and
 
 Ask “What was that page about shaders I visited yesterday?” to search your [browser history](/use/browser#bookmarks-and-history). The assistant can also find a bookmark, list your top sites, remove a bookmark or hide a top site. Press **Undo** under the reply to put it back. Chat can’t permanently delete your history.
 
+Ask “Move all 30 launch tasks to next Friday” to change up to 100 tasks together. Ariadne asks you first when more than 25 tasks change (choose **Change**). The reply lists what each task has now. Click **Undo** under the reply to put the whole group back. You can also ask the assistant to move tasks to a project or sprint, replace a description or add a note at the end without losing the existing text.
+
 You can [plan tasks and track time](/use/tasks#plan-and-track-work-with-ai) here too. Ask to start or close a sprint, change labels and fields, save a task view, start or stop a timer, or log time on a task.
 
 ![A project conversation with the shared file Brief.txt attached; the reply wrote Summary.md in the shared folder and lists it under Changed with Undo](/shots/assistant-shared-files.png)

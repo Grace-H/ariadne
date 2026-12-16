@@ -38,13 +38,15 @@ import {
   type ToolResult,
 } from './mcp/text.ts';
 import {
+  Description,
   DueDateArg,
   LabelsArg,
   RepeatArg,
   TaskRef,
   Title,
 } from './mcp/args.ts';
-import { updateTask, UpdateInput, type TaskUpdate } from './mcp/update.ts';
+import type { Ask } from '../confirmations/confirmations.ts';
+import { registerUpdates } from './mcp/update.ts';
 import { registerLabels, registerFields } from './mcp/labels-fields.ts';
 import { registerMilestones } from './mcp/milestones.ts';
 import {
@@ -65,9 +67,6 @@ import {
 } from './mcp/activity.ts';
 import { registerCommentTools } from './mcp/comments.ts';
 import { registerTodayTools } from './mcp/today.ts';
-
-/** Largest description one call may write. */
-const MAX_MARKDOWN = 200_000;
 
 const ListInput = {
   status: z
@@ -107,7 +106,7 @@ const CreateInput = {
   parent: TaskRef.optional().describe(
     'The epic or task it goes inside (key or id)',
   ),
-  description: z.string().max(MAX_MARKDOWN).optional(),
+  description: Description.optional(),
   priority: TaskPriority.optional(),
   due_date: DueDateArg,
   labels: LabelsArg,
@@ -146,6 +145,10 @@ export interface TaskTools {
   calendars?: UpcomingCalendars | undefined;
   /** Every project, so Upcoming leaves archived ones out. */
   projects?: (() => readonly Project[]) | undefined;
+  /** Asks the user before a large bulk change; without it, those are refused. */
+  ask?: Ask | undefined;
+  /** Who asks, in words. */
+  asker?: string | undefined;
 }
 
 /** Turns errors an agent can fix into tool failures it can read. */
@@ -221,16 +224,7 @@ export function registerTaskTools(server: McpServer, tools: TaskTools): void {
     guard((args: CreateArgs) => createTask(tools, args)),
   );
 
-  server.registerTool(
-    'update_task',
-    {
-      title: 'Update task',
-      description:
-        'Rename a task, move it to another status (todo, doing, done), for example to mark it done, or set its priority, due date, labels, custom fields, repeat, kind (task or epic), parent, or blocking links: `blocked_by` lists the tasks that must be done before it, `blocks` the tasks waiting on it. A task cannot block itself or a task that blocks it. A moved task goes to the end of its new status unless `index` says where (0 is the top). Moving a task with open subtasks to done leaves them open unless `subtasks` is done.',
-      inputSchema: UpdateInput,
-    },
-    guard((args: TaskUpdate) => updateTask(tasks, args, tools.origin)),
-  );
+  registerUpdates(server, tools, guard);
 
   server.registerTool(
     'read_task_activity',

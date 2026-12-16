@@ -8,7 +8,13 @@ import type { TaskActivityLog } from './activity/log.ts';
 import { inSprint } from './activity/reach.ts';
 import { requireOpenSprint, requireSprint, toSprint } from './store/sprint.ts';
 import { requireTask } from './store/queries.ts';
-import { now, TaskError } from './store/rows.ts';
+import { now, TaskError, type Tx } from './store/rows.ts';
+
+interface SprintMove {
+  id: string;
+  before: string | null;
+  after: string | null;
+}
 
 /** A sprint's name and dates, as `create` takes them. */
 export interface SprintFields {
@@ -126,11 +132,7 @@ export class SprintStore {
   undo(
     before: Sprint | null,
     after: Sprint,
-    moved: readonly {
-      id: string;
-      before: string | null;
-      after: string | null;
-    }[],
+    moved: readonly SprintMove[],
     origin: unknown,
   ): void {
     this.#db.transaction((tx) => {
@@ -141,32 +143,7 @@ export class SprintStore {
         const { id, ...fields } = before;
         tx.update(sprints).set(fields).where(eq(sprints.id, id)).run();
       }
-      const assigned = this.assignments();
-      const restore = moved.filter((row) => assigned.get(row.id) === row.after);
-      this.#activity.around(
-        tx,
-        restore.map((row) => row.id),
-        origin,
-        () => {
-          for (const row of restore) {
-            if (row.before) {
-              const previous = requireSprint(tx, row.before);
-              const task = requireTask(tx, row.id);
-              if (
-                task.kind === 'epic' ||
-                (previous.closedAt && task.status !== 'done')
-              )
-                throw new TaskError(
-                  'A task can no longer go back to that sprint.',
-                );
-            }
-            tx.update(tasks)
-              .set({ sprintId: row.before, updatedAt: now() })
-              .where(eq(tasks.id, row.id))
-              .run();
-          }
-        },
-      );
+      this.#restoreAssignments(tx, moved, origin);
       if (!before) {
         if (inSprint(tx, after.id).length)
           throw new TaskError('Other tasks have joined that sprint since.');
@@ -174,6 +151,45 @@ export class SprintStore {
       }
     });
     this.#changed(origin);
+  }
+
+  /** Restore assignments individually so later subtask edits survive. */
+  restoreAssignments(moved: readonly SprintMove[], origin: unknown): void {
+    this.#db.transaction((tx) => this.#restoreAssignments(tx, moved, origin));
+    this.#changed(origin);
+  }
+
+  #restoreAssignments(
+    tx: Tx,
+    moved: readonly SprintMove[],
+    origin: unknown,
+  ): void {
+    const assigned = this.assignments();
+    const restore = moved.filter((row) => assigned.get(row.id) === row.after);
+    this.#activity.around(
+      tx,
+      restore.map((row) => row.id),
+      origin,
+      () => {
+        for (const row of restore) {
+          if (row.before) {
+            const previous = requireSprint(tx, row.before);
+            const task = requireTask(tx, row.id);
+            if (
+              task.kind === 'epic' ||
+              (previous.closedAt && task.status !== 'done')
+            )
+              throw new TaskError(
+                'A task can no longer go back to that sprint.',
+              );
+          }
+          tx.update(tasks)
+            .set({ sprintId: row.before, updatedAt: now() })
+            .where(eq(tasks.id, row.id))
+            .run();
+        }
+      },
+    );
   }
 
   /** Deletes a sprint, open or closed; its tasks go back to the backlog. */

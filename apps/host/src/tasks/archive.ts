@@ -59,6 +59,16 @@ export class TaskArchive {
     return result.changes > 0;
   }
 
+  /** Undo a restore only while the task is still done. */
+  rearchive(id: string, origin: unknown): void {
+    const result = this.#db
+      .update(tasks)
+      .set({ archiveState: 'archived' })
+      .where(and(eq(tasks.id, id), eq(tasks.status, 'done')))
+      .run();
+    if (result.changes) this.#changed(origin);
+  }
+
   start(now: () => Date): () => void {
     const check = () => {
       try {

@@ -511,8 +511,8 @@ describe('Conversations', () => {
     expect(await ask('mcp__ariadne__resolve_comment')).toBe('deny');
     expect(await ask('Bash')).toBe('deny');
     const taskWrites = [];
-    for (const tool of ['create_task', 'update_task'])
-      for (let i = 0; i < 3; i++)
+    for (const tool of ['create_task', 'update_task', 'update_tasks'])
+      for (let i = 0; i < 2; i++)
         taskWrites.push(await ask(`mcp__ariadne__${tool}`));
     expect(taskWrites).toEqual([
       'allow',

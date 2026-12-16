@@ -23,7 +23,8 @@ import { PAGE_UNDO, PAGE_WATCHERS } from './page-changes.ts';
 import type { PageStore } from '../pages.ts';
 import type { Settings } from '../settings/store.ts';
 import type { ProjectStore } from '../projects.ts';
-import type { TaskStore } from '../tasks/store.ts';
+import { namedTasks } from '../tasks/bulk.ts';
+import { TaskError, type TaskStore } from '../tasks/store.ts';
 import { TaskDiff, taskDiffs, type TrackedFields } from '../tasks/task-undo.ts';
 import { DATABASE_UNDO } from './database-undo.ts';
 import { DATABASE_WATCHERS, watchRows } from './database-changes.ts';
@@ -176,7 +177,10 @@ export function recordChanges(
   record: (change: NewChange) => void,
 ): ToolHook {
   return (name, args, run) => {
-    const later = MAIL_WATCHERS[name] ?? SHARED_FILE_WATCHERS[name];
+    const later =
+      MAIL_WATCHERS[name] ??
+      SHARED_FILE_WATCHERS[name] ??
+      ASKING_WATCHERS[name];
     if (later) return watchLater(later(stores, args), run, record);
     const watch =
       WATCHERS[name] ??
@@ -227,6 +231,7 @@ export const recordedTools = (): string[] => [
   ...Object.keys(PLANNING_WATCHERS),
   ...Object.keys(MAIL_WATCHERS),
   ...Object.keys(SHARED_FILE_WATCHERS),
+  ...Object.keys(ASKING_WATCHERS),
 ];
 
 /** Looks before a call; the function it returns looks after and says what changed. */
@@ -365,33 +370,82 @@ const WATCHERS: Record<string, Watcher | undefined> = {
   plan_today: (stores, args) => todayChange(stores, args, 'Put in Today'),
   remove_from_today: (stores, args) =>
     todayChange(stores, args, 'Took out of Today'),
-  update_task: ({ tasks }, args) => {
-    const before = tasks.all();
-    const target = findTask(tasks, field(args, 'task'));
-    return () => {
-      if (!target) return undefined;
-      const after = tasks.all();
-      const changed = taskDiffs(before, after, new Set([target.id]));
-      if (changed.length === 0) return undefined;
-      const had = new Set(before.map((t) => t.id));
-      const copies = after.filter((t) => !had.has(t.id)).map((t) => t.id);
-      const own = changed.find((t) => t.id === target.id);
-      return {
-        ref: taskRef(tasks.get(target.id)),
-        summary: own
-          ? `Changed ${fieldWords(own, copies.length > 0)} of`
-          : changed.some((t) => 'status' in t.before)
-            ? 'Finished tasks inside'
-            : 'Changed the tasks blocked by',
-        undo: {
-          kind: 'task-updated',
-          tasks: changed,
-          ...(copies.length > 0 ? { copies } : {}),
-        },
-      };
-    };
+  update_task: watchTasks,
+};
+
+// Tools that may ask the user first: recorded once they answered, if it worked.
+const ASKING_WATCHERS: Record<
+  string,
+  | ((
+      stores: Stores,
+      args: unknown,
+    ) => (worked: boolean) => NewChange | undefined)
+  | undefined
+> = {
+  update_tasks: (stores, args) => {
+    const finish = watchTasks(stores, args);
+    return (worked) => (worked ? finish() : undefined);
   },
 };
+
+function watchTasks({ tasks }: Stores, args: unknown) {
+  const before = tasks.all();
+  const named = targetsOf(before, args);
+  const descriptions = new Map<string, Uint8Array>();
+  if (
+    field(args, 'description') !== undefined ||
+    field(args, 'append_description') !== undefined
+  )
+    for (const { id } of named) descriptions.set(id, tasks.load(id));
+  return (): NewChange | undefined => {
+    const target = named[0];
+    if (!target) return undefined;
+    const after = tasks.all();
+    const changed = taskDiffs(before, after, new Set(named.map((t) => t.id)));
+    for (const [id, state] of descriptions) {
+      const reverse = reverseUpdate(state, tasks.load(id));
+      if (!reverse) continue;
+      const diff = changed.find((t) => t.id === id);
+      const description = Buffer.from(reverse).toString('base64');
+      if (diff) diff.description = description;
+      else changed.push({ id, before: {}, after: {}, description });
+    }
+    if (!changed.length) return undefined;
+    const had = new Set(before.map((t) => t.id));
+    const copies = after.filter((t) => !had.has(t.id)).map((t) => t.id);
+    const own = changed.find((t) => t.id === target.id);
+    return {
+      ref: taskRef(tasks.get(target.id)),
+      summary:
+        named.length > 1
+          ? `Updated ${named.length} tasks including`
+          : own
+            ? `Changed ${fieldWords(own, copies.length > 0)} of`
+            : changed.some((t) => 'status' in t.before)
+              ? 'Finished tasks inside'
+              : 'Changed the tasks blocked by',
+      undo: {
+        kind: 'task-updated',
+        tasks: changed,
+        ...(copies.length ? { copies } : {}),
+      },
+    };
+  };
+}
+
+function targetsOf(before: Task[], args: unknown): Task[] {
+  const refs = (args as { tasks?: unknown } | null)?.tasks;
+  const names = Array.isArray(refs) ? refs : [field(args, 'task')];
+  try {
+    return namedTasks(
+      before,
+      names.filter((ref): ref is string => typeof ref === 'string'),
+    );
+  } catch (error) {
+    if (!(error instanceof TaskError)) throw error;
+    return []; // An unknown reference refuses the whole call.
+  }
+}
 
 /**
  * A change to Today, named after the first task it names (`and 2 more`
@@ -403,10 +457,7 @@ function todayChange(
   summary: string,
 ): () => NewChange | undefined {
   const before = tasks.all();
-  const refs = (args as { tasks?: unknown } | null)?.tasks;
-  const named = (Array.isArray(refs) ? refs : [])
-    .map((ref) => findTask(tasks, typeof ref === 'string' ? ref : undefined))
-    .filter((task) => task !== undefined);
+  const named = targetsOf(before, args);
   return () => {
     const first = named[0];
     if (!first) return undefined;
@@ -510,6 +561,9 @@ export function reverseUpdate(
 
 const FIELD_WORDS: [keyof TrackedFields, string][] = [
   ['title', 'title'],
+  ['projectId', 'project'],
+  ['sprintId', 'sprint'],
+  ['archived', 'archive status'],
   ['priority', 'priority'],
   ['dueDate', 'due date'],
   ['labels', 'labels'],
@@ -521,12 +575,16 @@ const FIELD_WORDS: [keyof TrackedFields, string][] = [
 ];
 
 /** The changed fields in words, such as `status and priority`. */
-function fieldWords({ before }: TaskDiff, copied: boolean): string {
+function fieldWords(
+  { before, description }: TaskDiff,
+  copied: boolean,
+): string {
   // Finishing a repeating task hands its repeat to the copy: not a change
   // anyone asked for.
   const words = FIELD_WORDS.filter(
     ([key]) => key in before && !(copied && key === 'repeat'),
   ).map(([, word]) => word);
+  if (description) words.push('description');
   // A move within its own status changes only the place.
   if ('status' in before) words.unshift('status');
   else if ('position' in before) words.unshift('place');

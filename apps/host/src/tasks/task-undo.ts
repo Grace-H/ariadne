@@ -30,6 +30,7 @@ const TrackedFields = z.object({
   sprintId: z.string().nullable(),
   milestoneId: z.string().nullable(),
   projectId: z.string().nullable(),
+  archived: z.literal(true).optional(),
   blockedBy: z.array(TaskId),
   repeat: TaskRepeat.nullable(),
   today: TaskToday.nullable(),
@@ -51,6 +52,8 @@ const TRACKED = TrackedFields.keyof().options.filter(
  */
 export const TaskDiff = z.object({
   id: TaskId,
+  /** A reverse Yjs update, encoded for the reply's JSON. */
+  description: z.string().optional(),
   before: TrackedFields.partial(),
   after: TrackedFields.partial(),
   /**
@@ -217,8 +220,6 @@ function restoredFields(
     ...(still('repeat') ? { repeat: before.repeat } : {}),
     ...(still('labels') ? { labels: before.labels } : {}),
     ...(still('kind') ? { kind: before.kind } : {}),
-    ...(still('sprintId') ? { sprintId: before.sprintId } : {}),
-    ...(still('milestoneId') ? { milestoneId: before.milestoneId } : {}),
     ...(still('parentId') ? { parentId: before.parentId } : {}),
     // A parent brings its project: going back out takes back that too.
     ...(still('projectId') ? { projectId: before.projectId } : {}),
@@ -252,25 +253,17 @@ function unlinkAdded(
   return relinked;
 }
 
-/**
- * Puts back a task's title and its place in Today, which `setFields` does
- * not set, where they still hold what the change set.
- */
+/** Puts back the description and title, which `setFields` does not set. */
 function restoreOwn(
   tasks: TaskStore,
-  {
-    id,
-    before,
-    still,
-    origin,
-  }: {
-    id: string;
-    before: TaskDiff['before'];
-    still: (key: keyof TaskDiff['before']) => boolean;
-    origin: unknown;
-  },
+  change: TaskDiff,
+  now: Task,
+  origin: unknown,
 ): void {
-  if (still('title') && before.title !== undefined)
+  const { id, before, after, description } = change;
+  if (description)
+    tasks.applyUpdate(id, Buffer.from(description, 'base64'), origin);
+  if (before.title !== undefined && now.title === after.title)
     tasks.rename(id, before.title, origin);
 }
 
@@ -396,7 +389,13 @@ export function restoreTasks(
       );
       restoreProjects(tasks, changes, exists, origin);
       const today: { id: string; today: TaskToday | null }[] = [];
-      for (const { id, before, after, index } of changes) {
+      const sprints = changes.flatMap(({ id, before, after }) =>
+        before.sprintId !== undefined && after.sprintId !== undefined
+          ? [{ id, before: before.sprintId, after: after.sprintId }]
+          : [],
+      );
+      for (const change of changes) {
+        const { id, before, after, index } = change;
         if (!exists(id)) continue;
         const now = tasks.get(id);
         const still = <K extends keyof typeof before>(key: K) =>
@@ -405,10 +404,13 @@ export function restoreTasks(
             : key in before && sameValue(now[key], after[key]);
         const fields = {
           ...restoredFields(before, still, exists),
+          ...(still('milestoneId') && now.projectId === before.projectId
+            ? { milestoneId: before.milestoneId }
+            : {}),
           ...restoredValues(db, { before, after, now, still }),
         };
         if (Object.keys(fields).length > 0) tasks.setFields(id, fields, origin);
-        restoreOwn(tasks, { id, before, still, origin });
+        restoreOwn(tasks, change, now, origin);
         if (still('today') && before.today !== undefined)
           today.push({ id, today: before.today });
         restoreMove(tasks, {
@@ -419,7 +421,11 @@ export function restoreTasks(
           statusHolds: still('status'),
           origin,
         });
+        // After the move: it goes back to the archive only while done.
+        if (change.before.archived && !tasks.get(id).archived)
+          tasks.archive.rearchive(id, origin);
       }
+      if (sprints.length) tasks.sprints.restoreAssignments(sprints, origin);
       tasks.today.restore(today, origin);
     }),
   );

@@ -167,6 +167,7 @@ describe('MCP server', () => {
       'update_status',
       'update_task',
       'update_task_field',
+      'update_tasks',
     ]);
 
     const found = await call('search_pages', { query: 'friday' });

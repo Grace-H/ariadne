@@ -44,6 +44,9 @@ let comments: CommentStore;
 let files: FileStore;
 let recorded: NewChange[];
 let client: Client;
+/** What the user is asked, and what they answer. */
+let asked: { title: string; detail: string }[];
+let answer: 'allowed' | 'declined' | 'unanswered';
 
 beforeEach(async () => {
   database = openDatabase(':memory:');
@@ -53,6 +56,8 @@ beforeEach(async () => {
   comments = new CommentStore(database.db);
   files = new FileStore(database.db);
   recorded = [];
+  asked = [];
+  answer = 'allowed';
   const templates = new TemplateService(database.db, pages, tasks);
   const server = workspaceServer({
     actor: { kind: 'assistant' },
@@ -64,6 +69,10 @@ beforeEach(async () => {
     artifacts,
     comments,
     files: (id) => files.info(id),
+    ask: async (request) => {
+      asked.push(request);
+      return answer;
+    },
     around: recordChanges({ pages, tasks, artifacts, comments }, (change) =>
       recorded.push(change),
     ),

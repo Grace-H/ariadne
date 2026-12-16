@@ -208,7 +208,9 @@ Ask the [assistant](/use/assistant) or an agent to “Start a sprint called Laun
 
 You can also ask to “Add a Platform field to Game with Windows and Mac as choices”, “Make the Bug label red”, “Start a timer on T-12”, “Stop the timer” or “Log two hours on T-12”. A manual entry ends now unless you give a time.
 
-Use **Undo** under the assistant's reply to take back a change. The assistant can add and change milestones, put tasks in them and complete them, and rename labels, sprints and fields. Only you or an agent can delete them. Deleting a field removes its values from every task.
+Ask it to “Move all 30 launch tasks to next Friday”, “Put T-12 and T-13 in the Game project and the Launch sprint” or “Add a note to T-12's description” to change up to 100 tasks together, or to replace or add to a task's description. When more than 25 tasks change, or a description is replaced on several tasks, Ariadne asks you first (choose **Change** to go ahead). The reply lists what each task has now, and says which ones stayed as they were. A few very large descriptions can't be changed in one go, so that **Undo** can always put them back: the reply says so and nothing changes.
+
+Use **Undo** under the assistant's reply to take back a change, including a whole group of tasks at once. The assistant can add and change milestones, put tasks in them and complete them, and rename labels, sprints and fields. Only you or an agent can delete them. Deleting a field removes its values from every task.
 
 ## Agent runs on a task
 
