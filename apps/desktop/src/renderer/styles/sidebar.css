@@ -310,16 +310,73 @@ button.nav-row[hidden] {
   visibility: visible;
 }
 
-.row[data-drop='before'] {
-  border-top-color: var(--accent);
+/* Where a dragged page would land: a line between rows (with a dot at its
+   start, indented to the level the page would have), or a soft wash with an
+   edge for a drop inside the page. */
+.row {
+  position: relative;
 }
 
-.row[data-drop='after'] {
-  border-bottom-color: var(--accent);
+.row[data-drop='before']::after,
+.row[data-drop='after']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
+.row[data-drop='before']::after {
+  top: -1px;
+}
+
+.row[data-drop='after']::after {
+  bottom: -1px;
+}
+
+.row[data-drop='before']::before,
+.row[data-drop='after']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.row[data-drop='before']::before {
+  top: 0;
+}
+
+.row[data-drop='after']::before {
+  bottom: -3px;
+  margin-top: 0;
+}
+
+.section-head[data-drop='inside'],
 .row[data-drop='inside'] {
   border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+}
+
+/* A page being dragged stays in the list, quieter. */
+#page-tree > li[data-dragging] .row {
+  opacity: 0.5;
+}
+
+/* An untitled page shows dimmed, with when it was made after it. */
+.row .label.untitled {
+  opacity: 0.7;
+}
+
+.row .untitled-when {
+  font-size: var(--text-xs);
 }
 
 /* A section's heading folds it and shows + on hover (Favourites, Pages). */

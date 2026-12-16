@@ -36,6 +36,7 @@ const page = (id: string, title: string, extra: Partial<Page> = {}): Page => ({
   isTemplate: false,
   isDatabase: false,
   projectId: null,
+  createdAt: '2026-12-12T00:00:00.000Z',
   updatedAt: '2026-12-12T00:00:00.000Z',
   ...extra,
 });

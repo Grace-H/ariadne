@@ -31,6 +31,7 @@ export function toPage(row: PageRow, isDatabase: boolean): Page {
     isTemplate: row.isTemplate,
     isDatabase,
     projectId: row.projectId,
+    createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }

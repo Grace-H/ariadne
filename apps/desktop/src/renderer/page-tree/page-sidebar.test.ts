@@ -28,6 +28,7 @@ const page = (id: string, title: string, more: Partial<Page> = {}): Page => ({
   isTemplate: false,
   isDatabase: false,
   projectId: null,
+  createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',
   ...more,
 });
@@ -42,8 +43,10 @@ function setup() {
       <button id="new-page">New page</button>
       <button id="new-from-template"></button>
       <div id="template-menu" hidden></div>
-      <button id="pages-fold" aria-expanded="true">Pages</button>
-      <button id="pages-add"></button>
+      <div class="section-head" id="pages-head">
+        <button id="pages-fold" aria-expanded="true">Pages</button>
+        <button id="pages-add"></button>
+      </div>
       <ul id="page-tree" role="tree"></ul>
       <p id="empty" hidden></p>
       <details id="trash"></details>
@@ -540,10 +543,10 @@ describe('page sidebar', () => {
     expect(document.activeElement).toBe(t.item(NOTES));
   });
 
-  it('moves a page with Alt and the arrows, keeping its title', async () => {
+  it('moves a page with Alt+Shift and the arrows, keeping its title', async () => {
     const t = setup();
     await t.sidebar.refresh();
-    t.key(LEVELS, 'ArrowDown', { altKey: true });
+    t.key(LEVELS, 'ArrowDown', { altKey: true, shiftKey: true });
     await t.settle();
     expect(t.calls.at(-1)).toEqual({
       method: 'pages.move',
@@ -609,7 +612,9 @@ describe('page sidebar', () => {
     });
     expect(t.opened.at(-1)).toBe(NEW);
     expect(document.activeElement).toBe(t.titleInput);
-    expect(t.titles()).toContain('Untitled');
+    expect(t.titles().some((title) => title?.startsWith('Untitled'))).toBe(
+      true,
+    );
 
     t.shell.commands.run('page.new');
     await t.settle();
@@ -1000,17 +1005,143 @@ describe('page sidebar', () => {
     t.host.kept = [NOTES];
     await t.sidebar.refresh();
     t.host.kept = [];
-    t.key(RECIPES, 'ArrowRight', { altKey: true });
+    t.key(RECIPES, 'ArrowRight', { altKey: true, shiftKey: true });
     await t.settle();
     // Notes is hidden as a kept page: it is no neighbour to nest under.
     expect(t.calls.some((c) => c.method === 'pages.move')).toBe(false);
     await t.sidebar.refresh();
-    t.key(RECIPES, 'ArrowRight', { altKey: true });
+    t.key(RECIPES, 'ArrowRight', { altKey: true, shiftKey: true });
     await t.settle();
     expect(t.calls.at(-1)).toMatchObject({
       method: 'pages.move',
       params: { id: RECIPES, parentId: NOTES },
     });
     expect(t.item(NOTES).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('nests with Alt+Shift+Right in one undo step, and leaves Alt+arrows for Back and Forward', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    t.key(BOSSES, 'ArrowUp', { altKey: true });
+    await t.settle();
+    expect(t.calls.some((c) => c.method === 'pages.move')).toBe(false);
+    t.key(RECIPES, 'ArrowRight', { altKey: true, shiftKey: true });
+    await t.settle();
+    expect(t.calls.at(-1)).toMatchObject({
+      method: 'pages.move',
+      params: { id: RECIPES, parentId: NOTES },
+    });
+    expect(t.undo).toHaveLength(1);
+  });
+
+  it('shows a line between rows, a wash inside a page, and nothing for a drop that changes nothing', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    const row = (id: string) => t.item(id).querySelector<HTMLElement>('.row')!;
+    row(LEVELS).dispatchEvent(new Event('dragstart', { bubbles: true }));
+    expect(t.item(LEVELS).hasAttribute('data-dragging')).toBe(true);
+    row(NOTES).getBoundingClientRect = () => new DOMRect(0, 100, 200, 20);
+    const over = (clientY: number) =>
+      row(NOTES).dispatchEvent(
+        new MouseEvent('dragover', {
+          bubbles: true,
+          cancelable: true,
+          clientY,
+        }),
+      );
+    over(101);
+    expect(row(NOTES).dataset.drop).toBe('before');
+    over(110);
+    expect(row(NOTES).dataset.drop).toBe('inside');
+    // Levels is already first in Game: a line above Bosses would not move it.
+    row(BOSSES).getBoundingClientRect = () => new DOMRect(0, 60, 200, 20);
+    const same = new MouseEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientY: 61,
+    });
+    row(BOSSES).dispatchEvent(same);
+    expect(same.defaultPrevented).toBe(false);
+    // Dropped outside any row, the drag ends from the document.
+    document.dispatchEvent(new Event('dragend'));
+    expect(t.tree.querySelector('[data-drop],[data-dragging]')).toBeNull();
+  });
+
+  it('takes a page dropped on the Pages heading to the top level', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    const heading = document.querySelector<HTMLElement>('#pages-head')!;
+    t.item(LEVELS)
+      .querySelector('.row')!
+      .dispatchEvent(new Event('dragstart', { bubbles: true }));
+    const over = new MouseEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+    });
+    heading.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    expect(heading.dataset.drop).toBe('inside');
+    heading.dispatchEvent(
+      new MouseEvent('drop', { bubbles: true, cancelable: true }),
+    );
+    await t.settle();
+    expect(t.calls.at(-1)).toMatchObject({
+      method: 'pages.move',
+      params: { id: LEVELS, parentId: null },
+    });
+    expect(heading.dataset.drop).toBeUndefined();
+  });
+
+  describe('empty untitled pages', () => {
+    const left = (id: string, more = {}) => ({
+      id,
+      untitled: true,
+      empty: true,
+      removed: false,
+      ...more,
+    });
+
+    it('dates an untitled row with when it was made, dimmed', async () => {
+      const t = setup();
+      t.shell.pages = [];
+      await t.sidebar.refresh();
+      await t.sidebar.refresh();
+      t.shell.pages = [
+        ...t.shell.pages,
+        page(NEW, '', { createdAt: new Date().toISOString() }),
+      ];
+      t.sidebar.renderTree();
+      const label = t.item(NEW).querySelector('.label')!;
+      expect(label.classList.contains('untitled')).toBe(true);
+      expect(label.textContent).toMatch(/^Untitled · Just now$/);
+      expect(t.item(GAME).querySelector('.label')!.className).toBe('label');
+    });
+
+    it('trashes a page made here that is left empty and untitled, with Undo', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      document.querySelector<HTMLButtonElement>('#pages-add')!.click();
+      await t.settle();
+      // The page closed, so it is no longer the open one.
+      t.shell.current = undefined;
+      t.sidebar.pageLeft(left(NEW));
+      await t.settle();
+      expect(t.calls.some((c) => c.method === 'pages.delete')).toBe(true);
+      expect(t.notices.at(-1)).toMatch(/Removed the empty untitled page/);
+      expect(t.undo.at(-1)?.label).toBe('Undo');
+    });
+
+    it('keeps a page with a title or text, one an agent made, and one that goes to the trash', async () => {
+      const t = setup();
+      await t.sidebar.refresh();
+      document.querySelector<HTMLButtonElement>('#pages-add')!.click();
+      await t.settle();
+      t.sidebar.pageLeft(left(NEW, { untitled: false }));
+      // Once it held words it is the person's page for good.
+      t.sidebar.pageLeft(left(NEW));
+      t.sidebar.pageLeft(left(GONE));
+      await t.settle();
+      expect(t.calls.some((c) => c.method === 'pages.delete')).toBe(false);
+    });
   });
 });

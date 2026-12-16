@@ -15,6 +15,20 @@ const MOVE_KEYS = {
   ArrowLeft: 'out',
 } as const;
 
+/**
+ * Alt+Shift and an arrow, as the editor moves blocks. Alt+Left and Right
+ * alone stay Back and Forward.
+ */
+function movesPage(event: KeyboardEvent): boolean {
+  return (
+    event.altKey &&
+    event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    event.key in MOVE_KEYS
+  );
+}
+
 /** The tree's drawn rows. */
 export interface TreeList {
   /** Shows `ctx.rows`. */
@@ -86,7 +100,7 @@ export function createTreeList(
     if (row) row.tabIndex = 0;
   }
 
-  /** Alt and an arrow moves the page: up, down, into the page above, out. */
+  /** Alt+Shift and an arrow moves the page: up, down, into the page above, out. */
   async function moveByKey(event: KeyboardEvent, id: string): Promise<void> {
     event.preventDefault();
     // Among the pages the tree shows: hidden ones are no neighbours.
@@ -125,7 +139,7 @@ export function createTreeList(
       list.reveal(row.page.id)?.focus();
     };
 
-    if (event.altKey && event.key in MOVE_KEYS) return moveByKey(event, id);
+    if (movesPage(event)) return moveByKey(event, id);
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
       return foldByKey(event, event.key, id);
     switch (event.key) {

@@ -16,6 +16,7 @@ const page = (
   isTemplate: false,
   isDatabase: false,
   icon: '',
+  createdAt: updatedAt,
   updatedAt,
   ...more,
 });

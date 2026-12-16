@@ -45,6 +45,8 @@ export const Page = z.object({
   isDatabase: z.boolean(),
   /** The project it belongs to, or null. A page's children share its project. */
   projectId: ProjectId.nullable(),
+  /** When it was made; the tree dates an untitled page by it. */
+  createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 export type Page = z.infer<typeof Page>;

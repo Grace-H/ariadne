@@ -185,10 +185,7 @@ api.onHostEvent((event) => {
     commentsPanel.refresh(event.data.pageId);
     return;
   }
-  if (event.event === 'pages.changed') {
-    sidebar.pagesChanged(event.data);
-    return;
-  }
+  if (event.event === 'pages.changed') return sidebar.pagesChanged(event.data);
   if (event.event !== 'page.updated') return;
   sessions.applyUpdate(event.data);
 });
@@ -243,9 +240,10 @@ const sessions = createPageSessions(shell, {
     appHistory.track();
     links.anchors.redraw();
   },
-  beforeClose: () => {
+  beforeClose: (page) => {
     historyView.hide();
     shortcuts.setCurrent(undefined);
+    sidebar.pageLeft(page);
   },
   afterClose: () => {
     links.linkMenu.hide();

@@ -15,6 +15,7 @@ const page = (pageId: string, parentId: string | null, n: number): Page => ({
   isTemplate: false,
   isDatabase: parentId === null,
   projectId: null,
+  createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',
 });
 

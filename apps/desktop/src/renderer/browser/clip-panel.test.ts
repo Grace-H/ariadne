@@ -21,6 +21,7 @@ const page = (id: string, title: string, updatedAt: string): Page => ({
   isTemplate: false,
   isDatabase: false,
   icon: '',
+  createdAt: updatedAt,
   updatedAt,
 });
 

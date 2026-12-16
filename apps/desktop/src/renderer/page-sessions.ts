@@ -22,13 +22,27 @@ import {
 } from './shell.ts';
 import { keepOnOneLine, showSaveState, type SaveState } from './view-head.ts';
 
+/** A page that was just left, as the session saw it. */
+export interface LeftPage {
+  id: string;
+  /** Its title field was empty. */
+  untitled: boolean;
+  /** Its editor held no content. */
+  empty: boolean;
+  /** It goes to the trash (or was deleted): nothing to tidy. */
+  removed: boolean;
+}
+
 export interface PageSessionsOptions {
   /** Makes the editor for an opened page's document. */
   mountEditor(doc: Y.Doc): Editor;
   /** Called once page `id` shows. */
   onOpened(id: string): void;
-  /** Called before the open page closes, while it is still `current`. */
-  beforeClose(): void;
+  /**
+   * Called before the open page closes, while it is still `current`, with
+   * what it holds.
+   */
+  beforeClose(page: LeftPage): void;
   /** Called once the open page closed and its editor is gone. */
   afterClose(): void;
   /** After a reconnect, merges in what changed on the host while away. */
@@ -224,7 +238,12 @@ export function createPageSessions(
   async function closePage(keepEdits = true): Promise<void> {
     const session = shell.current;
     if (!session) return;
-    beforeClose();
+    beforeClose({
+      id: session.id,
+      untitled: titleInput.value.trim() === '',
+      empty: session.editor.isEmpty,
+      removed: !keepEdits,
+    });
     shell.current = undefined;
     session.editor.destroy();
     editorElement.replaceChildren();

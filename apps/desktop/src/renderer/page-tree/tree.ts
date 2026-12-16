@@ -186,14 +186,60 @@ export function moveTarget(
     const count = pages.filter(
       (p) => p.parentId === target.id && p.id !== draggedId,
     ).length;
-    return { parentId: target.id, index: count };
+    return changes(pages, draggedId, { parentId: target.id, index: count });
   }
   // Index among the target's siblings once the dragged page is taken out.
   const siblings = pages
     .filter((p) => areSiblings(p, target) && p.id !== draggedId)
     .sort((a, b) => a.position - b.position);
   const at = siblings.findIndex((p) => p.id === target.id);
-  return besides(target, zone === 'before' ? at : at + 1);
+  return changes(
+    pages,
+    draggedId,
+    besides(target, zone === 'before' ? at : at + 1),
+  );
+}
+
+/**
+ * Where a page dropped on the Pages heading goes: the end of the top level
+ * of `projectId` (the project shown, else the page's own).
+ */
+export function headingTarget(
+  pages: readonly Page[],
+  draggedId: string,
+  projectId: string | null,
+): MoveTarget | undefined {
+  const dragged = pages.find((p) => p.id === draggedId);
+  if (!dragged) return undefined;
+  const top = pages.filter(
+    (p) =>
+      p.parentId === null && p.projectId === projectId && p.id !== draggedId,
+  );
+  return changes(pages, draggedId, {
+    parentId: null,
+    index: top.length,
+    projectId,
+  });
+}
+
+/** `target`, unless the page is already there (a drop that would do nothing). */
+function changes(
+  pages: readonly Page[],
+  id: string,
+  target: MoveTarget,
+): MoveTarget | undefined {
+  const page = pages.find((p) => p.id === id);
+  if (!page) return undefined;
+  const same =
+    page.parentId === target.parentId &&
+    (target.parentId !== null || page.projectId === (target.projectId ?? null));
+  if (!same) return target;
+  const siblings = pages
+    .filter((p) => areSiblings(p, page))
+    .sort((a, b) => a.position - b.position);
+  return siblings.findIndex((p) => p.id === id) === target.index
+    ? undefined
+    : target;
 }
 
 /**

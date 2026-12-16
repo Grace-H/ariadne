@@ -192,17 +192,17 @@ These work in a page and in a task's description. See [Find and replace](/use/pa
 
 ## Page tree
 
-| Keys         | What it does                              |
-| ------------ | ----------------------------------------- |
-| ↑ ↓ Home End | Move between pages                        |
-| Enter        | Open the page                             |
-| ← →          | Fold or unfold the subpages               |
-| F2           | Rename the page                           |
-| Shift+F10    | Open the page actions menu                |
-| Insert or +  | Add a subpage                             |
-| Delete       | Move to the trash                         |
-| Alt+↑ ↓      | Move the page up or down                  |
-| Alt+→ ←      | Nest it in the page above, or take it out |
+| Keys          | What it does                              |
+| ------------- | ----------------------------------------- |
+| ↑ ↓ Home End  | Move between pages                        |
+| Enter         | Open the page                             |
+| ← →           | Fold or unfold the subpages               |
+| F2            | Rename the page                           |
+| Shift+F10     | Open the page actions menu                |
+| Insert or +   | Add a subpage                             |
+| Delete        | Move to the trash                         |
+| Alt+Shift+↑ ↓ | Move the page up or down                  |
+| Alt+Shift+→ ← | Nest it in the page above, or take it out |
 
 ## Database tables
 

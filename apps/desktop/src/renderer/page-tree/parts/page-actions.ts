@@ -20,13 +20,18 @@ export interface TreePageActions extends PageActions {
 
 export function createPageActions(
   ctx: TreeContext,
-  { renderTree, refresh }: { renderTree(): void; refresh(): Promise<void> },
+  {
+    renderTree,
+    refresh,
+    made,
+  }: { renderTree(): void; refresh(): Promise<void>; made(id: string): void },
 ): TreePageActions {
   const { shell } = ctx;
   const { api } = shell;
 
   const { createPage, createFromTemplate, openNew } = createPageMaker(ctx, {
     renderTree,
+    made,
   });
 
   async function duplicate(id: string): Promise<void> {

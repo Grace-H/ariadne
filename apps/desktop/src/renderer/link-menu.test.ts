@@ -22,6 +22,7 @@ function page(title: string, updatedAt = '2026-01-01T00:00:00.000Z'): Page {
     isDatabase: false,
     icon: '',
     projectId: null,
+    createdAt: updatedAt,
     updatedAt,
   };
 }

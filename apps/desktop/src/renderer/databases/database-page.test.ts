@@ -21,6 +21,7 @@ const page = (id: string, title: string, more: Partial<Page> = {}): Page => ({
   isTemplate: false,
   isDatabase: false,
   projectId: null,
+  createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',
   ...more,
 });

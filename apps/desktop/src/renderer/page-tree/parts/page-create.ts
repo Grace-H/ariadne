@@ -7,7 +7,7 @@ import type { TreeContext } from './context.ts';
 /** Making a page and opening it, with the open page held while it is on its way. */
 export function createPageMaker(
   ctx: TreeContext,
-  { renderTree }: { renderTree(): void },
+  { renderTree, made }: { renderTree(): void; made(id: string): void },
 ) {
   const { shell } = ctx;
   const { api } = shell;
@@ -45,6 +45,7 @@ export function createPageMaker(
         projectId: shell.selectedProject ?? null,
       });
       didAction('page-created');
+      made(page.id);
       await openNew(page, release);
     } finally {
       creating = false;

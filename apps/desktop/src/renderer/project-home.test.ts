@@ -63,6 +63,7 @@ const page = (
   isDatabase: false,
   icon: '',
   projectId,
+  createdAt: NOW,
   updatedAt: NOW,
 });
 

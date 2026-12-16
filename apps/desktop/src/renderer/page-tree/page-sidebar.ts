@@ -21,6 +21,10 @@ import {
   projectOrder,
   shownPages,
 } from './parts/listing.ts';
+import {
+  createEmptyPageSweep,
+  type EmptyPageSweep,
+} from './parts/empty-pages.ts';
 import { createSidebarTrash } from './parts/sidebar-trash.ts';
 import { createTreeList } from './parts/tree-list.ts';
 
@@ -45,6 +49,8 @@ export interface PageSidebar {
   setConnected(connected: boolean): void;
   /** Lists the trash again, after this window deleted or restored tasks. */
   refreshTrash(): Promise<void>;
+  /** The open page was closed: an empty untitled one goes to the trash. */
+  pageLeft: EmptyPageSweep['left'];
   /** What page editors need to draw databases inside pages. */
   readonly editorOptions: DatabasePage['editorOptions'];
 }
@@ -86,9 +92,11 @@ export function createPageSidebar(
     refreshTrash: () => trash.refresh(),
     onPagesChanged,
   });
+  const sweep = createEmptyPageSweep(ctx, { refresh: listing.refresh });
   const actions = createPageActions(ctx, {
     renderTree,
     refresh: listing.refresh,
+    made: sweep.made,
   });
   const treeList = createTreeList(ctx, actions, {
     fold(id, folded) {
@@ -137,6 +145,7 @@ export function createPageSidebar(
   const pagesHeading = createPagesHeading(ctx, {
     addPage: () => shell.run(actions.createPage(null)),
     drawRows: () => treeList.setRows(),
+    movePage: actions.movePage,
   });
 
   return {
@@ -147,6 +156,7 @@ export function createPageSidebar(
     openFirstShown: listing.openFirstShown,
     movePage: actions.movePage,
     refreshTrash: () => trash.refresh(),
+    pageLeft: sweep.left,
     editorOptions: databasePage.editorOptions,
     setConnected(connected) {
       newPage.setConnected(connected);

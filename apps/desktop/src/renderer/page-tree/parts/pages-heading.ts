@@ -1,7 +1,8 @@
 import { createFoldSet } from '../../fold-set.ts';
 import { icon, setIcon } from '../../icons.ts';
 import { $ } from '../../shell.ts';
-import type { TreeContext } from './context.ts';
+import { wireHeadingDrop } from './drag.ts';
+import type { PageActions, TreeContext } from './context.ts';
 
 /**
  * The Pages heading: it folds the tree, and its + adds a page at the top
@@ -12,8 +13,11 @@ export function createPagesHeading(
   {
     addPage,
     drawRows,
+    movePage,
   }: {
     addPage(): void;
+    /** Moves a page dropped on the heading. */
+    movePage: PageActions['movePage'];
     /** Draws the tree's rows again, once it shows. */
     drawRows(): void;
   },
@@ -39,6 +43,7 @@ export function createPagesHeading(
     if (!ctx.tree.hidden) drawRows();
   });
   add.addEventListener('click', addPage);
+  wireHeadingDrop(ctx, $('#pages-head'), { movePage });
   return {
     setConnected(connected: boolean) {
       add.disabled = !connected;

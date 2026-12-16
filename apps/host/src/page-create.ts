@@ -21,6 +21,7 @@ export interface NewPage {
 export function appendPages(tx: Tx, at: Siblings, author: RowAuthor) {
   const id = sql.placeholder('id');
   const time = sql.placeholder('updatedAt');
+  const created = sql.placeholder('createdAt');
   const page = tx
     .insert(pages)
     .values({
@@ -30,7 +31,7 @@ export function appendPages(tx: Tx, at: Siblings, author: RowAuthor) {
       icon: sql.placeholder('icon'),
       isTemplate: sql.placeholder('isTemplate'),
       position: sql.placeholder('position'),
-      createdAt: time,
+      createdAt: created,
       updatedAt: time,
     })
     .prepare();
@@ -46,6 +47,7 @@ export function appendPages(tx: Tx, at: Siblings, author: RowAuthor) {
   return ({ title, icon = '', isTemplate = false }: NewPage): Page => {
     // Look up the end only once, unless a crowded end needs spreading.
     const position = next ?? endPosition(tx, at);
+    const stamp = now();
     const made = {
       ...at,
       id: randomUUID(),
@@ -53,7 +55,8 @@ export function appendPages(tx: Tx, at: Siblings, author: RowAuthor) {
       icon,
       isTemplate,
       position,
-      updatedAt: now(),
+      createdAt: stamp,
+      updatedAt: stamp,
       isDatabase: false,
     };
     page.run(made);

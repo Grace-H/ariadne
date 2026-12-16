@@ -5,6 +5,7 @@ import {
   dropZone,
   foldKey,
   foldedAbove,
+  headingTarget,
   keyboardMove,
   moveTarget,
   nextFocus,
@@ -25,6 +26,7 @@ function page(id: string, parentId: string | null, position: number): Page {
     isDatabase: false,
     icon: '',
     projectId: null,
+    createdAt: new Date(n).toISOString(),
     updatedAt: new Date(n).toISOString(),
   };
 }
@@ -257,5 +259,27 @@ describe('folding', () => {
       'A',
     ]);
     expect(foldedAbove(nested, 'B', new Set(['A']))).toEqual([]);
+  });
+
+  it('shows no drop where a page already is, and drops on the heading at the end of the top level', () => {
+    // Dropped before the page that follows it, or after the one before it.
+    expect(moveTarget(pages, 'A', 'B', 'before')).toBeUndefined();
+    expect(moveTarget(pages, 'B', 'A', 'after')).toBeUndefined();
+    expect(moveTarget(pages, 'A1', 'A2', 'before')).toBeUndefined();
+    // Inside its own parent, at the end already.
+    expect(moveTarget(pages, 'A2', 'A', 'inside')).toBeUndefined();
+    expect(moveTarget(pages, 'A', 'C', 'after')).toEqual({
+      parentId: null,
+      index: 2,
+      projectId: null,
+    });
+    expect(headingTarget(pages, 'A1', null)).toEqual({
+      parentId: null,
+      index: 3,
+      projectId: null,
+    });
+    // Already last at the top level: nothing to do.
+    expect(headingTarget(pages, 'C', null)).toBeUndefined();
+    expect(headingTarget(pages, 'A', null)).toMatchObject({ index: 2 });
   });
 });

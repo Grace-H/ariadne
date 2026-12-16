@@ -66,6 +66,7 @@ describe('recentPages', () => {
     isDatabase: false,
     icon: '',
     projectId: null,
+    createdAt: updatedAt,
     updatedAt,
   });
 

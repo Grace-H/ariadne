@@ -3,6 +3,7 @@ import { iconButton, type IconName } from '../../icons.ts';
 import { pageGlyph } from '../../page-icons/page-glyph.ts';
 import { rowCount } from '../../databases/rows.ts';
 import type { Shell } from '../../shell.ts';
+import { activityTime } from '../../task-activity/activity-text.ts';
 import type { TreeRow } from '../tree.ts';
 
 /** What a row does when clicked, and what its buttons do. */
@@ -44,10 +45,7 @@ export function renderTreeRow(
 
   const row = el('div', { className: 'row', draggable: true });
   row.classList.toggle('selected', selected);
-  const label = el('span', {
-    className: 'label',
-    textContent: node.page.title || 'Untitled',
-  });
+  const label = titleLabel(node.page);
   const daily = shell.dailyNotes.some((note) => note.pageId === id);
   const menu = rowButton('more', 'Page actions', () => on.menu(id, menu));
   menu.setAttribute('aria-haspopup', 'menu');
@@ -71,6 +69,24 @@ export function renderTreeRow(
   on.drag(row, id);
   item.append(row);
   return item;
+}
+
+/**
+ * A page's title. One without a title shows dimmed with when it was made
+ * (Untitled · 3 min ago), so several of them can be told apart.
+ */
+function titleLabel(page: TreeRow['page']): HTMLElement {
+  if (page.title)
+    return el('span', { className: 'label', textContent: page.title });
+  const label = el('span', { className: 'label untitled' });
+  label.append(
+    'Untitled',
+    el('span', {
+      className: 'untitled-when',
+      textContent: ` · ${activityTime(page.createdAt)}`,
+    }),
+  );
+  return label;
 }
 
 /**
