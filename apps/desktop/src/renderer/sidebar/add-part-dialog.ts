@@ -100,7 +100,8 @@ function searchFields({ initial }: AddPartQuestion): {
     className: 'field',
     maxLength: MAX_SEARCH_PART_WORDS,
     value: initial?.words ?? '',
-    placeholder: 'Optional. Leave empty to list the latest.',
+    placeholder:
+      'Optional. Words, "a phrase", -leave out. Empty lists the latest.',
   });
   const since = createPicker({
     className: 'field',

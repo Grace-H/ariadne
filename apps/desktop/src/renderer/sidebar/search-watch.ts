@@ -9,7 +9,6 @@
 import {
   MAX_NARROWED_HITS,
   MAX_SMART_ROWS,
-  searchSinceTime,
   type Project,
   type SidebarPart,
 } from '@ariadne/contracts';
@@ -17,6 +16,7 @@ import type { AriadneBridge } from '../../ipc.ts';
 import { followHost } from '../follow-host.ts';
 import { latestAnswerPer } from '../latest-answer.ts';
 import { everyMidnight } from '../midnight.ts';
+import { hostAsk, smartSearch } from './search-of.ts';
 
 export type SearchPart = Extract<SidebarPart, { type: 'search' }>;
 
@@ -56,10 +56,12 @@ export function createSearchWatch(
   let parts: readonly SearchPart[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  async function rowsOf(part: SearchPart, projectId: string) {
-    const after = searchSinceTime(part.since, new Date());
-    const scope = { query: part.words, projectId, ...(after ? { after } : {}) };
-    if (part.kind === 'task') {
+  async function rowsOf(part: SearchPart, current: Project) {
+    // The words are read as the search window reads them (#1693): a section
+    // may hold "phrases", -words, in:title and its own page:, after: and so on.
+    const search = smartSearch(current, part);
+    const scope = { ...hostAsk(search), projectId: current.id };
+    if (search.kind === 'task') {
       const tasks = await api.call('tasks.search', {
         ...scope,
         limit: MAX_SMART_ROWS + 1,
@@ -81,7 +83,7 @@ export function createSearchWatch(
     for (const part of parts) {
       const asked = loads.ask(part.id);
       const look = lookFor(part);
-      rowsOf(part, now.id).then(
+      rowsOf(part, now).then(
         (rows) => {
           if (asked.stale()) return;
           found.set(part.id, { look, result: { rows } });

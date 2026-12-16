@@ -139,6 +139,73 @@ describe('what a smart section looks for', () => {
   });
 });
 
+describe('a section’s words, read as the search window reads them', () => {
+  const orchid = { id: 'p1', name: 'Orchid' };
+  const noon = new Date(2026, 11, 16, 12);
+
+  it('reads old plain words as themselves', () => {
+    const [filters, words] = searchOf(
+      orchid,
+      { ...part, since: 'any', words: 'weekly plan' },
+      noon,
+    );
+    expect(words).toBe('weekly plan');
+    expect(filters).toEqual({ kind: 'page', project: orchid });
+  });
+
+  it('hands the palette phrases, left-out words and the rest as chips', () => {
+    const [filters, words] = searchOf(
+      orchid,
+      {
+        ...part,
+        since: 'any',
+        words: 'plan "lantern festival" -boss in:title task: after:friday',
+      },
+      noon,
+    );
+    expect(words).toBe('plan');
+    expect(filters).toEqual({
+      kind: 'task',
+      project: orchid,
+      after: { day: '2026-12-11', words: 'friday' },
+      phrases: ['lantern festival'],
+      excluded: ['boss'],
+      titleOnly: true,
+    });
+  });
+
+  it('asks the host in the same words, a typed day counting beside its time', async () => {
+    vi.useFakeTimers();
+    const call = vi.fn(() => Promise.resolve([]));
+    const watch = createSearchWatch(
+      {
+        call,
+        onHostEvent: vi.fn(),
+        onHostState: vi.fn(),
+        getHostState: () => new Promise<never>(() => {}),
+      } as never,
+      vi.fn(),
+    );
+    watch.watch(orchid as Project, [
+      { ...part, since: 'any', words: 'plan "a b" -c in:title' },
+      { ...part, id: 'tasks', words: 'task: after:2020-01-01' },
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(call).toHaveBeenCalledWith(
+      'pages.search',
+      expect.objectContaining({ query: 'plan "a b" -c in:title' }),
+    );
+    // The section's own time starts later than the day typed, so it wins.
+    expect(call).toHaveBeenCalledWith('tasks.search', {
+      query: '',
+      projectId: 'p1',
+      limit: 11,
+      after: searchSinceTime('week', new Date())!,
+    });
+    vi.useRealTimers();
+  });
+});
+
 describe('the search watch', () => {
   const project = { id: 'p1', name: 'Orchid' } as Project;
   let heard: ((event: { event: string }) => void)[];

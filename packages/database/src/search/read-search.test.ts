@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  readSearchFilters,
-  withFound,
-  withoutSettled,
-} from './read-search-filters.ts';
+import { readSearch, withFound, withoutSettled } from './read-search.ts';
 import { readSearchDay } from './search-dates.ts';
 import { localDay } from '@ariadne/contracts';
 
@@ -14,7 +10,7 @@ const caveGame = { id: 'p-cave-game', name: 'Cave Game' };
 const garden = { id: 'p-garden', name: 'Garden' };
 const projects = [cave, caveGame, garden];
 
-const read = (text: string) => readSearchFilters(text, { projects, now });
+const read = (text: string) => readSearch(text, { dated: { projects, now } });
 const day = (text: string) => {
   const found = readSearchDay(text.split(' '), now);
   return found && localDay(found.day);
@@ -70,7 +66,7 @@ describe('readSearchDay', () => {
   });
 });
 
-describe('readSearchFilters', () => {
+describe('readSearch', () => {
   it('reads kinds by their words, settled at once', () => {
     expect(read('page:')).toEqual({
       found: [{ filters: { kind: 'page' }, start: 0, end: 5, settled: true }],
@@ -193,6 +189,83 @@ describe('readSearchFilters', () => {
   it('reads no filters in text past its limit', () => {
     const long = `page: ${'x'.repeat(1_000)}`;
     expect(read(long).found).toEqual([]);
+  });
+});
+
+describe('readSearch words', () => {
+  it('reads a phrase once its closing quote and a space are typed', () => {
+    const text = 'plan "lantern festival" ';
+    const { found, words } = read(text);
+    expect(words).toBe('plan');
+    expect(found).toEqual([
+      {
+        filters: { phrases: ['lantern festival'] },
+        start: 5,
+        end: 23,
+        settled: true,
+      },
+    ]);
+  });
+
+  it('narrows by a phrase while it is typed, never settling an open quote', () => {
+    for (const text of ['"lantern', '"lantern fest', '"lantern festival"']) {
+      const { found, words } = read(text);
+      expect(found).toHaveLength(1);
+      expect(found[0]?.settled).toBe(false);
+      expect(found[0]?.filters).toEqual({
+        phrases: [text.replaceAll('"', '')],
+      });
+      expect(words).toBe('');
+    }
+    expect(read('plan "').found).toEqual([]);
+    expect(read('plan ""').words).toBe('plan');
+  });
+
+  it('reads -word and -"phrase" as left out, and keeps hyphens inside words', () => {
+    const { found, words } = read('plan -boss -"big boss" well-known -5 - x ');
+    expect(words).toBe('plan well-known -5 - x');
+    expect(found.map((each) => each.filters)).toEqual([
+      { excluded: ['boss'] },
+      { excluded: ['big boss'] },
+    ]);
+    expect(found.every((each) => each.settled)).toBe(true);
+    // Not settled until a space says the word is finished.
+    expect(read('plan -bo').found[0]?.settled).toBe(false);
+  });
+
+  it('reads in:title, and puts several phrases and words together', () => {
+    const { found } = read('in:title "a b" "c d" -x -y ');
+    expect(
+      withFound(
+        {},
+        found.filter((each) => each.settled),
+      ),
+    ).toEqual({
+      titleOnly: true,
+      phrases: ['a b', 'c d'],
+      excluded: ['x', 'y'],
+    });
+    expect(read('in:title').found[0]?.settled).toBe(false);
+  });
+
+  it('reads words typed one key at a time without a step standing still', () => {
+    const text = 'plan "lantern fest" -boss in:title #cave after:last week x';
+    for (let at = 1; at <= text.length; at += 1) {
+      const typed = text.slice(0, at);
+      const { found, words } = read(typed);
+      // Every step reads the same text whole: nothing is dropped or doubled.
+      expect(found.every((each) => each.end > each.start)).toBe(true);
+      expect(words.length).toBeLessThanOrEqual(typed.length);
+    }
+  });
+
+  it('reads only the words without dates, projects and kinds', () => {
+    const { found, words } = readSearch('page: #cave after:friday "a b" -c');
+    expect(words).toBe('page: #cave after:friday');
+    expect(found.map((each) => each.filters)).toEqual([
+      { phrases: ['a b'] },
+      { excluded: ['c'] },
+    ]);
   });
 });
 

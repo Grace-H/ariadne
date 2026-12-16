@@ -14,9 +14,14 @@ import { scopeTerms, type SearchScope } from './search-scope.ts';
 import {
   nearLimit,
   rankedAfter,
-  typedWords,
   widerQuery,
 } from './search-terms/near-words.ts';
+import {
+  ftsQuery,
+  noTerms,
+  queryTerms,
+  quotedPhrase,
+} from './search-terms/query-terms.ts';
 import { TermList } from './search-terms/term-list.ts';
 
 /**
@@ -112,20 +117,38 @@ export function stateText(state: Uint8Array): string {
 
 /**
  * Turns what the user typed into an FTS5 query: every word must match, as a
- * word or the start of one. Returns undefined when there is no word.
+ * word or the start of one, every `"phrase"` as those words together, and
+ * no `-word` may. With `column`, `in:title` keeps it to that column.
+ * Returns undefined when there is no word or phrase.
  */
-export function matchQuery(input: string): string | undefined {
-  const words = matchWords(input);
-  return words.length > 0 ? words.join(' ') : undefined;
+export function matchQuery(input: string, column?: string): string | undefined {
+  const terms = queryTerms(input);
+  return ftsQuery(
+    [
+      ...terms.words.map((word) => `"${word}"*`),
+      ...terms.phrases.map((phrase) => `${quotedPhrase(phrase)}*`),
+    ],
+    terms,
+    column,
+  );
 }
 
 /**
- * Each word the user typed as an FTS5 query of its own, matching it as a
- * word or the start of one. Quoting each word keeps FTS5 operators and
+ * Each word and phrase the user typed as an FTS5 query of its own, matching
+ * it as a word or the start of one. Quoting each keeps FTS5 operators and
  * syntax out of user input.
  */
 export function matchWords(input: string): string[] {
-  return typedWords(input).map((word) => `"${word}"*`);
+  const { words, phrases } = queryTerms(input);
+  return [
+    ...words.map((word) => `"${word}"*`),
+    ...phrases.map((phrase) => `${quotedPhrase(phrase)}*`),
+  ];
+}
+
+/** The queries of what a hit must not hold, each a whole word or phrase. */
+export function matchExcluded(input: string): string[] {
+  return queryTerms(input).excluded.map(quotedPhrase);
 }
 
 interface HitRow {
@@ -198,7 +221,7 @@ export class PageSearch {
    */
   search(input: string, scope: SearchScope): PageSearchHit[] {
     // Pages in the trash are not found: both queries read `live_pages`.
-    if (!input.trim()) {
+    if (noTerms(input)) {
       const inScope = this.#inScope(scope);
       return (
         this.#db.$client
@@ -211,11 +234,16 @@ export class PageSearch {
           .all(...inScope.args, scope.limit) as HitRow[]
       ).map(toHit);
     }
-    const query = matchQuery(input);
+    const query = matchQuery(input, 'title');
     if (!query) return [];
     const exact = this.#matching(query, scope, scope.limit);
     if (exact.length >= scope.limit) return exact;
-    const wider = widerQuery(input, this.#terms.current(), nearLimit(scope));
+    const wider = widerQuery(
+      input,
+      this.#terms.current(),
+      nearLimit(scope),
+      'title',
+    );
     if (!wider) return exact;
     // The wider query finds the exact hits too, wherever they rank.
     const more = this.#matching(wider, scope, scope.limit + exact.length);

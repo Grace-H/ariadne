@@ -38,6 +38,23 @@ describe('ConversationSearch', () => {
     expect(hit?.snippet).toContain(`${MATCH_START}lamp${MATCH_END}`);
   });
 
+  it('reads "a phrase", -word and in:title', () => {
+    conversation(A, 'Cave plan', '2026-12-01T10:00:00.000Z');
+    conversation(B, 'Shopping', '2026-12-05T10:00:00.000Z');
+    message(A, 'The lantern festival is near.');
+    message(B, 'A festival of lantern light, and a boss.');
+    expect(ids('lantern festival').sort()).toEqual([A, B]);
+    expect(ids('"lantern festival"')).toEqual([A]);
+    expect(ids('festival -boss')).toEqual([A]);
+    expect(ids('"lantern festival" -boss')).toEqual([A]);
+    // in:title reads titles alone, and -word then reads titles alone too.
+    expect(ids('cave in:title')).toEqual([A]);
+    expect(ids('lantern in:title')).toEqual([]);
+    expect(ids('plan -shopping in:title')).toEqual([A]);
+    expect(ids('in:title')).toHaveLength(2);
+    expect(ids('-boss')).toEqual([]);
+  });
+
   it('names the message that matched best, leaving out hidden answers', () => {
     conversation(A, 'Rope', '2026-12-01T10:00:00.000Z');
     message(A, 'Which knot?');

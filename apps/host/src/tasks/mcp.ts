@@ -19,7 +19,7 @@ import type { FileLookup } from '../files/markdown.ts';
 import { fromMarkdown, MarkdownError } from '../markdown/parse.ts';
 import { toMarkdown } from '../markdown/write.ts';
 import { ProjectRef, projectName } from '../mcp-projects.ts';
-import { DaySpanInput } from '../search-scope.ts';
+import { DaySpanInput, SEARCH_WORDS_NOTE } from '../search-scope.ts';
 import type { PageStore } from '../pages.ts';
 import { ProjectError } from '../projects.ts';
 import { labelNames } from './label-names.ts';
@@ -193,8 +193,7 @@ export function registerTaskTools(server: McpServer, tools: TaskTools): void {
     'search_tasks',
     {
       title: 'Search tasks',
-      description:
-        'Find tasks by key (T-12) or by words in their title, description or comments: every word must match a word or the start of one. Open tasks come first, then those whose title matches; when those are few, tasks with the words inside longer words or with one typo follow. Give a project to search only its tasks, and after or before to keep to tasks last changed in those days.',
+      description: `Find tasks by key (T-12) or by words in their title, description or comments: every word must match a word or the start of one. Open tasks come first, then those whose title matches; when those are few, tasks with the words inside longer words or with one typo follow. Give a project to search only its tasks, and after or before to keep to tasks last changed in those days. ${SEARCH_WORDS_NOTE}`,
       inputSchema: SearchInput,
       annotations: { readOnlyHint: true },
     },

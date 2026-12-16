@@ -21,7 +21,7 @@ import {
   type PaletteHit,
 } from './palette.ts';
 import type { FilteredQuery } from './search-filters/filter-bar.ts';
-import type { SearchFilters } from './search-filters/read-search-filters.ts';
+import { searchText, type SearchFilters } from '@ariadne/database';
 
 /** Most conversations the palette lists for one search of every kind. */
 const MAX_CHAT_HITS = 5;
@@ -58,7 +58,7 @@ export async function searchEventHits(
   const limit = sourceLimits(filters).event;
   if (limit <= 0) return [];
   const found = await api.call('calendars.search', {
-    query: words,
+    query: hostWords({ words, filters }),
     ...hostSpan(filters),
     limit,
   });
@@ -97,6 +97,9 @@ type SourceLimits = Record<HostKind, number>;
  */
 function sourceLimits(filters: SearchFilters): SourceLimits {
   const { kind, project, after, before } = filters;
+  // Sites are matched by their words alone, not by phrases or what to leave out.
+  const siteWords =
+    !filters.phrases && !filters.excluded && filters.titleOnly !== true;
   // A project or a span already narrows: more tasks than the usual few.
   const narrowed =
     project !== undefined || after !== undefined || before !== undefined;
@@ -107,7 +110,7 @@ function sourceLimits(filters: SearchFilters): SourceLimits {
     run: MAX_RUN_HITS,
     event: project ? 0 : MAX_EVENT_HITS,
     mail: project ? 0 : MAX_MAIL_HITS,
-    web: project ? 0 : MAX_SITE_HITS,
+    web: project || !siteWords ? 0 : MAX_SITE_HITS,
   };
   if (kind === undefined) return mix;
   return {
@@ -123,6 +126,19 @@ function sourceLimits(filters: SearchFilters): SourceLimits {
       : { [kind]: MAX_NARROWED_HITS }),
   };
 }
+
+/**
+ * The words the host reads: the typed words with the phrases, `-words` and
+ * `in:title` that became chips written back, so every source reads the
+ * same grammar (#1693).
+ */
+const hostWords = ({ words, filters }: FilteredQuery): string =>
+  searchText({
+    words,
+    phrases: filters.phrases ?? [],
+    excluded: filters.excluded ?? [],
+    titleOnly: filters.titleOnly === true,
+  });
 
 /** The span the host keeps to: from the start of `after`, before `before`. */
 export const hostSpan = ({ after, before }: SearchFilters): SearchSpan =>
@@ -144,7 +160,7 @@ export async function searchHost(
   const limits = sourceLimits(filters);
   const span = hostSpan(filters);
   const projectId = filters.project?.id;
-  const scoped = { query: words, ...span };
+  const scoped = { query: hostWords({ words, filters }), ...span };
   const ask = <T>(limit: number, call: () => Promise<T[]>) =>
     limit > 0 ? call() : Promise.resolve<T[]>([]);
   const answers = await Promise.allSettled([

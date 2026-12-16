@@ -26,6 +26,23 @@ describe('ChipSet', () => {
     expect(set.undo('plan')).toBeUndefined();
   });
 
+  it('adds phrases and excluded words to one chip each, taking them off together', () => {
+    const set = new ChipSet();
+    set.set({ phrases: ['a b'] });
+    set.set({ excluded: ['x'], phrases: ['c', 'a b'] });
+    set.set({ excluded: ['y'], titleOnly: true });
+    expect(set.filters).toEqual({
+      phrases: ['a b', 'c'],
+      excluded: ['x', 'y'],
+      titleOnly: true,
+    });
+    expect(set.order).toEqual(['phrases', 'excluded', 'titleOnly']);
+    set.take('phrases', '');
+    expect(set.filters).toEqual({ excluded: ['x', 'y'], titleOnly: true });
+    expect(set.undo('')).toBe('phrases');
+    expect(set.filters.phrases).toEqual(['a b', 'c']);
+  });
+
   it('forgets everything when cleared', () => {
     const set = new ChipSet();
     set.set({ kind: 'web' });

@@ -3,7 +3,7 @@
  * section's See all): the window's parts ask, the palette answers. A DOM
  * event keeps the sidebar from needing the palette.
  */
-import type { SearchFilters } from './search-filters/read-search-filters.ts';
+import type { SearchFilters } from '@ariadne/database';
 
 const REQUEST = 'search-request';
 

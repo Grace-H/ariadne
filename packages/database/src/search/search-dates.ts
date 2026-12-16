@@ -7,7 +7,7 @@ import {
   MONTHS,
   WEEKDAYS,
   yearOf,
-} from '../task-words/day-words.ts';
+} from './day-words.ts';
 
 /** A day read from the words after `after:` or `before:`. */
 export interface ReadDay {

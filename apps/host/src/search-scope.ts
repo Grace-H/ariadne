@@ -42,6 +42,13 @@ export function scopeTerms(
   return { sql: terms.join(' '), args };
 }
 
+/**
+ * The words every search reads, as agents are told them (the same as the
+ * search window's, `parseSearchWords` in `@ariadne/database`).
+ */
+export const SEARCH_WORDS_NOTE =
+  'The query reads "an exact phrase" (the words together, in order), -word (leaves out what holds it) and in:title (looks in titles only), beside plain words; -word needs a word or phrase beside it.';
+
 /** The agents' way to give a span: whole days, in the user's time zone. */
 export const DaySpanInput = {
   after: z.iso

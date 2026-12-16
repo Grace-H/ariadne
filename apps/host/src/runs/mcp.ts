@@ -1,3 +1,4 @@
+import { SEARCH_WORDS_NOTE } from '../search-scope.ts';
 import {
   ConnectionId,
   daySpan,
@@ -88,8 +89,7 @@ export function registerRunTools(
     'find_runs',
     {
       title: 'Find agent runs',
-      description:
-        'Find coding agent runs started from Ariadne (Claude Code, Codex, Gemini CLI and others) by words in their prompts, replies and the agent’s messages, newest first. Returns each run’s title, id, state, agent and start time, with a snippet where the words matched in **bold**. Leave out query to list the newest. Give a project, an agent, a state, or after and before to keep to runs started in those days.',
+      description: `Find coding agent runs started from Ariadne (Claude Code, Codex, Gemini CLI and others) by words in their prompts, replies and the agent’s messages, newest first. Returns each run’s title, id, state, agent and start time, with a snippet where the words matched in **bold**. Leave out query to list the newest. Give a project, an agent, a state, or after and before to keep to runs started in those days. ${SEARCH_WORDS_NOTE}`,
       inputSchema: {
         query: z.string().trim().max(200).optional(),
         project: ProjectRef.optional(),

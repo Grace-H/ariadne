@@ -8,7 +8,7 @@ import {
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { DaySpanInput } from '../search-scope.ts';
+import { DaySpanInput, SEARCH_WORDS_NOTE } from '../search-scope.ts';
 import {
   conversationLinkMarkdown,
   pageLinkMarkdown,
@@ -65,8 +65,7 @@ export function registerConversationTools(
     'find_conversations',
     {
       title: 'Find conversations',
-      description:
-        'Find past conversations with the Ariadne assistant by words in their titles, questions and answers, title matches first, then the most recently active. Returns each one as a [Title](ariadne:conversation/<id>) link, which a page can hold, with the project it belongs to, when it was last active and the line where the words matched in **bold** with its message_id. Leave out query to list the latest. Give a project to keep to its conversations, and after and before to keep to conversations last active in those days.',
+      description: `Find past conversations with the Ariadne assistant by words in their titles, questions and answers, title matches first, then the most recently active. Returns each one as a [Title](ariadne:conversation/<id>) link, which a page can hold, with the project it belongs to, when it was last active and the line where the words matched in **bold** with its message_id. Leave out query to list the latest. Give a project to keep to its conversations, and after and before to keep to conversations last active in those days. ${SEARCH_WORDS_NOTE}`,
       inputSchema: {
         query: z.string().trim().max(200).optional(),
         limit: z.number().int().min(1).max(MAX_FOUND).optional(),

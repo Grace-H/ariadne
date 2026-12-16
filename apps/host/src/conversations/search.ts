@@ -5,7 +5,8 @@ import {
   type SearchSpan,
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../db/index.ts';
-import { matchWords } from '../search.ts';
+import { matchExcluded, matchWords } from '../search.ts';
+import { noTerms, queryTerms } from '../search-terms/query-terms.ts';
 import { scopeTerms } from '../search-scope.ts';
 
 /** What a conversation search looks for, and how many it may return. */
@@ -90,7 +91,7 @@ export class ConversationSearch {
         ? { changed: 'c.updated_at' }
         : { project: 'c.project_id', changed: 'c.updated_at' },
     );
-    if (!input.trim()) {
+    if (noTerms(input)) {
       return (
         sqlite
           .prepare(
@@ -103,9 +104,22 @@ export class ConversationSearch {
     }
     const words = matchWords(input).slice(0, MAX_WORDS);
     if (words.length === 0) return [];
-    const terms = words.map(
-      () => `AND (c.id IN (${TITLE_MATCH}) OR c.id IN (${MESSAGE_MATCH}))`,
-    );
+    // `in:title` looks at titles alone; `-word` leaves out a conversation
+    // with it in its title or any message.
+    const { titleOnly } = queryTerms(input);
+    const left = matchExcluded(input).slice(0, MAX_WORDS);
+    const terms = [
+      ...words.map(() =>
+        titleOnly
+          ? `AND c.id IN (${TITLE_MATCH})`
+          : `AND (c.id IN (${TITLE_MATCH}) OR c.id IN (${MESSAGE_MATCH}))`,
+      ),
+      ...left.map(() =>
+        titleOnly
+          ? `AND c.id NOT IN (${TITLE_MATCH})`
+          : `AND c.id NOT IN (${TITLE_MATCH}) AND c.id NOT IN (${MESSAGE_MATCH})`,
+      ),
+    ];
     const any = words.join(' OR ');
     const rows = sqlite
       .prepare(
@@ -117,7 +131,8 @@ export class ConversationSearch {
          LIMIT ?`,
       )
       .all(
-        ...words.flatMap((word) => [word, word]),
+        ...words.flatMap((word) => (titleOnly ? [word] : [word, word])),
+        ...left.flatMap((word) => (titleOnly ? [word] : [word, word])),
         ...inScope.args,
         any,
         limit,

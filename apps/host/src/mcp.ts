@@ -86,7 +86,7 @@ import type { SaveAnswerStores } from './conversations/save-answer.ts';
 import type { TaskStore } from './tasks/store.ts';
 import type { UserOnlyPages } from './project-context/user-only-pages.ts';
 import { startMcpHttp, type RunningMcp } from './mcp-http.ts';
-import { DaySpanInput } from './search-scope.ts';
+import { DaySpanInput, SEARCH_WORDS_NOTE } from './search-scope.ts';
 import type { UsageReader } from './usage/mcp.ts';
 
 export type { RunningMcp } from './mcp-http.ts';
@@ -343,8 +343,7 @@ export function workspaceServer({
     'search_pages',
     {
       title: 'Search pages',
-      description:
-        'Find pages by words in their title or text. Pages with every word (or the start of one) come first, then pages with the words inside longer words or with one typo. Returns ids, titles and a snippet with matches in **bold**. Give a project to search only its pages, and after or before to keep to pages last changed in those days.',
+      description: `Find pages by words in their title or text. Pages with every word (or the start of one) come first, then pages with the words inside longer words or with one typo. Returns ids, titles and a snippet with matches in **bold**. Give a project to search only its pages, and after or before to keep to pages last changed in those days. ${SEARCH_WORDS_NOTE}`,
       inputSchema: {
         query: z.string().trim().min(1).max(200),
         limit: z.number().int().min(1).max(50).optional(),

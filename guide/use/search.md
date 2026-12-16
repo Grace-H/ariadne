@@ -51,6 +51,16 @@ Every search lists a mix of everything. To keep to one kind, one project or a sp
 | `after:` and a day, such as `after:monday`                            | What last changed (or arrived, was visited or started) on that day or later                                  |
 | `before:` and a day, such as `before:1 dec`                           | What last changed before that day                                                                            |
 
+Three more words narrow what the words find, in any search, and become chips the same way:
+
+| Type                                   | To find only                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `"lantern festival"` (in quotes)       | What holds those words together, in that order: not a page that has `lantern` here and `festival` there |
+| `-boss`, or `-"big boss"` for a phrase | What does _not_ hold that word or phrase; put it beside words or a phrase to look for                   |
+| `in:title`                             | What has your words and phrases in its title (a message's subject), not just in its text                |
+
+Pages, tasks, chat conversations, agent runs and mail read them; events read them too, and a site is found by its words alone, so a phrase, `-word` or `in:title` leaves sites out. A phrase's last word can be the start of a word, as every word is, so `"lantern fest"` finds **Lantern festival**. `-boss` leaves out whatever holds **boss** as a word, in its title or its text. Chips read `“lantern festival”`, `−boss` and **Title only**; a second phrase joins the first chip, and one press on the chip takes them all off. A phrase you are still typing narrows as you type and becomes a chip once you close the quote and press space.
+
 ![Search opened from the sidebar, kept to the Cave Game project: a #Cave Game chip and All projects under the box, the kinds beside them, and the project’s latest task and pages listed](/shots/search-filters.png)
 
 A filter turns into a chip under the box as soon as it is complete, so `page: plan` leaves `plan` in the box and shows a **Pages** chip. While you type `#`, matching projects show under the box; press **Tab** to take the first. After `after:` or `before:`, **Today**, **Yesterday**, **This week**, **Last week**, **This month** and **Last month** show the same way. Days take the words a new task takes for its due date, looking back instead of ahead: `today`, `yesterday`, a weekday (the last one, today included), `last week`, `this month`, `3 days ago`, `2w`, `14 dec` (the last 14 December) or `2026-12-14`. A chip says the day it starts from, such as **From 7 Dec**.
@@ -67,4 +77,4 @@ Type `>` to list every command, such as **New task**, **Open Today**, **Switch t
 
 ## Keep a search in the sidebar
 
-A search you run again and again can stay in the [sidebar](/start/projects#add-a-smart-section) as a **smart section**, such as _Pages changed this week_, which lists what it finds and opens the same search with **See all**.
+A search you run again and again can stay in the [sidebar](/start/projects#add-a-smart-section) as a **smart section**, such as _Pages changed this week_, which lists what it finds and opens the same search with **See all**. A section reads its words like search does, so `"lantern festival" -boss in:title` works in one too.

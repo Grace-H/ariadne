@@ -109,6 +109,27 @@ describe('RunSearch', () => {
     ]);
   });
 
+  it('reads "a phrase", -word and in:title', () => {
+    store('Hang the lantern festival', { said: ['Done with the boss.'] });
+    store('Festival of the lantern');
+    store('Fix the boss', { said: ['The lantern festival is fine.'] });
+    expect(titles({ query: '"lantern festival"' })).toEqual([
+      'Fix the boss',
+      'Hang the lantern festival',
+    ]);
+    expect(titles({ query: 'festival -boss' })).toEqual([
+      'Festival of the lantern',
+    ]);
+    // Alone, -word still lists the runs without it.
+    expect(titles({ query: '-boss' })).toEqual(['Festival of the lantern']);
+    // in:title reads the run's title, not what the agent said.
+    expect(titles({ query: 'boss in:title' })).toEqual(['Fix the boss']);
+    expect(titles({ query: 'lantern festival in:title -hang' })).toEqual([
+      'Festival of the lantern',
+    ]);
+    expect(titles({ query: 'in:title' })).toHaveLength(3);
+  });
+
   it('shows where the words matched', () => {
     store('Fix the jump', { said: ['The gravity constant was wrong.'] });
     const [hit] = search.search({ query: 'gravity', limit: 5 });

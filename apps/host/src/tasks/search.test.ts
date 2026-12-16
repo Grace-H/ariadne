@@ -88,6 +88,20 @@ describe('TaskSearch', () => {
     expect(keys('T-99')).toEqual([]);
   });
 
+  it('reads "a phrase", -word and in:title', () => {
+    store.add('Lantern festival plan');
+    store.add('Festival of the lantern');
+    store.add('Boss lantern festival');
+    expect(keys('"lantern festival"').sort()).toEqual(['T-1', 'T-3']);
+    expect(keys('"lantern festival" -boss')).toEqual(['T-1']);
+    expect(keys('festival -boss').sort()).toEqual(['T-1', 'T-2']);
+    expect(keys('boss in:title')).toEqual(['T-3']);
+    expect(keys('in:title')).toHaveLength(3);
+    // Near words still reach the plain words beside a phrase.
+    expect(keys('lanturn "boss lantern"')).toEqual(['T-3']);
+    expect(inTitle('"a"* NOT ("b")')).toBe('{title} : ("a"*)');
+  });
+
   it('follows renames and deletes, and ignores accents and syntax', () => {
     const task = store.add('Café menu');
     expect(keys('cafe')).toEqual(['T-1']);

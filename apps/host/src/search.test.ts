@@ -127,6 +127,34 @@ describe('PageStore.search', () => {
     expect(store.search('draft')).toEqual([]);
   });
 
+  it('reads "a phrase", -word and in:title the way every search does', () => {
+    const festival = store.create(null, 'Lantern festival plan');
+    const apart = store.create(null, 'Festival of the lantern');
+    const boss = store.create(null, 'Boss lantern festival');
+    store.applyUpdate(festival.id, paragraphs('Hang lanterns by the river.'));
+    store.applyUpdate(apart.id, paragraphs('The boss will come.'));
+    const ids = (input: string) => store.search(input).map((hit) => hit.id);
+    // The words together and in order, not just both somewhere.
+    expect(ids('lantern festival').sort()).toEqual(
+      [festival.id, apart.id, boss.id].sort(),
+    );
+    expect(ids('"lantern festival"').sort()).toEqual(
+      [festival.id, boss.id].sort(),
+    );
+    expect(ids('"lantern festival" -boss')).toEqual([festival.id]);
+    // -word leaves out a page holding it anywhere, title or text.
+    expect(ids('festival -boss')).toEqual([festival.id]);
+    // in:title leaves out a page that holds the word only in its text.
+    expect(ids('river')).toEqual([festival.id]);
+    expect(ids('river in:title')).toEqual([]);
+    expect(ids('boss in:title')).toEqual([boss.id]);
+    // Typed on the way: an open quote and a bare in:title still answer.
+    expect(ids('"lantern fest')).toContain(festival.id);
+    expect(ids('in:title')).toHaveLength(3);
+    // Nothing positive to look for finds nothing, as symbols do.
+    expect(ids('-boss')).toEqual([]);
+  });
+
   it('needs every word, ignores accents and case', () => {
     const page = store.create(null, 'Café plans');
     store.create(null, 'Cafe');

@@ -5,6 +5,7 @@ import {
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { matchQuery } from '../search.ts';
+import { noTerms } from '../search-terms/query-terms.ts';
 import { scopeTerms } from '../search-scope.ts';
 
 interface Match extends Omit<EventSearchHit, 'allDay'> {
@@ -28,8 +29,8 @@ export function searchEvents(
   now: Date,
   { shownOnly = false }: { shownOnly?: boolean } = {},
 ): EventSearchHit[] {
-  const match = matchQuery(query);
-  if (!match && query.trim()) return [];
+  const match = matchQuery(query, 'title');
+  if (!match && !noTerms(query)) return [];
   // Timed events are stored as instants. A whole day starts at local midnight.
   const scope = scopeTerms(span, { changed: 'starts' });
   const rows = db.$client

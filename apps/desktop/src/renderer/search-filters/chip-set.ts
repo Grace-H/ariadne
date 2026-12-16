@@ -1,8 +1,9 @@
 import {
   FILTER_NAMES,
+  mergeFilters,
   type FilterName,
   type SearchFilters,
-} from './read-search-filters.ts';
+} from '@ariadne/database';
 
 /** A chip taken off, kept so undo can put it back. */
 interface Removed {
@@ -34,7 +35,9 @@ export class ChipSet {
   set(next: SearchFilters): void {
     for (const name of FILTER_NAMES) {
       if (next[name] === undefined) continue;
-      this.#filters = { ...this.#filters, [name]: next[name] };
+      const one: SearchFilters = {};
+      Object.assign(one, { [name]: next[name] });
+      this.#filters = mergeFilters(this.#filters, one);
       this.#order = [...this.#order.filter((each) => each !== name), name];
     }
   }

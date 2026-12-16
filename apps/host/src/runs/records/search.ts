@@ -8,7 +8,8 @@ import {
 import type { WorkspaceDb } from '../../db/index.ts';
 import type { RunRow } from './records.ts';
 import { runConnection } from './records.ts';
-import { matchWords } from '../../search.ts';
+import { matchExcluded, matchWords } from '../../search.ts';
+import { foldedTerms, titlePasses } from '../../search-terms/word-match.ts';
 import { scopeTerms } from '../../search-scope.ts';
 
 /** What a run search looks for, and how many it may return. */
@@ -39,6 +40,37 @@ type HitRow = Pick<
   | 'createdAt'
 >;
 
+/** The SQL terms for the project and span of a run filter. */
+function runScope(filter: RunFilter) {
+  return scopeTerms(
+    {
+      after: filter.after,
+      before: filter.before,
+      projectId: filter.projectId ?? undefined,
+    },
+    {
+      // No project means none, not every project but archived ones.
+      ...(filter.projectId === null ? {} : { project: 'r.project_id' }),
+      changed: 'r.created_at',
+    },
+  );
+}
+
+/** Whether the agent or state must be read the way the app reads them. */
+const needsReading = ({ connection, state }: RunFilter): boolean =>
+  connection !== undefined || state !== undefined;
+
+/** The queries the index answers: each word and phrase, and each word left out. */
+function indexLookups(
+  query: string,
+  words: readonly string[],
+): [string, 'IN' | 'NOT IN'][] {
+  return [
+    ...words.map((word): [string, 'IN'] => [word, 'IN']),
+    ...matchExcluded(query).map((word): [string, 'NOT IN'] => [word, 'NOT IN']),
+  ];
+}
+
 /**
  * Word search over agent runs, kept in the `run_search` table (FTS5): a row
  * for each prompt, reply, message of the agent and summary, which triggers
@@ -60,33 +92,23 @@ export class RunSearch {
    */
   search({ query, limit, ...filter }: RunQuery): RunSearchHit[] {
     const words = matchWords(query).slice(0, MAX_WORDS);
-    const terms: string[] = [];
-    const args: (string | number)[] = [];
-    for (const word of words) {
-      terms.push(
-        'AND r.id IN (SELECT run_id FROM run_search WHERE run_search MATCH ?)',
-      );
-      args.push(word);
-    }
-    if (filter.projectId === null) terms.push('AND r.project_id IS NULL');
-    const scope = scopeTerms(
-      {
-        after: filter.after,
-        before: filter.before,
-        projectId: filter.projectId ?? undefined,
-      },
-      {
-        // No project means none, not every project but archived ones.
-        ...(filter.projectId === null ? {} : { project: 'r.project_id' }),
-        changed: 'r.created_at',
-      },
+    // `in:title` reads each run's title, which the index has no column for:
+    // the rows are read and checked here, as for an agent or a state.
+    const title = foldedTerms(query);
+    const titleOnly = title.titleOnly;
+    const lookups = titleOnly ? [] : indexLookups(query, words);
+    const terms: string[] = lookups.map(
+      ([, within]) =>
+        `AND r.id ${within} (SELECT run_id FROM run_search WHERE run_search MATCH ?)`,
     );
+    const args: (string | number)[] = lookups.map(([word]) => word);
+    if (filter.projectId === null) terms.push('AND r.project_id IS NULL');
+    const scope = runScope(filter);
     terms.push(scope.sql);
     args.push(...scope.args);
     // The agent and state are read the way the app reads them, so they
     // are checked here rather than spelled out again in SQL.
-    const checked =
-      filter.connection !== undefined || filter.state !== undefined;
+    const checked = needsReading(filter) || titleOnly;
     const rows = this.#db.$client
       .prepare(
         `SELECT r.id, r.title, r.project_id AS projectId, r.connection,
@@ -95,7 +117,7 @@ export class RunSearch {
          ORDER BY r.created_at DESC, r.rowid DESC
          ${checked ? '' : 'LIMIT ?'}`,
       )
-      .all(...args, ...(checked ? [] : [limit])) as HitRow[];
+      .iterate(...args, ...(checked ? [] : [limit])) as Iterable<HitRow>;
     const hits: RunSearchHit[] = [];
     for (const row of rows) {
       const hit = {
@@ -109,6 +131,7 @@ export class RunSearch {
         snippet: '',
       };
       if (!runPasses(hit, filter)) continue;
+      if (titleOnly && !titlePasses(title, hit.title)) continue;
       hits.push(hit);
       if (hits.length === limit) break;
     }

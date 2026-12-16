@@ -1,20 +1,18 @@
-import { localDay, type SearchKind } from '@ariadne/contracts';
-import { projectAt, projectWords } from '../task-words/read-task-words.ts';
+import {
+  localDay,
+  MAX_QUERY_TERMS,
+  type SearchDay,
+  type SearchKind,
+  type SearchProject,
+} from '@ariadne/contracts';
+import { projectAt, projectWords } from './project-words.ts';
 import { readSearchDay } from './search-dates.ts';
 
 /** A project a search can keep to with `#Name`. */
-export interface FilterProject {
-  id: string;
-  name: string;
-}
+export type FilterProject = SearchProject;
 
 /** A day a search starts or ends at, and the words that named it. */
-interface FilterDay {
-  /** The local day, `YYYY-MM-DD`. */
-  day: string;
-  /** As typed after `after:` or `before:`, such as `last week`. */
-  words: string;
-}
+type FilterDay = SearchDay;
 
 /** What a search is narrowed to. Each can be left out. */
 export interface SearchFilters {
@@ -22,6 +20,12 @@ export interface SearchFilters {
   project?: FilterProject;
   after?: FilterDay;
   before?: FilterDay;
+  /** `"exact phrase"`, each as typed. */
+  phrases?: string[];
+  /** `-word`, each as typed. */
+  excluded?: string[];
+  /** `in:title`. */
+  titleOnly?: true;
 }
 
 export type FilterName = keyof SearchFilters;
@@ -32,7 +36,38 @@ export const FILTER_NAMES: readonly FilterName[] = [
   'project',
   'after',
   'before',
+  'phrases',
+  'excluded',
+  'titleOnly',
 ];
+
+/** The filters that hold a list, each word or phrase added to it. */
+const LISTS = ['phrases', 'excluded'] as const;
+
+/**
+ * `next` laid over `filters`: a later kind, project or day wins, and
+ * phrases and excluded words add to the ones there (once each).
+ */
+export function mergeFilters(
+  filters: SearchFilters,
+  next: SearchFilters,
+): SearchFilters {
+  const merged: SearchFilters = { ...filters };
+  for (const name of FILTER_NAMES) {
+    const value = next[name];
+    if (value !== undefined) Object.assign(merged, { [name]: value });
+  }
+  for (const name of LISTS) {
+    const added = next[name];
+    if (!added) continue;
+    const kept = filters[name] ?? [];
+    const fresh = added.filter(
+      (word) => !kept.some((each) => each.toLowerCase() === word.toLowerCase()),
+    );
+    merged[name] = [...kept, ...fresh].slice(0, MAX_QUERY_TERMS);
+  }
+  return merged;
+}
 
 /** The words that narrow to each kind, as typed before `:`. */
 const KIND_WORDS: Record<string, SearchKind> = {
@@ -78,8 +113,12 @@ export interface ReadFilters {
 }
 
 export interface ReadFiltersOptions {
-  projects: readonly FilterProject[];
-  now: Date;
+  /**
+   * Projects `#Name` can pick, and the day `after:` and `before:` count
+   * from. Without both, only the words are read: `"phrase"`, `-word` and
+   * `in:title`, which is all the host and an agent's call have.
+   */
+  dated?: { projects: readonly FilterProject[]; now: Date };
 }
 
 /**
@@ -88,24 +127,68 @@ export interface ReadFiltersOptions {
  */
 const MAX_FILTER_TEXT = 1_000;
 
+/** A quoted run of the text, `"like this"` or `-"like this"`. */
+interface Quoted {
+  /** What is between the quotes, with spaces runs taken in. */
+  text: string;
+  /** `-` stood before the quote. */
+  negated: boolean;
+  /** The closing quote was typed. */
+  closed: boolean;
+}
+
 /** A word of the text, where it is, and its lower-case form. */
 interface Word {
   key: string;
   start: number;
   end: number;
+  quoted?: Quoted;
 }
 
-/** Splits on runs of whitespace in one pass; never a regex over the text. */
+const isSpace = (char: string) => /\s/.test(char);
+
+/** The quoted run starting at `start`, if one does. */
+function quotedAt(text: string, start: number): Word | undefined {
+  const negated = text.charAt(start) === '-';
+  const open = negated ? start + 1 : start;
+  if (text.charAt(open) !== '"') return undefined;
+  const close = text.indexOf('"', open + 1);
+  const end = close < 0 ? text.length : close + 1;
+  const inside = text.slice(open + 1, close < 0 ? text.length : close);
+  return {
+    key: text.slice(start, end).toLowerCase(),
+    start,
+    end,
+    quoted: {
+      text: inside.replace(/\s+/g, ' ').trim().slice(0, MAX_FILTER_TEXT),
+      negated,
+      closed: close >= 0,
+    },
+  };
+}
+
+/**
+ * Splits on runs of whitespace in one pass, a quoted run of words being
+ * one word; never a regex over the text. Every step moves on.
+ */
 function wordsOf(text: string): Word[] {
   const words: Word[] = [];
-  let start = -1;
-  for (let i = 0; i <= text.length; i += 1) {
-    const space = i === text.length || /\s/.test(text.charAt(i));
-    if (space && start >= 0) {
-      const key = text.slice(start, i).toLowerCase();
-      words.push({ key, start, end: i });
-      start = -1;
-    } else if (!space && start < 0) start = i;
+  let i = 0;
+  while (i < text.length) {
+    if (isSpace(text.charAt(i))) {
+      i += 1;
+      continue;
+    }
+    const quoted = quotedAt(text, i);
+    if (quoted) {
+      words.push(quoted);
+      i = quoted.end;
+      continue;
+    }
+    let end = i + 1;
+    while (end < text.length && !isSpace(text.charAt(end))) end += 1;
+    words.push({ key: text.slice(i, end).toLowerCase(), start: i, end });
+    i = end;
   }
   return words;
 }
@@ -118,6 +201,34 @@ interface Read {
   end?: number;
   /** A word still to be typed could change it. */
   open: boolean;
+  /** Typing could still change it, whatever follows (an unclosed quote). */
+  held?: boolean;
+}
+
+/** A word with punctuation after it that is not part of it. */
+const bare = (text: string) => text.replace(/[,.;:!?]+$/, '');
+
+/** `"a phrase"`, `-"a phrase"`, `-word` and `in:title`. */
+function readText(word: Word): Read | 'started' | undefined {
+  const { quoted } = word;
+  if (quoted) {
+    if (!quoted.text) return 'started';
+    const filters: SearchFilters = quoted.negated
+      ? { excluded: [quoted.text] }
+      : { phrases: [quoted.text] };
+    return { filters, count: 1, open: false, held: !quoted.closed };
+  }
+  if (word.key === 'in:title') {
+    return { filters: { titleOnly: true }, count: 1, open: false };
+  }
+  if (/^-\p{L}/u.test(word.key)) {
+    return {
+      filters: { excluded: [bare(word.key.slice(1))] },
+      count: 1,
+      open: false,
+    };
+  }
+  return undefined;
 }
 
 /** `page:`, `tasks:`, `web:`, with words straight after (`page:plan`). */
@@ -190,17 +301,39 @@ function readProject(
 }
 
 /**
- * Reads the filters in what was typed in the search box: `page:` and the
- * other kinds, `#Project`, `after:` and `before:` with a day as task
- * words take it. The rest is what to search for. A filter's words are
+ * Whether typing can no longer change what `read` found, which ends at
+ * `end`: a space follows, and either no word to come could make it longer
+ * or the word after it (`next`) is typed in full and didn't.
+ */
+function isSettled(
+  read: Read,
+  end: number,
+  next: Word | undefined,
+  text: string,
+): boolean {
+  if (read.held === true) return false;
+  if (read.end !== undefined || read.filters.kind !== undefined) return true;
+  // A word typed in full after it, which would have made it longer if it
+  // could; one still being typed (`#cave g`) might yet.
+  const more = next !== undefined && next.end < text.length;
+  // A space after it, and nothing still to come that could change it.
+  const spaced = end < text.length && isSpace(text.charAt(end));
+  return spaced && (more || !read.open);
+}
+
+/**
+ * Reads the filters in what was typed in the search box: `"exact phrase"`,
+ * `-word` and `in:title`, then, with `dated`, `page:` and the other kinds,
+ * `#Project`, `after:` and `before:` with a day as task words take it. The
+ * rest is what to search for. A filter's words are
  * read only once complete (`after:` alone is left out of the search but
  * narrows nothing). The text is untrusted: it is read only up to
  * `MAX_FILTER_TEXT` characters, one word at a time, and every step moves
  * on by at least one word.
  */
-export function readSearchFilters(
+export function readSearch(
   text: string,
-  { projects, now }: ReadFiltersOptions,
+  { dated }: ReadFiltersOptions = {},
 ): ReadFilters {
   if (text.length > MAX_FILTER_TEXT) return { found: [], words: text.trim() };
   const words = wordsOf(text);
@@ -209,9 +342,11 @@ export function readSearchFilters(
   for (let i = 0; i < words.length;) {
     const word = words[i]!;
     const read =
-      readKind(word) ??
-      readDay(words, i, text, now) ??
-      readProject(words, i, projects);
+      readText(word) ??
+      (dated &&
+        (readKind(word) ??
+          readDay(words, i, text, dated.now) ??
+          readProject(words, i, dated.projects)));
     if (read === undefined) {
       kept.push(text.slice(word.start, word.end));
       i += 1;
@@ -223,20 +358,11 @@ export function readSearchFilters(
     }
     const last = words[i + read.count - 1]!;
     const end = read.end ?? last.end;
-    const next = words[i + read.count];
-    // A word typed in full after it, which would have made it longer if it
-    // could; one still being typed (`#cave g`) might yet.
-    const more = next !== undefined && next.end < text.length;
-    // A space after it, and nothing still to come that could change it.
-    const spaced = end < text.length && /\s/.test(text.charAt(end));
     found.push({
       filters: read.filters,
       start: word.start,
       end,
-      settled:
-        read.end !== undefined || read.filters.kind !== undefined
-          ? true
-          : spaced && (more || !read.open),
+      settled: isSettled(read, end, words[i + read.count], text),
     });
     if (read.end !== undefined) kept.push(text.slice(read.end, word.end));
     i += read.count;
@@ -250,7 +376,7 @@ export function withFound(
   found: readonly FoundFilter[],
 ): SearchFilters {
   return found.reduce<SearchFilters>(
-    (all, each) => ({ ...all, ...each.filters }),
+    (all, each) => mergeFilters(all, each.filters),
     filters,
   );
 }

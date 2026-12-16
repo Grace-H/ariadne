@@ -182,6 +182,7 @@ export * from './models.ts';
 export * from './pages.ts';
 export * from './search.ts';
 export * from './search-scope.ts';
+export * from './search-query.ts';
 export * from './project-activity.ts';
 export * from './projects.ts';
 export * from './sidebar-change.ts';

@@ -5,9 +5,7 @@
  * the rules are tested without a database.
  */
 
-/** The words of a search, as the index splits them: letters and digits. */
-export const typedWords = (input: string): string[] =>
-  input.match(/[\p{L}\p{N}_]+/gu) ?? [];
+import { ftsQuery, queryTerms, quotedPhrase } from './query-terms.ts';
 
 /** Most typed words that get near words, so a long paste stays cheap. */
 export const MAX_NEAR_WORDS = 8;
@@ -177,9 +175,11 @@ export function widerQuery(
   input: string,
   list: Terms | undefined,
   max: number = MAX_NEAR,
+  column?: string,
 ): string | undefined {
   if (!list) return undefined;
-  const parts = typedWords(input).map((word, index) => {
+  const terms = queryTerms(input);
+  const parts = terms.words.map((word, index) => {
     const folded = index < MAX_NEAR_WORDS ? foldWord(word) : undefined;
     const near = folded ? nearTerms(folded, list, max) : [];
     const quoted = near.map((term) => `"${term.replaceAll('"', '""')}"`);
@@ -187,9 +187,17 @@ export function widerQuery(
       ? { query: `"${word}"*`, near: false }
       : { query: `("${word}"* OR ${quoted.join(' OR ')})`, near: true };
   });
-  return parts.some((part) => part.near)
-    ? parts.map((part) => part.query).join(' AND ')
-    : undefined;
+  if (!parts.some((part) => part.near)) return undefined;
+  // Phrases and what is left out stay as typed: only plain words get near words.
+  return ftsQuery(
+    [
+      ...parts.map((part) => part.query),
+      ...terms.phrases.map((phrase) => `${quotedPhrase(phrase)}*`),
+    ],
+    terms,
+    column,
+    ' AND ',
+  );
 }
 
 /**

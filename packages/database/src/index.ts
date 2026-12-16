@@ -50,3 +50,32 @@ export {
   spanOf,
   type DaySpan,
 } from './spans.ts';
+export {
+  calendarDay,
+  dayAfter,
+  dayOfMonth,
+  isoDay,
+  LED_WEEKDAYS,
+  MONTHS,
+  WEEKDAYS,
+  yearOf,
+} from './search/day-words.ts';
+export { projectAt, projectWords } from './search/project-words.ts';
+export {
+  FILTER_NAMES,
+  mergeFilters,
+  readSearch,
+  withFound,
+  withoutSettled,
+  type FilterName,
+  type FilterProject,
+  type FoundFilter,
+  type SearchFilters,
+} from './search/read-search.ts';
+export { readSearchDay } from './search/search-dates.ts';
+export {
+  parseSearch,
+  parseSearchWords,
+  searchText,
+  type SearchWords,
+} from './search/search-query.ts';

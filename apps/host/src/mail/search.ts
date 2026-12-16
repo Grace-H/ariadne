@@ -7,6 +7,15 @@ import {
   type MailSummary,
   type SearchSpan,
 } from '@ariadne/contracts';
+import { noTerms } from '../search-terms/query-terms.ts';
+import {
+  fold,
+  foldedTerms,
+  foldedWords as words,
+  holdsExcluded,
+  holdsPositives,
+  type FoldedTerms,
+} from '../search-terms/word-match.ts';
 
 /** Most of a kept body's text a search reads; the start says most. */
 const BODY_CHARS = 20_000;
@@ -16,19 +25,11 @@ const SNIPPET_CONTEXT = 40;
 /** A word, its accents included however they are written. */
 const WORD = /[\p{L}\p{M}\p{N}_]+/gu;
 
-/** `word` in lower case without accents, so `lea` finds Léa. */
-function fold(word: string): string {
-  return word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-/** The folded words of `text`, the way search splits what is typed. */
-function words(text: string): string[] {
-  return (text.match(WORD) ?? []).map(fold);
-}
-
 /** The folded words of a message's subject and sender, then its summary's. */
 interface KnownWords {
   header: readonly string[];
+  /** The subject alone, which `in:title` reads. */
+  subject: readonly string[];
   summary: readonly string[];
 }
 
@@ -45,21 +46,12 @@ function wordsOf(message: MailSummary): KnownWords {
     const { subject, from, summary } = message;
     found = {
       header: [subject, from.name, from.address].flatMap(words),
+      subject: words(subject),
       summary: words(summary ?? ''),
     };
     knownWords.set(message, found);
   }
   return found;
-}
-
-/** Whether every typed word starts a word in one of `found`. */
-function hasAll(
-  typed: readonly string[],
-  ...found: (readonly string[])[]
-): boolean {
-  return typed.every((word) =>
-    found.some((list) => list.some((each) => each.startsWith(word))),
-  );
 }
 
 /**
@@ -140,9 +132,12 @@ export function searchMail(
     placeOf?: (folder: MailFolder) => string | null;
   },
 ): MailSearchHit[] {
-  const typed = words(query.slice(0, 500));
-  // A query with text but no word (only punctuation) finds nothing; an empty one lists the newest.
-  if (!typed.length && query.trim()) return [];
+  const terms = foldedTerms(query);
+  const typed = [...terms.words, ...terms.phraseWords.flat()];
+  const asked = terms.words.length + terms.phraseWords.length > 0;
+  // A query with text but no word (only punctuation, or only `-word`) finds
+  // nothing; an empty one lists the newest.
+  if (!asked && !noTerms(query)) return [];
   const inside = messages.filter((message) => inSpan(message.date, span));
   const copyToOpen = preferredCopy(inside);
   const byHeader = new Map<number, MailSearchHit>();
@@ -162,24 +157,25 @@ export function searchMail(
       seen,
       place: placeOf(folder),
     };
-    if (!typed.length) {
+    if (!asked) {
       byHeader.set(key, { ...hit, snippet: sender });
       continue;
     }
-    const known = wordsOf(message);
-    if (hasAll(typed, known.header)) {
+    // The words and cached text are this copy's; the hit above names the copy to open.
+    const found = foundIn(
+      message,
+      { terms, typed, text },
+      byText.size < limit && !byText.has(key),
+    );
+    if (found?.by === 'header') {
       byHeader.set(key, { ...hit, snippet: markWords(sender, typed) });
       byText.delete(key);
-      continue;
+    } else if (found) {
+      byText.set(key, {
+        ...hit,
+        snippet: found.snippet ? `${sender}: ${found.snippet}` : sender,
+      });
     }
-    if (byText.size >= limit || byText.has(key)) continue;
-    // The words and cached text are this copy's; the hit above names the copy to open.
-    const snippet = textSnippet(message, typed, known, text(message.id));
-    if (snippet === undefined) continue;
-    byText.set(key, {
-      ...hit,
-      snippet: snippet ? `${sender}: ${snippet}` : sender,
-    });
   }
   return [...byHeader.values(), ...byText.values()].slice(0, limit);
 }
@@ -198,22 +194,92 @@ function preferredCopy(messages: readonly MailSummary[]) {
     (message.messageId && preferred.get(message.messageId)) || message;
 }
 
+/** What a search asks of each message. */
+interface Asked {
+  terms: FoldedTerms;
+  /** The words to mark: plain words and those of phrases. */
+  typed: readonly string[];
+  text: (id: number) => string | undefined;
+}
+
+/**
+ * How `message` matches: by its subject or sender, or by its summary or
+ * kept text (read only when `wantText`), with the snippet; undefined when
+ * it doesn't, or holds a `-word`.
+ */
+function foundIn(
+  message: MailSummary,
+  { terms, typed, text }: Asked,
+  wantText: boolean,
+): { by: 'header' } | { by: 'text'; snippet: string } | undefined {
+  const known = wordsOf(message);
+  if (holdsPositives(terms, terms.titleOnly ? known.subject : known.header)) {
+    const banned = leftOut(
+      terms,
+      known,
+      readIfBanning(terms, text, message.id),
+    );
+    return banned ? undefined : { by: 'header' };
+  }
+  if (terms.titleOnly || !wantText) return undefined;
+  const snippet = textSnippet(
+    message,
+    { terms, typed },
+    known,
+    text(message.id),
+  );
+  return snippet === undefined ? undefined : { by: 'text', snippet };
+}
+
+/** A message's kept text, read only when a `-word` could be in it. */
+function readIfBanning(
+  terms: FoldedTerms,
+  text: (id: number) => string | undefined,
+  id: number,
+): string | undefined {
+  return terms.excludedWords.length > 0 && !terms.titleOnly
+    ? text(id)
+    : undefined;
+}
+
+/**
+ * Whether a message holds a `-word` (or, for `in:title`, its subject
+ * does), which leaves it out however it matched.
+ */
+function leftOut(
+  terms: FoldedTerms,
+  known: KnownWords,
+  kept: string | undefined,
+): boolean {
+  if (terms.excludedWords.length === 0) return false;
+  if (terms.titleOnly) return holdsExcluded(terms, known.subject);
+  return holdsExcluded(
+    terms,
+    known.header,
+    known.summary,
+    words(kept?.slice(0, BODY_CHARS) ?? ''),
+  );
+}
+
 /**
  * The marked words of a message found by its summary or kept text, or
- * undefined when not every typed word is in it.
+ * undefined when not every typed word is in it, or a `-word` is.
  */
 function textSnippet(
   { summary }: Pick<MailSummary, 'summary'>,
-  typed: readonly string[],
-  { header, summary: folded }: KnownWords,
+  { terms, typed }: Pick<Asked, 'terms' | 'typed'>,
+  known: KnownWords,
   kept: string | undefined,
 ): string | undefined {
-  if (kept === undefined && !hasAll(typed, header, folded)) return undefined;
+  const { header, summary: folded } = known;
+  if (kept === undefined && !holdsPositives(terms, header, folded))
+    return undefined;
   // One line each: the palette shows the snippet on one.
   const body = [summary ?? '', kept?.slice(0, BODY_CHARS) ?? ''].map((part) =>
     part.replace(/\s+/g, ' '),
   );
-  if (!hasAll(typed, header, body.flatMap(words))) return undefined;
+  if (!holdsPositives(terms, header, body.flatMap(words))) return undefined;
+  if (leftOut(terms, known, kept)) return undefined;
   const matched = body.find((part) =>
     words(part).some((each) => typed.some((word) => each.startsWith(word))),
   );

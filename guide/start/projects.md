@@ -234,7 +234,7 @@ A pinned page or view that was deleted still shows as a quiet row saying so. Tak
 A smart section lists what a search finds, so a list you would otherwise search for again and again stays in the sidebar. To add one, press **Add to sidebar** and choose **Search…** (in **Edit sidebar** or in Settings), or press Ctrl+K and type `add a search`. The question has four fields:
 
 - **Look in**: **Pages** or **Tasks** of this project.
-- **Words**: what to look for. Leave it empty to list the latest.
+- **Words**: what to look for, in the words [search](/use/search#narrow-a-search) reads: plain words, `"an exact phrase"`, `-leave out` and `in:title`. You can type `page:`, `task:`, `after:` and `before:` here too; **Look in** and **Changed** still apply beside them. Leave it empty to list the latest. A section you made before reads its words as before.
 - **Changed**: **Any time**, **Today**, **This week** (from Monday) or **This month**. The span moves on by itself: _This week_ means the week it is now, tomorrow too.
 - **Title**: the section's name. Left empty, it is named after the search, such as _Pages changed this week_.
 

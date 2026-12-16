@@ -5,13 +5,13 @@ import {
   type SearchKind,
 } from '@ariadne/contracts';
 import { dueText } from '../tasks/task-fields.ts';
-import { projectWords } from '../task-words/read-task-words.ts';
-import { readSearchDay } from './search-dates.ts';
-import type {
-  FilterName,
-  FilterProject,
-  SearchFilters,
-} from './read-search-filters.ts';
+import {
+  projectWords,
+  readSearchDay,
+  type FilterName,
+  type FilterProject,
+  type SearchFilters,
+} from '@ariadne/database';
 
 /** What each kind's chip says. */
 const KIND_LABELS: Record<SearchKind, string> = {
@@ -50,6 +50,12 @@ export function chipLabel(
       return filters.before
         ? `Before ${dayWords(filters.before.day, today)}`
         : '';
+    case 'phrases':
+      return (filters.phrases ?? []).map((each) => `“${each}”`).join(' ');
+    case 'excluded':
+      return (filters.excluded ?? []).map((each) => `−${each}`).join(' ');
+    case 'titleOnly':
+      return filters.titleOnly ? 'Title only' : '';
   }
 }
 

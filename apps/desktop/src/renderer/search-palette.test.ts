@@ -720,6 +720,67 @@ describe('search palette filters', () => {
     expect(methods(t.call)).not.toContain('projectFiles.searchText');
   });
 
+  it('shows "a phrase", -word and in:title as chips and sends the host the same words', async () => {
+    const t = setUp();
+    await t.type('plan "lantern festival" -boss in:title ');
+    expect(chips()).toEqual(['“lantern festival”', '−boss', 'Title only']);
+    for (const method of ['pages.search', 'tasks.search', 'runs.search']) {
+      expect(t.call).toHaveBeenCalledWith(
+        method,
+        expect.objectContaining({
+          query: 'plan "lantern festival" -boss in:title',
+        }),
+      );
+    }
+    // Sites are matched by words alone, so they are not asked.
+    expect(methods(t.call)).not.toContain('browserHistory.suggest');
+    // A second phrase joins the first chip; Backspace takes the lot off.
+    await t.type('"cave" ');
+    // A chip set again moves last, and Backspace takes the last one off.
+    expect(chips()).toEqual([
+      '−boss',
+      'Title only',
+      '“lantern festival” “cave”',
+    ]);
+    input().setSelectionRange(0, 0);
+    await press('Backspace');
+    expect(chips()).toEqual(['−boss', 'Title only']);
+    await press('z', { ctrlKey: true });
+    expect(chips()).toEqual([
+      '−boss',
+      'Title only',
+      '“lantern festival” “cave”',
+    ]);
+  });
+
+  it('keeps a settled -word while another is typed, and leaves tabs and files out', async () => {
+    const t = setUp();
+    await t.type('-boss -fo');
+    expect(chips()).toEqual(['−boss']);
+    expect(t.call).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ query: '-boss -fo' }),
+    );
+    expect(methods(t.call)).not.toContain('projectFiles.searchText');
+    expect(methods(t.call)).not.toContain('search.meaning');
+  });
+
+  it('narrows by a phrase alone, and by one still being typed', async () => {
+    const t = setUp();
+    await t.type('"lantern fest');
+    // Still being typed: shown, not yet a chip, and the box keeps its words.
+    expect(
+      [...document.querySelectorAll('.filter-chip[data-pending]')].map(
+        (chip) => chip.textContent,
+      ),
+    ).toEqual(['“lantern fest”']);
+    expect(input().value).toBe('"lantern fest');
+    expect(t.call).toHaveBeenCalledWith(
+      'pages.search',
+      expect.objectContaining({ query: '"lantern fest"' }),
+    );
+  });
+
   it('lists the latest in scope when only filters are given', async () => {
     const t = setUp();
     await t.type('task:');

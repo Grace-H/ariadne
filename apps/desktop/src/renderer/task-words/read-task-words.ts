@@ -6,9 +6,10 @@ import {
   isoDay,
   LED_WEEKDAYS,
   MONTHS,
+  projectAt,
   WEEKDAYS,
   yearOf,
-} from './day-words.ts';
+} from '@ariadne/database';
 
 /** What task words can set. */
 const TASK_WORD_KINDS = ['due', 'time', 'project', 'priority'] as const;
@@ -212,40 +213,6 @@ function readPriority(words: Word[], i: number): Found | undefined {
     : undefined;
   return priority && { count: 1, seen: { kind: 'priority', priority } };
 }
-
-/**
- * The project named by `#` and the words from `keys[i]` on (lower case,
- * without a trailing `,` or `.`), the longest name that fits when names
- * share words, and how many words it took.
- */
-export function projectAt<P extends TaskWordsProject>(
-  keys: readonly string[],
-  i: number,
-  projects: readonly P[],
-): { count: number; project: P } | undefined {
-  const first = keys[i];
-  if (!first?.startsWith('#') || first.length < 2) return undefined;
-  let best: { count: number; project: P } | undefined;
-  for (const project of projects) {
-    const name = projectWords(project.name);
-    const count = name.length;
-    if (count === 0 || count <= (best?.count ?? 0)) continue;
-    const typed = keys.slice(i, i + count);
-    typed[0] = typed[0]!.slice(1);
-    if (typed.length === count && typed.every((w, n) => w === name[n])) {
-      best = { count, project };
-    }
-  }
-  return best;
-}
-
-/** A project's name as the keys `projectAt` compares typed words with. */
-export const projectWords = (name: string): string[] =>
-  name
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => word.replace(/[,.]$/, ''));
 
 /** `#` and a project's name (see `projectAt`). */
 function readProject(

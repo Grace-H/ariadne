@@ -51,7 +51,7 @@ import {
   hasFilters,
   narrowedEmptyText,
 } from './search-filters/filter-words.ts';
-import type { SearchFilters } from './search-filters/read-search-filters.ts';
+import type { SearchFilters } from '@ariadne/database';
 import type { ShortcutsView } from './shortcuts.ts';
 import { onSearchRequest } from './search-request.ts';
 import { $, isMac, onCommandKey, type Shell } from './shell.ts';
@@ -173,19 +173,12 @@ export function createSearchPalette(
       if (hasFilters(query.filters)) return found;
       return withCommandHits(query.words, commands.list(), found, mac);
     },
-    related: ({ words, filters: { kind, project, ...days } }) => {
-      if (kind !== undefined && kind !== 'page' && kind !== 'task') return;
-      return api.call('search.meaning', {
-        query: words,
-        ...(kind ? { kind, limit: MAX_NARROWED_HITS } : {}),
-        ...(project ? { projectId: project.id } : {}),
-        ...hostSpan(days),
-      });
-    },
+    related: (query) => relatedOf(api, query),
     files: (query) => {
       const { kind, after, before } = query.filters;
       // Lines have no date: a date filter leaves them out.
       if ((kind && kind !== 'file') || after || before) return undefined;
+      if (textFilters(query.filters)) return undefined;
       if (!wantsFiles(query.words)) return undefined;
       const project = filesProject(query);
       const most = kind ? MAX_NARROWED_HITS : MAX_FILE_HITS;
@@ -360,6 +353,27 @@ function openSite(shell: Shell, hit: PaletteHit): void {
     .catch(shell.showError);
 }
 
+/** Matches by meaning, for pages and tasks and words alone. */
+function relatedOf(api: Shell['api'], { words, filters }: FilteredQuery) {
+  const { kind, project, ...days } = filters;
+  if (kind !== undefined && kind !== 'page' && kind !== 'task') return;
+  if (textFilters(days)) return;
+  return api.call('search.meaning', {
+    query: words,
+    ...(kind ? { kind, limit: MAX_NARROWED_HITS } : {}),
+    ...(project ? { projectId: project.id } : {}),
+    ...hostSpan(days),
+  });
+}
+
+/** Whether a phrase, a left-out word or `in:title` narrows: sources that match words alone leave out. */
+const textFilters = ({
+  phrases,
+  excluded,
+  titleOnly,
+}: SearchFilters): boolean =>
+  phrases !== undefined || excluded !== undefined || titleOnly === true;
+
 /**
  * The open tabs `query` finds: up to a few among the other kinds, more when
  * narrowed to tabs, none when narrowed to another kind, a project or days.
@@ -371,7 +385,15 @@ async function tabHits(
   onError: (error: unknown) => void,
 ): Promise<PaletteHit[]> {
   const { kind, project, after, before } = filters;
-  if ((kind && kind !== 'tab') || project || after || before) return [];
+  // Tabs are matched by words alone, not by phrases or what to leave out.
+  if (
+    (kind && kind !== 'tab') ||
+    project ||
+    after ||
+    before ||
+    textFilters(filters)
+  )
+    return [];
   const others = await api.getOtherTabs().catch((error: unknown) => {
     onError(error);
     return [];

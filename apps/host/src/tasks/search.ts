@@ -6,6 +6,7 @@ import {
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { matchQuery, stateText } from '../search.ts';
+import { noTerms } from '../search-terms/query-terms.ts';
 import { scopeTerms, type SearchScope } from '../search-scope.ts';
 import {
   nearLimit,
@@ -97,7 +98,7 @@ export class TaskSearch {
       project: 'project_id',
       changed: 'updated_at',
     });
-    if (!input.trim()) {
+    if (noTerms(input)) {
       const recent = sqlite
         .prepare(
           `SELECT id, number, title, status FROM tasks WHERE 1 = 1 ${terms.sql}
@@ -118,7 +119,9 @@ export class TaskSearch {
       : undefined;
     // A typed key finds tasks that mention it (`Fix T-3`), not any task
     // with words starting with `t` and `3`.
-    const query = keyed ? `"t ${Number(keyed[1])}"` : matchQuery(input);
+    const query = keyed
+      ? `"t ${Number(keyed[1])}"`
+      : matchQuery(input, 'title');
     const rest = byKey ? limit - 1 : limit;
     const matching = (words: string, most: number) =>
       this.#matching(words, byKey?.id ?? null, scope, most);
@@ -126,7 +129,7 @@ export class TaskSearch {
     const wider =
       keyed || exact.length >= rest
         ? undefined
-        : widerQuery(input, this.#terms.current(), nearLimit(scope));
+        : widerQuery(input, this.#terms.current(), nearLimit(scope), 'title');
     // The wider query finds the exact hits too, wherever they rank.
     const byWords = wider
       ? rankedAfter(exact, matching(wider, rest + exact.length), rest)
@@ -233,7 +236,9 @@ export class TaskSearch {
  * would need its phrases passed in instead.
  */
 export function inTitle(query: string): string {
-  const phrases = query.match(/"(?:[^"]|"")*"\*?/g) ?? [];
+  // What `NOT` leaves out is not a title match.
+  const wanted = query.split(' NOT (')[0] ?? query;
+  const phrases = wanted.match(/"(?:[^"]|"")*"\*?/g) ?? [];
   return `{title} : (${phrases.join(' OR ')})`;
 }
 

@@ -228,3 +228,42 @@ describe('markWords', () => {
     expect(cut.startsWith('…')).toBe(true);
   });
 });
+
+describe('searchMail words', () => {
+  const find = (
+    query: string,
+    messages: MailSummary[],
+    text: (id: number) => string | undefined = noText,
+  ) =>
+    searchMail(messages, { query, limit: 10 }, { text }).map((hit) => hit.id);
+
+  it('reads "a phrase", -word and in:title', () => {
+    const plan = message({ subject: 'Lantern festival plan' });
+    const apart = message({ subject: 'Festival of the lantern' });
+    const boss = message({
+      subject: 'Boss lantern festival',
+      summary: 'The boss is coming.',
+    });
+    const body = message({ subject: 'Notes' });
+    const text = (id: number) =>
+      id === body.id ? 'The lantern festival, and the boss.' : undefined;
+    const all = [plan, apart, boss, body];
+    expect(find('"lantern festival"', all, text)).toEqual([
+      plan.id,
+      boss.id,
+      body.id,
+    ]);
+    expect(find('"lantern festival" -boss', all, text)).toEqual([plan.id]);
+    expect(find('festival -boss', all, text)).toEqual([plan.id, apart.id]);
+    // in:title reads the subject, not the sender, summary or text.
+    expect(find('lantern in:title', all, text)).toEqual([
+      plan.id,
+      apart.id,
+      boss.id,
+    ]);
+    expect(find('boss in:title', [apart, boss, body], text)).toEqual([boss.id]);
+    expect(find('ann in:title', all)).toEqual([]);
+    expect(find('in:title', all)).toHaveLength(4);
+    expect(find('-boss', all)).toEqual([]);
+  });
+});

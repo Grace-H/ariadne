@@ -12,7 +12,7 @@ import { Anchors } from '../anchors/service.ts';
 import { EditError, editPage } from '../page-edit.ts';
 import { PageError } from '../page-rows.ts';
 import type { PageStore } from '../pages.ts';
-import { typedWords } from '../search-terms/near-words.ts';
+import { typedWords } from '../search-terms/query-terms.ts';
 import { linkMention, unlinkMention, type MadeLink } from './link-mention.ts';
 import { mentionPassages } from './passages.ts';
 

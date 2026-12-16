@@ -10,13 +10,14 @@ import {
 } from './filter-words.ts';
 import {
   FILTER_NAMES,
-  readSearchFilters,
+  mergeFilters,
+  readSearch,
   withFound,
   withoutSettled,
   type FilterName,
   type FilterProject,
   type SearchFilters,
-} from './read-search-filters.ts';
+} from '@ariadne/database';
 
 /** What to search for: the words typed and what the search keeps to. */
 export interface FilteredQuery {
@@ -169,7 +170,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
       return { words: text, filters: {} };
     }
     const projects = options.projects();
-    const found = readSearchFilters(text, { projects, now: now() });
+    const found = readSearch(text, { dated: { projects, now: now() } });
     const settled = found.found.filter((each) => each.settled);
     if (settled.length > 0) {
       // In the order typed, so Backspace takes the last one typed.
@@ -184,7 +185,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
       {},
       found.found.filter((each) => !each.settled),
     );
-    const filters = { ...set.filters, ...pending };
+    const filters = mergeFilters(set.filters, pending);
     suggestions = filterSuggestions(input.value, {
       projects,
       filters,

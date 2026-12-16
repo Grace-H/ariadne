@@ -15,7 +15,7 @@ import {
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { DaySpanInput } from '../search-scope.ts';
+import { DaySpanInput, SEARCH_WORDS_NOTE } from '../search-scope.ts';
 import {
   MAX_READ_MESSAGES,
   type MailAgent,
@@ -293,7 +293,7 @@ function registerReadTools(server: McpServer, mail: MailAgent): void {
     'search_mail',
     {
       title: 'Search mail',
-      description: `Find conversations in the inbox and every folder the Mail view has opened by words in their sender, subject, triage summary or the text of recently opened messages: every word must match the start of a word. Give after or before to keep to mail that arrived in those days. ${UNTRUSTED_NOTE}`,
+      description: `Find conversations in the inbox and every folder the Mail view has opened by words in their sender, subject, triage summary or the text of recently opened messages: every word must match the start of a word. Give after or before to keep to mail that arrived in those days. ${SEARCH_WORDS_NOTE} ${UNTRUSTED_NOTE}`,
       inputSchema: {
         query: z.string().max(500),
         limit: z.number().int().min(1).max(MAX_MAIL_SEARCH_HITS).optional(),

@@ -16,7 +16,7 @@ import { latestAnswer, type Asked } from './latest-answer.ts';
 import { subjectLine } from './mail/sender.ts';
 import { renderResults } from './palette-rows.ts';
 import type { FilterBar, FilteredQuery } from './search-filters/filter-bar.ts';
-import type { SearchFilters } from './search-filters/read-search-filters.ts';
+import type { SearchFilters } from '@ariadne/database';
 import { hasFilters } from './search-filters/filter-words.ts';
 
 /**
