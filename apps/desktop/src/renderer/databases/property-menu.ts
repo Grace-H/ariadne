@@ -9,6 +9,7 @@ import {
   type PropertyType,
   type RollupInput,
 } from '@ariadne/contracts';
+import { fillControls, type FillMenu } from './fill-controls.ts';
 import { armOnce } from '../armed-button.ts';
 import { button, el } from '../dom.ts';
 import { errorText } from '../error-text.ts';
@@ -36,6 +37,7 @@ import { createRollupFields, type RollupFields } from './rollup-fields.ts';
 export type MenuFocus = 'name' | 'type' | 'delete';
 
 export interface PropertyMenuOptions {
+  fill?: FillMenu;
   property: Property;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -214,6 +216,7 @@ export function createPropertyMenu(options: PropertyMenuOptions): PropertyMenu {
   const rollup = rollupFields(property, options, say);
   const formula = formulaField(property, options, say);
   const actions = actionList(options);
+  const fill = builtIn ? undefined : fillControls(property, options.fill);
   const element = el(
     'div',
     { className: 'property-menu' },
@@ -233,6 +236,7 @@ export function createPropertyMenu(options: PropertyMenuOptions): PropertyMenu {
       : []),
     ...(rollup ? [rollup.element] : []),
     ...(formula ? [line('Formula', formula.field.element)] : []),
+    ...(fill ? [fill.element] : []),
     confirm.element,
     problem,
     actions.element,
@@ -253,6 +257,7 @@ export function createPropertyMenu(options: PropertyMenuOptions): PropertyMenu {
       saveName();
       rollup?.close();
       formula?.close();
+      fill?.close();
     },
   };
 }

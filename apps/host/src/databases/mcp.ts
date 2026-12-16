@@ -1,5 +1,6 @@
 import {
   PageId,
+  type FillProgress,
   propertyValueText,
   type DatabaseRow,
   type LinkWords,
@@ -10,6 +11,7 @@ import { queryRows, today, valueOf } from '@ariadne/database';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as Y from 'yjs';
 import { z } from 'zod';
+import { PageError } from '../page-rows.ts';
 import { ProjectRef } from '../mcp-projects.ts';
 import { AGENT_ORIGIN } from '../origins.ts';
 import type { PageStore } from '../pages.ts';
@@ -152,6 +154,54 @@ export function registerDatabaseTools(
   });
   registerCsvTools(server, context);
   registerPeopleTool(server, context);
+  server.registerTool(
+    'fill_property',
+    {
+      title: 'AI fill',
+      description:
+        'Start the AI fill the user saved on a property (the prompt cannot be set here) for the empty rows of a database or the active tasks, using the property id. It returns at once and keeps going in the background: rows with a value somebody typed are left alone, and over 25 rows it waits for the user to confirm in Ariadne. Use status for progress, or stop to cancel and turn off refresh.',
+      inputSchema: {
+        property_id: PageId,
+        action: z.enum(['start', 'status', 'stop']).default('start'),
+      },
+    },
+    options.guard(
+      ({
+        property_id,
+        action,
+      }: {
+        property_id: string;
+        action: 'start' | 'stop' | 'status';
+      }) => {
+        const fills = options.databases.fills;
+        if (!fills) throw new PageError('Open Ariadne to run AI fill.');
+        const result = fills.request(
+          property_id,
+          { action },
+          'An agent or the assistant',
+          true,
+        );
+        return text(fillAnswer(result, action));
+      },
+    ),
+  );
+}
+
+function fillAnswer(
+  { setup, running, total, processed, changed, message }: FillProgress,
+  action: 'start' | 'stop' | 'status',
+): string {
+  if (!setup) return `AI fill is not set up. ${message}`.trim();
+  const waiting = running && processed === 0 && message.startsWith('Waiting');
+  const state = running
+    ? waiting
+      ? `waiting for the user to confirm filling ${total} rows in Ariadne`
+      : `running: ${processed} of ${total} rows done, ${changed} changed`
+    : total
+      ? `finished: ${processed} of ${total} rows done, ${changed} changed`
+      : 'not running';
+  const refresh = setup.refresh ? ' Refresh is on.' : ' Refresh is off.';
+  return `${action === 'start' && running ? 'Started AI fill' : 'AI fill'} for the prompt “${setup.prompt}”: ${state}.${refresh}${message && !waiting ? ` ${message}` : ''}`;
 }
 
 function listDatabases(

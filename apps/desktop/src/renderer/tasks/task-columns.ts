@@ -228,6 +228,7 @@ class TaskRow implements DatabaseRow {
   readonly title: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly filled: Task['filled'];
   readonly createdBy = 'user';
   readonly editedBy = 'user';
   #task: Task;
@@ -236,6 +237,7 @@ class TaskRow implements DatabaseRow {
 
   constructor(task: Task, index: TaskRowIndex) {
     this.#task = task;
+    this.filled = task.filled;
     this.#index = index;
     this.id = task.id;
     this.title = task.title;

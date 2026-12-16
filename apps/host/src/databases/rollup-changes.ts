@@ -10,7 +10,7 @@ import {
   taskPropertyValues,
 } from '../db/databases-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
-import { pages, tasks } from '../db/schema.ts';
+import { pages, tasks, taskLabelLinks } from '../db/schema.ts';
 import { sliced } from '../page-rows.ts';
 
 /*
@@ -170,7 +170,16 @@ const WATCHED = {
     {
       table: getTableName(tasks),
       row: 'id',
-      writes: ['INSERT', 'DELETE', 'UPDATE OF title, project_id'],
+      writes: [
+        'INSERT',
+        'DELETE',
+        'UPDATE OF title, project_id, priority, status, due_date',
+      ],
+    },
+    {
+      table: getTableName(taskLabelLinks),
+      row: taskLabelLinks.taskId.name,
+      writes: ['INSERT', 'DELETE'],
     },
     {
       table: getTableName(taskPropertyValues),

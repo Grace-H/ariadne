@@ -84,7 +84,7 @@ export function writeValue(
     .values({ pageId: rowId, propertyId: property.id, value })
     .onConflictDoUpdate({
       target: [pagePropertyValues.pageId, pagePropertyValues.propertyId],
-      set: { value },
+      set: { value, aiFill: null },
     })
     .run();
   return true;
@@ -218,10 +218,19 @@ export function writeRows(
   );
   for (const slice of sliced(upserts)) {
     tx.insert(pagePropertyValues)
-      .values(slice)
+      .values(
+        author === 'ai'
+          ? slice.map((entry) => ({
+              ...entry,
+              aiFill: {
+                before: before.get(entry.pageId)?.[entry.propertyId] ?? null,
+              },
+            }))
+          : slice,
+      )
       .onConflictDoUpdate({
         target: [pagePropertyValues.pageId, pagePropertyValues.propertyId],
-        set: { value: sql`excluded.value` },
+        set: { value: sql`excluded.value`, aiFill: sql`excluded.ai_fill` },
       })
       .run();
   }
@@ -365,6 +374,7 @@ export function readRowsOf(
       const row = read.get(value.pageId);
       if (row && known.has(value.propertyId)) {
         row.values[value.propertyId] = value.value;
+        if (value.aiFill) (row.filled ??= []).push(value.propertyId);
       }
     }
     for (const author of tx

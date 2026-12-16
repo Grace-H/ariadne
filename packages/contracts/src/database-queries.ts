@@ -14,6 +14,7 @@ export const DatabaseRow = z.object({
   title: z.string(),
   /** Values by property id, the ID's number included. */
   values: RowValues,
+  filled: z.array(z.uuid()).optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   createdBy: RowAuthor,

@@ -63,6 +63,7 @@ export function plainChanges(
 export interface TaskExtras {
   labels?: readonly string[] | undefined;
   fieldValues?: RowValues | undefined;
+  filled?: string[] | undefined;
   blockedBy?: readonly string[] | undefined;
   /** The project status it is in, when its project has statuses of its own. */
   statusId?: string | undefined;
@@ -70,7 +71,13 @@ export interface TaskExtras {
 
 export function toTask(
   row: TaskRow,
-  { labels = [], fieldValues = {}, blockedBy = [], statusId }: TaskExtras = {},
+  {
+    labels = [],
+    fieldValues = {},
+    filled,
+    blockedBy = [],
+    statusId,
+  }: TaskExtras = {},
 ): Task {
   return {
     id: row.id,
@@ -90,6 +97,7 @@ export function toTask(
     sprintId: row.sprintId,
     milestoneId: row.milestoneId,
     fieldValues: { ...fieldValues },
+    ...(filled ? { filled } : {}),
     blockedBy: [...blockedBy],
     repeat: row.repeat,
     remindAt: row.remindAt,

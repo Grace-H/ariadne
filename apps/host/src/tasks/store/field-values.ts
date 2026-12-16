@@ -87,13 +87,16 @@ export function requireField(tx: Tx, id: string): CustomField {
 export function valuesOf(
   tx: Tx,
   ids?: readonly string[],
+  filled?: Map<string, string[]>,
 ): Map<string, RowValues> {
   const query = tx.select().from(taskPropertyValues);
   const rows = (
     ids ? query.where(inArray(taskPropertyValues.taskId, [...ids])) : query
   ).all();
   const map = new Map<string, RowValues>();
-  for (const { taskId, propertyId, value } of rows) {
+  for (const { taskId, propertyId, value, aiFill } of rows) {
+    if (aiFill && filled)
+      filled.set(taskId, [...(filled.get(taskId) ?? []), propertyId]);
     const values = map.get(taskId) ?? {};
     values[propertyId] = value;
     map.set(taskId, values);
@@ -148,11 +151,12 @@ export function writeValues(
       tx.delete(taskPropertyValues).where(where).run();
       continue;
     }
+    const aiFill = sink.author === 'ai' ? { before: had[id] ?? null } : null;
     tx.insert(taskPropertyValues)
-      .values({ taskId, propertyId: id, value })
+      .values({ taskId, propertyId: id, value, aiFill })
       .onConflictDoUpdate({
         target: [taskPropertyValues.taskId, taskPropertyValues.propertyId],
-        set: { value },
+        set: { value, aiFill },
       })
       .run();
   }

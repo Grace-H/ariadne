@@ -35,6 +35,7 @@ export const RENDERER_METHODS = [
   'pages.undoDuplicate',
   'pages.setTemplate',
   'pages.setDatabase',
+  'databases.fill',
   'databases.row',
   'databases.table',
   'databases.properties',

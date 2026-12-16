@@ -387,6 +387,25 @@ button.property-add[aria-disabled='true'] {
   gap: var(--space-1);
 }
 
+.property-menu .fill-open[hidden] {
+  display: none;
+}
+
+.fill-status {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.fill-buttons {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .property-menu-actions {
   display: flex;
   flex-direction: column;

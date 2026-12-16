@@ -444,6 +444,7 @@ export class RowPropertyStore {
         ...requireValueTable(tx, databaseId).owner,
         name,
         type,
+        fill: null,
         options: starting,
         position: siblings.length,
         createdAt: now(),

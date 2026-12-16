@@ -82,7 +82,7 @@ export function propertyLine(
   options: LineOptions,
 ): HTMLLIElement {
   const value = valueOf(property, row);
-  const { nodes, words } = cellOf(property, value);
+  const { nodes, words } = cellOf(property, value, row.filled);
   const name = nameButton(property, options.menu);
   const valueButton = el(
     'button',

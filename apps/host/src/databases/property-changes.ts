@@ -275,7 +275,12 @@ export class PropertyChangeStore {
         renameInFormulas(tx, own, { id, from: property.name, to: next.name });
       }
       tx.update(properties)
-        .set({ name: next.name, type: next.type, options: next.options })
+        .set({
+          name: next.name,
+          type: next.type,
+          options: next.options,
+          ...(result.before ? { fill: null } : {}),
+        })
         .where(eq(properties.id, id))
         .run();
       if (result.before && next.type === 'id') {
@@ -465,7 +470,12 @@ export class PropertyChangeStore {
       }
       if (here) {
         tx.update(properties)
-          .set({ name: back.name, type: back.type, options: back.options })
+          .set({
+            name: back.name,
+            type: back.type,
+            options: back.options,
+            fill: null,
+          })
           .where(eq(properties.id, back.id))
           .run();
         values.clear(tx, back.id);

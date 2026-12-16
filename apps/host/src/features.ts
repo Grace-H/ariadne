@@ -77,7 +77,7 @@ export function startFeatures(context: HostContext) {
     pageFeature(context),
     backlinks,
     anchorFeature(backlinks.agentTools.backlinks.anchors),
-    databaseFeature(context),
+    databaseFeature(context, ask),
     searchFeature(context),
     taskFeature(context),
     taskTemplateFeature(context),

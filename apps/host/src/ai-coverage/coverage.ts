@@ -187,6 +187,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'timeEntries.delete': gap('delete a time entry'),
 
   // Databases
+  'databases.fill': tools('fill_property'),
   'databases.row': tools('read_page'),
   'databases.rowVersion': SYNC,
   'databases.setValue': tools('update_rows'),

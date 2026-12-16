@@ -116,7 +116,7 @@ function fillValue(
 ): void {
   delete cell.dataset.absent;
   const value = valueOf(row, property);
-  const { nodes, words } = cellOf(property, value);
+  const { nodes, words } = cellOf(property, value, row.filled);
   cell.replaceChildren(...nodes);
   cell.dataset.empty = String(words === 'Empty');
   for (const name of [

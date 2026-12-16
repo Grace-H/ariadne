@@ -82,6 +82,7 @@ export function readTaskRow(tx: Reader, id: string): RowProperties | null {
     databaseId: projectId,
     properties: own,
     values: row.values,
+    filled: row.filled,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     createdBy: row.createdBy,

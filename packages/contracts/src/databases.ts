@@ -348,6 +348,7 @@ export const RowProperties = z.object({
   properties: z.array(Property),
   /** Values by property id, the ID's number included. */
   values: RowValues,
+  filled: z.array(z.uuid()).optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   createdBy: RowAuthor,

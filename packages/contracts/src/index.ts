@@ -33,6 +33,8 @@ import { ConversationEvents, ConversationMethods } from './conversations.ts';
 import { IdentityEvents, IdentityMethods } from './identities.ts';
 import { CustomFieldMethods } from './custom-fields.ts';
 import { DailyMethods } from './daily.ts';
+import { DatabaseFillMethods } from './database-fill.ts';
+export * from './database-fill.ts';
 import { DatabaseEvents, DatabaseMethods } from './databases.ts';
 import { DatabaseBulkMethods } from './database-bulk.ts';
 import { DatabaseCsvMethods } from './database-csv.ts';
@@ -500,6 +502,7 @@ export const RpcMethods = {
   ...SprintMethods,
   ...CustomFieldMethods,
   ...DatabaseMethods,
+  ...DatabaseFillMethods,
   ...DatabaseRowMethods,
   ...DatabaseBulkMethods,
   ...DatabaseTemplateMethods,

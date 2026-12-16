@@ -8,6 +8,7 @@ import {
   text,
 } from 'drizzle-orm/sqlite-core';
 import type {
+  FillSetup,
   DatabaseViewSettings,
   PropertyOptions,
   PropertyType,
@@ -59,6 +60,7 @@ export const properties = sqliteTable(
     }),
     name: text('name').notNull(),
     type: text('type').$type<PropertyType>().notNull(),
+    fill: text('fill', { mode: 'json' }).$type<FillSetup>(),
     options: text('options', { mode: 'json' })
       .$type<PropertyOptions>()
       .notNull(),
@@ -88,6 +90,9 @@ export const taskPropertyValues = sqliteTable(
     propertyId: text('property_id')
       .notNull()
       .references(() => properties.id, { onDelete: 'cascade' }),
+    aiFill: text('ai_fill', { mode: 'json' }).$type<{
+      before: PropertyValue | null;
+    }>(),
     value: text('value', { mode: 'json' }).$type<PropertyValue>().notNull(),
   },
   (table) => [
@@ -110,6 +115,9 @@ export const pagePropertyValues = sqliteTable(
     propertyId: text('property_id')
       .notNull()
       .references(() => properties.id, { onDelete: 'cascade' }),
+    aiFill: text('ai_fill', { mode: 'json' }).$type<{
+      before: PropertyValue | null;
+    }>(),
     value: text('value', { mode: 'json' }).$type<PropertyValue>().notNull(),
   },
   (table) => [

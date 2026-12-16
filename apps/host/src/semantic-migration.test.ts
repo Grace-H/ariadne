@@ -24,7 +24,8 @@ it('marks only tasks with comments for a new read when a workspace upgrades', ()
     });
     // The store reads columns added after this build; the real migration adds it again below.
     old.db.$client.exec(
-      `ALTER TABLE tasks ADD COLUMN milestone_id text;
+      `ALTER TABLE task_property_values ADD COLUMN ai_fill text;
+       ALTER TABLE tasks ADD COLUMN milestone_id text;
        ALTER TABLE tasks ADD COLUMN status_id text;
        CREATE TABLE task_statuses (id text PRIMARY KEY, project_id text, name text, color text, kind text, position integer, created_at text)`,
     );
@@ -45,7 +46,8 @@ it('marks only tasks with comments for a new read when a workspace upgrades', ()
         .run();
     } finally {
       old.db.$client.exec(
-        `ALTER TABLE tasks DROP COLUMN milestone_id;
+        `ALTER TABLE task_property_values DROP COLUMN ai_fill;
+         ALTER TABLE tasks DROP COLUMN milestone_id;
          ALTER TABLE tasks DROP COLUMN status_id;
          DROP TABLE task_statuses`,
       );

@@ -26,6 +26,7 @@ function fillRows(tx: Reader, rows: DatabaseRow[]): DatabaseRow[] {
       .all()) {
       const row = byId.get(value.pageId);
       if (row) row.values[value.propertyId] = value.value;
+      if (row && value.aiFill) (row.filled ??= []).push(value.propertyId);
     }
     for (const author of tx
       .select()

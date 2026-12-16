@@ -166,7 +166,22 @@ function textCell(type: Property['type'], value: string): Cell {
 export function cellOf(
   property: Property,
   value: PropertyValue | undefined,
+  filled?: readonly string[],
 ): Cell {
+  const cell = display(property, value);
+  if (!filled?.includes(property.id)) return cell;
+  const mark = el('span', {
+    className: 'property-pill',
+    textContent: 'AI',
+    title: 'Filled by the assistant',
+  });
+  return {
+    nodes: [mark, ...cell.nodes],
+    words: cell.words + ', filled by the assistant',
+  };
+}
+
+function display(property: Property, value: PropertyValue | undefined): Cell {
   // A rollup or formula shows as what it comes to: a sum of prices in
   // euros (#1140), a tick (#913).
   if (property.type === 'rollup' || property.type === 'formula') {

@@ -120,6 +120,7 @@ export function taskRowsAmong(
       const property = known.has(value.propertyId);
       if (row && property && !(value.propertyId in row.values)) {
         row.values[value.propertyId] = value.value;
+        if (value.aiFill) (row.filled ??= []).push(value.propertyId);
       }
     }
   }

@@ -18,6 +18,7 @@ import {
   shownProperties,
   type BlockState,
 } from './property-state.ts';
+import type { FillMenu } from './fill-controls.ts';
 import type { RowSource } from './row-source.ts';
 
 /*
@@ -100,10 +101,17 @@ export function createPropertyControls(
     const roving = (id: string | undefined) => {
       state.roving = id;
     };
+    const rowId = source.rowId();
+    const expected = row.values[property.id];
+    const undo =
+      rowId && expected !== undefined && row.filled?.includes(property.id)
+        ? { rowId, expected }
+        : undefined;
     editors.menu(
       property,
       (done) =>
         menuOf(property, {
+          fill: { api: context.api, undo },
           row,
           state,
           actions,
@@ -197,6 +205,7 @@ function moveTarget(
 }
 
 interface MenuContext {
+  fill: FillMenu;
   row: RowProperties;
   state: BlockState;
   actions: PropertyActions;
@@ -221,6 +230,7 @@ function menuOf(
     roving,
     showError,
     related,
+    fill,
   }: MenuContext,
 ) {
   const can = (step: -1 | 1) =>
@@ -228,6 +238,7 @@ function menuOf(
   // Renamed in the menu: the notices and Undo after use the new name.
   let named = property;
   return createPropertyMenu({
+    fill,
     property,
     showError,
     canMoveUp: can(-1),

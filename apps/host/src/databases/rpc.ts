@@ -1,5 +1,11 @@
 import type { RpcMethodName } from '@ariadne/contracts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
+import { AiService } from '../ai/ai.ts';
+import { connectionEnv } from '../ai/sign-in-folder.ts';
+import { claudeAccess } from '../claude-code/claude-complete.ts';
+import type { Ask } from '../confirmations/confirmations.ts';
+import { projectIdentity } from '../identities/store.ts';
+import { PropertyFills } from './fill.ts';
 import { coversOf } from './covers.ts';
 
 type DatabaseMethod = Extract<RpcMethodName, `databases.${string}`>;
@@ -10,12 +16,25 @@ type DatabaseMethod = Extract<RpcMethodName, `databases.${string}`>;
  * (#997). Every change goes to every
  * client, the one that made it too: its windows share one connection.
  */
-export function databaseFeature({
-  db,
-  clients,
-  workspace,
-}: HostContext): HostFeature<DatabaseMethod> {
+export function databaseFeature(
+  context: HostContext,
+  ask: Ask,
+): HostFeature<DatabaseMethod> {
+  const { db, clients, workspace } = context;
   const { rows, properties: shapes, views, templates } = workspace.databases;
+  const ai = fillService(context);
+  const fills = new PropertyFills({ db, workspace, ai, ask });
+  workspace.databases.fills = fills;
+  const stopPages = workspace.pages.onChange((change) => {
+    if (change.kind === 'update') fills.changed([change.id], change.origin);
+  });
+  const stopTasks = workspace.tasks.onChange((change) => {
+    if (change.kind === 'description')
+      fills.changed([change.id], change.origin);
+  });
+  const stopRows = workspace.databases.onChange((change) => {
+    if (change.rows) fills.changed(change.rows, change.origin);
+  });
   const stop = workspace.databases.onChange(({ databaseId, rows }) =>
     clients.broadcast({
       type: 'event',
@@ -34,9 +53,15 @@ export function databaseFeature({
     close: () => {
       stop();
       stopViews();
-      return Promise.resolve();
+      stopRows();
+      stopPages();
+      stopTasks();
+      delete workspace.databases.fills;
+      return fills.close();
     },
     handlers: {
+      'databases.fill': ({ propertyId, request }) =>
+        fills.request(propertyId, request),
       'databases.row': ({ id }) => rows.row(id),
       'databases.table': ({ id }) => workspace.databases.table(id),
       'databases.properties': ({ id }) => workspace.databases.propertiesOf(id),
@@ -110,4 +135,23 @@ export function databaseFeature({
         views.restore(snapshot, connection),
     },
   };
+}
+
+function fillService({ db, workspace, aiModel, claude }: HostContext) {
+  const { connections, identities, projects, usage } = workspace;
+  const identity = (id: string | null) =>
+    projectIdentity(identities, projects, id);
+  return new AiService({
+    db,
+    claude: claudeAccess(claude),
+    ...(aiModel ? { model: aiModel } : {}),
+    signIn: (id) => connectionEnv(connections, identity(id).connections.claude),
+    usage: {
+      store: usage,
+      spender: (id) => {
+        const who = identity(id);
+        return { identityId: who.id, connection: who.connections.claude };
+      },
+    },
+  });
 }

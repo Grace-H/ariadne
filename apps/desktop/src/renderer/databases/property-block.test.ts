@@ -183,6 +183,14 @@ function setup(
 
   const handlers: Record<string, (params: Record<string, unknown>) => unknown> =
     {
+      'databases.fill': ({ request }) => ({
+        setup: { prompt: 'Score', refresh: false },
+        running: (request as { action: string }).action === 'start',
+        processed: 1,
+        total: 2,
+        changed: 1,
+        message: '',
+      }),
       'databases.row': ({ id }) => copy(id as string),
       'databases.setValue': ({ rowId, propertyId, value }) => {
         const stored = rows.get(rowId as string)!;
@@ -754,6 +762,53 @@ describe('a row’s property block', () => {
     await t.settle();
     expect(t.sets()).toEqual([{ rowId: SOUP, propertyId: MINUTES, value: 30 }]);
     expect(document.activeElement).toBe(t.editor);
+  });
+
+  it('shows the assistant mark and runs, stops and undoes AI fill from a property', async () => {
+    const t = setup();
+    t.rows.get(SOUP)!.filled = [MINUTES];
+    t.block.show({ id: SOUP, databaseId: DB });
+    await t.settle();
+    expect(t.cell('Minutes')?.getAttribute('aria-label')).toContain(
+      'filled by the assistant',
+    );
+    t.root
+      .querySelector<HTMLButtonElement>(`[data-name="${MINUTES}"]`)!
+      .click();
+    const click = async (label: string) => {
+      const action = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent === label && !b.hidden,
+      );
+      expect(action).toBeDefined();
+      action!.click();
+      await t.settle();
+    };
+    await click('AI fill…');
+    const field = document.querySelector<HTMLTextAreaElement>(
+      '[aria-label="AI fill prompt"]',
+    )!;
+    expect(field.value).toBe('Score');
+    field.value = 'Count steps';
+    await click('Fill all rows');
+    expect(t.calls.at(-1)?.params).toEqual({
+      propertyId: MINUTES,
+      request: {
+        action: 'start',
+        setup: { prompt: 'Count steps', refresh: false },
+      },
+    });
+    expect(document.body.textContent).toContain('1 of 2 rows checked');
+    expect(document.activeElement?.textContent).toBe('Stop');
+    await click('Stop');
+    expect(document.activeElement).toBe(field);
+    expect(t.calls.at(-1)?.params.request).toEqual({ action: 'stop' });
+    await click('Undo fill for this row');
+    expect(t.calls.at(-1)?.params.request).toEqual({
+      action: 'undo',
+      rowId: SOUP,
+      expected: 25,
+    });
+    t.key(field, 'Escape');
   });
 
   it('renames a property from its name, with Undo', async () => {

@@ -18,6 +18,7 @@ import { pages as pageRows } from '../db/schema.ts';
 import { editPage } from '../page-edit.ts';
 import { PageError, sliced } from '../page-rows.ts';
 import type { PageStore } from '../pages.ts';
+import type { PropertyFills } from './fill.ts';
 import { linkWords } from './link-input.ts';
 import { formulaRowsAmong } from './formulas.ts';
 import { listPeople } from './people.ts';
@@ -53,6 +54,7 @@ export interface NewRow {
  * words current, then goes to `onChange`'s listeners.
  */
 export class Databases {
+  fills?: PropertyFills;
   /** Rows' values, and properties and options added. */
   readonly rows: RowPropertyStore;
   /** Properties renamed, retyped, duplicated, moved and deleted. */
@@ -111,6 +113,7 @@ export class Databases {
     pages.onChange((change) => {
       if (change.kind !== 'tree') return;
       const ids = pagesChanged();
+      if (ids) this.fills?.changed(ids, change.origin);
       const found = this.#toReadAgain({ to: 'pages', ids });
       // A renamed row's formulas may read its title (#913).
       for (const [databaseId, rows] of this.#formulaRows(ids)) {
@@ -134,7 +137,9 @@ export class Databases {
       const tasksChanged = changedIds(db, 'tasks');
       tasks.onChange((change) => {
         if (change.kind !== 'list') return;
-        this.#rollUp({ to: 'tasks', ids: tasksChanged() }, undefined);
+        const ids = tasksChanged();
+        if (ids) this.fills?.changed(ids, change.origin);
+        this.#rollUp({ to: 'tasks', ids }, undefined);
         // Rows a task's two-way relation linked or unlinked (#1166).
         for (const [databaseId, rows] of change.linked ?? []) {
           changed({

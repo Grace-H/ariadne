@@ -26,11 +26,13 @@ export function loadTasks(
 ): Task[] {
   const ids = every ? undefined : rows.map((row) => row.id);
   const labels = labelsOf(tx, ids);
-  const values = valuesOf(tx, ids);
+  const filled = new Map<string, string[]>();
+  const values = valuesOf(tx, ids, filled);
   const blockers = blockersOf(tx, ids);
   const statuses = statusesByProject(tx);
   return rows.map((row) =>
     toTask(row, {
+      filled: filled.get(row.id),
       labels: labels.get(row.id),
       fieldValues: values.get(row.id),
       blockedBy: blockers.get(row.id),

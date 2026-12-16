@@ -202,7 +202,17 @@ Each row of a database has the database's **properties**, shown as the table's c
 - Properties without a value fold away behind **Show empty properties**, so a row shows only what it has.
 - Changes show at once in every window, and Ariadne says so when a value can't be kept, such as a number that isn't one.
 
-### Change a property
+### AI fill
+
+Open a column heading or a property name on a row or task (Shift+F10 on its value). Choose **AI fill…**. Enter a prompt such as “Summarise the decision in one sentence” for Text, “Rate urgency from 1 to 5” for Number, or “Pick the closest topic” for Select. Set up choices first. You can also extract dates, URLs, email addresses and phone numbers.
+
+**Fill all rows** replaces values across the database, including filtered rows, or across the active tasks in that project. The assistant reads each row’s title, text and other properties using the project’s AI model and identity. Without a project model it uses Claude Code on your subscription. Check your connection in Settings if the fill fails. For more than 25 rows Ariadne asks you to confirm.
+
+You can close the menu and reopen **AI fill…** for progress. **Stop** keeps finished values. Choose **Refresh when a row changes** before starting to update edited rows automatically. Refresh leaves manually entered values alone. **Stop refresh** keeps the prompt. **Remove AI fill** forgets it and keeps the values. If the host quits during a fill, start it again to fill all rows again.
+
+**AI** marks a value the assistant wrote. Open the row or task, then the property name and **Undo fill for this row** to restore its previous value. Editing the value yourself clears the mark. Agents can use `fill_property` with the property ID to start the prompt you saved (they can't change it), check progress or stop. Started that way, a fill only touches empty rows and rows an earlier fill wrote, never a value you typed, and for more than 25 rows the same confirmation appears in Ariadne. Deleting a property and taking that back restores its values but not their **AI** marks.
+
+## Change a property
 
 Click a property's name (a column's heading in the table), or press Shift+F10 on its value, to open its menu. Every change applies to all rows of the database, and **Undo** in the notice takes it back.
 

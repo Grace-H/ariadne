@@ -160,6 +160,7 @@ export const Task = z.object({
    * shapes a database row's take (#1162): a date is `{ start }`.
    */
   fieldValues: RowValues,
+  filled: z.array(z.uuid()).optional(),
   /** Its blockers' ids, in key order. It is blocked while one is not done. */
   blockedBy: z.array(TaskId).max(MAX_BLOCKERS),
   /** How it repeats once done, or null when it doesn't. */

@@ -73,6 +73,7 @@ export function createColumnMenus(options: ColumnMenusOptions): ColumnMenus {
       mine.close(true);
     };
     const menu = createPropertyMenu({
+      fill: { api },
       property,
       showError,
       canMoveUp: at > 0,

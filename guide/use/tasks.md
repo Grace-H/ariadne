@@ -160,6 +160,8 @@ A [project's milestones](/start/projects#milestones) are the dates it works towa
 
 A project's tasks can have properties of your own, every kind a [database](/use/databases) has: text, a number, a select or multi-select (such as an **Engine** of Unity or Godot), a status, a date (a day or a range, with or without a time), a checkbox, a URL, an email, a phone, a person, and a relation to other tasks, pages or a database's rows. Ariadne also works some out for you, as on a database row: a **Rollup** over a relation, a **Formula**, the created or edited time, **Created by** and **Edited by** (you, the assistant or an agent, from the task's activity), and an **ID**, which is the number in the task's key (12 for T-12).
 
+Choose [AI fill](/use/databases#ai-fill) from a property’s menu to have the assistant fill it for all active tasks in the project. Open the property name on a task to undo its fill.
+
 A relation to a database's rows or to a project's tasks can show on the other side too (see [Link rows, tasks and pages](/use/databases#link-rows-tasks-and-pages)): link a task to a release and the release lists the task, and the other way round. A rollup on a database over a project's tasks can read any of their properties, such as the sum of their **Points**.
 
 ![An open task's properties under its fields: points, a formula that doubles them, its ID, who made it, a release linked both ways, another task and a rollup of that task's points](/shots/task-properties.png)

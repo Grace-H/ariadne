@@ -52,6 +52,7 @@ export function cardStamp(row: DatabaseRow, look: CardLook): string {
     look.version,
     row.title,
     row.editedBy,
+    row.filled,
     look.icon(row.id),
     look.cover?.(row.id),
     values,
@@ -84,7 +85,7 @@ function values(row: DatabaseRow, shown: readonly Property[]): HTMLElement {
     const value = valueOf(row, property);
     if (value === undefined && property.type !== 'checkbox') continue;
     if (property.type === 'checkbox' && value !== true) continue;
-    const { nodes, words } = cellOf(property, value);
+    const { nodes, words } = cellOf(property, value, row.filled);
     const item = el('span', { className: 'db-card-value' }, ...nodes);
     item.title = `${property.name}: ${words}`;
     item.dataset.type = property.type;
