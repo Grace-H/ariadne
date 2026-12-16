@@ -28,5 +28,12 @@ export const identities = sqliteTable('identities', {
   sshKey: text('ssh_key'),
   /** The browser profile its agents' tabs open in; null: Settings › Browser. */
   browserProfile: text('browser_profile'),
+  /**
+   * What its runs do when their plan runs out (`LimitPolicy`: wait, next or
+   * ask) and the tools' order for `next`, as a JSON list of harnesses; null
+   * is the default order.
+   */
+  limitPolicy: text('limit_policy').notNull().default('wait'),
+  limitOrder: text('limit_order'),
   createdAt: text('created_at').notNull(),
 });

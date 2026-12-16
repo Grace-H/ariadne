@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 import { NO_GIT, type Identity, type Project } from '@ariadne/contracts';
 import {
   chmodSync,
@@ -22,6 +23,7 @@ const IDENTITY: Identity = {
   connections: {} as Identity['connections'],
   git: NO_GIT,
   browserProfile: null,
+  limits: DEFAULT_LIMITS,
 };
 /** A clone id, as the contract wants. */
 const id = (n: number): string =>

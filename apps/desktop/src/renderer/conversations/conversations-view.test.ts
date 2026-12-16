@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import type {
   Conversation,
@@ -344,6 +345,7 @@ describe('the Assistant view', () => {
           connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
           git: NO_GIT,
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
         {
           id: WORK,
@@ -355,6 +357,7 @@ describe('the Assistant view', () => {
           },
           git: NO_GIT,
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
       ],
     });

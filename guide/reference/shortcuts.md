@@ -113,6 +113,14 @@ In the [shared files list](/start/projects#the-shared-files-list) on a project's
 | Ctrl+Alt+N                    | New folder                                  |
 | Ctrl+V                        | Paste files or a screenshot into the folder |
 
+## Order of tools
+
+In [Settings › Identities](/settings/ai#when-a-plan-runs-out), with a tool in an identity's order focused.
+
+| Keys         | What it does                          |
+| ------------ | ------------------------------------- |
+| Alt+↑, Alt+↓ | Move the tool up or down in the order |
+
 ## Menus of choices
 
 Every menu that picks one value, such as a task's status, a label's colour or a tasks block's filter, works the same way with the keys.

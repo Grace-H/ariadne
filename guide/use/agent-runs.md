@@ -65,7 +65,7 @@ They are in the run's header, in the row's menu in the list (right-click the run
 
 A reply you send to a waiting run waits with it: it shows in the timeline at once, the badge adds **your reply waits**, and it is sent when the run goes on, or straight away with **Resume now**.
 
-Queued runs and runs from a schedule don't start on a plan that is out, since they would only stop at once. A queued run says **Queued · waits for Claude Code's limit · today 18:30** and starts when the plan is back, after the runs that were waiting on it have gone on. A schedule's run starts as a waiting run and begins when the plan is back.
+What a run does when its plan runs out is set per identity: it waits (the default), goes on with the next tool in the identity's order, or asks you. See [When a plan runs out](/settings/ai#identities). Queued runs and runs from a schedule don't start on a plan that is out, since they would only stop at once. A queued run says **Queued · waits for Claude Code's limit · today 18:30** and starts when the plan is back, after the runs that were waiting on it have gone on. A schedule's run starts as a waiting run and begins when the plan is back.
 
 The [Usage](/use/usage#limits) view's **Limits** tab shows every account's windows, and Settings › AI › [Connections](/settings/ai#assistant-and-subscriptions) says **Out until today 18:30** on a connection that is out. The assistant and agents can see which connections are out too, and which runs wait.
 

@@ -121,3 +121,71 @@
   margin: 0;
   color: var(--text);
 }
+
+/* When a plan runs out: the choice, what it does, and the order of tools. */
+.identity-limits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.identity-limits-help {
+  margin: 0;
+}
+
+.identity-order-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.identity-order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.identity-tool {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: grab;
+}
+
+.identity-tool-rank {
+  min-width: 1.25rem;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.identity-tool-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Where a dragged tool would land: an accent bar on the row's edge. */
+.identity-tool[data-drop='before']::before,
+.identity-tool[data-drop='after']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+.identity-tool[data-drop='before']::before {
+  top: -2px;
+}
+
+.identity-tool[data-drop='after']::after {
+  bottom: -2px;
+}

@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import { NO_GIT } from '@ariadne/contracts';
 import { LATEST_RUN_EVENTS } from '@ariadne/contracts';
@@ -569,6 +570,7 @@ describe('runs view', () => {
           connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
           git: NO_GIT,
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
         {
           id: WORK_ID,
@@ -580,6 +582,7 @@ describe('runs view', () => {
           },
           git: NO_GIT,
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
       ],
     });

@@ -199,6 +199,7 @@ export function create(
     sharedFolders?: ConstructorParameters<typeof AgentRuns>[0]['sharedFolders'];
     now?: () => Date;
     limitTimers?: ConstructorParameters<typeof AgentRuns>[0]['limitTimers'];
+    signedIn?: ConstructorParameters<typeof AgentRuns>[0]['signedIn'];
   } = {},
 ) {
   const connections = extra.connections ?? { find: () => undefined };

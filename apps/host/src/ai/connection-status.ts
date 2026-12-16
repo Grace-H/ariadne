@@ -108,6 +108,8 @@ function commandFor({ added }: Target, command: string): string {
 export function connectionStatuses(
   access: ConnectionAccess,
   added: readonly AddedConnection[] = [],
+  /** Check only this connection. */
+  only?: ConnectionId,
 ): Promise<ConnectionStatus[]> {
   const targets: Target[] = [
     ...DefaultConnectionId.options.map((id) => ({ id, tool: id })),
@@ -116,7 +118,7 @@ export function connectionStatuses(
       tool: connection.harness,
       added: connection,
     })),
-  ];
+  ].filter((target) => only === undefined || target.id === only);
   return Promise.all(
     targets.map((target) =>
       guarded(

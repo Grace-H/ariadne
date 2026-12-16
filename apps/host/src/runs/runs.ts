@@ -116,6 +116,7 @@ export class AgentRuns {
       memories,
       sharedFolders = NO_SHARED,
       limitTimers,
+      signedIn,
     } = options;
     this.#dataFolder = dataFolder;
     this.#shared = sharedFolders;
@@ -174,7 +175,13 @@ export class AgentRuns {
       isOut: (id) => this.limits.queuedOut(id),
       onHeld: () => this.limits.schedule(),
     });
-    this.limits = this.#makeLimits({ db, now, usage, timers: limitTimers });
+    this.limits = this.#makeLimits({
+      db,
+      now,
+      usage,
+      timers: limitTimers,
+      signedIn,
+    });
     this.#review = new RunReview({
       check: (row) => checkFolder(this.#projects, row, this.#shared),
       worktrees,
@@ -525,6 +532,7 @@ export class AgentRuns {
     now: () => Date;
     usage: AgentRunsOptions['usage'];
     timers: AgentRunsOptions['limitTimers'];
+    signedIn: AgentRunsOptions['signedIn'];
   }): RunLimits {
     const { usage } = options;
     const harnessName = (harness: RunHarness) => this.#harnesses[harness].name;

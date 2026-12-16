@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import type { Project } from '@ariadne/contracts';
 import { NO_GIT } from '@ariadne/contracts';
@@ -403,6 +404,7 @@ describe('Settings › Projects', () => {
           connections: OWN,
           git: NO_GIT,
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
         {
           id: WORK,
@@ -410,6 +412,7 @@ describe('Settings › Projects', () => {
           connections: OWN,
           git: NO_GIT,
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
       ],
     });

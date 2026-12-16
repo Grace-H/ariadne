@@ -85,18 +85,26 @@ function targetOf(
 /** Runs being carried to another tool now: one Continue at a time each. */
 const continuing = new Set<string>();
 
-/** Continues run `id` on `connection`, with the user's `text` if any. */
+/** Whether run `id` is being carried to another tool now. */
+export function isContinuing(id: string): boolean {
+  return continuing.has(id);
+}
+
+/**
+ * Continues run `id` on `connection`, with the user's `text` if any; the
+ * timeline says `because` when the host chose (an identity's order).
+ */
 export async function continueOn(
   deps: ContinueOnDeps,
   id: string,
   connection: ConnectionId,
-  text?: string,
+  how: { text?: string | undefined; because?: string | undefined } = {},
 ): Promise<AgentRun> {
   if (continuing.has(id))
     throw new RunError('This run is already moving to another tool.');
   continuing.add(id);
   try {
-    return await carry(deps, id, connection, text);
+    return await carry(deps, id, connection, how);
   } finally {
     continuing.delete(id);
   }
@@ -106,7 +114,10 @@ async function carry(
   deps: ContinueOnDeps,
   id: string,
   connection: ConnectionId,
-  text: string | undefined,
+  {
+    text,
+    because,
+  }: { text?: string | undefined; because?: string | undefined },
 ): Promise<AgentRun> {
   const { records } = deps;
   const first = records.require(id);
@@ -142,7 +153,11 @@ async function carry(
     model: null,
   });
   try {
-    const run = await deps.send(id, brief, `Continued on ${place}`);
+    const run = await deps.send(
+      id,
+      brief,
+      `Continued on ${place}${because === undefined ? '' : ` because ${because}`}`,
+    );
     if (text?.trim()) records.append(id, [{ kind: 'user', text }]);
     return text?.trim() ? records.announce(id) : run;
   } catch (error) {

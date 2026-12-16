@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import type { AiChoice, HostEvent, AssistantPrompt } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -272,6 +273,7 @@ describe('the assistant switch', () => {
           connections: { claude: work.id, codex: 'codex', gemini: 'gemini' },
           git: { name: null, email: null, gitHub: null },
           browserProfile: null,
+          limits: DEFAULT_LIMITS,
         },
       ],
     } as never);

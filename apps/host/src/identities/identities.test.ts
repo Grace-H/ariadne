@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 import type {
   ConnectionSetup,
   IdentitySetup,
@@ -58,6 +59,7 @@ describe('identities', () => {
         connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
         git: NO_GIT,
         browserProfile: null,
+        limits: DEFAULT_LIMITS,
       },
     ]);
     // Asked again, it is the same one: made once.
@@ -125,6 +127,7 @@ describe('identities', () => {
       connections: { claude: workClaude, codex: 'codex', gemini: 'gemini' },
       git: NO_GIT,
       browserProfile: null,
+      limits: DEFAULT_LIMITS,
     });
     expect(other.events.at(-1)).toEqual({
       type: 'event',
@@ -169,6 +172,50 @@ describe('identities', () => {
     expect(
       setup.identities.find((one) => one.id === id)!.browserProfile,
     ).toBeNull();
+  });
+
+  it('keeps what an identity does when its plan runs out, and the order of its tools', async () => {
+    const { app, other } = await start();
+    const first = result<IdentitySetup>(await app.call('identities.list'))
+      .identities[0]!;
+    // Wait for it to reset, tools in the usual order: what every one starts with.
+    expect(first.limits).toEqual({
+      policy: 'wait',
+      order: ['claude', 'codex', 'gemini', 'antigravity', 'copilot'],
+    });
+    let setup = result<IdentitySetup>(
+      await app.call('identities.update', {
+        id: first.id,
+        limits: { policy: 'next', order: ['copilot', 'codex'] },
+      }),
+    );
+    // Tools left out of a list come after it.
+    expect(setup.identities[0]!.limits).toEqual({
+      policy: 'next',
+      order: ['copilot', 'codex', 'claude', 'gemini', 'antigravity'],
+    });
+    expect(other.events.at(-1)).toMatchObject({ event: 'identities.changed' });
+    // Only what is given changes.
+    setup = result<IdentitySetup>(
+      await app.call('identities.update', {
+        id: first.id,
+        limits: { policy: 'ask' },
+      }),
+    );
+    expect(setup.identities[0]!.limits).toEqual({
+      policy: 'ask',
+      order: ['copilot', 'codex', 'claude', 'gemini', 'antigravity'],
+    });
+    const twice = await app.call('identities.update', {
+      id: first.id,
+      limits: { order: ['codex', 'codex'] },
+    });
+    expect(twice).toHaveProperty('error');
+    const unknown = await app.call('identities.update', {
+      id: first.id,
+      limits: { policy: 'rotate' },
+    });
+    expect(unknown).toHaveProperty('error');
   });
 
   it('keeps an identity’s Git author, GitHub account and SSH key path', async () => {
@@ -357,6 +404,9 @@ describe('identities', () => {
         'git_name',
         'github',
         'id',
+        // What a run does at a plan's limit, and the tools' order.
+        'limit_order',
+        'limit_policy',
         'name',
         // A path, never the key.
         'ssh_key',

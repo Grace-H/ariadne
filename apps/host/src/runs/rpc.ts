@@ -9,8 +9,28 @@ import { RunSearch } from './records/search.ts';
 import { summarizeRuns } from './records/summary.ts';
 import { RunActivities } from './activity.ts';
 import { AgentRuns } from './runs.ts';
+import { connectionAccess } from '../ai/connections.ts';
+import { connectionReady } from '../ai/connection-ready.ts';
 
 type RunMethod = Extract<RpcMethodName, `runs.${string}`>;
+
+/**
+ * The Claude Code stand-ins, with how to tell which tools can take over
+ * when an identity's plan runs out (#1054).
+ */
+function withSignedIn({
+  db,
+  workspace,
+  claude,
+}: Pick<HostContext, 'db' | 'workspace' | 'claude'>) {
+  return {
+    ...claude,
+    signedIn: connectionReady(
+      connectionAccess(db, claude),
+      workspace.connections,
+    ),
+  };
+}
 
 /**
  * Claude Code, Codex and ACP runs in the user's project folders. Also
@@ -30,16 +50,14 @@ export function runFeature(
 ): HostFeature<Exclude<RunMethod, 'runs.attention'>> & {
   agentRuns: AgentRuns;
 } {
-  // Found at start, so a run's credential helper names `gh` by its path:
-  // an app opened from a desktop may not have it on PATH.
+  // Found at start: a run's credential helper names `gh` by its path.
   void findProgram('gh');
   const agentRuns = new AgentRuns({
     db,
     projects: workspace.projects,
     tasks: workspace.tasks,
     tracker,
-    // Queued runs' worktrees live with the workspace, out of the user's
-    // folders. A workspace in memory (tests) has nowhere to keep them.
+    // Queued runs' worktrees live in the workspace; none in memory (tests).
     ...(dataFolder === undefined
       ? {}
       : { worktrees: join(dataFolder, 'worktrees') }),
@@ -51,7 +69,7 @@ export function runFeature(
     instructions: (projectId) => workspace.instructions.forRun(projectId),
     memories: (projectId) => workspace.projectMemory.forPrompt(projectId),
     sharedFolders: workspace.sharedFolders,
-    ...claude,
+    ...withSignedIn({ db, workspace, claude }),
   });
   // Run changes go to every client, the one that asked too, since runs
   // change on their own and its other windows share its connection. Events

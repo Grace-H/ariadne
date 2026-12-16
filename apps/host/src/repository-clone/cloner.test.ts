@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 import {
   MAX_PROJECT_FOLDERS,
   NO_GIT,
@@ -45,6 +46,7 @@ const IDENTITY: Identity = {
   connections: {} as Identity['connections'],
   git: NO_GIT,
   browserProfile: null,
+  limits: DEFAULT_LIMITS,
 };
 
 const dir = mkdtempSync(join(tmpdir(), 'ariadne-clone-'));

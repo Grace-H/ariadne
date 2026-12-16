@@ -3,7 +3,7 @@ import {
   connectionHarness,
   ConnectionId,
   FolderHarness,
-  type RunHarness,
+  RunHarness,
 } from './connection-ids.ts';
 import { BrowserProfileId } from './browser-profile.ts';
 import { SignInProgress } from './sign-in.ts';
@@ -85,6 +85,79 @@ export const OWN_CONNECTIONS: IdentityConnections = {
   codex: 'codex',
   gemini: 'gemini',
 };
+
+/**
+ * What a run of an identity does when its plan runs out (#1054):
+ * - `wait`: waits for the reset and goes on by itself (the default);
+ * - `next`: goes on with the next tool in the identity's order that is
+ *   signed in and has room, else waits;
+ * - `ask`: waits, and the timeline offers **Continue on…**.
+ */
+export const LimitPolicy = z.enum(['wait', 'next', 'ask']);
+export type LimitPolicy = z.infer<typeof LimitPolicy>;
+
+/** What a new identity does when its plan runs out. */
+export const DEFAULT_LIMIT_POLICY: LimitPolicy = 'wait';
+
+/** The tools in the order an identity tries them: each once. */
+export const LimitOrder = z
+  .array(RunHarness)
+  .max(RunHarness.options.length)
+  .refine(
+    (order) => new Set(order).size === order.length,
+    'Each tool can be in the order once',
+  );
+export type LimitOrder = z.infer<typeof LimitOrder>;
+
+/** The order a new identity starts with: Claude Code first. */
+export const DEFAULT_LIMIT_ORDER: readonly RunHarness[] = RunHarness.options;
+
+/**
+ * The company whose plan a tool uses. The order only ever moves a run to a
+ * tool of another company: a company's own tools share its plan.
+ */
+export function harnessCompany(harness: RunHarness): string {
+  switch (harness) {
+    case 'claude':
+      return 'anthropic';
+    case 'codex':
+      return 'openai';
+    case 'gemini':
+    case 'antigravity':
+      return 'google';
+    case 'copilot':
+      return 'github';
+  }
+}
+
+/** `order` with the tools it leaves out added at the end, in default order. */
+export function completeLimitOrder(order: readonly RunHarness[]): RunHarness[] {
+  return [
+    ...order,
+    ...DEFAULT_LIMIT_ORDER.filter((harness) => !order.includes(harness)),
+  ];
+}
+
+/** An identity's choice for a plan that runs out, and its tools' order. */
+export const IdentityLimits = z.object({
+  policy: LimitPolicy,
+  /** Every tool, in the order `next` tries them. */
+  order: LimitOrder,
+});
+export type IdentityLimits = z.infer<typeof IdentityLimits>;
+
+/** Wait for the reset, tools in default order: what an identity starts with. */
+export const DEFAULT_LIMITS: IdentityLimits = {
+  policy: DEFAULT_LIMIT_POLICY,
+  order: [...DEFAULT_LIMIT_ORDER],
+};
+
+/** What the user changed of an identity's limits; the rest stays. */
+export const IdentityLimitsPatch = z.object({
+  policy: LimitPolicy.optional(),
+  order: LimitOrder.optional(),
+});
+export type IdentityLimitsPatch = z.infer<typeof IdentityLimitsPatch>;
 
 /** Text on one line, without control characters; empty means none. */
 function oneLine(max: number, message: string) {
@@ -170,6 +243,8 @@ export const Identity = z.object({
    * Settings › Browser. A profile deleted since means the same.
    */
   browserProfile: BrowserProfileId.nullable(),
+  /** What its runs do when their plan runs out. */
+  limits: IdentityLimits,
 });
 export type Identity = z.infer<typeof Identity>;
 
@@ -265,6 +340,8 @@ export const IdentityMethods = {
       git: IdentityGitInput.optional(),
       /** Where its agents browse; null follows Settings › Browser. */
       browserProfile: BrowserProfileId.nullable().optional(),
+      /** What its runs do when their plan runs out; only what is given changes. */
+      limits: IdentityLimitsPatch.optional(),
     }),
     result: IdentitySetup,
   },

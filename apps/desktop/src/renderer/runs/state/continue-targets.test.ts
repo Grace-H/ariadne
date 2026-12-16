@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 import type { ConnectionId, IdentitySetup } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { continueTargets, type TargetSources } from './continue-targets.ts';
@@ -14,6 +15,7 @@ const setup: IdentitySetup = {
       connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
       git: { name: null, email: null, github: null, sshKey: null },
       browserProfile: null,
+      limits: DEFAULT_LIMITS,
     },
     {
       id: WORK,
@@ -25,6 +27,7 @@ const setup: IdentitySetup = {
       },
       git: { name: null, email: null, github: null, sshKey: null },
       browserProfile: null,
+      limits: DEFAULT_LIMITS,
     },
   ],
 };

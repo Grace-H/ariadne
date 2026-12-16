@@ -100,6 +100,16 @@ An identity is who Ariadne works as: one connection of Claude Code, Codex and Ge
 
 Agent runs and assistant replies in a project use its identity's connections. [Mail](/use/mail), the daily note and anything outside a project use the **Default** identity. **Make default** picks another one; type in a name and press Enter or click away to rename it.
 
+### When a plan runs out
+
+Under **When a plan runs out**, an identity says what its runs do when a plan's usage limit stops them (see [Waiting for limit](/use/agent-runs#waiting-for-limit)):
+
+- **Wait for it to reset** is the default. The run waits and goes on by itself when the plan is back. Nothing moves to another tool unless you do it yourself with **Continue on…**.
+- **Continue on the next tool** carries the run on with the next tool in the identity's **Order of tools** that is installed, signed in and not out of usage. The timeline says so, such as **Continued on Codex because Claude Code is out of usage**, and the new tool gets the same summary **Continue on…** gives. If no tool is left, the run waits and says so.
+- **Ask me** makes the run wait and says in its timeline that **Continue on…** can carry it on, so you decide each time.
+
+**Order of tools** lists the five tools, Claude Code first by default. Drag a tool, use its ↑ and ↓ buttons, or hold Alt and press the arrow keys while it has focus to move it. A run goes down the list from the tool it is on, never up, and only to a tool of another company, since a company's own tools share one plan (Gemini CLI and Antigravity CLI count as Google's). It only uses the connections this identity picked, so another identity's Claude Code, Codex or Gemini CLI accounts are never used for its runs (Antigravity CLI and Copilot CLI have one sign-in that every identity shares). Queued runs and a schedule's runs follow the same choice: a queued run whose tool is out starts on the next tool instead of waiting, and says **Queued on Codex because Claude Code is out of usage**.
+
 ### Git and GitHub
 
 Under **Git and GitHub**, an identity can also say who its agent runs commit, push and open pull requests as. Leave a field empty to use your computer's own.

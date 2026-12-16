@@ -1,3 +1,4 @@
+import type { ConnectionId } from '@ariadne/contracts';
 import type { AcpStart } from '../acp/acp-access.ts';
 import type { AgentKeys } from '../agent-keys.ts';
 import type { ConnectionFinder } from '../ai/sign-in-folder.ts';
@@ -67,6 +68,12 @@ export interface AgentRunsOptions {
   /** Each project's shared folder, which every run in it can read and write. */
   sharedFolders?:
     Pick<SharedFolders, 'pathOf' | 'check' | 'forRun'> | undefined;
+  /**
+   * Whether a connection's tool is installed and signed in, for an
+   * identity that goes on with the next tool when a plan runs out; left
+   * out, every tool counts as ready.
+   */
+  signedIn?: ((connection: ConnectionId) => Promise<boolean>) | undefined;
   /** The timers that resume runs waiting for a limit; tests tick by hand. */
   limitTimers?: Timers | undefined;
 }

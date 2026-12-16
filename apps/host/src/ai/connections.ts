@@ -92,6 +92,23 @@ export class ConnectionNameStore {
   }
 }
 
+/** How the host reaches each tool to look at its sign-in, without asking a model. */
+export function connectionAccess(
+  db: WorkspaceDb,
+  claude: Parameters<typeof claudeAccess>[0],
+): ConnectionAccess {
+  return {
+    claude: claudeAccess(claude),
+    codex: codexAccess(),
+    acp: {
+      gemini: acpAccess(GEMINI_CLI),
+      antigravity: acpAccess(ANTIGRAVITY_CLI),
+      copilot: acpAccess(COPILOT_CLI),
+    },
+    local: new LocalModels({ db }),
+  };
+}
+
 /**
  * Connections: their names and the ones the user added, told to every
  * other client when one changes, and how each is set up. Its live test is
@@ -110,14 +127,7 @@ export function connectionFeature(
   const names = new ConnectionNameStore(db);
   const { connections: added, identities } = workspace;
   const access: ConnectionAccess = {
-    claude: claudeAccess(claude),
-    codex: codexAccess(),
-    acp: {
-      gemini: acpAccess(GEMINI_CLI),
-      antigravity: acpAccess(ANTIGRAVITY_CLI),
-      copilot: acpAccess(COPILOT_CLI),
-    },
-    local: new LocalModels({ db }),
+    ...connectionAccess(db, claude),
     latest: latestVersions(),
   };
   const signIns = new SignIns({

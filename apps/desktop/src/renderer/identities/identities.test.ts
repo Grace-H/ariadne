@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import type { HostEvent, IdentitySetup, Project } from '@ariadne/contracts';
 import { NO_GIT } from '@ariadne/contracts';
@@ -25,6 +26,7 @@ import {
   useIdentitySetup,
 } from './identity-setup.ts';
 import { browserChoices, browserPick } from './identity-browser.ts';
+import { moveTool } from './identity-limits.ts';
 import {
   createIdentitySuggestions,
   shownSuggestion,
@@ -46,6 +48,7 @@ const SETUP: IdentitySetup = {
       connections: OWN,
       git: NO_GIT,
       browserProfile: null,
+      limits: DEFAULT_LIMITS,
     },
     {
       id: WORK,
@@ -53,6 +56,7 @@ const SETUP: IdentitySetup = {
       connections: { ...OWN, claude: 'claude-0a1b2c3d' },
       git: NO_GIT,
       browserProfile: 'p-work',
+      limits: DEFAULT_LIMITS,
     },
   ],
 };
@@ -422,6 +426,118 @@ describe('Settings › Identities', () => {
       method: 'identities.update',
       params: { id: PERSONAL, browserProfile: 'personal' },
     });
+  });
+
+  it('sets what an identity’s runs do when a plan runs out', async () => {
+    const { root, calls } = mount();
+    await new Promise((resolve) => setTimeout(resolve));
+    const personal = root.querySelector<HTMLElement>(
+      `#identity-${PERSONAL}-limits`,
+    )!;
+    const pressed = () =>
+      [...personal.querySelectorAll('button[aria-pressed="true"]')].map(
+        (button) => button.textContent,
+      );
+    expect(pressed()).toEqual(['Wait for it to reset']);
+    const next = personal.querySelector<HTMLButtonElement>(
+      'button[data-value="next"]',
+    )!;
+    expect(next.textContent).toBe('Continue on the next tool');
+    next.click();
+    expect(calls.at(-1)).toEqual({
+      method: 'identities.update',
+      params: { id: PERSONAL, limits: { policy: 'next' } },
+    });
+    // Work's row has its own choice.
+    expect(
+      root.querySelector(`#identity-${WORK}-limits button[aria-pressed="true"]`)
+        ?.textContent,
+    ).toBe('Wait for it to reset');
+  });
+
+  it('reorders an identity’s tools with the buttons, Alt and the arrows, or a drag', async () => {
+    const { root, calls } = mount();
+    await new Promise((resolve) => setTimeout(resolve));
+    const rows = () => [
+      ...root.querySelectorAll<HTMLElement>(
+        '.identity:first-of-type .identity-tool',
+      ),
+    ];
+    expect(rows().map((row) => row.dataset['tool'])).toEqual([
+      'claude',
+      'codex',
+      'gemini',
+      'antigravity',
+      'copilot',
+    ]);
+    const down = rows()[0]!.querySelector<HTMLButtonElement>(
+      'button[aria-label="Move Claude Code down in Personal’s order"]',
+    )!;
+    down.click();
+    expect(calls.at(-1)).toEqual({
+      method: 'identities.update',
+      params: {
+        id: PERSONAL,
+        limits: {
+          order: ['codex', 'claude', 'gemini', 'antigravity', 'copilot'],
+        },
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    // The first can't go up: its button stays but does nothing.
+    const callsBefore = calls.length;
+    const up = rows()[0]!.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Move Claude Code up"]',
+    )!;
+    expect(up.getAttribute('aria-disabled')).toBe('true');
+    up.click();
+    expect(calls).toHaveLength(callsBefore);
+    rows()[4]!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowUp',
+        altKey: true,
+        bubbles: true,
+      }),
+    );
+    expect(calls.at(-1)?.params).toEqual({
+      id: PERSONAL,
+      limits: {
+        order: ['claude', 'codex', 'gemini', 'copilot', 'antigravity'],
+      },
+    });
+  });
+
+  it('keeps the order of tools while a drag is on', async () => {
+    const { root, emit } = mount();
+    await new Promise((resolve) => setTimeout(resolve));
+    const first = root.querySelector<HTMLElement>('.identity-tool')!;
+    first.dispatchEvent(
+      new DragEvent('dragstart', {
+        bubbles: true,
+        dataTransfer: new DataTransfer(),
+      }),
+    );
+    expect(first.parentElement?.dataset['dragging']).toBe('true');
+    const list = first.parentElement!;
+    emit({ type: 'event', event: 'identities.changed', data: SETUP } as never);
+    expect(list.isConnected).toBe(true);
+    first.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+    expect(list.dataset['dragging']).toBeUndefined();
+  });
+
+  it('moves one tool to another place in the list', () => {
+    expect(moveTool(['claude', 'codex', 'gemini'], 0, 2)).toEqual([
+      'codex',
+      'gemini',
+      'claude',
+    ]);
+    expect(moveTool(['claude', 'codex', 'gemini'], 2, 0)).toEqual([
+      'gemini',
+      'claude',
+      'codex',
+    ]);
+    expect(moveTool(['claude', 'codex'], 0, -1)).toEqual(['claude', 'codex']);
+    expect(moveTool(['claude', 'codex'], 1, 2)).toEqual(['claude', 'codex']);
   });
 });
 

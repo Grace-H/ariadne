@@ -1,4 +1,6 @@
 import {
+  completeLimitOrder,
+  DEFAULT_LIMIT_ORDER,
   FIRST_IDENTITY_NAME,
   IdentityHarness,
   isAddedConnection,
@@ -8,7 +10,10 @@ import {
   type IdentityConnections,
   type IdentityConnectionsPatch,
   type IdentityGit,
+  type IdentityLimitsPatch,
   type IdentitySetup,
+  LimitOrder,
+  LimitPolicy,
 } from '@ariadne/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -107,6 +112,7 @@ export class IdentityStore {
       connections,
       git,
       browserProfile,
+      limits,
     }: {
       name?: string | undefined;
       connections?: IdentityConnectionsPatch | undefined;
@@ -115,6 +121,8 @@ export class IdentityStore {
         { [K in keyof IdentityGit]?: IdentityGit[K] | undefined } | undefined;
       /** Where its agents browse; null follows Settings › Browser. */
       browserProfile?: string | null | undefined;
+      /** What its runs do when their plan runs out; only what is given changes. */
+      limits?: IdentityLimitsPatch | undefined;
     },
   ): IdentitySetup {
     const found = this.#require(id);
@@ -138,6 +146,7 @@ export class IdentityStore {
       ...(git?.github === undefined ? {} : { github: git.github }),
       ...(git?.sshKey === undefined ? {} : { sshKey: git.sshKey }),
       ...(browserProfile === undefined ? {} : { browserProfile }),
+      ...limitFields(limits),
     };
     if (Object.keys(fields).length > 0)
       this.#db
@@ -225,6 +234,8 @@ export class IdentityStore {
       github: null,
       sshKey: null,
       browserProfile: null,
+      limitPolicy: 'wait',
+      limitOrder: null,
       createdAt: this.#now().toISOString(),
     };
     this.#db.insert(identities).values(row).run();
@@ -265,6 +276,16 @@ export class IdentityStore {
   }
 }
 
+/** The columns a change to an identity's limits sets. */
+function limitFields(limits: IdentityLimitsPatch | undefined) {
+  return {
+    ...(limits?.policy === undefined ? {} : { limitPolicy: limits.policy }),
+    ...(limits?.order === undefined
+      ? {}
+      : { limitOrder: JSON.stringify(completeLimitOrder(limits.order)) }),
+  };
+}
+
 function definedOnly(
   patch: IdentityConnectionsPatch,
 ): Partial<IdentityConnections> {
@@ -287,7 +308,24 @@ function toIdentity(row: Row): Identity {
       sshKey: row.sshKey,
     },
     browserProfile: row.browserProfile,
+    limits: {
+      policy: LimitPolicy.safeParse(row.limitPolicy).data ?? 'wait',
+      order: storedOrder(row.limitOrder),
+    },
   } as Identity;
+}
+
+/** The order kept in `limit_order`, every tool once; the default if unreadable. */
+function storedOrder(stored: string | null): LimitOrder {
+  if (stored === null) return [...DEFAULT_LIMIT_ORDER];
+  try {
+    const parsed = LimitOrder.safeParse(JSON.parse(stored));
+    return parsed.success
+      ? completeLimitOrder(parsed.data)
+      : [...DEFAULT_LIMIT_ORDER];
+  } catch {
+    return [...DEFAULT_LIMIT_ORDER];
+  }
 }
 
 /** The projects `projectIdentity` looks in. */

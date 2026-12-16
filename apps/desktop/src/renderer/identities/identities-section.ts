@@ -26,6 +26,7 @@ import type { BrowserProfiles } from '../../browser-tabs/profiles.ts';
 import { createLeftovers } from './identity-leftovers.ts';
 import { browserField } from './identity-browser.ts';
 import { createGitHubSignIn, gitFields } from './identity-git.ts';
+import { limitsField } from './identity-limits.ts';
 import {
   changeIdentities,
   identitySetup,
@@ -85,6 +86,21 @@ export const identitiesSection: SettingsSection = {
   ],
   settings: [
     {
+      label: 'When a plan runs out',
+      help: 'Whether an identity’s runs wait for the plan to reset, go on with the next tool in its order, or ask you.',
+      keywords: [
+        'limit',
+        'usage',
+        'resume',
+        'fallback',
+        'order',
+        'continue',
+        'wait',
+        'next tool',
+      ],
+      anchor: 'identity-list',
+    },
+    {
       label: 'New identity',
       help: 'Its own sign-ins, Git name and email, GitHub account and SSH key.',
       keywords: ['git', 'github', 'ssh', 'email', 'work', 'personal'],
@@ -95,7 +111,7 @@ export const identitiesSection: SettingsSection = {
 };
 
 function mountIdentities(root: HTMLElement, context: SettingsContext) {
-  const list = el('div', { className: 'identity-list' });
+  const list = el('div', { className: 'identity-list', id: 'identity-list' });
   const status = el('p', { className: 'settings-intro identity-status' });
   status.setAttribute('role', 'status');
   const nameInput = el('input', {
@@ -238,6 +254,8 @@ function dropSignIns(
  * has a picker's menu open there. It runs once they leave.
  */
 function holdsRedraw(list: HTMLElement, active: Element | null): boolean {
+  // A drag in the order of tools goes on while the pointer is elsewhere.
+  if (list.querySelector('[data-dragging]')) return true;
   const busy =
     active instanceof HTMLInputElement ||
     active?.getAttribute('aria-expanded') === 'true';
@@ -342,6 +360,7 @@ function row(
     { className: 'identity' },
     head,
     el('div', { className: 'identity-connections' }, ...pickers),
+    limitsField(identity, rows),
     el('p', { className: 'identity-group', textContent: 'Git and GitHub' }),
     gitFields(identity, rows, rows.gitHubSignIn(identity.id)),
     el('p', { className: 'identity-group', textContent: 'Browser' }),
