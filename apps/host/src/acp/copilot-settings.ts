@@ -12,6 +12,12 @@ import { readSmall, withoutComments } from './settings-file.ts';
  * for those before it starts. The variables that do the same
  * (`COPILOT_PROVIDER_*`, a GitHub token) are left out of its environment.
  * Checked against Copilot CLI 1.0.124.
+ *
+ * Checked on 1.0.128 with a stand-in GitHub API (#1106): each home folder's
+ * `config.json` lists its signed-in accounts and names the active one
+ * (`lastLoggedInUser`), and the tokens are kept per `host:login`, in the
+ * keychain or, with the setting `storeTokenPlaintext`, in that same file.
+ * Ariadne reads the active login's name and nothing else from it.
  */
 
 /** What to do to sign in, ending a sentence for the user. */
@@ -84,4 +90,26 @@ async function present(path: string): Promise<boolean> {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code !== 'ENOENT';
   }
+}
+
+/** A GitHub login, as the name Copilot CLI lists for a signed-in account. */
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+/**
+ * The GitHub login Copilot CLI would use in its home folder, from
+ * `lastLoggedInUser` in `config.json`: the name only. That file can hold
+ * tokens too (a plain-text store), so only this one field is looked for,
+ * in a bounded read, and nothing else in it is read or kept.
+ */
+export async function copilotAccount(
+  home: string,
+  env?: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+  const text = await readSmall(join(copilotHome(home, env), 'config.json'));
+  const login =
+    text &&
+    /"lastLoggedInUser"\s*:\s*\{[^{}]{0,300}?"login"\s*:\s*"([^"\\]{1,40})"/.exec(
+      text,
+    )?.[1];
+  return login && LOGIN.test(login) ? login : undefined;
 }

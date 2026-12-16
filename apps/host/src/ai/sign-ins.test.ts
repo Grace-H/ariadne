@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { acpEnv, COPILOT_CLI } from '../acp/acp-agents.ts';
 import { runSignOut, SignIns, type SignInPrograms } from './sign-ins.ts';
 import { signInPage } from './sign-in-runner.ts';
 
@@ -47,6 +48,94 @@ describe('connections.signInCode', () => {
     expect(params.safeParse({ id: 'claude', code: 'a\nb' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('Copilot sign-in', () => {
+  it('uses the CLI launcher and each home separately, without inherited credentials', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'copilot-login-'));
+    const script = join(dir, 'stand-in.cjs');
+    const personal = join(dir, 'personal');
+    const work: AddedConnection = {
+      id: 'copilot-abcd1234',
+      harness: 'copilot',
+      folder: join(dir, 'work'),
+      name: 'Work',
+      own: true,
+    };
+    mkdirSync(personal);
+    mkdirSync(work.folder);
+    writeFileSync(
+      script,
+      `
+      const fs=require('node:fs');
+      const path=require('node:path');
+      const file=path.join(process.env.COPILOT_HOME,'mock-account');
+      if(process.argv[2]!=='login' || fs.existsSync(file) ||
+        ['GH_TOKEN','GITHUB_TOKEN','COPILOT_GITHUB_TOKEN','COPILOT_PROVIDER_TYPE'].some(k=>k in process.env)) process.exit(1);
+      console.log('Enter code ABCD-1234 at https://github.com/login/device');
+      const user=path.basename(process.env.COPILOT_HOME);
+      fs.writeFileSync(file, user);
+      console.log('Logged in as @'+user);
+    `,
+    );
+    const events: SignIn[] = [];
+    const signIns = new SignIns({
+      gemini: { env: {}, find: () => Promise.resolve(undefined) },
+      connections: { find: (id) => (id === work.id ? work : undefined) },
+      programs: {
+        claude: { path: () => Promise.resolve(undefined), env: {} },
+        codex: { path: () => Promise.resolve(undefined), env: {} },
+        copilot: {
+          find: () =>
+            Promise.resolve({ command: process.execPath, args: [script] }),
+          env: acpEnv(
+            {
+              COPILOT_HOME: personal,
+              GH_TOKEN: 'blocked',
+              GITHUB_TOKEN: 'blocked',
+              COPILOT_GITHUB_TOKEN: 'blocked',
+              COPILOT_PROVIDER_TYPE: 'blocked',
+            },
+            COPILOT_CLI,
+          ),
+        },
+      },
+      emit: (event) => events.push(event),
+    });
+    try {
+      for (const id of ['copilot', work.id] as const) {
+        expect((await signIns.start(id)).takesCode).toBe(false);
+        await vi.waitFor(() =>
+          expect(events.at(-1)).toMatchObject({
+            id,
+            state: 'done',
+            url: 'https://github.com/login/device',
+          }),
+        );
+      }
+      expect(readFileSync(join(personal, 'mock-account'), 'utf8')).toBe(
+        'personal',
+      );
+      expect(readFileSync(join(work.folder, 'mock-account'), 'utf8')).toBe(
+        'work',
+      );
+      await expect(signIns.signOut(work.id)).rejects.toThrow(
+        /no sign-out command/,
+      );
+      for (const [id, folder] of [
+        ['copilot', personal],
+        [work.id, work.folder],
+      ] as const) {
+        writeFileSync(join(folder, 'providers.json'), '[{"id":"other"}]');
+        await expect(signIns.start(id)).rejects.toThrow(
+          join(folder, 'providers.json'),
+        );
+      }
+    } finally {
+      signIns.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -98,6 +187,7 @@ exec sleep 30`,
       env: { PATH: process.env['PATH'], CLAUDE_CODE_OAUTH_TOKEN: 'inherited' },
     },
     codex: { path: () => Promise.resolve(codex), env: {} },
+    copilot: { find: () => Promise.resolve(undefined), env: {} },
     ...over,
   });
 

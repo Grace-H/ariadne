@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import type { Settings } from '../settings/store.ts';
 import type { HostEvent, RpcMethodName } from '@ariadne/contracts';
 import { AiService } from '../ai/ai.ts';
@@ -19,7 +20,9 @@ import type { SharedFileTools } from '../shared-files/mcp.ts';
 import type { ProjectContextTools } from '../project-context/mcp.ts';
 import type { SharedFiles } from '../shared-files/shared-files.ts';
 import { acpAccess } from '../acp/acp-access.ts';
-import { ANTIGRAVITY_CLI } from '../acp/acp-agents.ts';
+import { ANTIGRAVITY_CLI, COPILOT_CLI } from '../acp/acp-agents.ts';
+import { copilotAccount } from '../acp/copilot-settings.ts';
+import { connectionEnv } from '../ai/sign-in-folder.ts';
 import { checkAcpSession } from '../acp/acp-session-check.ts';
 import { testConnection } from './connection-test.ts';
 import { Conversations, type ConversationChange } from './conversations.ts';
@@ -156,6 +159,12 @@ export function conversationFeature(
               checkAcpSession(acpAccess(ANTIGRAVITY_CLI), {
                 signal: closing.signal,
               }),
+            copilotAccount: (connection) => {
+              const overlay = connectionEnv(connections, connection);
+              if (!overlay) return Promise.resolve(undefined);
+              const { env, home } = acpAccess(COPILOT_CLI);
+              return copilotAccount(home ?? homedir(), { ...env, ...overlay });
+            },
           },
           id,
         ),

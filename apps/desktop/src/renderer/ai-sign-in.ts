@@ -16,7 +16,7 @@ import { latestAnswer } from './latest-answer.ts';
 /**
  * Signing a connection in and out from its row in Settings › AI ›
  * Connections, for the tools Ariadne can do that for (Claude Code,
- * Codex and Gemini CLI). Sign in starts the tool's own sign-in in the background service,
+ * Codex, Gemini CLI and Copilot CLI). Sign in starts the tool's own sign-in in the background service,
  * which opens the browser; this part says to finish there, offers the
  * page in case the browser did not open, takes a code the page shows,
  * and says how it ended. It lives as long as the row, so a check that
@@ -63,7 +63,26 @@ export interface SignInTarget {
   failureMessage?: boolean;
   /** What the part says while the tool waits on the browser with a page. */
   waiting?: (signIn: SignInProgress) => string;
+  done?: (text: string) => string;
 }
+
+// Only a successful login can identify the account. Copilot's config
+// can contain credentials and is never a source of account names.
+const copilotMessages = {
+  waiting({ text }: SignInProgress) {
+    const code = /\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/.exec(text)?.[0];
+    return code
+      ? `Open GitHub’s sign-in page and enter the code ${code}.`
+      : 'Finish signing in to GitHub in your browser.';
+  },
+  done(text: string) {
+    const login =
+      /\b(?:signed in|logged in|authenticated)(?: successfully)?(?: (?:to|with) github\.com)? as\s+@?([a-z0-9][a-z0-9_-]{0,38})(?=[.!]?\s|[.!]?$)/i.exec(
+        text,
+      )?.[1];
+    return login ? `Signed in as @${login}` : 'Signed in';
+  },
+};
 
 /** The part for connection `id`'s row. */
 export function createSignIn(
@@ -75,6 +94,7 @@ export function createSignIn(
     api,
     {
       key: `connection-${id}`,
+      ...(connectionHarness(id) === 'copilot' ? copilotMessages : {}),
       failureMessage: connectionHarness(id) === 'gemini',
       name: CONNECTION_DEFAULT_NAMES[connectionHarness(id)],
       start: () => api.call('connections.signIn', { id }),
@@ -250,6 +270,13 @@ class SignInView {
     });
   }
 
+  /** What a sign-in that is over says. */
+  #endedText(state: keyof typeof ENDED, text: string): string {
+    return state === 'done' && this.#target.done
+      ? this.#target.done(text)
+      : ENDED[state](this.#name);
+  }
+
   #show(signIn: SignInProgress): void {
     if (signIn.state === 'failed' && this.#target.failureMessage) {
       this.element.hidden = false;
@@ -280,7 +307,7 @@ class SignInView {
       return;
     }
     this.#code.show(false);
-    this.#said.textContent = ENDED[signIn.state](this.#name);
+    this.#said.textContent = this.#endedText(signIn.state, signIn.text);
     this.#said.dataset['state'] = signIn.state === 'done' ? 'ok' : 'failed';
     this.#details.open = signIn.state === 'failed' && Boolean(signIn.text);
     this.#actions.replaceChildren(this.#close);

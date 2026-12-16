@@ -1,5 +1,5 @@
 import {
-  FolderHarness,
+  IdentityHarness,
   IdentityConnectionsPatch,
   IdentityName,
   MAX_IDENTITIES,
@@ -37,7 +37,7 @@ import {
  * then the ones the user added for it, each by its name.
  */
 export function connectionChoices(
-  harness: FolderHarness,
+  harness: IdentityHarness,
 ): { value: string; text: string }[] {
   return [
     { value: harness, text: nameOf(harness) },
@@ -245,7 +245,7 @@ function holdsRedraw(list: HTMLElement, active: Element | null): boolean {
 }
 
 /** What identity `id` picks for `harness` now, as the host last said. */
-function currentPick(id: string, harness: FolderHarness): string {
+function currentPick(id: string, harness: IdentityHarness): string {
   const identity = identitySetup()?.identities.find((one) => one.id === id);
   return identity?.connections[harness] ?? harness;
 }
@@ -298,7 +298,7 @@ function row(
     } else if (event.key === 'Escape') name.value = identity.name;
   });
   name.addEventListener('blur', saveName);
-  const pickers = FolderHarness.options.map((harness) =>
+  const pickers = IdentityHarness.options.map((harness) =>
     connectionField(identity, harness, rows),
   );
   const head = el(
@@ -355,7 +355,7 @@ function row(
 
 function connectionField(
   identity: Identity,
-  harness: FolderHarness,
+  harness: IdentityHarness,
   { api, send }: RowContext,
 ): HTMLElement {
   const picker = createPicker({

@@ -80,7 +80,11 @@ export const AssistantChoice = z.union([
     connection: AddedConnectionId.optional(),
   }),
   z.object({ provider: z.literal('antigravity') }),
-  z.object({ provider: z.literal('copilot'), model: ModelId.optional() }),
+  z.object({
+    provider: z.literal('copilot'),
+    model: ModelId.optional(),
+    connection: AddedConnectionId.optional(),
+  }),
   AiChoice,
 ]);
 export type AssistantChoice = z.infer<typeof AssistantChoice>;

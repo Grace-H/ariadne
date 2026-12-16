@@ -1,4 +1,5 @@
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { check, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Connections live apart from schema.ts, which is near its size budget.
 // drizzle.config.ts and `openDatabase` read every schema file.
@@ -10,12 +11,23 @@ import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
  * made (`own`) is kept as no path at all, and found in the data folder
  * (`connections/<id>`), so a restore on another computer points at its own.
  */
-export const aiConnections = sqliteTable('ai_connections', {
-  id: text('id').primaryKey(),
-  /** One of `FolderHarness`. */
-  harness: text('harness', { enum: ['claude', 'codex', 'gemini'] }).notNull(),
-  name: text('name').notNull(),
-  /** The folder the user pointed at; null for one Ariadne made. */
-  folder: text('folder'),
-  createdAt: text('created_at').notNull(),
-});
+export const aiConnections = sqliteTable(
+  'ai_connections',
+  {
+    id: text('id').primaryKey(),
+    /** One of `FolderHarness`. */
+    harness: text('harness', {
+      enum: ['claude', 'codex', 'gemini', 'copilot'],
+    }).notNull(),
+    name: text('name').notNull(),
+    /** The folder the user pointed at; null for one Ariadne made. */
+    folder: text('folder'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    check(
+      'ai_connections_harness',
+      sql`${table.harness} in ('claude', 'codex', 'gemini', 'copilot')`,
+    ),
+  ],
+);

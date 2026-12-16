@@ -22,11 +22,7 @@ import { InstallAction, InstallTool } from './tool-install.ts';
  *
  * Every tool has a **default connection**, whose id is the harness's and
  * which uses the tool's own sign-in folder; the local server's is `local`.
- * Claude Code, Codex and Gemini CLI can have **added connections** too, each
- * with a sign-in folder of its own, so two accounts of the same tool work
- * side by side. Antigravity CLI keeps one Google login per computer, and
- * Copilot CLI keeps its GitHub sign-in in the system keychain, so each
- * stays at one.
+ * Only Antigravity CLI lacks added connections.
  */
 /** What a connection is called until the user names it. */
 export const CONNECTION_DEFAULT_NAMES: Record<DefaultConnectionId, string> = {
@@ -197,13 +193,19 @@ export const ConnectionTest = z.object({
 });
 export type ConnectionTest = z.infer<typeof ConnectionTest>;
 
-/** Gemini CLI supports Sign in through its interactive Google prompt only. */
+/**
+ * The tools Ariadne can start a sign-in for from Settings: Claude Code,
+ * Codex and Copilot CLI with their own login commands, Gemini CLI through
+ * its interactive Google menu.
+ */
 export const SIGN_IN_HERE: readonly DefaultConnectionId[] = [
   'claude',
   'codex',
   'gemini',
+  'copilot',
 ];
 
+/** Whether Ariadne can start this connection's sign-in. */
 export function signsInHere(id: ConnectionId): boolean {
   return SIGN_IN_HERE.includes(connectionHarness(id));
 }

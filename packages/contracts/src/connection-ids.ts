@@ -16,15 +16,15 @@ export type RunHarness = z.infer<typeof RunHarness>;
 /*
  * Connections (see `connections.ts`) are named by these ids. Every tool has
  * a default connection, whose id is the harness's and which uses the tool's
- * own sign-in folder; the local server's is `local`. Claude Code, Codex and
- * Gemini CLI can have added connections too, each with a sign-in folder of
- * its own.
+ * own sign-in folder; the local server's is `local`. Claude Code, Codex,
+ * Gemini CLI and Copilot CLI can have added connections too, each with
+ * a sign-in folder of its own.
  */
 export const DefaultConnectionId = z.enum([...RunHarness.options, 'local']);
 export type DefaultConnectionId = z.infer<typeof DefaultConnectionId>;
 
 /** The tools that keep their sign-in in a folder Ariadne can choose. */
-export const FolderHarness = z.enum(['claude', 'codex', 'gemini']);
+export const FolderHarness = z.enum(['claude', 'codex', 'gemini', 'copilot']);
 export type FolderHarness = z.infer<typeof FolderHarness>;
 
 /**
@@ -35,6 +35,7 @@ export const SIGN_IN_FOLDER_VARIABLES: Record<FolderHarness, string> = {
   claude: 'CLAUDE_CONFIG_DIR',
   codex: 'CODEX_HOME',
   gemini: 'GEMINI_CLI_HOME',
+  copilot: 'COPILOT_HOME',
 };
 
 /** An added connection's id: its harness and a short random part. */

@@ -1,5 +1,5 @@
 import {
-  FolderHarness,
+  IdentityHarness,
   identityConnection,
   projectIdentity,
   RunHarness,
@@ -86,7 +86,7 @@ function otherTargets(
 ): ContinueTarget[] {
   const others = (setup?.identities ?? []).filter((each) => each !== own);
   return others.flatMap((identity) =>
-    FolderHarness.options
+    IdentityHarness.options
       .map((harness) => identity.connections[harness])
       .filter(fresh)
       .map((connection) => ({

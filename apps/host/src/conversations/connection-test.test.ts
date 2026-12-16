@@ -54,6 +54,33 @@ describe('testConnection', () => {
     ]);
   });
 
+  it('tests the selected Copilot folder without falling back to the default', async () => {
+    const ready = tester({ text: 'Ready' });
+    await testConnection(ready, local(), 'copilot-abcd1234');
+    expect(ready.asked).toEqual([
+      { provider: 'copilot', connection: 'copilot-abcd1234' },
+    ]);
+  });
+
+  it('says which GitHub account answered for a Copilot connection', async () => {
+    const ready = tester({ text: 'Ready' });
+    const asked: string[] = [];
+    const access = {
+      ...local(),
+      copilotAccount: (id: string) => {
+        asked.push(id);
+        return Promise.resolve(id === 'copilot' ? undefined : 'grace-h');
+      },
+    };
+    expect((await testConnection(ready, access, 'copilot-abcd1234')).text).toBe(
+      'Ready (signed in as @grace-h)',
+    );
+    // No name in its folder: the answer alone, and Claude is never looked up.
+    expect((await testConnection(ready, access, 'copilot')).text).toBe('Ready');
+    await testConnection(ready, access, 'claude');
+    expect(asked).toEqual(['copilot-abcd1234', 'copilot']);
+  });
+
   it('only opens a session with Antigravity CLI, asking nothing', async () => {
     const ready = tester({ text: 'Ready' });
     expect(

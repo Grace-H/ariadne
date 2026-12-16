@@ -5,7 +5,10 @@ import {
   type SignIn,
 } from '@ariadne/contracts';
 import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import type { AcpAccess } from '../acp/acp-access.ts';
+import { copilotSignInProblem } from '../acp/copilot-settings.ts';
+import { forSettings } from './connection-status.ts';
 import { GeminiSignIn } from './gemini-sign-in.ts';
 import { RpcError } from '../rpc.ts';
 import { cleanOutput } from '../tool-install/install-run.ts';
@@ -17,13 +20,13 @@ import {
 import { SignInRunner } from './sign-in-runner.ts';
 
 /**
- * Settings starts each tool in its own sign-in folder. Claude Code and
- * Codex have login commands. Gemini needs its interactive Google menu.
- * Never call ACP authenticate or supply an API key.
+ * Settings starts each tool in its own sign-in folder. Claude Code, Codex
+ * and Copilot CLI have login commands. Gemini needs its interactive Google
+ * menu. Never call ACP authenticate or supply an API key.
  */
 
 /** Tools with separate sign-in and sign-out commands. */
-export type SignInTool = 'claude' | 'codex';
+type SignInTool = 'claude' | 'codex';
 
 const SIGN_IN_ARGS: Record<SignInTool, string[]> = {
   claude: ['auth', 'login', '--claudeai'],
@@ -49,7 +52,7 @@ export type SignInPrograms = Record<
     /** The host's environment for the tool, without API keys. */
     env: Env;
   }
->;
+> & { copilot: Pick<AcpAccess, 'find' | 'env' | 'home'> };
 
 export interface SignInsOptions {
   programs: SignInPrograms;
@@ -103,6 +106,7 @@ export class SignIns {
     }
     const running = this.#runner.current(id);
     if (running) return running;
+    if (connectionHarness(id) === 'copilot') return this.#copilot(id);
     const { tool, path, env } = await this.#program(id);
     return this.#runner.start(id, {
       name: CONNECTION_DEFAULT_NAMES[tool],
@@ -110,6 +114,32 @@ export class SignIns {
       args: SIGN_IN_ARGS[tool],
       env,
       takesCode: tool === 'claude',
+    });
+  }
+
+  async #copilot(id: ConnectionId): Promise<SignIn> {
+    const { find, env, home } = this.#options.programs.copilot;
+    const program = await find();
+    if (!program)
+      throw new RpcError(
+        'bad_request',
+        'Copilot CLI is not installed on this computer.',
+      );
+    const overlay = this.#overlay(id);
+    const folderEnv = { ...env, ...overlay };
+    const problem = await copilotSignInProblem({
+      home: home ?? homedir(),
+      env: folderEnv,
+    });
+    if (problem) throw new RpcError('bad_request', forSettings(problem));
+    // Removal may have finished while the providers file was checked.
+    this.#overlay(id);
+    return this.#runner.start(id, {
+      name: CONNECTION_DEFAULT_NAMES.copilot,
+      path: program.command,
+      args: [...program.args, 'login'],
+      env: folderEnv,
+      takesCode: false,
     });
   }
 
@@ -131,6 +161,11 @@ export class SignIns {
    * that runs for it. Answers with why it failed, if it did.
    */
   async signOut(id: ConnectionId): Promise<void> {
+    if (connectionHarness(id) === 'copilot')
+      throw new RpcError(
+        'bad_request',
+        'Copilot CLI has no sign-out command Ariadne can run. Use /logout in Copilot CLI.',
+      );
     if (connectionHarness(id) === 'gemini')
       throw new RpcError('bad_request', 'Use /auth in Gemini CLI to sign out.');
     this.stop(id);

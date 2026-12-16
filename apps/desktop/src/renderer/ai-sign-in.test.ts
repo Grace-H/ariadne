@@ -98,6 +98,27 @@ function setUp({
 }
 
 describe('signing in from a row', () => {
+  it('shows the GitHub device code and only names a login the CLI reports', () => {
+    const id = 'copilot-abcd1234';
+    const { emit, q, opened } = setUp({ id });
+    const url = 'https://github.com/login/device';
+    emit({ id, url, text: 'Enter code ABCD-1234', takesCode: false });
+    expect(q('.ai-sign-in-said').textContent).toContain('ABCD-1234');
+    q<HTMLButtonElement>('.ai-sign-in-actions button').click();
+    expect(opened).toEqual([url]);
+    emit({ id, state: 'done', text: 'Logged in as @ada-work' });
+    expect(q('.ai-sign-in-said').textContent).toBe('Signed in as @ada-work');
+    // The wording of `copilot login --with-token` on 1.0.128.
+    emit({
+      id,
+      state: 'done',
+      text: 'Signed in successfully as grace-h (https://github.com).',
+    });
+    expect(q('.ai-sign-in-said').textContent).toBe('Signed in as @grace-h');
+    emit({ id, state: 'done', text: 'Login successful.' });
+    expect(q('.ai-sign-in-said').textContent).toBe('Signed in');
+  });
+
   it('starts the sign-in, offers its page, and passes a code on', async () => {
     const { button, calls, emit, flush, q, opened, done } = setUp();
     expect(q('.ai-sign-in').hasAttribute('hidden')).toBe(true);

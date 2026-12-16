@@ -19,6 +19,10 @@ import { NoParams } from './no-params.ts';
  * adds another.
  */
 
+// Identities still use the default Copilot connection until #1107.
+export const IdentityHarness = FolderHarness.exclude(['copilot']);
+export type IdentityHarness = z.infer<typeof IdentityHarness>;
+
 export const IdentityId = z.uuid();
 export type IdentityId = z.infer<typeof IdentityId>;
 
@@ -40,14 +44,14 @@ export const IdentityName = z
 
 /**
  * The connection an identity uses for each tool that can have more than
- * one; each must be a connection of that tool. Antigravity CLI and Copilot
- * CLI have one connection each, which every identity shares.
+ * one; each must be a connection of that tool. Every identity uses the default
+ * Antigravity and Copilot connections.
  */
 export const IdentityConnections = z
   .object({ claude: ConnectionId, codex: ConnectionId, gemini: ConnectionId })
   .refine(
     (connections) =>
-      FolderHarness.options.every(
+      IdentityHarness.options.every(
         (harness) => connectionHarness(connections[harness]) === harness,
       ),
     'Each tool needs one of its own connections',
@@ -66,7 +70,7 @@ export const IdentityConnectionsPatch = z
   })
   .refine(
     (patch) =>
-      FolderHarness.options.every(
+      IdentityHarness.options.every(
         (harness) =>
           patch[harness] === undefined ||
           connectionHarness(patch[harness]) === harness,
@@ -219,7 +223,7 @@ export function identityConnection(
   identity: Pick<Identity, 'connections'>,
   harness: RunHarness,
 ): ConnectionId {
-  const parsed = FolderHarness.safeParse(harness);
+  const parsed = IdentityHarness.safeParse(harness);
   return parsed.success ? identity.connections[parsed.data] : harness;
 }
 

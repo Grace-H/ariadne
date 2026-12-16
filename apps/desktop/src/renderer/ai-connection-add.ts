@@ -12,7 +12,7 @@ import { createPicker } from './picker/picker.ts';
 
 /**
  * Settings › AI › Connections' form to add a connection: another sign-in
- * of Claude Code, Codex or Gemini CLI, such as a work account beside a
+ * of Claude Code, Codex, Gemini CLI or Copilot CLI, such as a work account beside a
  * personal one. Ariadne makes a sign-in folder for it, or uses one the
  * user already has (`~/.claude-work`). The new connection's row then says
  * how to sign it in.
@@ -71,7 +71,7 @@ export function createAddConnection(
       className: 'hint',
       id: 'ai-add-folder-hint',
       textContent:
-        'To use a folder you already sign in from, such as ~/.claude-work, give its full path. Antigravity CLI and Copilot CLI keep one sign-in per computer, so they have no second connection.',
+        'To use a folder you already sign in from, such as ~/.claude-work, give its full path. Antigravity CLI has one sign-in per computer.',
     }),
     el('div', { className: 'ai-add-actions' }, add, cancel),
     said,

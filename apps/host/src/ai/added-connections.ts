@@ -11,6 +11,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { aiConnections } from '../db/connections-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
+import { copilotHome } from '../acp/copilot-settings.ts';
 import { RpcError } from '../rpc.ts';
 
 /**
@@ -226,6 +227,7 @@ export class AddedConnections {
 export const DEFAULT_FOLDERS: Record<FolderHarness, () => string> = {
   claude: () => process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude'),
   codex: () => process.env['CODEX_HOME'] ?? join(homedir(), '.codex'),
+  copilot: () => copilotHome(homedir(), process.env),
   gemini: () => process.env['GEMINI_CLI_HOME'] ?? homedir(),
 };
 

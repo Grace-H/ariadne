@@ -34,7 +34,13 @@ export function statusWords(status: ConnectionStatus | undefined): StatusWords {
   } else if (status.signedIn === true) {
     facts.push(status.account ? `Signed in as ${status.account}` : 'Signed in');
   } else if (status.signedIn === null && !status.problem) {
-    facts.push('Test checks its sign-in.');
+    // Copilot CLI's folder names the account it uses; only a test tells
+    // whether the sign-in behind it still works.
+    facts.push(
+      status.account
+        ? `Signed in as ${status.account}. Test checks it.`
+        : 'Test checks its sign-in.',
+    );
   }
   facts.push(`${local ? 'Address' : 'Installed at'} ${status.found}`);
   // The local server answers nothing: it is off, unless the user uses it.

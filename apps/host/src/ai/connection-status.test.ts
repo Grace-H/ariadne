@@ -420,6 +420,11 @@ esac`,
       join(home, '.gemini', 'google_accounts.json'),
       '{"active":"ada@example.com","old":[]}',
     );
+    mkdirSync(join(home, '.copilot'), { recursive: true });
+    writeFileSync(
+      join(home, '.copilot', 'config.json'),
+      '{"lastLoggedInUser":{"host":"https://github.com","login":"grace-h"}}',
+    );
     const gemini = tool('gemini', '0.73.0');
     const agy = tool('agy', '1.5.28');
     const copilot = tool('copilot', 'GitHub Copilot CLI 1.0.124.');
@@ -450,9 +455,11 @@ esac`,
     });
     expect(rows[4]).toMatchObject({
       found: copilot,
-      fixes: [{ kind: 'command', command: 'copilot login', label: 'Sign in' }],
+      fixes: [{ kind: 'signIn', command: 'copilot login' }],
       version: '1.0.124',
       signedIn: null,
+      // The login its folder names; only a test tells whether it works.
+      account: '@grace-h',
       problem: null,
     });
 

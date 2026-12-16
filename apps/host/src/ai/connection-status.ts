@@ -16,6 +16,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import type { AcpAccess } from '../acp/acp-access.ts';
 import type { AcpHarnessId } from '../acp/acp-agents.ts';
+import { copilotAccount } from '../acp/copilot-settings.ts';
 import { geminiAccount } from '../acp/gemini-settings.ts';
 import { accountPart } from '../account-text.ts';
 import { claudeAuth } from '../claude-code/claude-sign-in.ts';
@@ -415,7 +416,12 @@ async function acpStatus(
     programVersion(program.command, program.args, env),
     // Replies start in an empty folder of their own, with no project settings.
     acp.agent.signInProblem?.({ cwd: tmpdir(), home, env }),
-    tool === 'gemini' ? geminiAccount(home, env) : undefined,
+    tool === 'gemini'
+      ? geminiAccount(home, env)
+      : tool === 'copilot'
+        ? copilotAccount(home, env).then((login) => login && `@${login}`)
+        : undefined,
+    tool === 'copilot' ? copilotAccount(home, env) : undefined,
   ]);
   const found = [program.command, ...program.args].join(' ');
   if (problem !== undefined)
@@ -430,16 +436,25 @@ async function acpStatus(
         )
           ? 'Choose Sign in to connect your Google account.'
           : forSettings(problem),
-      fixes: [signInFix({ ...target, tool })],
+      // Signing in cannot fix a Copilot providers file: open Copilot CLI in
+      // the connection's folder, where /model removes the models.
+      fixes: [
+        tool === 'copilot'
+          ? {
+              kind: 'command',
+              command: commandFor(target, 'copilot'),
+              label: 'Open Copilot CLI',
+            }
+          : signInFix({ ...target, tool }),
+      ],
     });
   // Antigravity and Copilot keep their login in the system keychain: only
-  // a test tells.
+  // a test tells. Copilot's folder names the account it would use.
   return status(id, {
     found,
     version,
     signedIn: tool === 'gemini' ? true : null,
-    // Copilot's sign-in is unknown: a refused answer needs its command here.
-    // A healthy Gemini row (saved login) shows no Sign in command.
+    // Offer Copilot login even when the keychain status is unknown.
     fixes: tool === 'copilot' ? [signInFix({ ...target, tool })] : [],
     account: accountPart(account),
   });

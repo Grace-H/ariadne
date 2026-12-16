@@ -80,7 +80,7 @@ const USED_FOR: Record<DefaultConnectionId, string> = {
   antigravity:
     'Agent runs. It keeps one Google sign-in per computer, so it has one connection.',
   copilot:
-    'The assistant and agent runs. It keeps one GitHub sign-in per computer, so it has one connection. After signing in, choose Test to confirm it.',
+    'The assistant and agent runs. The row names the GitHub account its folder uses; choose Test to check that it works.',
   local:
     'The assistant and Mail. Pick it under Default model to set its address.',
 };
@@ -417,6 +417,8 @@ function rowHead(
 
 /** What an added connection's row says about where its sign-in lives. */
 function addedHint({ harness, folder, own }: AddedConnection): string {
+  if (harness === 'copilot')
+    return `The assistant and agent runs. Its folder is ${folder}. Copilot CLI may keep the sign-in itself in your computer's keychain, so check the account this row names after you sign in.`;
   return own
     ? `${USED_FOR[harness]} Its sign-in is kept apart, in a folder Ariadne made: ${folder}`
     : `${USED_FOR[harness]} Its sign-in is kept in ${folder}.`;
@@ -440,7 +442,9 @@ function removePart(
   button.dataset['key'] = 'remove';
   armOnce(button, {
     armedText: connection.own
-      ? 'Remove? Signs out and deletes its folder'
+      ? connection.harness === 'copilot'
+        ? 'Remove? Deletes its folder without signing out'
+        : 'Remove? Signs out and deletes its folder'
       : 'Remove? Its folder stays',
     onConfirm: () => {
       said.textContent = 'Removing…';

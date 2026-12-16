@@ -51,6 +51,27 @@ async function start() {
 }
 
 describe('added connections', () => {
+  it('removes only the Copilot folder Ariadne made', async () => {
+    const { app } = await start();
+    const folder = join(dir, 'existing');
+    mkdirSync(folder);
+    const harness = 'copilot';
+    for (const given of [false, true]) {
+      const { added } = result<ConnectionSetup>(
+        await app.call('connections.add', {
+          harness,
+          name: 'Work',
+          ...(given ? { folder } : {}),
+        }),
+      );
+      const work = added[0]!;
+      expect(work.id).toMatch(/^copilot-/);
+      expect(work.own).toBe(!given);
+      result(await app.call('connections.remove', { id: work.id }));
+      expect(existsSync(work.folder)).toBe(given);
+    }
+  });
+
   it('makes a sign-in folder only the user can read, and tells other clients', async () => {
     const { app, other } = await start();
     const setup = result<ConnectionSetup>(

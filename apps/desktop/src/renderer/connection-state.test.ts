@@ -44,6 +44,12 @@ describe('statusWords', () => {
     expect(
       statusWords(status({ id: 'antigravity', signedIn: null })).facts,
     ).toContain('Test checks its sign-in.');
+    // Copilot CLI's folder names the account, without saying it still works.
+    expect(
+      statusWords(
+        status({ id: 'copilot', signedIn: null, account: '@grace-h' }),
+      ).facts,
+    ).toContain('Signed in as @grace-h. Test checks it.');
   });
 
   it('marks a problem, and a tool not installed as off', () => {

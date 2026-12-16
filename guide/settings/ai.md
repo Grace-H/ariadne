@@ -10,35 +10,35 @@ Ariadne works with the AI subscriptions you already have, such as Claude, ChatGP
 - **Codex** (your ChatGPT subscription): the [assistant](/use/assistant#models) and [agent runs](/use/agent-runs). Sign in with your ChatGPT account.
 - **Gemini CLI** (your Google account): the [assistant](/use/assistant#models) and [agent runs](/use/agent-runs). Choose **Sign in** in its row.
 - **Antigravity CLI** (your Google account): [agent runs](/use/agent-runs).
-- **Copilot CLI** (your GitHub Copilot subscription): the [assistant](/use/assistant#models) and [agent runs](/use/agent-runs). Sign in with your GitHub account when you run `copilot login`.
+- **Copilot CLI** (your GitHub Copilot subscription): the [assistant](/use/assistant#models) and [agent runs](/use/agent-runs). Choose **Sign in** and pick your GitHub account.
 - **Local model server** (Ollama, LM Studio or similar): the assistant and Mail.
 
 Each row checks its tool when you open the section, without using any of your plan, and shows:
 
 - **Ready**, **Needs attention**, **Not installed**, or for the local server **Not running**.
-- The tool's **Version**, where it is **Installed at**, and who it is **Signed in as** where the tool says (your email and plan for Claude Code and Codex, your Google account for Gemini CLI). Antigravity CLI and Copilot CLI keep their sign-in in your computer's keychain, so only **Test** can check it. For the local server, its **Address** and how many models it **Has**.
-- What is wrong, in red, with a way to fix it: **Install…** (see below), **Install page…** to open the tool's own install page, **Sign in** (see below), or a command such as `copilot login` with **Copy**, to paste into a terminal. Ariadne refuses a tool set up with an API key; the row says so and how to sign in with your subscription instead. For Copilot CLI that includes models you added yourself with `/model` (its own `providers.json`), since those use your own keys rather than your Copilot subscription.
+- The tool's **Version**, where it is **Installed at**, and who it is **Signed in as** where the tool says (your email and plan for Claude Code and Codex, your Google account for Gemini CLI). Antigravity CLI keeps its sign-in in your computer's keychain, so only **Test** can check it, and Copilot CLI shows the GitHub account its folder names but only **Test** can check that it works. For the local server, its **Address** and how many models it **Has**.
+- What is wrong, in red, with a way to fix it: **Install…** (see below), **Install page…** to open the tool's own install page, **Sign in** (see below), or a command such as `copilot login` with **Copy**, to paste into a terminal. Ariadne refuses a tool set up with an API key; the row says so and how to sign in with your subscription instead. For Copilot CLI that includes models you added yourself with `/model` (its own `providers.json`), since those use your own keys rather than your Copilot subscription; there the row offers **Open Copilot CLI** to remove them with `/model`.
 
 When a connection's plan has run out of usage, its row says **Out until today 18:30** (or **Out of usage, reset time unknown** when its tool gave no time) until it is back. Runs on it wait for the plan instead of failing; see [Waiting for limit](/use/agent-runs#waiting-for-limit).
 
 ### Sign in and out
 
-Claude Code, Codex and Gemini CLI sign in from their rows without a terminal.
+Claude Code, Codex, Gemini CLI and Copilot CLI sign in from their rows without a terminal.
 
 1. Choose **Sign in**. Ariadne runs the tool's own sign-in, which opens your browser on its sign-in page. If the browser did not open, choose **Open the sign-in page**.
-2. Sign in there with your subscription's account. For Gemini CLI, choose the Google account you want this connection to use.
+2. Sign in there with your subscription's account. For Gemini CLI, choose the Google account you want this connection to use. For Copilot CLI, if the row shows a one-time code, choose **Open the sign-in page** and enter the code on GitHub.
 
    ![Claude Code's row, waiting for the sign-in in the browser](/shots/ai-sign-in.png)
 
-3. Back in Ariadne, the row says **Signed in to Claude Code**, **Signed in to Codex** or **Signed in to Gemini CLI** and checks the tool again. If the sign-in page shows a code instead, paste it into **If the page shows a code, paste it here** and choose **Send code**.
+3. Back in Ariadne, the row says **Signed in to Claude Code**, **Signed in to Codex**, **Signed in to Gemini CLI**, or **Signed in as @name** for Copilot CLI, and checks the tool again. If the sign-in page shows a code instead, paste it into **If the page shows a code, paste it here** and choose **Send code**. Choose **Test** to check that the subscription works.
 
 **Stop** ends a sign-in you don't want to finish; one that waits 10 minutes stops by itself. If a sign-in fails, the row says why and offers the command to **Copy** into a terminal.
 
 If Ariadne doesn’t recognise Gemini CLI’s screen, run the command from that row so you sign in to the right connection. Choose **Sign in with Google** (use `/auth` to change the sign-in method), then **Check again** in Ariadne.
 
-A signed-in Claude Code or Codex row has **Sign out** (press it twice), which runs the tool's own sign-out. Ariadne won't sign out while a run is working on that connection.
+A signed-in Claude Code or Codex row has **Sign out** (press it twice), which runs the tool's own sign-out. Ariadne won't sign out while a run is working on that connection. Gemini CLI and Copilot CLI have no sign-out command Ariadne can run: use `/auth` in Gemini CLI and `/logout` in Copilot CLI.
 
-Claude Code says when its sign-in ends. From 10 days before, its row warns how many days are left, with **Sign in** to renew it. Antigravity CLI and Copilot CLI still show a command to **Copy**.
+Claude Code says when its sign-in ends. From 10 days before, its row warns how many days are left, with **Sign in** to renew it. Antigravity CLI still shows a command to **Copy**.
 
 ### Install or update a tool
 
@@ -61,17 +61,19 @@ The same model can come through more than one connection, so every model menu li
 
 ### More than one account of a tool
 
-You can sign in to Claude Code, Codex or Gemini CLI with more than one account, such as a personal and a work one, and use both side by side. Each extra sign-in is its own connection.
+You can add a second account for Claude Code, Codex, Gemini CLI or Copilot CLI. Each account gets its own connection.
 
 1. Under the list, choose **Add connection…**.
 2. Pick the **Tool**, give it a **Name** such as "Work", and choose **Add**. Leave **Sign-in folder** empty and Ariadne makes a folder for its sign-in; or give the full path of a folder you already sign in from, such as `~/.claude-work`.
 3. Choose **Sign in** in the new row and sign in with the other account, as [above](#sign-in-and-out). The row shows who it is signed in as.
 
-![A second Claude Code connection, signed in to a work account](/shots/ai-connections.png)
+![A second Copilot CLI connection showing the GitHub account](/shots/ai-connections.png)
 
-To use it, pick it in an [identity](#identities) and set a project to work as that identity. Runs and assistant replies in that project then sign in with it. Your first sign-in of each tool works as before.
+For Copilot CLI, name the connection **Work Copilot**, leave **Sign-in folder** empty and sign in with your work GitHub account. The new folder starts without your personal Copilot settings. Copilot CLI lists the accounts a folder is signed in to in that folder, but it may keep each sign-in itself in your computer's keychain, outside the folder. So check **Signed in as @name** in each row after you sign in: it names the account that folder uses. **Test** says it too (**signed in as @name**) and uses a little of that account's plan. Memories you give Copilot CLI belong to the GitHub account, not the folder. Identities still use the first Copilot connection.
 
-**Remove connection** (press it twice) removes one you added. For a folder Ariadne made, it signs the tool out there first and deletes the folder; a folder you gave stays as it is. It waits while a run is working on that connection, and while an identity picks it. Antigravity CLI keeps one Google sign-in per computer, and Copilot CLI one GitHub sign-in, so neither has a second connection; use Gemini CLI for a second Google account. Ariadne never stores your sign-in: each tool keeps it in its folder, and backups leave it out.
+For Claude Code, Codex and Gemini CLI, pick the connection in an [identity](#identities) and set a project to work as that identity.
+
+Press **Remove connection** twice to remove a connection you added. Ariadne deletes only a folder it created. A folder you supplied stays in place. Copilot CLI has no sign-out command Ariadne can run, so removing a Copilot connection never signs the account out: the sign-in may still be in your computer's keychain, and any other connection that uses the same account keeps working. Ariadne refuses removal while a run uses the connection or an identity picks it. Backups leave sign-in folders out.
 
 **Default model** sets what [Mail](/use/mail), [Ask AI](/use/pages#rewrite-with-ask-ai), and [projects](/start/projects#choose-a-project-s-ai-model) without a model of their own, use:
 
@@ -91,7 +93,7 @@ Under **Assistant and subscriptions**, choose **Add question**. Give the questio
 An identity is who Ariadne works as: one connection of Claude Code, Codex and Gemini CLI each, such as your personal accounts for your own projects and your [work accounts](#more-than-one-account-of-a-tool) for a work project. Ariadne starts with one identity, **Personal**, on each tool's own sign-in, so nothing changes until you add another.
 
 1. In **Settings › Identities**, type a name under **New identity**, such as "Work", and choose **Add identity**.
-2. Under its name, pick the connection it signs in with for **Claude Code**, **Codex** and **Gemini CLI**. Antigravity CLI, Copilot CLI and the local model server have one sign-in per computer, so every identity shares them.
+2. Under its name, pick the connection it signs in with for **Claude Code**, **Codex** and **Gemini CLI**. All identities share the default Copilot CLI connection, Antigravity CLI and the local model server.
 3. In the project's settings ([Settings › General › Projects](/settings/general#projects)), pick it under **Identity**; see [Projects](/start/projects#choose-who-a-project-works-as).
 
 ![Settings › Identities, with Personal and Work](/shots/identities.png)

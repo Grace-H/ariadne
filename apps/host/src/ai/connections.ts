@@ -123,6 +123,7 @@ export function connectionFeature(
   const signIns = new SignIns({
     gemini: access.acp.gemini,
     programs: {
+      copilot: access.acp.copilot,
       claude: { path: access.claude.claudePath, env: access.claude.env },
       codex: { path: access.codex.path, env: access.codex.env },
     },
@@ -253,14 +254,15 @@ function refuseIfPicked(identities: IdentityStore, id: string): void {
  * also lets go of what it keeps outside the folder (Claude Code's Keychain
  * entry on macOS). Best effort: a tool that is gone or fails still leaves
  * nothing behind in the folder, which is deleted next. Gemini CLI has no
- * command for it; its login is a file in the folder.
+ * command for it. Copilot CLI has none: its token may sit in the keychain,
+ * shared with other folders, so removing a folder never signs the account out.
  */
 async function signOutBeforeRemoving(
   access: ConnectionAccess,
   connection: AddedConnection,
 ): Promise<void> {
   const { harness } = connection;
-  if (harness === 'gemini') return;
+  if (harness === 'gemini' || harness === 'copilot') return;
   const tool =
     harness === 'claude'
       ? { path: await access.claude.claudePath(), env: access.claude.env }

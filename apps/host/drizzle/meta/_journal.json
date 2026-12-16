@@ -1051,6 +1051,13 @@
       "when": 1797441209898,
       "tag": "0149_early_ser_duncan",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "6",
+      "when": 1797448123186,
+      "tag": "0150_copilot_connections",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ describe('signInFolderEnv', () => {
       CLAUDE_CONFIG_DIR: undefined,
       CLAUDE_SECURESTORAGE_CONFIG_DIR: undefined,
       CODEX_HOME: undefined,
+      COPILOT_HOME: undefined,
       GEMINI_CLI_HOME: '/data/connections/gemini-1',
       GEMINI_FORCE_ENCRYPTED_FILE_STORAGE: undefined,
     });

@@ -51,6 +51,12 @@ export interface TestAccess {
    * Answers why it failed, or undefined.
    */
   antigravity(): Promise<string | undefined>;
+  /**
+   * The GitHub login a Copilot connection's folder would use, so a pass
+   * can say which account answered: Copilot CLI may keep its tokens outside
+   * the folder, where connections could meet.
+   */
+  copilotAccount?(id: ConnectionId): Promise<string | undefined>;
 }
 
 /** Tests connection `id`, timing the whole question. */
@@ -77,7 +83,14 @@ export async function testConnection(
   if (reply.error !== undefined) return result(false, reply.error);
   const answer = reply.text.replace(/\s+/g, ' ').trim();
   if (!answer) return result(false, 'It answered with nothing.');
-  return result(true, answer.slice(0, MAX_ANSWER_CHARS));
+  const account =
+    choice.provider === 'copilot'
+      ? await access.copilotAccount?.(id)
+      : undefined;
+  return result(
+    true,
+    `${answer.slice(0, MAX_ANSWER_CHARS)}${account ? ` (signed in as @${account})` : ''}`,
+  );
 }
 
 /** Who answers the test for `id`, or why nobody can. */
@@ -89,7 +102,7 @@ async function choiceFor(
     const provider = connectionHarness(id);
     if (provider === 'claude')
       return { provider, model: CLAUDE_TEST_MODEL, connection: id };
-    if (provider === 'codex' || provider === 'gemini')
+    if (provider === 'codex' || provider === 'gemini' || provider === 'copilot')
       return { provider, connection: id };
     return 'Ariadne does not know that connection.';
   }

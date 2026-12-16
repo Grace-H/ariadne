@@ -1,6 +1,6 @@
 import {
   FIRST_IDENTITY_NAME,
-  FolderHarness,
+  IdentityHarness,
   isAddedConnection,
   MAX_IDENTITIES,
   OWN_CONNECTIONS,
@@ -254,7 +254,7 @@ export class IdentityStore {
 
   /** Refuses an added connection that was removed. */
   #checkConnections(connections: IdentityConnections): void {
-    for (const harness of FolderHarness.options) {
+    for (const harness of IdentityHarness.options) {
       const id = connections[harness];
       if (isAddedConnection(id) && !this.#connections.find(id))
         throw new RpcError(

@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { copilotProblemIn, copilotSignInProblem } from './copilot-settings.ts';
+import {
+  copilotAccount,
+  copilotProblemIn,
+  copilotSignInProblem,
+} from './copilot-settings.ts';
 
 const NAME = '~/.copilot/providers.json';
 
@@ -62,5 +66,45 @@ describe('copilotSignInProblem', () => {
     expect(await copilotSignInProblem({ home })).toContain(
       'could not read ~/.copilot/providers.json',
     );
+  });
+
+  it('names the active account in config.json and nothing else in it', async () => {
+    // As Copilot CLI 1.0.128 writes it, here with a plain-text token.
+    const config = `// User settings belong in settings.json.
+// This file is managed automatically.
+{
+  "authTokens": { "https://github.com:ada-l": { "token": "ghu_secret" } },
+  "loggedInUsers": [{ "host": "https://github.com", "login": "ada-l", "kind": "proxima" }],
+  "lastLoggedInUser": { "host": "https://github.com", "login": "grace-h" }
+}`;
+    expect(await copilotAccount(home)).toBeUndefined();
+    mkdirSync(join(home, '.copilot'));
+    writeFileSync(join(home, '.copilot', 'config.json'), config);
+    expect(await copilotAccount(home)).toBe('grace-h');
+
+    // A folder of its own, with another account, through COPILOT_HOME.
+    const other = join(home, 'other');
+    mkdirSync(other);
+    const env = { COPILOT_HOME: other };
+    expect(await copilotAccount(home, env)).toBeUndefined();
+    writeFileSync(
+      join(other, 'config.json'),
+      '{"lastLoggedInUser":{"login":"alan-t","host":"https://github.com"}}',
+    );
+    expect(await copilotAccount(home, env)).toBe('alan-t');
+  });
+
+  it('shows no name for text that is not a GitHub login', async () => {
+    mkdirSync(join(home, '.copilot'));
+    for (const config of [
+      '{"lastLoggedInUser":{"login":"not a login\\n<b>"}}',
+      '{"lastLoggedInUser":{"login":"-x"}}',
+      '{"lastLoggedInUser":{"login":"' + 'a'.repeat(41) + '"}}',
+      '{"loggedInUsers":[{"login":"ada-l"}]}',
+      'not json',
+    ]) {
+      writeFileSync(join(home, '.copilot', 'config.json'), config);
+      expect(await copilotAccount(home)).toBeUndefined();
+    }
   });
 });
