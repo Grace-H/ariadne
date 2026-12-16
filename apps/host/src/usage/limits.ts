@@ -24,6 +24,7 @@ import {
 } from '../db/usage-schema.ts';
 import type { AccountName } from './breakdown.ts';
 import { MAX_REPORTS, type LimitReport } from './limit-reports.ts';
+import { ConnectionsOut } from '../limits/connections-out.ts';
 
 /** Who reported limits: the tool, and as which connection. */
 export interface LimitOwner {
@@ -105,10 +106,15 @@ export class LimitStore {
   readonly #listeners = new Set<(at: string) => void>();
   /** Why an account's limits could not be read lately, by tool and account. */
   readonly #problems = new Map<string, string>();
+  /** The connections that are out of usage now (#1051). */
+  readonly out: ConnectionsOut;
 
   constructor(db: WorkspaceDb, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
+    this.out = new ConnectionsOut(db, now, () =>
+      this.#announce(this.#now().toISOString()),
+    );
   }
 
   /** Hears when windows are reported or a limit is reached. */
@@ -323,6 +329,7 @@ export class LimitStore {
         .slice(0, MAX_LIMIT_WINDOWS);
     return {
       range,
+      out: this.out.list(),
       accounts: listed,
       unreported: this.#unreported(now, outside),
       hits: this.#hits(usageBuckets(range, now)[0]?.start ?? week, names),

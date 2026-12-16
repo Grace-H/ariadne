@@ -35,6 +35,7 @@ function failedRun(): AgentRun {
     told: null,
     toldDismissed: null,
     setup: null,
+    limitResumesAt: null,
     createdAt: ENDED,
     updatedAt: ENDED,
     endedAt: ENDED,

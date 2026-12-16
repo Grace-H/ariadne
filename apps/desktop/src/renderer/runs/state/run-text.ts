@@ -5,6 +5,7 @@ import {
   type RunStatus,
 } from '@ariadne/contracts';
 import { nameOf } from '../../connection-names.ts';
+import { resetWhen } from '../../usage/reset-time.ts';
 
 /** Words for a run's status, as the list and the run's header show it. */
 const RUN_STATUS_LABEL: Record<RunStatus, string> = {
@@ -15,14 +16,34 @@ const RUN_STATUS_LABEL: Record<RunStatus, string> = {
   failed: 'Failed',
   stopped: 'Stopped',
   interrupted: 'Interrupted',
+  limited: 'Waiting for limit',
   cloud: 'Working in the cloud',
 };
+
+/** "Waiting for limit · resumes today 15:40", or that the time is unknown. */
+function limitedText(resumesAt: string | null, now: Date): string {
+  const words = RUN_STATUS_LABEL.limited;
+  if (resumesAt === null) return `${words} · reset time unknown`;
+  // A time that has passed: a reply goes on with the run.
+  if (Date.parse(resumesAt) <= now.getTime())
+    return `${words} · reset, reply to continue`;
+  return `${words} · resumes ${resetWhen(resumesAt, now)}`;
+}
 
 /**
  * The badge a run shows: its status, or where its work stands once a queued
  * run has stopped working.
  */
-export function runBadge(run: AgentRun): { text: string; className: string } {
+export function runBadge(
+  run: AgentRun,
+  now: Date = new Date(),
+): { text: string; className: string } {
+  // A run waiting for its plan says until when, whatever its review says.
+  if (run.status === 'limited')
+    return {
+      text: limitedText(run.limitResumesAt, now),
+      className: 'run-badge status-limited',
+    };
   // A cloud run sent back to its session says so, though earlier work waits.
   if (
     run.review !== null &&

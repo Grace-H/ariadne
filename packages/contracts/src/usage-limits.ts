@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConnectionId } from './connection-ids.ts';
+import { NoParams } from './no-params.ts';
 import { RunId } from './runs.ts';
 import { UsageRange } from './usage-summary.ts';
 import { UsageTool } from './usage.ts';
@@ -87,8 +88,24 @@ export type UnreportedUse = z.infer<typeof UnreportedUse>;
 export const MAX_LIMIT_ACCOUNTS = 50;
 export const MAX_LIMIT_HITS = 200;
 
+/**
+ * A connection whose plan is out of usage right now (#1051): `until` is
+ * when it is back, as far as its tool said, or null when it gave no time
+ * ("reset time unknown"). Only connections that are out are listed.
+ */
+export const ConnectionOut = z.object({
+  connection: ConnectionId,
+  until: z.iso.datetime().nullable(),
+});
+export type ConnectionOut = z.infer<typeof ConnectionOut>;
+
+/** Most connections `usage.out` lists. */
+export const MAX_OUT_CONNECTIONS = 50;
+
 export const UsageLimits = z.object({
   range: UsageRange,
+  /** The connections that are out of usage now. */
+  out: z.array(ConnectionOut).max(MAX_OUT_CONNECTIONS),
   /** Accounts that reported limits or spent tokens in the last week. */
   accounts: z.array(AccountLimits).max(MAX_LIMIT_ACCOUNTS),
   /** Tools without limits to report that spent tokens in the last week. */
@@ -116,6 +133,11 @@ export const UsageLimitsMethods = {
   'usage.limits': {
     params: z.object({ range: UsageRange }),
     result: UsageLimits,
+  },
+  /** The connections that are out of usage now, and until when. */
+  'usage.out': {
+    params: NoParams,
+    result: z.array(ConnectionOut).max(MAX_OUT_CONNECTIONS),
   },
   /** The limit that stopped a run, if one did. */
   'usage.runLimit': {

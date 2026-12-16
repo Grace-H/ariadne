@@ -1,5 +1,9 @@
 import type { TaskTemplateDraft } from '@ariadne/contracts';
-import type { PropertyValue, TaskRepeat } from '@ariadne/contracts';
+import {
+  RunStatus,
+  type PropertyValue,
+  type TaskRepeat,
+} from '@ariadne/contracts';
 import { isNull, sql } from 'drizzle-orm';
 import {
   blob,
@@ -484,16 +488,7 @@ export const agentRuns = sqliteTable(
       enum: ['ask', 'acceptEdits', 'plan'],
     }).notNull(),
     status: text('status', {
-      enum: [
-        'queued',
-        'running',
-        'waiting',
-        'done',
-        'failed',
-        'stopped',
-        'interrupted',
-        'cloud',
-      ],
+      enum: RunStatus.options as [RunStatus, ...RunStatus[]],
     }).notNull(),
     /** Where its agent works: one of `RunWhere`. */
     where: text('where', { enum: ['computer', 'cloud'] })
@@ -509,6 +504,8 @@ export const agentRuns = sqliteTable(
     /** The agent's session (Codex's thread) id, which replies resume. */
     sessionId: text('session_id'),
     error: text('error'),
+    /** While `limited`: when the plan is back; null when unknown (#1051). */
+    limitResumesAt: text('limit_resumes_at'),
     costUsd: real('cost_usd'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

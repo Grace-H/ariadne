@@ -73,6 +73,7 @@ export function usageFeature(
   | 'usage.outside'
   | 'usage.setOutside'
   | 'usage.limits'
+  | 'usage.out'
   | 'usage.runLimit'
   | 'usage.plans'
   | 'usage.setPlan'
@@ -96,11 +97,9 @@ export function usageFeature(
   const connectionNames = new ConnectionNameStore(db);
   // Accounts as the user named their connections in Settings › AI.
   const accountName = () => {
-    const setup = {
-      names: connectionNames.names(),
-      added: workspace.connections.list(),
-    };
-    return (id: ConnectionId) => connectionName(setup, id);
+    const names = connectionNames.names();
+    const added = workspace.connections.list();
+    return (id: ConnectionId) => connectionName({ names, added }, id);
   };
   const codexLimits = new CodexLimitReader({
     codex,
@@ -163,6 +162,7 @@ export function usageFeature(
       'usage.outside': () => outside.status(),
       'usage.setOutside': ({ on }) => outside.setOn(on),
       'usage.limits': ({ range }) => reader.limits(range),
+      'usage.out': () => usage.limits.out.list(),
       'usage.runLimit': ({ id }) => usage.limits.runLimit(id),
       'usage.plans': () => plans.prices(),
       'usage.setPlan': ({ account, usd }) => plans.set(account, usd),

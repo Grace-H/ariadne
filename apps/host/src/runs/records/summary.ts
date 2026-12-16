@@ -55,7 +55,12 @@ export function summarizeRuns(
           eq(agentRuns.status, 'waiting'),
           and(
             eq(agentRuns.review, 'pending'),
-            notInArray(agentRuns.status, ['queued', 'running', 'waiting']),
+            notInArray(agentRuns.status, [
+              'queued',
+              'running',
+              'waiting',
+              'limited',
+            ]),
           ),
         ),
       ),

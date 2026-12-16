@@ -41,6 +41,7 @@ import {
   testWords,
   type ConnectionState,
 } from './connection-state.ts';
+import { onConnectionOut, outOf, outText } from './connection-out.ts';
 import { el } from './dom.ts';
 import { errorText } from './error-text.ts';
 import { drawnState } from './hold-redraws.ts';
@@ -230,6 +231,9 @@ function createRow(
   const state = el('span', { className: 'save-status ai-sub-state' });
   const facts = el('ul', { className: 'ai-sub-facts' });
   const problem = el('p', { className: 'ai-sub-problem', hidden: true });
+  // Out of usage, from the plan's own limits: shown whatever the check says.
+  const outLine = el('p', { className: 'ai-sub-out', hidden: true });
+  outLine.setAttribute('role', 'status');
   const fixes = el('div', { className: 'ai-sub-fixes' });
   const { test, tested, testing } = rowTest(id);
   const { head, title } = rowHead(id, added, state);
@@ -246,6 +250,7 @@ function createRow(
     { className: 'ai-sub' },
     ...head,
     facts,
+    outLine,
     problem,
     fixes,
     install.element,
@@ -259,6 +264,13 @@ function createRow(
     ? onConnectionNames(() => (title.textContent = nameOf(id)))
     : () => true;
   element.dataset['connection'] = id;
+  function showOut(): void {
+    const now = outOf(id);
+    outLine.textContent = now ? outText(now.until) : '';
+    outLine.hidden = !now;
+  }
+  showOut();
+  const stopOut = onConnectionOut(showOut);
   const drawn = drawnState();
   /** Only the newest test's answer is shown. */
   const tests = latestAnswer();
@@ -334,6 +346,7 @@ function createRow(
     element,
     show,
     dispose: () => {
+      stopOut();
       stopNaming();
       naming.stop();
       install.dispose();

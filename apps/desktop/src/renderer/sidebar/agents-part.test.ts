@@ -18,6 +18,7 @@ const summary = (
   counts: {
     working: 0,
     waiting: 0,
+    limit: 0,
     review: 0,
     queued: 0,
     done: 0,

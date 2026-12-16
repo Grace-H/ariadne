@@ -43,7 +43,13 @@ Under its title, the run's header shows how many tokens it has taken so far and 
 
 If you move or delete a run’s folder, opening the run or sending a reply shows **This run’s folder is gone**. Choose **Find folder** to pick its new location. Ariadne links it to the project if needed. Your reply stays in the box until you send it again. To delete the run with its messages and review comments, choose **Remove run**, then **Confirm removal**. Files on disk stay where they are. Stop a working or queued run first, and remove a run’s working copy before the run.
 
-A run that your Claude or ChatGPT plan's usage limit stopped says which limit under the tokens, and when it resets, such as **Usage limit reached: Five hours. Resets today 18:30; reply then to continue.** Reply once it has reset to go on where it stopped. The [Usage](/use/usage#limits) view's **Limits** tab shows every account's windows.
+### Waiting for limit
+
+When your plan's usage limit stops a run, the run doesn't fail. Its badge, in the header and in the list, says **Waiting for limit · resumes today 18:30**, or **Waiting for limit · reset time unknown** when the tool didn't say when its plan comes back. Under the tokens, the header names the limit that stopped it, such as **Usage limit reached: Five hours. Resets today 18:30; reply then to continue.** If two limits ran out, such as the five hours and the week, the time is the later of the two.
+
+Claude Code and Codex report their limits; Gemini CLI, Antigravity CLI and Copilot CLI only say in an error that their quota is used up, and Ariadne reads a reset time from it only when the tool gives one in plain words, such as "reset after 3h". An overloaded service or a network error is not a limit: that run fails as it did, and you can reply to try again.
+
+Reply once the plan is back to go on where the run stopped. The [Usage](/use/usage#limits) view's **Limits** tab shows every account's windows, and Settings › AI › [Connections](/settings/ai#assistant-and-subscriptions) says **Out until today 18:30** on a connection that is out. The assistant and agents can see which connections are out too.
 
 ![A run's header: 1.3M tokens, $0.66 at API prices, and what the cache saved](/shots/run-cost.png)
 
@@ -99,7 +105,7 @@ To find one among many, type in **Find runs** above the list (or press **Ctrl+F*
 
 - **Project**: one project, or runs with no project. It shows only under **All projects**.
 - **Agent**: Claude Code, Codex, Gemini CLI, Antigravity CLI, Copilot CLI, or a connection you added.
-- **State**: **Working**, **Needs your answer**, **To review**, **Queued**, **Done** (finished, or stopped by you) or **Failed** (stopped on an error, or interrupted when Ariadne closed).
+- **State**: **Working**, **Needs your answer**, **Waiting for limit**, **To review**, **Queued**, **Done** (finished, or stopped by you) or **Failed** (stopped on an error, or interrupted when Ariadne closed).
 - **When**: runs started today, in the past 7 days or in the past 30 days.
 
 Each filter in use shows as a chip beside **Filter**, and the line under them says how many runs show. Click a chip to take its filter off, or **Clear** to take them all off. The words and filters stay when you leave the view and when you open Ariadne again. When nothing matches, **Clear filters** brings every run back.

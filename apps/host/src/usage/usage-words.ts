@@ -217,6 +217,18 @@ export function limitsWords(limits: UsageLimits): string {
   const lines: string[] = [];
   if (limits.accounts.length === 0 && limits.unreported.length === 0)
     lines.push('No account reported limits or spent tokens in the last week.');
+  if (limits.out.length > 0) {
+    lines.push('Out of usage right now (work on these waits or fails):');
+    for (const { connection, until } of limits.out) {
+      const name =
+        limits.accounts.find((account) => account.account === connection)
+          ?.accountName ?? connection;
+      lines.push(
+        `- ${name}: ${until === null ? 'reset time unknown' : `back at ${until} (UTC)`}`,
+      );
+    }
+    lines.push('');
+  }
   for (const account of limits.accounts) lines.push(...accountLines(account));
   if (limits.unreported.length > 0) {
     lines.push('', 'Tools that report no limits, tokens spent:');

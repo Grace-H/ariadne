@@ -32,6 +32,9 @@ export async function within(
 export const INTERRUPTED_TEXT =
   'Ariadne stopped while this run was working. Reply to resume it.';
 
+export const LIMITED_TEXT =
+  'The plan’s usage limit was reached. This run waits for it to reset; reply to continue once it has.';
+
 export const CUT_TEXT = `The project’s instructions are longer than ${MAX_INSTRUCTIONS_BYTES / 1024} KB, so the agent got only their start. Shorten the Instructions page to send all of it.`;
 
 /** A project's instructions as a run gets them. */

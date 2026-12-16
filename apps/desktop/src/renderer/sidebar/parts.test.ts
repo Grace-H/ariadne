@@ -63,6 +63,7 @@ function setup(parts: readonly SidebarPart[] | undefined) {
     counts: {
       working: 0,
       waiting: 0,
+      limit: 0,
       review: 0,
       queued: 0,
       done: 0,
@@ -323,6 +324,7 @@ describe('the Agents part in the sidebar', () => {
     counts: {
       working: 2,
       waiting: 1,
+      limit: 0,
       review: 0,
       queued: 0,
       done: 9,

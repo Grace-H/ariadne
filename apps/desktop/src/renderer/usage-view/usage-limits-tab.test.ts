@@ -14,6 +14,7 @@ const at = (time: string) => new Date(`2026-12-11T${time}`).toISOString();
 
 const LIMITS: UsageLimits = {
   range: '30d',
+  out: [],
   accounts: [
     {
       tool: 'claude',

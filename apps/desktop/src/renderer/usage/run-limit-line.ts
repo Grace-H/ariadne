@@ -67,7 +67,7 @@ export function createRunLimitLine({
     element,
     show(run) {
       const failed =
-        run.status === 'failed' &&
+        (run.status === 'failed' || run.status === 'limited') &&
         (run.harness === 'claude' || run.harness === 'codex')
           ? run.id
           : undefined;

@@ -34,6 +34,7 @@ function makeRun(
     told: null,
     toldDismissed: null,
     setup: null,
+    limitResumesAt: null,
     createdAt: '2026-12-09T10:00:00.000Z',
     updatedAt,
     endedAt: null,
@@ -70,5 +71,31 @@ describe('gitLine', () => {
       'GitHub ada-work',
     );
     expect(gitLine({ git: null })).toBeUndefined();
+  });
+});
+
+describe('a run waiting for its plan', () => {
+  const now = new Date('2026-12-16T12:00:00');
+
+  it('says when it resumes, even when its work waits for review', () => {
+    const run = {
+      ...makeRun('2026-12-16T11:00:00.000Z', 'limited'),
+      review: 'pending' as const,
+      limitResumesAt: '2026-12-16T15:40:00',
+    };
+    expect(runBadge(run, now)).toEqual({
+      text: expect.stringMatching(/^Waiting for limit · resumes today/),
+      className: 'run-badge status-limited',
+    });
+  });
+
+  it('says when the time is unknown or has passed', () => {
+    const run = makeRun('2026-12-16T11:00:00.000Z', 'limited');
+    expect(runBadge(run, now).text).toBe(
+      'Waiting for limit · reset time unknown',
+    );
+    expect(
+      runBadge({ ...run, limitResumesAt: '2026-12-16T11:59:00' }, now).text,
+    ).toBe('Waiting for limit · reset, reply to continue');
   });
 });

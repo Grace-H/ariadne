@@ -19,6 +19,8 @@ Each row checks its tool when you open the section, without using any of your pl
 - The tool's **Version**, where it is **Installed at**, and who it is **Signed in as** where the tool says (your email and plan for Claude Code and Codex, your Google account for Gemini CLI). Antigravity CLI and Copilot CLI keep their sign-in in your computer's keychain, so only **Test** can check it. For the local server, its **Address** and how many models it **Has**.
 - What is wrong, in red, with a way to fix it: **Install…** (see below), **Install page…** to open the tool's own install page, **Sign in** (see below), or a command such as `gemini` with **Copy**, to paste into a terminal. Ariadne refuses a tool set up with an API key; the row says so and how to sign in with your subscription instead. For Copilot CLI that includes models you added yourself with `/model` (its own `providers.json`), since those use your own keys rather than your Copilot subscription.
 
+When a connection's plan has run out of usage, its row says **Out until today 18:30** (or **Out of usage, reset time unknown** when its tool gave no time) until it is back. Runs on it wait for the plan instead of failing; see [Waiting for limit](/use/agent-runs#waiting-for-limit).
+
 ### Sign in and out
 
 Claude Code and Codex sign in from their row, with no terminal:

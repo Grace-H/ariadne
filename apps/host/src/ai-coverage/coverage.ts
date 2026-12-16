@@ -567,6 +567,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'usage.outside': SETTING,
   'usage.setOutside': SETTING,
   'usage.limits': tools('usage_limits'),
+  'usage.out': tools('usage_limits'),
   'usage.runLimit': SETTING,
   'usage.plans': SETTING,
   'usage.setPlan': SETTING,

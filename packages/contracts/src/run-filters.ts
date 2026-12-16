@@ -16,6 +16,8 @@ import { inSpan, SearchSpan } from './search-scope.ts';
  * Where a run stands, in the few words the runs list filters by:
  * - `working`: the agent is at work, here or in the cloud.
  * - `waiting`: it asked for permission and waits for an answer.
+ * - `limit`: it stopped because its plan's usage limit was reached, and
+ *   continues once the plan is back.
  * - `review`: the run's changes wait for the user's review.
  * - `queued`: it waits in the queue for its turn.
  * - `done`: it finished, or the user stopped it.
@@ -24,6 +26,7 @@ import { inSpan, SearchSpan } from './search-scope.ts';
 export const RunState = z.enum([
   'working',
   'waiting',
+  'limit',
   'review',
   'queued',
   'done',
@@ -42,6 +45,8 @@ export function runState(run: Pick<AgentRun, 'status' | 'review'>): RunState {
     case 'running':
     case 'cloud':
       return 'working';
+    case 'limited':
+      return 'limit';
     case 'failed':
     case 'interrupted':
       return 'failed';

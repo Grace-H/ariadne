@@ -132,6 +132,7 @@ export function toReview(run: Pick<AgentRun, 'status' | 'review'>): boolean {
   return (
     run.review === 'pending' &&
     run.status !== 'queued' &&
+    run.status !== 'limited' &&
     !isRunLive(run.status)
   );
 }

@@ -98,6 +98,7 @@ describe('summarizeRuns', () => {
     expect(counts).toEqual({
       working: 2,
       waiting: 1,
+      limit: 0,
       review: 1,
       queued: 1,
       done: 2,
@@ -153,6 +154,7 @@ describe('summarizeRuns', () => {
       'failed',
       'stopped',
       'interrupted',
+      'limited',
       'cloud',
     ];
     const reviews: AgentRun['review'][] = [
@@ -164,6 +166,7 @@ describe('summarizeRuns', () => {
     const expected: Record<RunState, number> = {
       working: 0,
       waiting: 0,
+      limit: 0,
       review: 0,
       queued: 0,
       done: 0,

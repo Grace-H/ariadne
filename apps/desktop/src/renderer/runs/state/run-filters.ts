@@ -45,6 +45,7 @@ export interface RunListQuery {
 export const RUN_STATE_LABELS: Record<RunState, string> = {
   working: 'Working',
   waiting: 'Needs your answer',
+  limit: 'Waiting for limit',
   review: 'To review',
   queued: 'Queued',
   done: 'Done',

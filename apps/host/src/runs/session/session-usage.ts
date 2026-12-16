@@ -36,20 +36,42 @@ export function recordRunUsage(
   }
 }
 
-/** Records the limit windows run `row`'s agent reported; the reached one, if any. */
+/** A window an agent reported reached, as a run's turn saw it. */
+export interface ReachedLimit {
+  window: string;
+  /** The latest reset among the windows reached this turn; null if none said. */
+  resetsAt: string | null;
+}
+
+/**
+ * Records the limit windows run `row`'s agent reported; what the turn has
+ * reached so far (`before` and these reports together), if anything.
+ */
 export function recordRunLimits(
   usage: UsageStore | undefined,
   row: RunRow,
   reports: LimitReport[],
-): string | undefined {
-  if (row.harness !== 'claude' && row.harness !== 'codex') return undefined;
+  before?: ReachedLimit,
+): ReachedLimit | undefined {
+  if (row.harness !== 'claude' && row.harness !== 'codex') return before;
   const owner = { tool: row.harness, account: row.connection ?? row.harness };
   try {
     usage?.limits.report(owner, reports);
   } catch (error) {
     console.error("[runs] could not record a run's limits", error);
   }
-  return reports.find((report) => report.status === 'reached')?.window;
+  const reached = reports.filter((report) => report.status === 'reached');
+  const first = reached[0];
+  if (!first) return before;
+  const times = [before?.resetsAt, ...reached.map((r) => r.resetsAt)];
+  return {
+    window: before?.window ?? first.window,
+    resetsAt: times.reduce<string | null>(
+      (latest, time) =>
+        time && (latest === null || time > latest) ? time : latest,
+      null,
+    ),
+  };
 }
 
 /** Counts run `row` as stopped by the limit `window`. */

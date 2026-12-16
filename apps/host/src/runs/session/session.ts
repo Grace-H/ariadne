@@ -1,4 +1,4 @@
-import type { RunPermissionRequest, RunStatus } from '@ariadne/contracts';
+import type { RunPermissionRequest } from '@ariadne/contracts';
 import { randomUUID } from 'node:crypto';
 import type { AgentEndpoint } from '../../agent-keys.ts';
 import type { Env } from '../../ai/sign-in-folder.ts';
@@ -17,7 +17,6 @@ import {
   MAX_ERROR_CHARS,
   MAX_TEXT_CHARS,
   MAX_TOOL_CHARS,
-  thrownText,
 } from '../records/text.ts';
 import type { RunInput } from '../start-run.ts';
 import type { Runs } from '../tracker.ts';
@@ -41,10 +40,13 @@ import {
 } from './session-text.ts';
 import type { LimitReport } from '../../usage/limit-reports.ts';
 import type { UsageStore } from '../../usage/store.ts';
+import { limitedTurn, turnWorked, type RunLimited } from './session-limit.ts';
+import { runOutcome } from './session-outcome.ts';
 import {
   countLimitStop,
   recordRunLimits,
   recordRunUsage,
+  type ReachedLimit,
 } from './session-usage.ts';
 
 /** How long shutdown waits for runs to stop before marking them itself. */
@@ -75,7 +77,9 @@ interface Live {
   /** Set once the run went to a cloud session. */
   handedOff: boolean;
   /** A limit reported reached during the current turn, by its window. */
-  reachedLimit: string | undefined;
+  reachedLimit: ReachedLimit | undefined;
+  /** Set when the last turn ended because the plan is out of usage. */
+  limited: RunLimited | undefined;
   /** The run as it started: who its tokens are counted for. */
   row: RunRow;
   done: Promise<void>;
@@ -182,6 +186,7 @@ export class Sessions {
       error: undefined,
       handedOff: false,
       reachedLimit: undefined,
+      limited: undefined,
       row,
       done: Promise.resolve(),
     };
@@ -380,7 +385,7 @@ export class Sessions {
   }
 
   #finish(live: Live, thrown: unknown): void {
-    const { status, error, note } = this.#outcome(live, thrown);
+    const { status, error, note, limitResumesAt } = runOutcome(live, thrown);
     if (note) this.#records.note(live.id, note);
     if (status === 'failed')
       console.warn('[runs] an agent run failed', {
@@ -396,37 +401,11 @@ export class Sessions {
       error:
         error &&
         signedOutText(error, row, live.harness.name, this.#namesIdentities()),
+      limitResumesAt: limitResumesAt ?? null,
       endedAt: this.#now().toISOString(),
       review,
     });
     this.#records.announce(live.id);
-  }
-
-  /** How a run ended once its agent exited. */
-  #outcome(
-    live: Live,
-    thrown: unknown,
-  ): { status: RunStatus; error: string | null; note?: string } {
-    const { name } = live.harness;
-    if (live.ending === 'stop')
-      return { status: 'stopped', error: null, note: 'Stopped.' };
-    if (live.ending === 'shutdown')
-      return { status: 'interrupted', error: null, note: INTERRUPTED_TEXT };
-    if (live.error) return { status: 'failed', error: live.error };
-    if (thrown !== undefined)
-      return {
-        status: 'failed',
-        error: cap(`${name} stopped: ${thrownText(thrown)}`, MAX_ERROR_CHARS),
-      };
-    if (live.handedOff) return { status: 'cloud', error: null };
-    if (!live.lastResult)
-      return { status: 'failed', error: `${name} ended without finishing.` };
-    if (live.lastResult.isError)
-      return {
-        status: 'failed',
-        error: cap(live.lastResult.text || `${name} failed.`, MAX_ERROR_CHARS),
-      };
-    return { status: 'done', error: null };
   }
 
   /** What the run's harness reports through. */
@@ -487,18 +466,39 @@ export class Sessions {
     const text = cap(end.text, MAX_TEXT_CHARS);
     live.lastResult = { isError, text };
     // Only a turn that failed after reaching a limit was stopped by it.
+    live.limited = isError
+      ? limitedTurn(this.#usage, live.row, {
+          reached: live.reachedLimit,
+          texts: [text, live.error],
+          now: this.#now(),
+        })
+      : undefined;
+    if (!isError) turnWorked(this.#usage, live.row);
     if (isError) this.#limitStopped(live);
     live.reachedLimit = undefined;
     // A turn that ended well outweighs errors the agent recovered from.
     if (!isError && live.ending === undefined) live.error = undefined;
-    this.#records.append(live.id, [{ kind: 'result', text, isError, turns }]);
+    // The plan being out is no error: what the tool said stays as a note.
+    this.#records.append(
+      live.id,
+      live.limited
+        ? text
+          ? [{ kind: 'note', text }]
+          : []
+        : [{ kind: 'result', text, isError, turns }],
+    );
     if (costUsd !== undefined)
       this.#records.update(live.id, { costUsd: live.costBefore + costUsd });
     this.#records.announce(live.id);
   }
 
   #recordLimits(live: Live, reports: LimitReport[], working: boolean): void {
-    const reached = recordRunLimits(this.#usage, live.row, reports);
+    const reached = recordRunLimits(
+      this.#usage,
+      live.row,
+      reports,
+      live.reachedLimit,
+    );
     // A limit reached after the run ended stopped nothing.
     if (working && reached) live.reachedLimit = reached;
   }
@@ -508,7 +508,7 @@ export class Sessions {
     const { row, reachedLimit } = live;
     if (reachedLimit === undefined) return;
     live.reachedLimit = undefined;
-    countLimitStop(this.#usage, row, reachedLimit);
+    countLimitStop(this.#usage, row, reachedLimit.window);
   }
 
   /** Asks the user about a tool call and waits for the answer. */

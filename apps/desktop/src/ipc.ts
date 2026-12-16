@@ -447,6 +447,7 @@ export const RENDERER_METHODS = [
   'usage.outside',
   'usage.setOutside',
   'usage.limits',
+  'usage.out',
   'usage.runLimit',
   'usage.plans',
   'usage.setPlan',

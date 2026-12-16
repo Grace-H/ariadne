@@ -65,3 +65,9 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
+
+/* A run waiting for its plan's limit to reset (#1051). */
+.run-badge.status-limited {
+  color: var(--priority-medium);
+  border-color: var(--status-pending);
+}

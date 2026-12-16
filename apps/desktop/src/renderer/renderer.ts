@@ -7,7 +7,7 @@ import type { HostConnectionState } from '../host-client.ts';
 import type { AriadneBridge } from '../ipc.ts';
 import { openPageContext } from './ai-page-context.ts';
 import { createCommentsPanel } from './comments/comments-panel.ts';
-import { followConnectionNames } from './connection-names.ts';
+import { followConnections } from './follow-connections.ts';
 import { followIdentities } from './identities/identity-setup.ts';
 import { followLinkNames } from './databases/shell-links.ts';
 import { createConnectLoads } from './connect-loads.ts';
@@ -168,7 +168,7 @@ const connectLoads = createConnectLoads({
   showError,
 });
 
-followConnectionNames(api, showError);
+followConnections(api, showError);
 followIdentities(api, showError);
 followLinkNames(shell);
 

@@ -128,6 +128,9 @@ export const RunPrompt = z
  * - `failed`: it stopped on an error, such as not being signed in.
  * - `stopped`: the user stopped it.
  * - `interrupted`: the host stopped while it worked. A reply resumes it.
+ * - `limited`: the plan it works on hit its usage limit (#1051). It is not
+ *   a failure: `limitResumesAt` says when the plan is back, and a reply
+ *   continues the same session.
  * - `cloud`: handed to a cloud session, which works on without this
  *   computer. Its link opens it on claude.ai; a reply is sent to it there.
  */
@@ -139,6 +142,7 @@ export const RunStatus = z.enum([
   'failed',
   'stopped',
   'interrupted',
+  'limited',
   'cloud',
 ]);
 export type RunStatus = z.infer<typeof RunStatus>;
@@ -216,6 +220,12 @@ export const AgentRun = z.object({
   sessionId: z.string().nullable(),
   /** Why the run failed, in words for the user. */
   error: z.string().nullable(),
+  /**
+   * While `limited`: when the connection's plan is back, as far as its tool
+   * said (the later of the windows that ran out); null when the tool gave
+   * no time ("reset time unknown"). Null in every other status.
+   */
+  limitResumesAt: z.iso.datetime().nullable(),
   /**
    * What the run would have cost at API prices, as Claude Code reports it.
    * On a subscription nothing is billed per run; it shows the run's size.

@@ -398,19 +398,33 @@ class FakeProcess {
     const cancelled = new Promise<void>((resolve) => (this.#cancel = resolve));
     const state = { cancelled: false };
     void cancelled.then(() => (state.cancelled = true));
-    const stopReason = await this.prompt(prompt.at(-1)?.text ?? '', {
-      update: (update) =>
-        this.out({ method: 'session/update', params: { sessionId, update } }),
-      ask: (toolCall, options = PERMISSION_OPTIONS) =>
-        this.#request('session/request_permission', {
-          sessionId,
-          toolCall,
-          options,
-        }).then((message) => message['result'] as Json),
-      request: (method, params) => this.#request(method, params),
-      crash: (code, stderr) => this.finish(code, stderr),
-      cancelled,
-    });
+    let stopReason: string | void;
+    try {
+      stopReason = await this.prompt(prompt.at(-1)?.text ?? '', {
+        update: (update) =>
+          this.out({ method: 'session/update', params: { sessionId, update } }),
+        ask: (toolCall, options = PERMISSION_OPTIONS) =>
+          this.#request('session/request_permission', {
+            sessionId,
+            toolCall,
+            options,
+          }).then((message) => message['result'] as Json),
+        request: (method, params) => this.#request(method, params),
+        crash: (code, stderr) => this.finish(code, stderr),
+        cancelled,
+      });
+    } catch (error) {
+      // A script that throws ends the turn with a JSON-RPC error, as an
+      // agent whose model call failed (a quota error) does.
+      this.out({
+        id,
+        error: {
+          code: -32603,
+          message: error instanceof Error ? error.message : String(error),
+        },
+      });
+      return;
+    }
     const usage = this.options.usage?.(++this.#prompts);
     this.out({
       id,

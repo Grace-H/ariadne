@@ -157,7 +157,12 @@ export class RunRecords {
           eq(agentRuns.status, 'waiting'),
           and(
             eq(agentRuns.review, 'pending'),
-            notInArray(agentRuns.status, ['queued', 'running', 'waiting']),
+            notInArray(agentRuns.status, [
+              'queued',
+              'running',
+              'waiting',
+              'limited',
+            ]),
           ),
           and(
             eq(agentRuns.status, 'failed'),
@@ -345,9 +350,14 @@ export class RunRecords {
   }
 
   update(id: string, fields: Partial<RunRow>): void {
+    // The time a plan is back belongs to the `limited` status alone.
+    const left =
+      fields.status !== undefined && fields.status !== 'limited'
+        ? { limitResumesAt: null }
+        : {};
     this.#db
       .update(agentRuns)
-      .set({ updatedAt: this.#now().toISOString(), ...fields })
+      .set({ updatedAt: this.#now().toISOString(), ...left, ...fields })
       .where(eq(agentRuns.id, id))
       .run();
   }
@@ -471,6 +481,7 @@ export class RunRecords {
       status: row.status,
       sessionId: row.sessionId,
       error: row.error,
+      limitResumesAt: row.limitResumesAt,
       costUsd: row.costUsd,
       branch: row.branch,
       review: row.review,

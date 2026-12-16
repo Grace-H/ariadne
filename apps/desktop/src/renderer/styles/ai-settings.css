@@ -167,6 +167,13 @@
   overflow-wrap: break-word;
 }
 
+.ai-sub-out {
+  margin: var(--space-1) 0 0;
+  color: var(--priority-medium);
+  font-size: var(--text-sm);
+  overflow-wrap: break-word;
+}
+
 .ai-sub-problem[data-state='off'] {
   color: var(--text-2);
 }

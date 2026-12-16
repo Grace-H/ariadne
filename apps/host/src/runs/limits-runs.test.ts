@@ -82,7 +82,14 @@ describe('limits reported by agent runs', () => {
       prompt: 'Fix it',
       permissionMode: 'acceptEdits',
     });
-    expect((await settled(runs, id)).status).toBe('failed');
+    // The plan being out is no failure: the run waits for it.
+    expect(await settled(runs, id)).toMatchObject({
+      status: 'limited',
+      error: null,
+      limitResumesAt: '2026-12-11T18:30:00.000Z',
+    });
+    // Not shown as a run that stopped on an error.
+    expect(runs.read(id).events.some((e) => e.kind === 'result')).toBe(false);
     expect(usage.limits.runLimit(id)).toEqual({
       tool: 'claude',
       window: 'Week',
@@ -92,6 +99,85 @@ describe('limits reported by agent runs', () => {
       usage.limits.limits({ range: '30d', names: (n) => n, outside: true })
         .hits,
     ).toMatchObject([{ window: 'Week', runs: 1 }]);
+  });
+
+  it('waits for the later of two windows that ran out, and leaves it on a reply', async () => {
+    const runs = create(
+      fakeClaude(
+        function* (text) {
+          if (text !== 'Fix it') {
+            yield assistant({ type: 'text', text: 'Back.' });
+            return;
+          }
+          yield rateLimitEvent({
+            status: 'rejected',
+            rateLimitType: 'five_hour',
+            utilization: 1,
+            resetsAt: RESET_S,
+          });
+          yield rateLimitEvent({
+            status: 'rejected',
+            rateLimitType: 'seven_day',
+            utilization: 1,
+            resetsAt: RESET_S + 3 * 86_400,
+          });
+        },
+        { isError: (text) => text === 'Fix it' },
+      ),
+    );
+    const { id } = await runs.start({
+      projectId,
+      prompt: 'Fix it',
+      permissionMode: 'acceptEdits',
+    });
+    expect(await settled(runs, id)).toMatchObject({
+      status: 'limited',
+      limitResumesAt: '2026-12-14T18:30:00.000Z',
+    });
+    await runs.reply(id, 'Continue');
+    expect(await settled(runs, id)).toMatchObject({
+      status: 'done',
+      limitResumesAt: null,
+    });
+  });
+
+  it('is no limit when the error is an overloaded service', async () => {
+    const runs = create(
+      fakeClaude(
+        function* () {
+          yield assistant({ type: 'text', text: 'The model is overloaded.' });
+        },
+        { isError: true },
+      ),
+    );
+    const { id } = await runs.start({
+      projectId,
+      prompt: 'Fix it',
+      permissionMode: 'acceptEdits',
+    });
+    expect((await settled(runs, id)).status).toBe('failed');
+    expect(usage.limits.out.list()).toEqual([]);
+  });
+
+  it('keeps a failed Claude run failed when its own words mention a quota', async () => {
+    const runs = create(
+      fakeClaude(
+        function* () {
+          yield assistant({
+            type: 'text',
+            text: 'The quota rate limit resets in 3h.',
+          });
+        },
+        { isError: true },
+      ),
+    );
+    const { id } = await runs.start({
+      projectId,
+      prompt: 'Fix the rate limiter',
+      permissionMode: 'acceptEdits',
+    });
+    expect((await settled(runs, id)).status).toBe('failed');
+    expect(usage.limits.out.list()).toEqual([]);
   });
 
   it('counts no run stopped when its turn ended well or failed later', async () => {
