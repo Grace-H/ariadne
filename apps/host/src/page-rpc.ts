@@ -100,6 +100,7 @@ function pageHandlers<C extends { watching: Set<string> }>(
     memory,
     instructions,
     projectMemory,
+    comments,
   }: Workspace,
   take: () => ReturnType<typeof takePageReminders>,
 ): Pick<RpcHandlers<C>, PageMethod> {
@@ -116,6 +117,13 @@ function pageHandlers<C extends { watching: Set<string> }>(
       ...instructions.projectsWithPages().map((entry) => entry.pageId),
       ...projectMemory.projectsWithPages().map((entry) => entry.pageId),
     ],
+    'pages.peek': ({ id }) => pages.peek(id, comments),
+    'pages.archive': ({ id }, connection) => ({
+      archived: pages.archive.put(id, connection),
+    }),
+    'pages.unarchive': ({ id }, connection) => ({
+      restored: pages.archive.restore(id, connection),
+    }),
     'pages.create': ({ parentId, title, projectId }, connection) =>
       pages.create(parentId, title, connection, projectId),
     'pages.createFromTemplate': ({ template, parentId, projectId }) =>

@@ -75,7 +75,7 @@ function treeLines(
       }
       const hidden = level + 1 >= depth ? inside(page.id) : 0;
       lines.push(
-        `${'  '.repeat(level)}- ${page.title || 'Untitled'} (id: ${page.id}${page.isTemplate ? ', template' : ''}${page.icon ? ', icon: ' + page.icon : ''}${
+        `${'  '.repeat(level)}- ${page.title || 'Untitled'} (id: ${page.id}${page.isTemplate ? ', template' : ''}${page.archivedAt ? ', archived' : ''}${page.icon ? ', icon: ' + page.icon : ''}${
           hidden > 0 ? `, ${hidden} more inside` : ''
         })`,
       );
@@ -133,7 +133,7 @@ export function registerPageTreeTool(
     'list_pages',
     {
       title: 'List pages',
-      description: `List the pages in the Ariadne workspace as an indented tree, with each page id. Give a project to list only its pages, parent_id to list only the pages inside one page, and depth to list fewer levels (a page whose pages are left out says how many it holds). At most ${MAX_TREE_LINES} pages are listed at once; search_pages finds a page by its words.`,
+      description: `List the pages in the Ariadne workspace as an indented tree, with each page id. Give a project to list only its pages, parent_id to list only the pages inside one page, and depth to list fewer levels (a page whose pages are left out says how many it holds). Archived pages are listed too, marked archived. At most ${MAX_TREE_LINES} pages are listed at once; search_pages finds a page by its words.`,
       inputSchema: {
         project: ProjectRef.optional(),
         parent_id: PageId.optional(),

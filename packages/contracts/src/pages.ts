@@ -19,6 +19,9 @@ export const PAGE_CONTENT_FIELD = 'content';
 export const MATCH_START = '\u0002';
 export const MATCH_END = '\u0003';
 
+/** Longest start of a page's text the peek carries. */
+export const PEEK_EXCERPT_CHARS = 320;
+
 export const PageId = z.uuid();
 export type PageId = z.infer<typeof PageId>;
 
@@ -48,6 +51,11 @@ export const Page = z.object({
   /** When it was made; the tree dates an untitled page by it. */
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /**
+   * When it was archived, or null (#1226). An archived page and the pages
+   * inside it leave the tree but stay in search, links and backlinks.
+   */
+  archivedAt: z.iso.datetime().nullable(),
 });
 export type Page = z.infer<typeof Page>;
 
@@ -72,6 +80,8 @@ export const PageSearchHit = z.object({
    * left out when no word of the title matched.
    */
   titleMatch: z.string().optional(),
+  /** Set for an archived page, which results mark as Archived. */
+  archived: z.boolean().optional(),
 });
 export type PageSearchHit = z.infer<typeof PageSearchHit>;
 
@@ -132,6 +142,25 @@ export const PageVersion = z.object({
   restoredFrom: z.iso.datetime().nullable(),
 });
 export type PageVersion = z.infer<typeof PageVersion>;
+
+/** What the sidebar's peek shows about a page without opening it (#1224). */
+export const PagePeek = z.object({
+  id: PageId,
+  /** The start of the page's text, plain, at most `PEEK_EXCERPT_CHARS`. */
+  excerpt: z.string().max(PEEK_EXCERPT_CHARS),
+  words: z.number().int().nonnegative(),
+  /** Pages inside it, all levels. */
+  subpages: z.number().int().nonnegative(),
+  /** Pages that link to it. */
+  backlinks: z.number().int().nonnegative(),
+  /** Comment threads that are not resolved. */
+  openComments: z.number().int().nonnegative(),
+  /** Who has changed it, newest first, each once. */
+  editors: z.array(PageVersionAuthor).max(3),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type PagePeek = z.infer<typeof PagePeek>;
 
 /** Days a page stays in the trash before it is deleted for good. */
 export const TRASH_DAYS = 30;
@@ -206,6 +235,29 @@ export const PageMethods = {
       .or(z.null())
       .transform(() => undefined),
     result: z.array(PageId),
+  },
+  /** A page's start, editors, dates and counts, for the sidebar's peek (#1224). */
+  'pages.peek': {
+    params: z.object({ id: PageId }),
+    result: PagePeek,
+  },
+  /**
+   * Takes a page and the pages inside it out of the tree (#1226). They stay
+   * in search, links and backlinks, marked archived, and `pages.unarchive`
+   * puts them back. Returns the ids that left the tree.
+   */
+  'pages.archive': {
+    params: z.object({ id: PageId }),
+    result: z.object({ archived: z.array(PageId) }),
+  },
+  /**
+   * Puts an archived page back with the pages archived with it, where it
+   * was, or at the end of its project's top level when its parent is still
+   * archived. Returns the ids that came back.
+   */
+  'pages.unarchive': {
+    params: z.object({ id: PageId }),
+    result: z.object({ restored: z.array(PageId) }),
   },
   'pages.create': {
     params: z

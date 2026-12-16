@@ -226,17 +226,20 @@ These work in a page and in a task's description. See [Find and replace](/use/pa
 
 ## Page tree
 
-| Keys          | What it does                              |
-| ------------- | ----------------------------------------- |
-| ↑ ↓ Home End  | Move between pages                        |
-| Enter         | Open the page                             |
-| ← →           | Fold or unfold the subpages               |
-| F2            | Rename the page                           |
-| Shift+F10     | Open the page actions menu                |
-| Insert or +   | Add a subpage                             |
-| Delete        | Move to the trash                         |
-| Alt+Shift+↑ ↓ | Move the page up or down                  |
-| Alt+Shift+→ ← | Nest it in the page above, or take it out |
+| Keys          | What it does                                                       |
+| ------------- | ------------------------------------------------------------------ |
+| ↑ ↓ Home End  | Move between pages                                                 |
+| Enter         | Open the page                                                      |
+| ← →           | Fold or unfold the subpages                                        |
+| F2            | Rename the page                                                    |
+| Shift+F10     | Open the page actions menu                                         |
+| Insert or +   | Add a subpage                                                      |
+| Space         | [Peek at the page](/use/pages#peek-at-a-page)                      |
+| Alt (held)    | Peek at the page the pointer is over                               |
+| E             | [Archive the page](/use/pages#archive), or restore an archived one |
+| Delete        | Move to the trash                                                  |
+| Alt+Shift+↑ ↓ | Move the page up or down                                           |
+| Alt+Shift+→ ← | Nest it in the page above, or take it out                          |
 
 ## Database tables
 

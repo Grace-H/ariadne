@@ -3,12 +3,16 @@ import { currentView } from '../../current-view.ts';
 import { didAction } from '../../tips/actions.ts';
 import type { TemplateChoice } from '../../template-menu.ts';
 import { createPageMaker } from './page-create.ts';
+import {
+  createArchiveActions,
+  type ArchiveActions,
+} from '../archive/archive-actions.ts';
 import { trashPage } from '../trash-page.ts';
 import { nextFocus, type MoveTarget } from '../tree.ts';
 import type { PageActions, TreeContext } from './context.ts';
 
 /** Adding, moving and trashing pages from the tree. */
-export interface TreePageActions extends PageActions {
+export interface TreePageActions extends PageActions, ArchiveActions {
   duplicate(id: string): Promise<void>;
   /** Opens the page with its title selected, ready to type a new one. */
   rename(id: string): Promise<void>;
@@ -137,6 +141,7 @@ export function createPageActions(
   }
 
   return {
+    ...createArchiveActions(ctx, refresh),
     createPage,
     createFromTemplate,
     duplicate,

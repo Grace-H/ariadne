@@ -1,0 +1,55 @@
+/* The sidebar's peek at a page (#1224): a popover beside the row. */
+.peek-card {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--elevation-2);
+  font-size: var(--text-sm);
+  color: var(--text);
+  /* Never takes the pointer: leaving the row closes it, so it can't be left for it. */
+  pointer-events: none;
+}
+
+.peek-card[hidden] {
+  display: none;
+}
+
+.peek-card p {
+  margin: var(--space-1) 0 0;
+}
+
+.peek-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peek-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.peek-note,
+.peek-people,
+.peek-counts {
+  color: var(--text-2);
+}
+
+.peek-working {
+  display: flex;
+  align-items: center;
+}
+
+.peek-working .working-dot {
+  margin-left: 0;
+}

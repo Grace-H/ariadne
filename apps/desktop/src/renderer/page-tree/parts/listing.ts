@@ -190,12 +190,13 @@ export function createPageListing(
 
 /**
  * The pages the tree lists: the chosen project's, or all in use, without the
- * pages the app keeps (Memory, Instructions) and the daily notes, which have
- * their own places.
+ * pages the app keeps (Memory, Instructions), the daily notes, which have
+ * their own places, and archived pages, which the Archive lists.
  */
 export function shownPages({ shell, kept }: TreeContext): Page[] {
   const daily = new Set(shell.dailyNotes.map((note) => note.pageId));
-  const hidden = (page: Page) => kept.has(page.id) || daily.has(page.id);
+  const hidden = (page: Page) =>
+    kept.has(page.id) || daily.has(page.id) || page.archivedAt !== null;
   // The page the daily notes sit under goes with them, once it holds only them.
   const holders = new Set<string>();
   for (const page of shell.pages) {

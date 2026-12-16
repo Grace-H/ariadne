@@ -95,6 +95,14 @@ export const TIPS: readonly Tip[] = [
     where: ['page'],
   },
   {
+    id: 'peek-pages',
+    when: { action: 'page-opened-from-tree', count: 12 },
+    learnedBy: 'page-peeked',
+    text: 'Hold Alt over a page in the sidebar to peek at it without opening it. Space does the same on the page the keys are on.',
+    guide: { page: 'use/pages', anchor: 'peek-at-a-page' },
+    where: ['page'],
+  },
+  {
     id: 'calendar-keys',
     when: { action: 'calendar-button-used', count: 4 },
     learnedBy: 'calendar-key-used',

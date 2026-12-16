@@ -33,6 +33,7 @@ export function toPage(row: PageRow, isDatabase: boolean): Page {
     projectId: row.projectId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    archivedAt: row.archivedAt,
   };
 }
 

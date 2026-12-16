@@ -136,6 +136,8 @@ interface HitRow {
   values?: string;
   /** The title with its matches marked. */
   marked?: string;
+  /** 1 for an archived page. */
+  archived?: number;
 }
 
 /** A hit as search returns it, from what the query read. */
@@ -149,6 +151,7 @@ function toHit(row: HitRow): PageSearchHit {
         ? row.values
         : row.snippet,
     ...(row.marked?.includes(MATCH_START) ? { titleMatch: row.marked } : {}),
+    ...(row.archived ? { archived: true } : {}),
   };
 }
 
@@ -197,13 +200,16 @@ export class PageSearch {
     // Pages in the trash are not found: both queries read `live_pages`.
     if (!input.trim()) {
       const inScope = this.#inScope(scope);
-      return this.#db.$client
-        .prepare(
-          `SELECT id, title, '' AS snippet FROM live_pages
+      return (
+        this.#db.$client
+          .prepare(
+            `SELECT id, title, '' AS snippet, archived_at IS NOT NULL AS archived
+           FROM live_pages
            WHERE 1 = 1 ${inScope.sql}
            ORDER BY updated_at DESC, id LIMIT ?`,
-        )
-        .all(...inScope.args, scope.limit) as HitRow[];
+          )
+          .all(...inScope.args, scope.limit) as HitRow[]
+      ).map(toHit);
     }
     const query = matchQuery(input);
     if (!query) return [];
@@ -231,7 +237,9 @@ export class PageSearch {
         `SELECT page_id AS id, title,
            snippet(page_search, 2, ?, ?, '…', 12) AS snippet,
            snippet(page_search, 3, ?, ?, '…', 12) AS "values",
-           highlight(page_search, 1, ?, ?) AS marked
+           highlight(page_search, 1, ?, ?) AS marked,
+           (SELECT archived_at IS NOT NULL FROM live_pages
+             WHERE id = page_search.page_id) AS archived
          FROM page_search
          WHERE page_search MATCH ?
            AND EXISTS (SELECT 1 FROM live_pages

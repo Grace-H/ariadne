@@ -61,6 +61,7 @@ const page = (
   position,
   isTemplate: false,
   isDatabase: false,
+  archivedAt: null,
   icon: '',
   projectId,
   createdAt: NOW,

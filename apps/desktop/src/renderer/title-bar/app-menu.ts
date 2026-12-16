@@ -2,6 +2,7 @@ import type { AppMenuEntry } from '../../app-menu/channels.ts';
 import { el } from '../dom.ts';
 import { icon } from '../icons.ts';
 import { dialogOpen } from '../modal.ts';
+import { ALT_USED } from './alt-used.ts';
 
 /** How the menu reads the app menu from main and runs its items there. */
 interface AppMenuSource {
@@ -424,6 +425,7 @@ function watchMenuKeys(
   signal: AbortSignal,
 ): void {
   let altAlone = false;
+  let claimed = false;
   document.addEventListener(
     'keydown',
     (event) => {
@@ -450,7 +452,13 @@ function watchMenuKeys(
   document.addEventListener(
     'keyup',
     (event) => {
-      if (event.key !== 'Alt' || !altAlone) return;
+      if (event.key !== 'Alt') return;
+      const used = claimed;
+      claimed = false;
+      if (!altAlone || used) {
+        altAlone = false;
+        return;
+      }
       altAlone = false;
       if (dialogOpen()) return;
       event.preventDefault();
@@ -461,5 +469,8 @@ function watchMenuKeys(
   );
   const forget = () => (altAlone = false);
   document.addEventListener('pointerdown', forget, { capture: true, signal });
+  // The sidebar's peek used this Alt: letting it go opens nothing. Read at
+  // keyup, so it doesn't matter which keydown listener ran first.
+  document.addEventListener(ALT_USED, () => (claimed = true), { signal });
   window.addEventListener('blur', forget, { signal });
 }

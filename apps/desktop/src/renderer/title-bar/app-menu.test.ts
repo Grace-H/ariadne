@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ALT_USED } from './alt-used.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppMenuEntry } from '../../app-menu/channels.ts';
 import { createAppMenu, type AppMenu, type ItemState } from './app-menu.ts';
@@ -227,6 +228,18 @@ describe('the app menu', () => {
     key('Alt', {}, 'keyup');
     expect(panels()).toHaveLength(0);
     key('F10');
+    expect(panels()).toHaveLength(1);
+  });
+
+  it('stays shut when the Alt it saw was used for a peek in the sidebar', async () => {
+    await setUp();
+    key('Alt', { altKey: true });
+    document.dispatchEvent(new Event(ALT_USED));
+    key('Alt', {}, 'keyup');
+    expect(panels()).toHaveLength(0);
+    // The next Alt on its own opens it as before.
+    key('Alt', { altKey: true });
+    key('Alt', {}, 'keyup');
     expect(panels()).toHaveLength(1);
   });
 

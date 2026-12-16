@@ -199,6 +199,8 @@ const PAGE_TREE: readonly ShortcutEntry[] = [
   press('Fold or unfold the subpages', 'ArrowLeft', 'ArrowRight'),
   press('Rename the page', 'F2'),
   press('Add a subpage', 'Insert', '+'),
+  press('Peek at the page, or hold Alt over it', 'Space'),
+  press('Archive the page, or restore an archived one', 'E'),
   press('Move to the trash', 'Delete'),
   press('Move the page up or down', 'Alt-ArrowUp', 'Alt-ArrowDown'),
   press(

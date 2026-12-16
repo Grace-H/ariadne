@@ -66,7 +66,10 @@ function controls(close: () => void) {
 }
 
 function destinations(shell: Shell, source: Page): Destination[] {
-  const pages = outsideArchived(shell.pages, shell.archivedProjects);
+  // Archived pages are out of the tree: nothing moves into one.
+  const pages = outsideArchived(shell.pages, shell.archivedProjects).filter(
+    (page) => page.archivedAt === null,
+  );
   const excluded = branch(pages, source);
   const projects = new Map<string | null, string>([[null, 'No project']]);
   for (const project of shell.projects)

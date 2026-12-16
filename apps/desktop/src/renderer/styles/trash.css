@@ -1,10 +1,12 @@
 /* Trash, at the bottom of the sidebar. */
-#trash {
+#trash,
+#archive {
   margin: 0 4px;
   font-size: var(--text-sm);
 }
 
-#trash summary {
+#trash summary,
+#archive summary {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -15,31 +17,37 @@
   cursor: pointer;
 }
 
-#trash summary:hover {
+#trash summary:hover,
+#archive summary:hover {
   background: var(--hover);
 }
 
-#trash summary:focus-visible {
+#trash summary:focus-visible,
+#archive summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-#trash summary .sidebar-heading {
+#trash summary .sidebar-heading,
+#archive summary .sidebar-heading {
   margin: 0;
 }
 
-#trash summary > .icon-glyph {
+#trash summary > .icon-glyph,
+#archive summary > .icon-glyph {
   flex: none;
   width: 14px;
   height: 14px;
 }
 
-#trash summary .trash-count {
+#trash summary .trash-count,
+#archive summary .trash-count {
   margin-left: -4px;
 }
 
 /* Open in the foot, it scrolls inside itself instead of crowding the lists. */
-#trash[open] {
+#trash[open],
+#archive[open] {
   max-height: 50vh;
   overflow-y: auto;
 }
@@ -104,4 +112,23 @@
 .trash-archive {
   display: block;
   margin: 4px;
+}
+
+/* An archived page's title in the Archive: a button that looks like the label. */
+.trash-item .archive-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trash-item .archive-open:hover {
+  text-decoration: underline;
+}
+
+/* The mark on an archived page's header, beside its project. */
+.archived-note {
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }

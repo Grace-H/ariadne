@@ -50,6 +50,7 @@ export const page = (
   position: 0,
   isTemplate: false,
   isDatabase: false,
+  archivedAt: null,
   projectId: null,
   createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',

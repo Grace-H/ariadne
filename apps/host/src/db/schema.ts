@@ -107,6 +107,8 @@ export const pages = sqliteTable(
      * the parent may be gone by the time it is restored.
      */
     trashedParentId: text('trashed_parent_id'),
+    /** When it was archived, or null (#1226): out of the tree, still found. */
+    archivedAt: text('archived_at'),
   },
   (table) => [
     index('pages_parent_position').on(table.parentId, table.position),

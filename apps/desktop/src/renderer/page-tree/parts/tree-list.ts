@@ -37,6 +37,8 @@ export interface TreeList {
   open(id: string): Promise<void>;
   /** The drawn row of `id`, if it is drawn. */
   row(id: string): HTMLElement | undefined;
+  /** Scrolls to the row of `id`, draws it and returns it. */
+  reveal(id: string): HTMLElement | undefined;
 }
 
 /**
@@ -171,5 +173,6 @@ export function createTreeList(
     open,
     setRows: () => list.setItems(ctx.rows),
     row: (id) => list.row(id),
+    reveal: (id) => list.reveal(id),
   };
 }

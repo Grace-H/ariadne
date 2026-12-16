@@ -15,6 +15,7 @@ const page = (
   position: 0,
   isTemplate: false,
   isDatabase: false,
+  archivedAt: null,
   icon: '',
   createdAt: updatedAt,
   updatedAt,

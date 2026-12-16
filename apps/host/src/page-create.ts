@@ -58,6 +58,7 @@ export function appendPages(tx: Tx, at: Siblings, author: RowAuthor) {
       createdAt: stamp,
       updatedAt: stamp,
       isDatabase: false,
+      archivedAt: null,
     };
     page.run(made);
     doc.run(made);

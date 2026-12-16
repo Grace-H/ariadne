@@ -1,6 +1,7 @@
 import { PageId, TRASH_DAYS } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { registerArchiveTools } from './mcp-archive.ts';
 import { type PageActions } from './mcp-page-create.ts';
 import { placeOf } from './mcp-page-place.ts';
 import { AGENT_ORIGIN } from './origins.ts';
@@ -8,13 +9,16 @@ import { text } from './mcp-answer.ts';
 import { ProjectRef, projectName } from './mcp-projects.ts';
 
 /**
- * Lets agents move pages to the trash. Emptying it stays with the user: it
- * cannot be undone.
+ * Lets agents take pages out of the tree: to the trash, or to the archive
+ * (`registerArchiveTools`). Emptying the trash stays with the user: it cannot
+ * be undone.
  */
 export function registerTrashTools(
   server: McpServer,
-  { pages, guard, refuseUserOnly, projectById, scope }: PageActions,
+  actions: PageActions,
 ): void {
+  registerArchiveTools(server, actions);
+  const { pages, guard, refuseUserOnly, projectById, scope } = actions;
   const home = (id: string | null) => {
     const project = id === null ? undefined : projectById(id);
     return project ? `, project: ${projectName(project)}` : '';

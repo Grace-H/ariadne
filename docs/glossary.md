@@ -105,6 +105,10 @@ comment and its replies; resolving a thread hides it from the page. A
 everything that happened to it; only its author may edit or delete it.
 _Avoid_: Annotation, remark
 
+**Archive**: Where pages you are done with wait: out of the tree, still found by search and links.
+
+**Peek**: A card beside a sidebar row that shows a page's start, editors and counts without opening it.
+
 **Trash**: Where a deleted page goes, with the pages inside it, for 30 days.
 A page in the trash keeps its content, history and comments, counts as
 missing everywhere else, and can be restored or deleted for good.

@@ -65,7 +65,7 @@ The sidebar next to it has:
 
 - the chosen project's tile and name at the top, or **All projects**. The name opens the project's menu: **Switch project**, **Project settings**, **Edit sidebar** and **Archive project**. **Search** (Ctrl+K) and **New page** (Ctrl+N, with **▾** for templates) are icons beside it;
 - under it, one row of icons for the project's views: **Project home**, **Tasks**, **Today** (Ctrl+D), **Upcoming**, **Agent runs**, the **Assistant** (Ctrl+J), **Shared files**, **Memory** and **Instructions**. Point at an icon to see its name and key. Seven fit on the row; **⋯** opens the rest as a menu with names. See [Arrange the sidebar's views](/start/projects#arrange-the-sidebar-s-views);
-- **Favourites** once you star something, then your **Pages** and the **Trash**.
+- **Favourites** once you star something, then your **Pages**, then the **Archive** and the **Trash**. Hold **Alt** over a page to [peek at it](/use/pages#peek-at-a-page).
 
 The rail is the app and the sidebar is the project you work in. What you opened lately is under [Jump back in](/use/home#jump-back-in) on Home and at the top of Ctrl+K.
 

@@ -88,6 +88,7 @@ You can [plan tasks and track time](/use/tasks#plan-and-track-work-with-ai) here
 - Ask “Move Packing list just before Tickets and give it a suitcase icon.” You can also move a page inside another page or to the top level of a project.
 - Ask “Start Trip planning from my Meeting notes template” or “Open today’s daily note.” The assistant links to the existing note if you already have one.
 - Ask “Find Trip planning in the trash and restore it.” Its subpages come back too.
+- Ask “Archive the Old drafts page” to take it and its subpages out of the tree without deleting them, “What is archived?” to list them, or “Unarchive Old drafts” to put it back. Ask “Peek at Trip planning” for its start, word count, who changed it and its counts without reading the whole page.
 - To check an older draft, ask “Show me yesterday’s version of Trip planning.” If you ask to restore it, Ariadne saves your current text in [History](/use/pages#history) first.
 
 Use **Undo** under the reply to take back a change. For a database row, you can undo the restored text and properties separately.

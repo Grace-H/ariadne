@@ -79,6 +79,12 @@ export const ICON_PATHS = {
     'M3 6h18',
     'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   ],
+  /** The archive: pages put away but kept. Lucide: archive. */
+  archive: [
+    'M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
+    'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8',
+    'M10 12h4',
+  ],
   /** A link (the formatting toolbar). Lucide: link. */
   link: [
     'm11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13',

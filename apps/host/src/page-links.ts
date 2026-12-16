@@ -182,6 +182,27 @@ export class PageLinkIndex {
       .all(id) as PageRef[];
   }
 
+  /** The pages a page's stored `state` links to, in order, those deleted left out. */
+  linksIn(state: Uint8Array): PageRef[] {
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc, state);
+      const titles = new Map(
+        (
+          this.#db.$client
+            .prepare('SELECT id, title FROM live_pages')
+            .all() as PageRef[]
+        ).map((row) => [row.id, row.title]),
+      );
+      return linkTargets(doc).flatMap((target) => {
+        const title = titles.get(target);
+        return title === undefined ? [] : [{ id: target, title }];
+      });
+    } finally {
+      doc.destroy();
+    }
+  }
+
   /** Pages that link to `id`, by title. */
   backlinks(id: string): PageRef[] {
     return this.#db.$client

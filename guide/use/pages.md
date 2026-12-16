@@ -12,11 +12,12 @@ Open **⋯** (Page actions) above the title to see the word count, character cou
 - While a new page is on its way, the button says **Creating page…** and the open page waits: nothing you type changes it, and a second click doesn't make a second page.
 - **New page ▾** starts a page from a template, such as **Game design doc** or **Daily note**, or one of **Your templates**.
 - Drag a page in the sidebar to move it. A line shows where it lands between two rows, and a soft highlight on a row means it goes inside that page. Drop it on the **Pages** heading to take it to the top level. If a drop would change nothing, no mark shows. Press **Esc** while dragging to cancel. Each move has an **Undo** in the notice.
-- With a page selected in the tree, **Alt+Shift+↑ ↓** moves it up or down, **Alt+Shift+→** nests it in the page above and **Alt+Shift+←** takes it out. **Insert** adds a subpage and **Delete** moves it to the trash.
+- With a page selected in the tree, **Alt+Shift+↑ ↓** moves it up or down, **Alt+Shift+→** nests it in the page above and **Alt+Shift+←** takes it out. **Insert** adds a subpage, **E** archives it and **Delete** moves it to the trash.
 - A page that has no title yet shows dimmed as **Untitled · 3 min ago**, so you can tell new pages apart. If you make a page with **New page** or **+** and leave it with nothing written in it and no title, it goes to the trash by itself, and a notice offers **Undo**. A page you gave a title or any text is never removed this way, and neither is a page an agent made.
 - **Add icon** in the header gives the page an emoji, shown in the tree, in links and in search. A page without one shows a quiet page icon, a database a database icon, so every row has an icon.
 - **Fold** the pages inside a page with the chevron before its title, or press **←** on it; **→** unfolds it again. Each window remembers its own folds, and a page you open or add a subpage to unfolds the way to it. The **Pages** and **Favourites** headings fold the same way, and show a **+** when you point at them: **+** on **Pages** adds a page, **+** on **Favourites** adds the open page.
 - Point at a row to see **+** (add a page inside) and **⋯** (page actions).
+- Archived pages don't show in the tree either; they wait in the [Archive](#archive).
 - Your **Memory**, each project's **Memory** and **Instructions**, and your daily notes don't show in the tree. Open Memory and Instructions from the project's home, and a daily note with **Today**.
 
 Open **⋯** on a row, right-click it, or press **Shift+F10** (or the menu key) on a page in the tree. **⋯** (Page actions) above the title and **Ctrl+K** offer the same actions for the open page.
@@ -27,9 +28,14 @@ Open **⋯** on a row, right-click it, or press **Shift+F10** (or the menu key) 
 - **Move to…** lets you search for a page to nest under or a [project](/start/projects) to move to. Choose **No project** to move to the top level outside all projects. The subpages go with it. Use ↑ and ↓ to choose, Enter to move or Esc to cancel.
 - **Copy link** copies the page’s address. Paste it in another page to make a link that follows renames.
 - **Open in new window** shows the page in a window of its own beside this one.
+- **Archive** takes the page and its subpages out of the tree without deleting them, see [Archive](#archive). In the tree, press **E**. An archived page offers **Restore from archive** instead.
 - **Move to trash** moves the page and its subpages to the [Trash](#trash).
 
-Choose **Undo** in the notice to take back a duplicate, move or trip to the trash in one step. Undoing a duplicate also trashes its new tasks unless you’ve changed them or used them elsewhere. You can also ask the [assistant](/use/assistant#organise-and-recover-pages) or an agent to duplicate a page, move it before or after another page, change its icon, start from a template or restore a page from History or the Trash.
+Choose **Undo** in the notice to take back a duplicate, move, archive or trip to the trash in one step. Undoing a duplicate also trashes its new tasks unless you’ve changed them or used them elsewhere. You can also ask the [assistant](/use/assistant#organise-and-recover-pages) or an agent to duplicate a page, move it before or after another page, change its icon, start from a template or restore a page from History or the Trash.
+
+## Peek at a page
+
+Hold **Alt** over a page in the sidebar to look at it without opening it. A card beside the row shows the start of the page, who changed it (you, the assistant or an agent) and when, how many words it has, and how many subpages, backlinks and open comments, each only when there are some. If an agent is working in the page right now, the card says so. Press **Space** on the page the keys are on to peek the same way; **Space** again, **Esc**, moving to another page, letting go of **Alt** or moving the pointer off the row closes it. The card never takes the keys, and a peek leaves no mark in History or Recent. You can also choose **Peek at page in the sidebar** in the command palette. Letting go of **Alt** after a peek does not open the title bar's menu.
 
 ## Write
 
@@ -202,6 +208,14 @@ Press **Template** on any page to make it a template: it gets a badge in the tre
 ## Databases
 
 A page can be a database: its subpages become its rows, shown as a table with a column per property. See [Databases](/use/databases).
+
+## Archive
+
+Pages you are done with can leave the tree and still be found. Choose **Archive** in a page's **⋯** menu, press **E** on it in the tree, or choose **Archive page** in the command palette. The page and its subpages leave the tree, and a notice offers **Undo**. They stay in [search](/use/search), marked **Archived**, and links and backlinks to them keep working, and an archived page you open says so in its header with a **Restore** button. Archived pages can still be edited.
+
+**Archive** at the foot of the sidebar, above the Trash, shows how many pages are archived. Open it to see them with the project they came from and the day they were archived. Click a title to open the page, or choose **Restore** to put it back in the tree, with its subpages, where it was. If its parent is still archived, it goes to the top level of its project instead. Pages archived from a project you've chosen in the sidebar show under that project; choose **All projects** to see them all.
+
+You can also ask the [assistant](/use/assistant#organise-and-recover-pages) or an agent to archive a page, restore one and list the archive, or to peek at a page.
 
 ## Trash
 

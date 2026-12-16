@@ -24,6 +24,7 @@ function page(id: string, parentId: string | null, position: number): Page {
     title: id,
     isTemplate: false,
     isDatabase: false,
+    archivedAt: null,
     icon: '',
     projectId: null,
     createdAt: new Date(n).toISOString(),

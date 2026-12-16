@@ -104,6 +104,21 @@ export function createPageChoices(
       run: actions.openInNewWindow,
     },
     {
+      id: 'archive',
+      label: () => 'Archive',
+      title: 'Archive page',
+      shortcut: 'E',
+      applies: (id) => !shell.pagesById.get(id)?.archivedAt,
+      run: actions.archivePage,
+    },
+    {
+      id: 'unarchive',
+      label: () => 'Restore from archive',
+      title: 'Restore page from archive',
+      applies: (id) => !!shell.pagesById.get(id)?.archivedAt,
+      run: actions.unarchivePage,
+    },
+    {
       id: 'trash',
       label: () => 'Move to trash',
       title: 'Move page to trash',

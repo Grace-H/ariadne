@@ -121,10 +121,14 @@ export const mailHit = (hit: MailSearchHit): PaletteHit => {
   };
 };
 
-export const pageHit = ({ titleMatch, ...hit }: PageSearchHit): PaletteHit => ({
+export const pageHit = (hit: PageSearchHit): PaletteHit => ({
   kind: 'page',
-  ...hit,
-  ...(titleMatch ? { titleMatch } : {}),
+  id: hit.id,
+  title: hit.title,
+  snippet: hit.snippet,
+  ...(hit.titleMatch ? { titleMatch: hit.titleMatch } : {}),
+  // An archived page is found like any other, marked (#1226).
+  ...(hit.archived ? { tag: 'Archived' } : {}),
 });
 
 const taskHit = (task: TaskSearchHit): PaletteHit => ({

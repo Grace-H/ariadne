@@ -20,7 +20,7 @@ import { authorOf } from './origins.ts';
 import { pageListChanges } from './page-changes.ts';
 import { PageHistory, putBackContent } from './page-history.ts';
 import { indexReminders } from './page-reminders.ts';
-import { linkTargets, PageLinkIndex } from './page-links.ts';
+import { PageLinkIndex } from './page-links.ts';
 import { endPosition, indexAt, positionAt } from './page-positions.ts';
 import {
   live,
@@ -37,6 +37,8 @@ import {
 } from './page-rows.ts';
 import { appendPages, type NewPage } from './page-create.ts';
 import { pageCopies } from './page-copy.ts';
+import { PageArchive } from './page-archive.ts';
+import { pagePeek } from './page-peek.ts';
 import { PageTrash } from './page-trash.ts';
 import { PageSearch } from './search.ts';
 import type { SearchScope } from './search-scope.ts';
@@ -141,10 +143,19 @@ export class PageStore {
       forget: (ids) => ids.forEach((id) => this.#history.forget(id)),
       indexRows: (ids) => this.#search.indexProperties(ids),
     });
+    this.peek = pagePeek(db, this);
+    this.archive = new PageArchive({
+      db,
+      changed: (origin) => this.#emit({ kind: 'tree', origin }),
+    });
   }
 
   /** Deleted pages, until restored or deleted for good. */
   readonly trash: PageTrash;
+  /** Pages out of the tree that search and links still find. */
+  readonly archive: PageArchive;
+  /** What a page shows beside the tree without opening it. */
+  readonly peek: ReturnType<typeof pagePeek>;
   readonly copies: ReturnType<typeof pageCopies>;
   /** Which pages are databases of their subpages. */
   readonly databases: DatabaseStore;
@@ -167,25 +178,10 @@ export class PageStore {
    * that link to it. Deleted pages are left out.
    */
   links(id: string): { links: PageRef[]; backlinks: PageRef[] } {
-    const doc = new Y.Doc();
-    try {
-      Y.applyUpdate(doc, this.load(id));
-      const titles = new Map(
-        this.#db
-          .select({ id: pages.id, title: pages.title })
-          .from(pages)
-          .where(live)
-          .all()
-          .map((row) => [row.id, row.title]),
-      );
-      const links = linkTargets(doc).flatMap((target) => {
-        const title = titles.get(target);
-        return title === undefined ? [] : [{ id: target, title }];
-      });
-      return { links, backlinks: this.#links.backlinks(id) };
-    } finally {
-      doc.destroy();
-    }
+    return {
+      links: this.#links.linksIn(this.load(id)),
+      backlinks: this.#links.backlinks(id),
+    };
   }
 
   /** Pages that mention task `id` with a chip, by title. */

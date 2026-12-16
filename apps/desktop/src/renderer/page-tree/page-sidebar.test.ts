@@ -27,6 +27,7 @@ const page = (id: string, title: string, more: Partial<Page> = {}): Page => ({
   position: 0,
   isTemplate: false,
   isDatabase: false,
+  archivedAt: null,
   projectId: null,
   createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',
@@ -49,11 +50,13 @@ function setup() {
       </div>
       <ul id="page-tree" role="tree"></ul>
       <p id="empty" hidden></p>
+      <details id="archive"></details>
       <details id="trash"></details>
     </nav>
     <main><article id="page">
       <button id="page-icon"></button>
       <button id="add-page-icon"></button>
+      <span id="page-archived" hidden></span>
       <button id="page-actions"></button>
       <button id="page-template" aria-pressed="false">Template</button>
       <button id="page-database" aria-pressed="false">Database</button>
@@ -142,6 +145,24 @@ function setup() {
         };
         stored = stored.map((p) => (p.id === moved.id ? moved : p));
         return Promise.resolve([moved]);
+      }
+      case 'pages.archive':
+      case 'pages.unarchive': {
+        const archiving = method === 'pages.archive';
+        const touched = stored
+          .filter((p) => p.id === params.id || p.parentId === params.id)
+          .map((p) => p.id);
+        stored = stored.map((p) =>
+          touched.includes(p.id)
+            ? {
+                ...p,
+                archivedAt: archiving ? '2026-12-15T10:00:00.000Z' : null,
+              }
+            : p,
+        );
+        return Promise.resolve(
+          archiving ? { archived: touched } : { restored: touched },
+        );
       }
       case 'pages.undoDuplicate':
       case 'pages.delete': {
@@ -401,6 +422,7 @@ describe('page sidebar', () => {
       'Move to…',
       'Copy link',
       'Open in new window',
+      'ArchiveE',
       'Move to trashDel',
     ];
     const header = document.querySelector<HTMLButtonElement>('#page-actions')!;
@@ -737,6 +759,34 @@ describe('page sidebar', () => {
     expect(t.notices.at(-1)).toBe(
       'Moved “Game” and its subpages to the trash. Restore it from Trash at the bottom of the sidebar.',
     );
+  });
+
+  it('archives a page with its subpages, lists it under Archive and restores it', async () => {
+    const t = setup();
+    await t.sidebar.refresh();
+    t.item(GAME).focus();
+    t.key(GAME, 'e');
+    await t.settle();
+    await t.settle();
+    expect(t.titles()).toEqual(['Notes', 'Recipes']);
+    expect(t.shell.focusedId).toBe(NOTES);
+    expect(t.notices.at(-1)).toBe(
+      'Archived “Game” and its subpages. Find it under Archive at the bottom of the sidebar.',
+    );
+    const archive = document.querySelector('#archive')!;
+    expect(archive.querySelector('.trash-count')?.textContent).toBe('1');
+    // Undo puts it back where it was.
+    t.undo.at(-1)!.run();
+    await t.settle();
+    await t.settle();
+    expect(t.titles()).toEqual([
+      'Game',
+      'Levels',
+      'Bosses',
+      'Notes',
+      'Recipes',
+    ]);
+    expect(archive.querySelector('.trash-count')?.textContent).toBe('');
   });
 
   it('applies change events to the tree and reloads after a missed one', async () => {

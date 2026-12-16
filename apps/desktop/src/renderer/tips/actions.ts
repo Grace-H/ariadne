@@ -11,6 +11,8 @@ export type TipAction =
   /** Mail, Calendar, the Browser or Usage opened from its rail button. */
   | 'rail-place-opened'
   | 'page-created'
+  /** A page peeked at from the sidebar, with Alt or Space. */
+  | 'page-peeked'
   /** A page dragged or moved with Alt+arrow keys in the tree. */
   | 'page-moved'
   /** A block chosen from the slash menu. */

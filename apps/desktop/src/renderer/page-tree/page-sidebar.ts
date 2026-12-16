@@ -25,6 +25,8 @@ import {
   createEmptyPageSweep,
   type EmptyPageSweep,
 } from './parts/empty-pages.ts';
+import { createSidebarArchive } from './archive/sidebar-archive.ts';
+import { createSidebarPeek } from './peek/sidebar-peek.ts';
 import { createSidebarTrash } from './parts/sidebar-trash.ts';
 import { createTreeList } from './parts/tree-list.ts';
 
@@ -113,6 +115,9 @@ export function createPageSidebar(
     onTasksRestored,
   });
 
+  createSidebarPeek(ctx, treeList);
+  const archive = createSidebarArchive(shell, ctx, actions);
+
   const keepFolds = createFoldKeeper(ctx);
 
   function renderTree(): void {
@@ -137,6 +142,7 @@ export function createPageSidebar(
     pageIcon.render();
     // Project names may have loaded since.
     trash.render();
+    archive.render();
     shell.renderPageProject();
     shell.renderHome();
     // The sidebar's parts that point at pages show the current titles.
@@ -168,6 +174,7 @@ export function createPageSidebar(
       pageIcon.setConnected(connected);
       pageMenu.setConnected(connected);
       trash.setConnected(connected);
+      archive.setConnected(connected);
     },
   };
 }

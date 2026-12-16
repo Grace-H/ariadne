@@ -20,6 +20,7 @@ const page = (id: string, title: string, updatedAt: string): Page => ({
   position: 0,
   isTemplate: false,
   isDatabase: false,
+  archivedAt: null,
   icon: '',
   createdAt: updatedAt,
   updatedAt,

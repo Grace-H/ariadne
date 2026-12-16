@@ -14,6 +14,7 @@ function page(title: string, isTemplate: boolean): Page {
     position: n,
     isTemplate,
     isDatabase: false,
+    archivedAt: null,
     icon: '',
     projectId: null,
     createdAt: '2026-12-09T00:00:00.000Z',

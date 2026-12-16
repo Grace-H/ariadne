@@ -16,6 +16,7 @@ const page = (id: string, title: string): Page => ({
   position: 0,
   isTemplate: false,
   isDatabase: false,
+  archivedAt: null,
   projectId: null,
   createdAt: '2026-12-14T00:00:00.000Z',
   updatedAt: '2026-12-14T00:00:00.000Z',
