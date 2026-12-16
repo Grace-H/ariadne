@@ -63,10 +63,13 @@ button.sidebar-project-button[aria-expanded='true'] {
   height: 14px;
 }
 
-/* A long name wraps between words rather than being cut. */
+/* A long name stays on one line, cut with an ellipsis; hovering shows it
+   whole (sidebar/cut-text.ts). */
 .sidebar-project-name {
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #project-menu {

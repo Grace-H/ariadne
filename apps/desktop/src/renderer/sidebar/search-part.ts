@@ -35,9 +35,12 @@ interface MenuEntry extends MenuChoice {
 
 /** The heading: the title opens the search in full, ⋯ edits or removes it. */
 function head(part: SearchPart, actions: SearchActions): HTMLElement {
-  const open = button(part.title, () => actions.seeAll(part));
+  const open = button('', () => actions.seeAll(part));
   open.className = 'section-fold';
-  open.title = 'See all results in search';
+  open.append(
+    el('span', { className: 'section-name', textContent: part.title }),
+  );
+  open.title = `${part.title}\nSee all results in search`;
   open.dataset['focusKey'] = `search:${part.id}:open`;
   const title = el('h2', { className: 'sidebar-heading' }, open);
   const more = button('', () => {});

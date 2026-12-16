@@ -94,9 +94,14 @@ button.nav-row {
     color var(--duration-fast) var(--ease);
 }
 
+/* One line, cut with an ellipsis; hovering shows it whole
+   (sidebar/cut-text.ts). */
 .nav-row > .nav-label {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 button.nav-row:hover:not(:disabled) {
@@ -439,6 +444,14 @@ button.nav-row[hidden] {
 
 .section-fold:hover {
   color: var(--text);
+}
+
+/* A smart section's name stays on one line; its tooltip has it whole. */
+.section-fold > .section-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section-fold > .icon-glyph {

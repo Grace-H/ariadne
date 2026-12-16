@@ -19,6 +19,7 @@ import { searchOf } from './search-of.ts';
 import { addSearchCommand } from './search-command.ts';
 import { askSearchEdit } from './search-edit.ts';
 import { requestSearch } from '../search-request.ts';
+import { showCutText } from './cut-text.ts';
 import { createSidebarParts } from './parts.ts';
 import { addResetCommand, createSidebarResize } from './resize.ts';
 import type { PartActions } from './part-views.ts';
@@ -126,6 +127,7 @@ function partActions(
 }
 
 export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
+  showCutText($('#sidebar'));
   const head = createSidebarHead({
     shell,
     ...options,

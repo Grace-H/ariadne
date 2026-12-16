@@ -201,6 +201,8 @@ A small **amber dot** shows where an agent is working right now. It sits after t
 
 Drag the sidebar's right edge to make it wider or narrower, between 200 and 400 pixels. Double-click the edge to put it back to the usual width. The edge also takes the keyboard: Tab to it (it is named **Sidebar width**), then press ← or → to move it 10 pixels (hold Shift for 50), Home or End for the narrowest or widest, and Enter for the usual width. In a narrow window the sidebar never takes more than 45% of it.
 
+A name too long for the sidebar's width (the project's at the top, a page, a folder) stays on one line and ends in **…**; point at it to see it whole, as with a project's tile in the rail.
+
 Each project keeps its own width, and **All projects** keeps one too, on this computer. Another window on the same project follows when you change it. You can also type a width under **Width of the sidebar** in [Settings › Projects › Sidebar](/settings/general#projects), or press Ctrl+K and type `reset sidebar width`.
 
 ### Ask about the project

@@ -70,6 +70,8 @@ button.tool-more-button[aria-expanded='true'] {
 .tool-bar[data-tiles='true'] > button.nav-row > .nav-label {
   flex: none;
   max-width: 100%;
+  overflow: visible;
+  white-space: normal;
   overflow-wrap: break-word;
   line-height: 1.2;
 }
