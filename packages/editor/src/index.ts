@@ -23,6 +23,7 @@ import { Callout } from './callout.ts';
 import { Columns } from './columns.ts';
 import { CommentMark } from './comment.ts';
 import { CodeBlock } from './code-block.ts';
+import { HeadingKeys } from './heading-keys.ts';
 import { MathNodes } from './math.ts';
 import { PageImage } from './image.ts';
 import { LinkCard } from './link-card.ts';
@@ -235,6 +236,7 @@ export function createPageEditor({
         link: { openOnClick: false },
       }),
       Highlight,
+      HeadingKeys,
       CodeBlock.configure({ createPicker, renderDiagram }),
       ...MathNodes,
       Callout,

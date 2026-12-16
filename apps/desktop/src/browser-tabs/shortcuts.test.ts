@@ -107,6 +107,9 @@ describe('browserShortcut', () => {
     expect(browserShortcut(key('&', { ...ctrl, code: 'Digit1' }), false)).toBe(
       'tab-1',
     );
+    expect(browserShortcut(key('à', { ...ctrl, code: 'Digit0' }), false)).toBe(
+      'zoom-reset',
+    );
     expect(browserShortcut(key('3', { ...ctrl, code: 'Numpad3' }), false)).toBe(
       'tab-3',
     );

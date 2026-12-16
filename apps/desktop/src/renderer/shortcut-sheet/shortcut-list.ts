@@ -55,7 +55,7 @@ export function shortcutGroups({
   return [
     { title: 'Anywhere', entries: anywhere(commands, capture, mac) },
     { title: 'Search and commands', entries: PALETTE },
-    { title: 'Writing in a page', entries: WRITING },
+    { title: 'Writing in a page', entries: writing(mac) },
     { title: 'Find in a page', entries: findInPage(mac) },
     { title: 'Tables', entries: tables() },
     { title: 'Page tree', entries: PAGE_TREE },
@@ -142,6 +142,21 @@ const PALETTE: readonly ShortcutEntry[] = [
   press('Open or run the highlighted one', 'Enter'),
   press('Join the highlighted event’s call', 'Alt-Enter'),
 ];
+
+function writing(mac: boolean): readonly ShortcutEntry[] {
+  return WRITING.map((entry) =>
+    mac || !blockKeys.has(entry.what)
+      ? entry
+      : // Ctrl+Shift also works on layouts where the digit row needs Shift.
+        {
+          ...entry,
+          keys: [...entry.keys, entry.keys[0]!.replace('Alt', 'Shift')],
+        },
+  );
+}
+
+/** The lines whose keys have a Ctrl+Shift twin outside macOS. */
+const blockKeys = new Set(['Normal text', 'Heading 1 to 6']);
 
 const WRITING: readonly ShortcutEntry[] = [
   type('Add a heading, list, table and more', '/'),

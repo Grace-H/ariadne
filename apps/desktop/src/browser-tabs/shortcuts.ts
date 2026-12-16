@@ -167,6 +167,8 @@ function tabStep(input: KeyInput): BrowserShortcut | undefined {
  * keypad counts only while it types digits: with Num Lock off its 1 is End.
  */
 function tabNumber(input: KeyInput): BrowserShortcut | undefined {
+  // Ctrl+0 by the physical key too: AZERTY layouts type `à` for it.
+  if (input.code === 'Digit0') return 'zoom-reset';
   const typed = /^[1-9]$/.test(input.key) ? input.key : undefined;
   const row = /^Digit([1-9])$/.exec(input.code ?? '')?.[1];
   const number = Number(row ?? typed ?? 0);
