@@ -43,7 +43,13 @@ export interface ProjectSettingsContext {
   /** Each project's repositories as they are on disk, and **Fetch**. */
   readonly repositoryStates: Pick<
     RepositoryStateFollower,
-    'get' | 'load' | 'onChange' | 'fetch' | 'setBranchStart'
+    | 'get'
+    | 'load'
+    | 'onChange'
+    | 'fetch'
+    | 'setBranchStart'
+    | 'setSetup'
+    | 'runSetup'
   >;
   /**
    * Saves `changes` to project `id`, and shows the host's answer in every

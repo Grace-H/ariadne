@@ -202,6 +202,7 @@ export * from './repository-instructions.ts';
 export * from './github-repositories.ts';
 export * from './repository-clone.ts';
 export * from './repository-state.ts';
+export * from './repository-setup.ts';
 export * from './run-attention.ts';
 export * from './needs-you.ts';
 export * from './confirmations.ts';

@@ -8,6 +8,7 @@ import { button, el } from '../dom.ts';
 import { errorText } from '../error-text.ts';
 import { showFieldProblem } from '../field-problem/field-problem.ts';
 import { latestAnswer } from '../latest-answer.ts';
+import { createSetupBox } from './clone-setup-box.ts';
 
 /** How long typing must pause before the folder is worked out again. */
 const TYPING_PAUSE_MS = 150;
@@ -22,7 +23,7 @@ export interface CloneFormOptions {
   /** **Choose from GitHub…**: the dialog's list of the account's repositories. */
   chooseFromGitHub(): void;
   /** Starts the clone; rejects with words for the user. */
-  start(address: string, folder: string): Promise<void>;
+  start(address: string, folder: string, setup: boolean): Promise<void>;
   onError(error: unknown): void;
 }
 
@@ -53,30 +54,17 @@ export interface CloneForm {
 export function createCloneForm(options: CloneFormOptions): CloneForm {
   const { api, project } = options;
   const targets = latestAnswer(options.isOpen);
-  const address = el('input', {
-    type: 'text',
-    id: 'clone-address',
-    className: 'field',
-    placeholder: 'https://github.com/owner/name or owner/name',
-    spellcheck: false,
-    autocomplete: 'off',
-    value: options.retry?.address ?? '',
-  });
+  const { address, who, folderText, problem } = createFields(
+    options.retry?.address ?? '',
+  );
   const choose = button('Choose from GitHub…', options.chooseFromGitHub, {
     id: 'clone-choose-github',
     className: 'quiet small',
   });
-  const who = el('p', { className: 'hint', id: 'clone-who' });
-  address.setAttribute('aria-describedby', who.id);
-  const folderText = el('span', {
-    className: 'folder-path',
-    id: 'clone-folder',
-  });
   const change = button('Change…', () => void pickParent());
   change.className = 'quiet small';
   change.setAttribute('aria-label', 'Change the folder');
-  const problem = el('p', { className: 'clone-problem', hidden: true });
-  problem.setAttribute('role', 'alert');
+  const setup = createSetupBox();
   const cloneButton = button('Clone', () => void submit(), {
     className: 'primary',
   });
@@ -143,7 +131,7 @@ export function createCloneForm(options: CloneFormOptions): CloneForm {
     try {
       const target = await refreshTarget();
       if (target === undefined || target.taken) change.focus();
-      else await options.start(typed, target.folder);
+      else await options.start(typed, target.folder, setup.input.checked);
     } catch (error) {
       if (options.isOpen()) say(errorText(error));
     } finally {
@@ -163,7 +151,15 @@ export function createCloneForm(options: CloneFormOptions): CloneForm {
   enterSubmits(address, () => void submit());
 
   return {
-    fields: layOut({ address, choose, who, folderText, change, problem }),
+    fields: layOut({
+      address,
+      choose,
+      who,
+      folderText,
+      change,
+      setupLabel: setup.label,
+      problem,
+    }),
     cloneButton,
     address,
     chooseButton: choose,
@@ -179,6 +175,28 @@ export function createCloneForm(options: CloneFormOptions): CloneForm {
   };
 }
 
+/** The address field and the lines that say who clones, where, and what is wrong. */
+function createFields(typed: string) {
+  const address = el('input', {
+    type: 'text',
+    id: 'clone-address',
+    className: 'field',
+    placeholder: 'https://github.com/owner/name or owner/name',
+    spellcheck: false,
+    autocomplete: 'off',
+    value: typed,
+  });
+  const who = el('p', { className: 'hint', id: 'clone-who' });
+  address.setAttribute('aria-describedby', who.id);
+  const folderText = el('span', {
+    className: 'folder-path',
+    id: 'clone-folder',
+  });
+  const problem = el('p', { className: 'clone-problem', hidden: true });
+  problem.setAttribute('role', 'alert');
+  return { address, who, folderText, problem };
+}
+
 /** The form's fields in order, with their labels. */
 function layOut(parts: {
   address: HTMLInputElement;
@@ -186,6 +204,7 @@ function layOut(parts: {
   who: HTMLElement;
   folderText: HTMLElement;
   change: HTMLButtonElement;
+  setupLabel: HTMLElement;
   problem: HTMLElement;
 }): HTMLElement[] {
   return [
@@ -199,6 +218,7 @@ function layOut(parts: {
     parts.choose,
     el('span', { className: 'clone-label' }, 'Folder'),
     el('div', { className: 'clone-folder' }, parts.folderText, parts.change),
+    parts.setupLabel,
     parts.problem,
   ];
 }

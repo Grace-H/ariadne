@@ -3,6 +3,8 @@ import { identityGit } from '../identities/identity-git-env.ts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { GitError, run } from '../git.ts';
 import { RpcError } from '../rpc.ts';
+import { setupOf, setSetup } from '../repository-setup/store.ts';
+import { SetupRuns } from '../repository-setup/setup-runs.ts';
 import { setBranchStart } from './branch-start.ts';
 import { projectRepositoryStates } from './state.ts';
 
@@ -25,8 +27,13 @@ export function repositoryStateFeature({
   HostContext,
   'workspace' | 'clients' | 'db' | 'dataFolder' | 'tracker'
 >): HostFeature<
-  'repositories.state' | 'repositories.fetch' | 'repositories.setBranchStart'
+  | 'repositories.state'
+  | 'repositories.fetch'
+  | 'repositories.setBranchStart'
+  | 'repositories.setSetup'
+  | 'repositories.runSetup'
 > {
+  const setupRuns = new SetupRuns(() => tracker.begin());
   const read = (projectId: string) =>
     projectRepositoryStates(projects.get(projectId), db);
   const told = (projectId: string) =>
@@ -89,6 +96,33 @@ export function repositoryStateFeature({
         told(projectId);
         return read(projectId);
       },
+      'repositories.setSetup': async ({ projectId, root, command, copy }) => {
+        await known(projectId, root);
+        const current = setupOf(db, projectId, root);
+        setSetup(db, projectId, root, {
+          command: command === undefined ? current.command : command,
+          copy: copy === undefined ? current.copy : [...new Set(copy)],
+        });
+        told(projectId);
+        return read(projectId);
+      },
+      'repositories.runSetup': async ({ projectId, root }) => {
+        const repository = await known(projectId, root);
+        const { command } = setupOf(db, projectId, root);
+        if (command === null)
+          throw new RpcError(
+            'bad_request',
+            'This repository has no setup command: write one first',
+          );
+        const result = await setupRuns.run(
+          `${projectId}\0${root}`,
+          command,
+          repository.folders[0] ?? root,
+        );
+        told(projectId);
+        return result;
+      },
     },
+    close: () => setupRuns.close(),
   };
 }

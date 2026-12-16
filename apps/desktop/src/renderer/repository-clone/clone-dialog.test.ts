@@ -9,9 +9,13 @@ const PROJECT = { id: '00000000-0000-4000-a000-000000000001', name: 'Game' };
 
 function setup() {
   const clones = fakeClones();
-  const started: { address: string; folder: string }[] = [];
-  clones.follower.start = (_projectId, address, folder) => {
-    started.push({ address, folder });
+  const started: {
+    address: string;
+    folder: string;
+    setup?: boolean | undefined;
+  }[] = [];
+  clones.follower.start = (_projectId, address, folder, extra) => {
+    started.push({ address, folder, setup: extra?.setup });
     const clone = testClone({ phase: 'starting', percent: null, detail: '' });
     clones.tell([clone]);
     return Promise.resolve(clone);
@@ -177,7 +181,11 @@ describe('Add repository…', () => {
     t.press('Clone');
     await vi.waitFor(() => expect(t.title()).toBe('Cloning game'));
     expect(t.started).toEqual([
-      { address: 'https://github.com/acme/game', folder: '/home/me/Code/game' },
+      {
+        address: 'https://github.com/acme/game',
+        folder: '/home/me/Code/game',
+        setup: false,
+      },
     ]);
     t.tell({ phase: 'receiving', percent: 37 });
     expect(t.box().querySelector('.clone-phase')?.textContent).toBe(
@@ -260,7 +268,7 @@ describe('Add repository…', () => {
     );
     await vi.waitFor(() => expect(t.title()).toBe('Cloning game'));
     expect(t.started).toEqual([
-      { address: 'acme/game', folder: '/home/me/Code/game' },
+      { address: 'acme/game', folder: '/home/me/Code/game', setup: false },
     ]);
   });
 
@@ -291,5 +299,32 @@ describe('Add repository…', () => {
     );
     expect(pressable).toEqual(['Close']);
     expect(document.activeElement?.textContent).toBe('Close');
+  });
+
+  it('sets up after cloning only when the box is ticked', async () => {
+    const t = setup();
+    const box = () => document.querySelector<HTMLInputElement>('#clone-setup')!;
+    expect(box().checked).toBe(false);
+    expect(
+      document.querySelector('label[for="clone-setup"]')?.textContent,
+    ).toContain('Set up after cloning');
+    await t.type('acme/game');
+    box().checked = true;
+    t.press('Clone');
+    await vi.waitFor(() => expect(t.title()).toBe('Cloning game'));
+    expect(t.started).toEqual([
+      { address: 'acme/game', folder: '/home/me/Code/game', setup: true },
+    ]);
+  });
+
+  it('names the setup step while it runs', async () => {
+    const t = setup();
+    await t.type('acme/game');
+    t.press('Clone');
+    await vi.waitFor(() => expect(t.title()).toBe('Cloning game'));
+    t.tell({ phase: 'setup', percent: null, detail: '' });
+    expect(t.box().querySelector('.clone-phase')?.textContent).toBe(
+      'Setting up',
+    );
   });
 });

@@ -1,4 +1,8 @@
-import type { BranchStart, ProjectRepositoryStates } from '@ariadne/contracts';
+import type {
+  BranchStart,
+  ProjectRepositoryStates,
+  SetupResult,
+} from '@ariadne/contracts';
 import type { AriadneBridge } from '../../ipc.ts';
 import { followHost, type FollowHostApi } from '../follow-host.ts';
 import { latestAnswerPer } from '../latest-answer.ts';
@@ -24,6 +28,14 @@ export interface RepositoryStateFollower {
     root: string,
     start: BranchStart,
   ): Promise<void>;
+  /** Sets the setup command (null for none) and the files copied into run copies. */
+  setSetup(
+    projectId: string,
+    root: string,
+    change: { command?: string | null; copy?: string[] },
+  ): Promise<void>;
+  /** Runs the repository's setup command now; settles with what it printed. */
+  runSetup(projectId: string, root: string): Promise<SetupResult>;
 }
 
 export function followRepositoryStates(
@@ -83,5 +95,17 @@ export function followRepositoryStates(
         }),
       );
     },
+    async setSetup(projectId, root, change) {
+      loads.drop(projectId);
+      take(
+        await api.call('repositories.setSetup', {
+          projectId,
+          root,
+          ...change,
+        }),
+      );
+    },
+    runSetup: (projectId, root) =>
+      api.call('repositories.runSetup', { projectId, root }),
   };
 }

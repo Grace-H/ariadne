@@ -156,7 +156,7 @@ To rename or delete prompts, choose **Edit prompts…** at the end of the **Prom
 
 ## Queue and review
 
-**Add to queue** is for work you review later. In a folder that is a Git repository, each queued run waits its turn, then works on a new `ariadne/…` branch in its own copy of the folder. By default two run at a time; change it in [Settings › AI › Agents](/settings/ai#agents).
+**Add to queue** is for work you review later. In a folder that is a Git repository, each queued run waits its turn, then works on a new `ariadne/…` branch in its own copy of the folder. By default two run at a time; change it in [Settings › AI › Agents](/settings/ai#agents). If the project has a [setup command](/start/projects#set-up-each-copy) for the repository, the copy is first set up (packages installed, files such as `.env` copied in) and the agent starts when that works. If it fails, the run stops with the command's output and **Retry setup**.
 
 Finished runs move to **To review**. The **Changes** tab shows the agent's summary, the last test command with its output, and the diff. Then:
 

@@ -83,3 +83,32 @@ it('groups a run of 20,000 calls in a few milliseconds, drawn once per new batch
   expect(typicalMs(() => groupTools(rows.rows, open))).toBeLessThan(100);
   expect(groupTools(rows.rows, open).length).toBeLessThan(1_000);
 });
+
+it('drops a "setting up" row once the row for how it ended follows', () => {
+  const setup = (
+    id: number,
+    state: 'running' | 'done' | 'failed',
+  ): RunEvent => ({
+    ...common,
+    id,
+    kind: 'setup',
+    command: 'pnpm install',
+    state,
+    output: '',
+  });
+  const states = (events: RunEvent[]) =>
+    groups(events).map((row) =>
+      row.kind === 'event' && row.event.kind === 'setup'
+        ? row.event.state
+        : row.kind,
+    );
+  expect(
+    states([
+      setup(1, 'running'),
+      setup(2, 'failed'),
+      setup(3, 'running'),
+      setup(4, 'done'),
+    ]),
+  ).toEqual(['failed', 'done']);
+  expect(states([setup(1, 'running')])).toEqual(['running']);
+});

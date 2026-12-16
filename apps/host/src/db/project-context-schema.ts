@@ -133,3 +133,23 @@ export const repositoryBranchStarts = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.root] })],
 );
+
+/**
+ * How a repository's copies are set up (#1081): the command run in the
+ * clone and in each new copy of a queued run, and the ignored files copied
+ * into those copies (a JSON list of paths from the repository's top folder).
+ * A repository with no row has no command and copies nothing.
+ */
+export const repositorySetups = sqliteTable(
+  'repository_setups',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The repository's top folder, as `RepositoryState.root`. */
+    root: text('root').notNull(),
+    command: text('command'),
+    copy: text('copy', { mode: 'json' }).$type<string[]>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.root] })],
+);

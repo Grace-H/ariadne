@@ -1,4 +1,9 @@
-import type { BranchStart, Project, RepositoryState } from '@ariadne/contracts';
+import type {
+  BranchStart,
+  Project,
+  RepositoryState,
+  SetupResult,
+} from '@ariadne/contracts';
 import { button, el } from '../dom.ts';
 import { errorText } from '../error-text.ts';
 import { createPicker } from '../picker/picker.ts';
@@ -7,6 +12,7 @@ import type {
   ProjectSettingsGroup,
 } from '../project-settings/group.ts';
 import { settingRow } from '../project-settings/setting-row.ts';
+import { setupFields, setupKey, type SetupRuns } from './setup-fields.ts';
 import {
   branchStartChoices,
   branchText,
@@ -39,6 +45,36 @@ export const repositoryStateGroup: ProjectSettingsGroup = {
       // Drawn once the repositories are read: the group stands for it.
       anchor: 'project-settings-repositories',
     },
+    {
+      label: 'Setup command',
+      help: 'A command run after a clone and in each new copy a queued run works in, before the agent starts, such as pnpm install.',
+      keywords: [
+        'install',
+        'dependencies',
+        'npm',
+        'pnpm',
+        'yarn',
+        'pip',
+        'build',
+        'worktree',
+        'run copy',
+        'retry',
+      ],
+      anchor: 'project-settings-repositories',
+    },
+    {
+      label: 'Copy into run copies',
+      help: 'Ignored files such as .env that are copied into each run’s copy, since Git leaves them out.',
+      keywords: [
+        'env',
+        'secrets',
+        'ignored',
+        'dotenv',
+        'worktree',
+        'copy files',
+      ],
+      anchor: 'project-settings-repositories',
+    },
   ],
   mount(context) {
     /** Projects asked about while the section shows. */
@@ -46,6 +82,27 @@ export const repositoryStateGroup: ProjectSettingsGroup = {
     const failed = new Map<string, string>();
     /** Repositories being fetched, by project and top folder. */
     const fetching = new Set<string>();
+    /** Setup commands run from here (**Run setup**), and what they printed. */
+    const setups: SetupRuns = {
+      running: new Set<string>(),
+      results: new Map<string, SetupResult>(),
+      run(project, root) {
+        const key = setupKey(project, root);
+        if (setups.running.has(key)) return;
+        setups.running.add(key);
+        setups.results.delete(key);
+        context.redraw();
+        context.repositoryStates
+          .runSetup(project.id, root)
+          .then((result) => setups.results.set(key, result))
+          .catch((error: unknown) => context.showNotice(errorText(error)))
+          .finally(() => {
+            setups.running.delete(key);
+            context.redraw();
+            context.focus(`setup-run:${root}`);
+          });
+      },
+    };
     let shown: string | undefined;
     let stops: (() => void)[] = [];
 
@@ -121,6 +178,7 @@ export const repositoryStateGroup: ProjectSettingsGroup = {
             repository,
             busy: fetching.has(`${project.id}\0${repository.root}`),
             fetch,
+            setups,
           }),
         ),
       );
@@ -163,6 +221,7 @@ function repositoryRow({
   repository,
   busy,
   fetch,
+  setups,
 }: {
   context: ProjectSettingsContext;
   project: Project;
@@ -170,6 +229,7 @@ function repositoryRow({
   /** A fetch of it is working. */
   busy: boolean;
   fetch: (project: Project, root: string) => void;
+  setups: SetupRuns;
 }): HTMLElement {
   const lines = [
     `${branchText(repository)} · ${defaultBranchText(repository)}`,
@@ -219,6 +279,7 @@ function repositoryRow({
       'New branches start from',
       'Queued runs and schedules branch from here, so they don’t build on whatever was left checked out.',
     ),
+    ...setupFields({ context, project, repository, runs: setups }),
   );
   return row;
 }

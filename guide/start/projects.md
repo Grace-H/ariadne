@@ -32,7 +32,7 @@ To get a repository that isn't on your computer yet, choose **Add repository…*
 
 1. Type or paste its address: a GitHub link such as `https://github.com/acme/game`, an SSH address such as `git@github.com:acme/game.git`, or just `acme/game` for GitHub. A link to a file on GitHub works too. Or choose **Choose from GitHub…** under the address: it lists the repositories of the project's GitHub account and of its organisations, newest push first, with private ones marked **Private**. Type to narrow the list (Enter picks the first match, the arrow keys move through it, Esc goes back), then pick one to fill in the address and folder. If GitHub isn't signed in for the project's identity, the list says so with **Sign in as …**, which opens Settings › Identities.
 2. Ariadne suggests a new folder, `Code/<name>` in your home folder (`game-2` when that one already holds files). **Change…** picks another place for it. The dialog says who it clones as: the project's [identity](#choose-who-a-project-works-as) and its GitHub account, so a private repository of your work account comes down as that account.
-3. Choose **Clone** (or press Enter). The dialog shows each step with how far it is and how fast: Connecting, Preparing, Downloading, Writing files, and **Downloading large files** for a repository that keeps them in Git LFS. The clone downloads into a hidden folder next to the one you chose and moves in only when it is done. **Cancel clone** stops it and removes that hidden folder; the folder you chose is never touched, so a file you put there meanwhile stays. If something was added to the folder while it cloned, Ariadne drops the clone and says so instead of covering your files. You can **Close** the dialog: the clone goes on, and its progress shows under **Folders** in every window, with **Cancel**.
+3. Choose **Clone** (or press Enter). Tick **Set up after cloning**, if you trust the repository, to have Ariadne [set the repository up](#set-up-each-copy) once it is cloned. The dialog shows each step with how far it is and how fast: Connecting, Preparing, Downloading, Writing files, **Downloading large files** for a repository that keeps them in Git LFS, and **Setting up**. The clone downloads into a hidden folder next to the one you chose and moves in only when it is done. **Cancel clone** stops it and removes that hidden folder; the folder you chose is never touched, so a file you put there meanwhile stays. If something was added to the folder while it cloned, Ariadne drops the clone and says so instead of covering your files. You can **Close** the dialog: the clone goes on, and its progress shows under **Folders** in every window, with **Cancel**.
 
 ![Add repository… after cloning Hello-World into Ember Run, with the new folder listed under Folders as cloned](/shots/clone-repository.png)
 
@@ -68,6 +68,19 @@ Queued runs and schedules each work on a branch of their own. **New branches sta
 - **The checked-out branch**: from the commit you have open in the folder, as runs worked before.
 
 The choice is per repository and applies to the next run that starts; runs already working keep their branch. Fetch first when you want a run to start from the remote's latest.
+
+## Set up each copy
+
+A fresh copy of a repository has none of what the code needs to run: its installed packages, and the files Git leaves out, such as `.env`. Under **Repositories** in the project's settings, each repository has two settings that put those in place before an agent starts:
+
+- **Setup command** runs once after you clone the repository (if **Set up after cloning** was ticked) and in each new copy a [queued run](/use/agent-runs#queue-and-review) works in, before the agent hears anything. If the repository has a lock file, Ariadne suggests the command for it, such as _pnpm install --frozen-lockfile_ for `pnpm-lock.yaml`; choose **Use it** to take it, or type your own. Nothing runs from a suggestion alone, and installing can run the repository's own scripts, so only set up repositories you trust. **Run setup** tries the command in the linked folder now and shows what it printed, with a red note when it failed. Press Ctrl+K and type `run repository setup` to run it for every repository of the project you are working in.
+- **Copy into run copies** lists files that Git ignores, such as `.env`, that are copied from the repository's top folder into each new copy, in the same place. Choose one of the files Ariadne found (**Copy .env**), or type a path and press Enter or **Add file**. **Remove** takes a file off the list, with **Undo** in the notice. Only files Git ignores and under 1 MB are copied: a file Git tracks is in the copy already.
+
+The command runs through your computer's shell, in the copy's folder, with a limit of ten minutes. Only you can set it: agents and the assistant can't change it, and a repository can't bring one of its own.
+
+A queued run shows **Setting up the run's copy** in its stream while it works, then **Set up the run's copy** with the command's output behind a toggle, and a note for each file copied or left out. If the command fails, the run stops there, with the output and the reason, and **Retry setup** under it: fix the command in Settings, then press it, and the run goes back in the queue with its prompt, in the same copy. Nothing was sent to the agent. A copy is set up once: a reply to a finished run doesn't set it up again. **Stop** on a run that is setting up stops the command.
+
+After a clone, the dialog and the **Folders** list show **Setting up**. If the command fails, the clone is still whole and linked, with the end of the output as a warning; fix the command and use **Run setup**.
 
 ## A folder that went missing
 

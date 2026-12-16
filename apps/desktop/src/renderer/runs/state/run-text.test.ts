@@ -33,6 +33,7 @@ function makeRun(
     pairedWith: null,
     told: null,
     toldDismissed: null,
+    setup: null,
     createdAt: '2026-12-09T10:00:00.000Z',
     updatedAt,
     endedAt: null,

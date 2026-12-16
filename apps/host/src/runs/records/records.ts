@@ -478,6 +478,7 @@ export class RunRecords {
       pairedWith: row.pairedWith,
       told: readTold(row.told),
       toldDismissed: row.toldDismissed,
+      setup: row.setup,
       pending: this.#pendingOf(row.id),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

@@ -158,13 +158,11 @@ export function createCloneUi(options: CloneUiOptions): CloneUi {
       api: options.api,
       clones: {
         ...follower,
-        start: async (projectId, address, folder) => {
-          const clone = await follower.start(
-            projectId,
-            address,
-            folder,
-            again?.folder,
-          );
+        start: async (projectId, address, folder, extra) => {
+          const clone = await follower.start(projectId, address, folder, {
+            ...extra,
+            replaces: again?.folder,
+          });
           started.add(clone.id);
           return clone;
         },

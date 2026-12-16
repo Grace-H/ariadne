@@ -82,8 +82,8 @@ export function openCloneDialog(options: CloneDialogOptions): {
     ...options,
     isOpen: () => open,
     chooseFromGitHub: showPicker,
-    start: async (address, folder) => {
-      const clone = await clones.start(project.id, address, folder);
+    start: async (address, folder, setup) => {
+      const clone = await clones.start(project.id, address, folder, { setup });
       if (open) follow(clone.id);
     },
   });

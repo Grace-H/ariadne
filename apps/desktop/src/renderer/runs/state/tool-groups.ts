@@ -48,7 +48,8 @@ export function groupTools(
     }
     calls = [];
   }
-  for (const row of rows) {
+  for (const [at, row] of rows.entries()) {
+    if (endedSetup(row, rows[at + 1])) continue;
     if (
       row.kind === 'tool' &&
       row.call &&
@@ -62,4 +63,16 @@ export function groupTools(
   }
   flush();
   return visible;
+}
+
+/** A "setting up…" row gives way to the row that says how it ended. */
+function endedSetup(row: TimelineRow, next: TimelineRow | undefined): boolean {
+  return (
+    row.kind === 'event' &&
+    row.event.kind === 'setup' &&
+    row.event.state === 'running' &&
+    next?.kind === 'event' &&
+    next.event.kind === 'setup' &&
+    next.event.state !== 'running'
+  );
 }

@@ -2,6 +2,8 @@ import type { HostContext, HostFeature } from '../host-feature.ts';
 import { identityGit } from '../identities/identity-git-env.ts';
 import { listGitHubRepositories } from './github-list.ts';
 import { RepositoryCloner, type CloneDeps } from './cloner.ts';
+import { setUpClone } from '../repository-setup/after-clone.ts';
+import { SetupRuns } from '../repository-setup/setup-runs.ts';
 
 /**
  * Cloning a repository into a project (#1199), from Settings › Projects
@@ -15,6 +17,7 @@ export function repositoryCloneFeature(
     clients,
     tracker,
     dataFolder,
+    db,
   }: HostContext,
   options: Pick<
     CloneDeps,
@@ -32,6 +35,7 @@ export function repositoryCloneFeature(
     identityGit({ identities, dataFolder }, identityId).as;
   const gitEnvOf = (identityId: string) =>
     identityGit({ identities, dataFolder }, identityId).env;
+  const setupRuns = new SetupRuns(() => tracker.begin());
   const cloner = new RepositoryCloner({
     ...options,
     projects,
@@ -40,6 +44,21 @@ export function repositoryCloneFeature(
     changed: (data) =>
       clients.broadcast({ type: 'event', event: 'repositories.clones', data }),
     begin: () => tracker.begin(),
+    setUp: (clone, signal) =>
+      setUpClone(
+        {
+          db,
+          runs: setupRuns,
+          changed: (projectId) =>
+            clients.broadcast({
+              type: 'event',
+              event: 'repositories.state',
+              data: { projectId },
+            }),
+        },
+        clone,
+        signal,
+      ),
   });
   return {
     handlers: {
@@ -54,8 +73,8 @@ export function repositoryCloneFeature(
           identityName: as.identityName,
         });
       },
-      'repositories.clone': ({ projectId, address, folder, replaces }) =>
-        cloner.start(projectId, address, folder, replaces),
+      'repositories.clone': ({ projectId, address, folder, replaces, setup }) =>
+        cloner.start(projectId, address, folder, { replaces, setup }),
       'repositories.cancelClone': ({ id }) => cloner.cancel(id),
       'repositories.dismissClone': ({ id }) => {
         cloner.dismiss(id);
@@ -63,6 +82,9 @@ export function repositoryCloneFeature(
       },
       'repositories.clones': () => cloner.list(),
     },
-    close: () => cloner.close(),
+    close: async () => {
+      await cloner.close();
+      await setupRuns.close();
+    },
   };
 }

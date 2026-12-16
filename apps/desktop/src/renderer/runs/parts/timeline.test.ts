@@ -148,3 +148,44 @@ it('keeps a call the user opened alone open when it joins a group', () => {
   expect(group.getAttribute('aria-expanded')).toBe('true');
   expect(t.element.querySelectorAll('details')).toHaveLength(2);
 });
+
+const setupEvent = (
+  id: number,
+  state: 'running' | 'done' | 'failed',
+  output = '',
+): RunEvent => ({
+  ...common,
+  id,
+  kind: 'setup',
+  command: 'pnpm install',
+  state,
+  output,
+});
+
+it('shows the setup step: running, done with its output behind a toggle, failed with it open', () => {
+  const t = timeline();
+  const setupRows = () => [
+    ...t.element.querySelectorAll<HTMLElement>('li.run-setup'),
+  ];
+  t.append([setupEvent(1, 'running')]);
+  expect(setupRows()[0]!.textContent).toBe(
+    'Setting up the run’s copy with pnpm install…',
+  );
+  t.append([
+    setupEvent(2, 'done', 'Packages: +12'),
+    setupEvent(3, 'failed', 'ERR registry unreachable'),
+  ]);
+  const rows = setupRows();
+  // The "setting up" row gives way to the row that says how it ended.
+  expect(rows).toHaveLength(2);
+  const done = rows[0]!.querySelector('details')!;
+  expect(done.open).toBe(false);
+  expect(done.textContent).toContain('Set up the run’s copy with pnpm install');
+  expect(done.querySelector('pre')?.textContent).toBe('Packages: +12');
+  expect(rows[1]!.classList.contains('run-setup-failed')).toBe(true);
+  expect(rows[1]!.querySelector('details')).toBeNull();
+  expect(rows[1]!.textContent).toContain('Setting up failed: pnpm install');
+  expect(rows[1]!.querySelector('pre')?.textContent).toBe(
+    'ERR registry unreachable',
+  );
+});

@@ -13,6 +13,7 @@ const PHASES: Readonly<Record<ClonePhase, string>> = {
   checkout: 'Writing files',
   lfs: 'Downloading large files',
   linking: 'Linking to the project',
+  setup: 'Setting up',
 };
 
 /** `Downloading`: the step a clone is at. */

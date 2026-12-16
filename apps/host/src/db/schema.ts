@@ -535,6 +535,8 @@ export const agentRuns = sqliteTable(
     told: text('told'),
     /** The instructions change the user dismissed (`toldKey`). */
     toldDismissed: text('told_dismissed'),
+    /** The setup step of a queued run's copy (#1081); null where there was none. */
+    setup: text('setup', { enum: ['done', 'failed'] }),
   },
   (table) => [
     index('agent_runs_project').on(table.projectId),

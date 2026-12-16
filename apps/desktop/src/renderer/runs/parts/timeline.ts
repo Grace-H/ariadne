@@ -175,6 +175,8 @@ function item(
       return note(event.text);
     case 'remembered':
       return notes.row(event);
+    case 'setup':
+      return setupRow(event);
     case 'result':
       return result(event);
   }
@@ -277,6 +279,47 @@ function said(className: string, who: string, text: string): HTMLElement {
 
 function note(text: string): HTMLElement {
   return el('li', { className: 'run-event run-note', textContent: text });
+}
+
+/**
+ * The setup step of a run's copy: the command running, then done (its
+ * output kept behind a toggle) or failed (its output shown, the cause).
+ */
+function setupRow(event: Extract<RunEvent, { kind: 'setup' }>): HTMLElement {
+  const command = el('code', { textContent: event.command });
+  if (event.state === 'running')
+    return el(
+      'li',
+      { className: 'run-event run-note run-setup' },
+      'Setting up the run’s copy with ',
+      command,
+      '…',
+    );
+  const failed = event.state === 'failed';
+  const output = el('pre', {
+    className: failed ? 'run-output run-output-error' : 'run-output',
+    textContent: event.output || '(no output)',
+  });
+  const summary = failed
+    ? el('span', {}, 'Setting up failed: ', command)
+    : el('span', {}, 'Set up the run’s copy with ', command);
+  if (failed)
+    return el(
+      'li',
+      { className: 'run-event run-setup run-setup-failed' },
+      el('p', { className: 'run-setup-title' }, summary),
+      output,
+    );
+  return el(
+    'li',
+    { className: 'run-event run-setup' },
+    el(
+      'details',
+      { className: 'run-tool' },
+      el('summary', {}, summary),
+      output,
+    ),
+  );
 }
 
 function result(event: Extract<RunEvent, { kind: 'result' }>): HTMLElement {

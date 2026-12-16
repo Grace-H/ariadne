@@ -9,6 +9,7 @@ import { basename, resolve } from 'node:path';
 import type { WorkspaceDb } from '../db/index.ts';
 import { findProgram, GitError, repositoryOf, run } from '../git.ts';
 import { folderExists } from '../project-folder-paths.ts';
+import { describeSetup } from '../repository-setup/store.ts';
 import { branchStartOf, defaultBranchOf } from './branch-start.ts';
 
 const git = (cwd: string, ...args: string[]) => run('git', args, cwd);
@@ -54,6 +55,7 @@ export async function projectRepositoryStates(
     [...byRoot].map(([root, { repository, folders }]) =>
       describe(root, repository.branch, folders, {
         start: branchStartOf(db, project.id, root),
+        setup: describeSetup(db, project.id, root, folders[0]?.path ?? root),
       }),
     ),
   );
@@ -64,7 +66,13 @@ async function describe(
   root: string,
   branch: string | null,
   folders: Project['folders'],
-  { start }: { start: RepositoryState['branchStart'] },
+  {
+    start,
+    setup,
+  }: {
+    start: RepositoryState['branchStart'];
+    setup: Promise<RepositoryState['setup']>;
+  },
 ): Promise<RepositoryState> {
   const defaultBranch = await defaultBranchOf(
     root,
@@ -107,6 +115,7 @@ async function describe(
     remote: remotes.trim() !== '',
     fetchedAt,
     branchStart: start,
+    setup: await setup,
   };
 }
 

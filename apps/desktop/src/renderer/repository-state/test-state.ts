@@ -16,5 +16,6 @@ export const state = (
   remote: true,
   fetchedAt: null,
   branchStart: 'default',
+  setup: { command: null, suggested: null, copy: [], candidates: [] },
   ...fields,
 });

@@ -34,6 +34,7 @@ function failedRun(): AgentRun {
     pairedWith: null,
     told: null,
     toldDismissed: null,
+    setup: null,
     createdAt: ENDED,
     updatedAt: ENDED,
     endedAt: ENDED,

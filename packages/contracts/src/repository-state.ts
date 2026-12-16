@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { MAX_BRANCH_CHARS } from './project-workspace.ts';
 import { FolderPath, MAX_PROJECT_FOLDERS, ProjectId } from './projects.ts';
+import {
+  CopyPath,
+  MAX_COPY_FILES,
+  RepositorySetup,
+  SetupCommand,
+  SetupResult,
+} from './repository-setup.ts';
 
 /*
  * A linked repository's state, and where new branches start (epic #896,
@@ -50,6 +57,8 @@ export const RepositoryState = z.object({
   /** When it was last fetched from its remote, if ever. */
   fetchedAt: z.iso.datetime().nullable(),
   branchStart: BranchStart,
+  /** How its copies are set up before an agent starts (#1081). */
+  setup: RepositorySetup,
 });
 export type RepositoryState = z.infer<typeof RepositoryState>;
 
@@ -88,6 +97,28 @@ export const RepositoryStateMethods = {
       start: BranchStart,
     }),
     result: ProjectRepositoryStates,
+  },
+  /**
+   * Sets the repository's setup command (null for none) and the files
+   * copied into each run's copy.
+   */
+  'repositories.setSetup': {
+    params: z.object({
+      projectId: ProjectId,
+      root: FolderPath,
+      // What is left out stays as it is, so two quick edits don't undo each other.
+      command: SetupCommand.nullable().optional(),
+      copy: z.array(CopyPath).max(MAX_COPY_FILES).optional(),
+    }),
+    result: ProjectRepositoryStates,
+  },
+  /**
+   * Runs the repository's setup command in its linked folder now, and
+   * answers what it printed. Another run of it waits for this one.
+   */
+  'repositories.runSetup': {
+    params: z.object({ projectId: ProjectId, root: FolderPath }),
+    result: SetupResult,
   },
 } as const;
 

@@ -28,7 +28,7 @@ import {
   vi,
 } from 'vitest';
 import { RpcError } from '../rpc.ts';
-import { RepositoryCloner } from './cloner.ts';
+import { RepositoryCloner, type CloneDeps } from './cloner.ts';
 
 const PROJECT_ID = '00000000-0000-4000-8000-00000000c101';
 const IDENTITY: Identity = {
@@ -117,7 +117,10 @@ interface Setup {
   ended: number;
 }
 
-function setup({ linkFails = false } = {}): Setup {
+function setup({
+  linkFails = false,
+  setUp,
+}: { linkFails?: boolean; setUp?: CloneDeps['setUp'] } = {}): Setup {
   const code = mkdtempSync(join(dir, 'code-'));
   const project = {
     id: PROJECT_ID,
@@ -156,6 +159,7 @@ function setup({ linkFails = false } = {}): Setup {
     }),
     changed: (clones) => state.told.push(clones),
     begin: () => () => (state.ended += 1),
+    ...(setUp ? { setUp } : {}),
     codeFolder: code,
     extraProtocols: ['file'],
     progressEveryMs: 0,
@@ -239,7 +243,7 @@ describe('RepositoryCloner', () => {
       PROJECT_ID,
       'https://example.test/team/game.git',
       elsewhere,
-      gone,
+      { replaces: gone },
     );
     expect(started.replaces).toBe(gone);
     expect((await ended(state, started.id)).state).toBe('done');
@@ -249,7 +253,7 @@ describe('RepositoryCloner', () => {
         PROJECT_ID,
         'https://example.test/team/game.git',
         join(state.code, 'other'),
-        join(state.code, 'never-linked'),
+        { replaces: join(state.code, 'never-linked') },
       ),
     ).rejects.toThrow('not linked');
   });
@@ -561,5 +565,103 @@ describe('RepositoryCloner', () => {
     state.cloner.dismiss(started.id);
     expect(state.cloner.list()).toEqual([]);
     expect(state.told.at(-1)).toEqual([]);
+  });
+
+  describe('setting up after the clone (#1081)', () => {
+    it('runs the setup once the folder is linked, and tells its phase', async () => {
+      const seen: string[] = [];
+      const state = setup({
+        setUp: (clone) => {
+          seen.push(clone.folder);
+          // The folder is whole and linked by now.
+          expect(existsSync(join(clone.folder, 'README.md'))).toBe(true);
+          expect(state.linked).toHaveLength(1);
+          return Promise.resolve(null);
+        },
+      });
+      const folder = join(state.code, 'game');
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/game.git',
+        folder,
+        { setup: true },
+      );
+      const clone = await ended(state, started.id);
+      expect(clone).toMatchObject({ state: 'done', warning: null });
+      expect(seen).toEqual([folder]);
+      expect(phasesTold(state, started.id)).toContain('setup');
+    });
+
+    it('does not set up unless asked to', async () => {
+      const setUp = vi.fn(() => Promise.resolve(null));
+      const state = setup({ setUp });
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/game.git',
+        join(state.code, 'game'),
+      );
+      await ended(state, started.id);
+      expect(setUp).not.toHaveBeenCalled();
+    });
+
+    it('keeps a clone whole when its setup fails, with a warning', async () => {
+      const state = setup({
+        setUp: () => Promise.resolve('Setting up with “pnpm install” failed.'),
+      });
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/game.git',
+        join(state.code, 'game'),
+        { setup: true },
+      );
+      expect(await ended(state, started.id)).toMatchObject({
+        state: 'done',
+        warning: 'Setting up with “pnpm install” failed.',
+      });
+      expect(state.linked).toHaveLength(1);
+    });
+
+    it('keeps a clone whole when its setup throws', async () => {
+      const state = setup({
+        setUp: () => Promise.reject(new Error('no shell')),
+      });
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/game.git',
+        join(state.code, 'game'),
+        { setup: true },
+      );
+      expect(await ended(state, started.id)).toMatchObject({
+        state: 'done',
+        warning: expect.stringContaining('no shell'),
+      });
+    });
+
+    it('stops the setup on Cancel clone, leaving the finished clone', async () => {
+      let stopped = false;
+      const state = setup({
+        setUp: (_clone, signal) =>
+          new Promise((resolve) => {
+            signal.addEventListener('abort', () => {
+              stopped = true;
+              resolve('Stopped.');
+            });
+          }),
+      });
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/game.git',
+        join(state.code, 'game'),
+        { setup: true },
+      );
+      await vi.waitFor(
+        () => expect(state.cloner.list()[0]?.phase).toBe('setup'),
+        { timeout: 10_000 },
+      );
+      const clone = await state.cloner.cancel(started.id);
+      expect(stopped).toBe(true);
+      expect(clone.state).toBe('done');
+      expect(existsSync(join(state.code, 'game', 'README.md'))).toBe(true);
+    });
   });
 });

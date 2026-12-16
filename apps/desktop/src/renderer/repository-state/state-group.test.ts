@@ -61,6 +61,8 @@ function setup(first?: ProjectRepositoryStates) {
       tell(states([state({ branchStart: start })]));
       return Promise.resolve();
     },
+    setSetup: () => Promise.resolve(),
+    runSetup: () => Promise.resolve({ command: '', ok: true, output: '' }),
   };
   const notices: string[] = [];
   const context = {

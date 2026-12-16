@@ -10,6 +10,7 @@ import { createReviewPane } from './review-pane.ts';
 import { createRunComments } from './run-comments.ts';
 import { createFolderNotice } from './folder-notice.ts';
 import { createRunSignIn } from './run-sign-in.ts';
+import { createSetupRetry } from './setup-retry.ts';
 import { createRunHeader } from './run-header.ts';
 import type { RunTold, RunToldLinks } from './run-told.ts';
 import { createRunStream, type RunPage, type RunStream } from './run-stream.ts';
@@ -133,6 +134,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     header.render(run);
     notice.render(run);
     signIn.render(run);
+    body.setupRetry.render(run);
     reply.render(run);
     if (requests.render(run)) end.scrollToEnd();
     review.render(run);
@@ -247,7 +249,7 @@ function conversation(
   context: RunsContext,
   reply: { readonly input: HTMLElement },
   options: RunPaneOptions,
-  rerender: () => void,
+  hooks: { rerender: () => void; runChanged: (run: AgentRun) => void },
 ) {
   const links = options.planLinks;
   const notes = createRunNotes(context);
@@ -255,9 +257,12 @@ function conversation(
     context,
     openSettings: options.openSettings,
     openUrl: options.openUrl,
-    checked: rerender,
+    checked: hooks.rerender,
     focusReply: () => reply.input.focus(),
   });
+  const setupRetry = createSetupRetry(context, hooks.runChanged, () =>
+    reply.input.focus(),
+  );
   const timeline = createTimeline(speakerFor(context), notes);
   const requests = createPermissionRequests({
     context,
@@ -269,6 +274,7 @@ function conversation(
     'div',
     { className: 'run-scroll' },
     signIn.element,
+    setupRetry.element,
     timeline.element,
     requests.element,
     files.element,
@@ -289,6 +295,7 @@ function conversation(
   };
   return {
     signIn,
+    setupRetry,
     timeline: shown,
     plan,
     requests,
@@ -325,7 +332,10 @@ function runControls(
     comments,
     missingFolder: notice.missing,
   });
-  const body = conversation(context, reply, options, rerender);
+  const body = conversation(context, reply, options, {
+    rerender,
+    runChanged,
+  });
   const { scroller } = body;
   const review = createReviewPane({
     context,

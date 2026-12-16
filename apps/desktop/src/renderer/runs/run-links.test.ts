@@ -43,6 +43,7 @@ function makeRun(fields: Partial<AgentRun> = {}): AgentRun {
     pairedWith: null,
     told: null,
     toldDismissed: null,
+    setup: null,
     createdAt: new Date(Date.UTC(2026, 11, 9, 10, n)).toISOString(),
     updatedAt: new Date(Date.UTC(2026, 11, 9, 10, n)).toISOString(),
     endedAt: null,

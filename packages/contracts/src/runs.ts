@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RunEvent, RunId } from './run-events.ts';
 import { RunPictures } from './run-pictures.ts';
 import { Told } from './agent-told.ts';
 import {
@@ -25,8 +26,7 @@ import { TaskId } from './tasks.ts';
  * when windows close, and stores every message so a run can be read back.
  */
 
-export const RunId = z.uuid();
-export type RunId = z.infer<typeof RunId>;
+export { RunId, RunEvent };
 
 /** How a page links to a run: `[Title](ariadne:run/<id>)`. */
 export const RUN_LINK_PREFIX = 'ariadne:run/';
@@ -34,9 +34,7 @@ export const RUN_LINK_PREFIX = 'ariadne:run/';
 /** The editor's node for a link to a run, as pages store it. */
 export const RUN_LINK_NODE = 'runLink';
 
-/** A note an agent saved to a project's memory (`agent-notes.ts`). */
-export const AgentNoteId = z.uuid();
-export type AgentNoteId = z.infer<typeof AgentNoteId>;
+export { AgentNoteId } from './run-events.ts';
 
 /** What the user sees of each harness, and how they differ. */
 export const RUN_HARNESSES: Record<
@@ -246,6 +244,12 @@ export const AgentRun = z.object({
    * compare their work and keep the better one. Null for a run on its own.
    */
   pairedWith: RunId.nullable(),
+  /**
+   * Where the setup step of a queued run's copy stands (#1081): `done`
+   * once its command and copied files are in, `failed` when it stopped the
+   * run before the agent started (**Retry**). Null where there was none.
+   */
+  setup: z.enum(['done', 'failed']).nullable(),
   /** What its agent was last told of the project; null before it starts, and for older runs. */
   told: Told.nullable(),
   /** The instructions change the user dismissed (`toldKey`), or null. */
@@ -256,63 +260,6 @@ export const AgentRun = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 export type AgentRun = z.infer<typeof AgentRun>;
-
-const EventBase = {
-  /** Increases within a run; ask for events after one to catch up. */
-  id: z.number().int().positive(),
-  runId: RunId,
-  at: z.iso.datetime(),
-};
-
-/** One thing that happened in a run, in order. */
-export const RunEvent = z.discriminatedUnion('kind', [
-  /** A prompt or reply from the user. */
-  z.object({ ...EventBase, kind: z.literal('user'), text: z.string() }),
-  /** Text the agent wrote. */
-  z.object({ ...EventBase, kind: z.literal('text'), text: z.string() }),
-  /** A tool call. `input` is JSON, shortened when long. */
-  z.object({
-    ...EventBase,
-    kind: z.literal('tool'),
-    toolUseId: z.string(),
-    name: z.string(),
-    input: z.string(),
-  }),
-  /** What a tool call returned, shortened when long. */
-  z.object({
-    ...EventBase,
-    kind: z.literal('toolResult'),
-    toolUseId: z.string(),
-    text: z.string(),
-    isError: z.boolean(),
-  }),
-  /** The agent asked for permission, or got an answer. */
-  z.object({
-    ...EventBase,
-    kind: z.literal('permission'),
-    requestId: z.uuid(),
-    tool: z.string(),
-    answer: z.enum(['asked', 'allowed', 'denied']),
-  }),
-  /** Something about the run itself: started, stopped, interrupted. */
-  z.object({ ...EventBase, kind: z.literal('note'), text: z.string() }),
-  /** The agent saved a note to the project's memory with `remember`. */
-  z.object({
-    ...EventBase,
-    kind: z.literal('remembered'),
-    noteId: AgentNoteId,
-    text: z.string(),
-  }),
-  /** The end of a turn, with the agent's summary or the error. */
-  z.object({
-    ...EventBase,
-    kind: z.literal('result'),
-    text: z.string(),
-    isError: z.boolean(),
-    turns: z.number().int().nonnegative(),
-  }),
-]);
-export type RunEvent = z.infer<typeof RunEvent>;
 
 /** A file a run wrote or edited, as seen in its tool calls. */
 export const RunFile = z.object({
@@ -556,6 +503,14 @@ export const RunMethods = {
     result: AgentRun,
   },
   /** How many queued runs work at the same time. */
+  /**
+   * **Retry** of a run whose setup step failed: it goes back in the queue
+   * with its prompt, in the copy it has, and sets up again.
+   */
+  'runs.retrySetup': {
+    params: z.object({ id: RunId }),
+    result: AgentRun,
+  },
   'runs.queueLimit': {
     params: z.object({}).default({}),
     result: z.object({ limit: RunQueueLimit }),

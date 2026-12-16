@@ -38,6 +38,7 @@ function run(fields: Partial<AgentRun>): AgentRun {
     pairedWith: null,
     told: null,
     toldDismissed: null,
+    setup: null,
     createdAt: '2026-12-12T07:00:00.000Z',
     updatedAt: '2026-12-12T08:00:00.000Z',
     endedAt: null,

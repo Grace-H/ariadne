@@ -1,0 +1,27 @@
+/* The setup step of a queued run's copy (#1081): its stream rows and Retry. */
+.run-setup-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  color: var(--text-2);
+}
+
+.run-setup-retry[hidden] {
+  display: none;
+}
+
+.run-setup-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.run-setup-failed .run-output {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.run-setup code {
+  overflow-wrap: anywhere;
+}

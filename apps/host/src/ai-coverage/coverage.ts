@@ -277,6 +277,12 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   ),
   'repositories.fetch': plumbing('agents run git fetch in their own folder'),
   'repositories.setBranchStart': SETTING,
+  'repositories.setSetup': userOnly(
+    'a setup command runs on this computer: only the user sets it',
+  ),
+  'repositories.runSetup': userOnly(
+    'runs the user’s setup command on this computer',
+  ),
   'projects.instructionsFile': plumbing('the Save as AGENTS.md… confirm'),
   'projects.saveInstructionsFile': userOnly(
     'agents edit AGENTS.md with their own tools; this saves the user’s page there',
@@ -388,6 +394,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'runs.keep': userOnly('the user keeps an agent’s changes'),
   'runs.discard': userOnly('the user discards an agent’s changes'),
   'runs.queueLimit': SETTING,
+  'runs.retrySetup': plumbing('Retry on a run whose setup failed'),
   'runs.setQueueLimit': SETTING,
   'runs.watch': SYNC,
   'runs.search': tools('find_runs'),

@@ -34,6 +34,7 @@ import {
 } from './project-shared-files/shared-ui.ts';
 import { createSharedList } from './project-shared-files/shared-list.ts';
 import { addRepositoryCommand } from './repository-clone/clone-command.ts';
+import { runSetupCommand } from './repository-state/setup-command.ts';
 import { fetchRepositoriesCommand } from './repository-state/fetch-command.ts';
 import { createCloneUi } from './repository-clone/clone-ui.ts';
 import type { SharedFolderFollower } from './project-shared-files/follow-shared-folder.ts';
@@ -450,6 +451,7 @@ export function createSidebarProjects(
       projectSettings.open(undefined, 'folders'),
     ),
     fetchRepositoriesCommand(shell),
+    runSetupCommand(shell),
   );
   shell.commands.addSource(() =>
     shell.connected

@@ -10,13 +10,28 @@ import { RpcError } from '../../rpc.ts';
 import type { RunRecords, RunRow } from '../records/records.ts';
 import { cap, MAX_ERROR_CHARS, thrownText } from '../records/text.ts';
 import { RunError } from '../run-error.ts';
-import { checkFolder, type RunShared } from '../folders/folders.ts';
+import {
+  checkFolder,
+  refuseArchived,
+  type RunShared,
+} from '../folders/folders.ts';
 import type { Sessions } from '../session/session.ts';
 import { gitWork, repositoryFor } from '../git/git-work.ts';
 import {
   branchStartOf,
   startPointFor,
 } from '../../repository-state/branch-start.ts';
+import { prepareRunCopy } from '../../repository-setup/prepare.ts';
+import { setupOf } from '../../repository-setup/store.ts';
+
+/** The setup command of a run's copy failed: its output is in the stream. */
+class SetupFailed extends Error {
+  constructor(command: string) {
+    super(
+      `Setting up the run’s copy failed (${command}), so the agent didn’t start. Fix the setup in Settings › Projects, then Retry.`,
+    );
+  }
+}
 
 /** How many queued runs work at once when the user has not said. */
 const DEFAULT_QUEUE_LIMIT = 2;
@@ -37,6 +52,8 @@ export class RunQueue {
   readonly #worktrees: string | undefined;
   /** Queued runs whose worktree is being set up. */
   readonly #starting = new Set<string>();
+  /** Stops the setup command of each queued run whose copy is being set up. */
+  readonly #settingUp = new Map<string, AbortController>();
   readonly #assignIdentity: (id: string) => void;
   readonly #shared: RunShared;
 
@@ -150,8 +167,35 @@ export class RunQueue {
     return run;
   }
 
+  /**
+   * **Retry** of a run whose setup failed (#1081): back in the queue with
+   * its prompt, in the copy it has, to set up again.
+   */
+  retrySetup(id: string): AgentRun {
+    const row = this.#records.require(id);
+    refuseArchived(this.#projects, row.projectId);
+    if (row.status !== 'failed' || row.setup !== 'failed')
+      throw new RunError('This run’s setup did not fail');
+    this.#records.update(id, {
+      status: 'queued',
+      queuedAt: this.#now().toISOString(),
+      error: null,
+      endedAt: null,
+      review: null,
+    });
+    const run = this.#records.announce(id);
+    this.pump();
+    return run;
+  }
+
+  /** Stops every setup command, as the host closes. */
+  stop(): void {
+    for (const each of this.#settingUp.values()) each.abort();
+  }
+
   /** Takes a run that has not started yet out of the queue. */
   withdraw(row: RunRow): AgentRun {
+    this.#settingUp.get(row.id)?.abort();
     this.#records.note(row.id, 'Taken out of the queue.');
     this.#records.update(row.id, {
       status: 'stopped',
@@ -179,9 +223,81 @@ export class RunQueue {
       if (row.status !== 'queued') return;
       await checkFolder(this.#projects, row, this.#shared);
       await this.#prepareWorktree(row, worktrees);
+      await this.#setUp(id);
       this.#launch(id);
     } catch (error) {
       this.#failStart(id, error);
+    }
+  }
+
+  /**
+   * The setup step of a queued run's copy (#1081): the files the project
+   * copies in, then its setup command, before the agent hears anything. A
+   * copy that was set up (or has nothing to set up) goes straight on.
+   */
+  async #setUp(id: string): Promise<void> {
+    const row = this.#records.require(id);
+    if (row.setup === 'done' || row.projectId === null || !row.worktree) return;
+    const repository = await repositoryFor(row.folder);
+    if (!repository) return;
+    const chosen = setupOf(this.#db, row.projectId, repository.root);
+    if (chosen.command === null && chosen.copy.length === 0) return;
+    const own = new AbortController();
+    this.#settingUp.set(id, own);
+    try {
+      const prepared = await prepareRunCopy({
+        db: this.#db,
+        projectId: row.projectId,
+        root: repository.root,
+        copyRoot: row.worktree,
+        workdir: row.workdir ?? row.worktree,
+        signal: own.signal,
+        started: (command) =>
+          this.#records.append(id, [
+            { kind: 'setup', command, state: 'running', output: '' },
+          ]),
+      });
+      // Taken out of the queue meanwhile: the launch step settles it.
+      if (prepared.stopped === 'cancelled') {
+        // The "setting up" row must not stay as if it still ran.
+        if (prepared.command !== null)
+          this.#records.append(id, [
+            {
+              kind: 'setup',
+              command: prepared.command,
+              state: 'failed',
+              output: 'Stopped.',
+            },
+          ]);
+        return;
+      }
+      const copied = prepared.copied.length
+        ? [`Copied into the run’s copy: ${prepared.copied.join(', ')}.`]
+        : [];
+      const left = prepared.skipped.map(
+        ({ path, why }) => `Not copied: ${path} (${why}).`,
+      );
+      for (const text of [...copied, ...left]) this.#records.note(id, text);
+      if (prepared.command === null) {
+        this.#records.update(id, { setup: 'done' });
+        return;
+      }
+      this.#records.append(id, [
+        {
+          kind: 'setup',
+          command: prepared.command,
+          state: prepared.ok ? 'done' : 'failed',
+          output: prepared.output,
+        },
+      ]);
+      if (prepared.ok) {
+        this.#records.update(id, { setup: 'done' });
+        return;
+      }
+      this.#records.update(id, { setup: 'failed' });
+      throw new SetupFailed(prepared.command);
+    } finally {
+      this.#settingUp.delete(id);
     }
   }
 
@@ -276,19 +392,23 @@ export class RunQueue {
     if (this.#closed() || !this.#records.exists(id)) return;
     const row = this.#records.require(id);
     if (row.status !== 'queued') return;
+    // A failed setup keeps the prompt and pictures: Retry sends them.
+    const setup = error instanceof SetupFailed;
     this.#records.update(id, {
       status: 'failed',
       error: cap(
-        error instanceof RpcError || error instanceof GitError
+        error instanceof RpcError ||
+          error instanceof GitError ||
+          error instanceof SetupFailed
           ? error.message
           : `Could not start: ${thrownText(error)}`,
         MAX_ERROR_CHARS,
       ),
-      queuedPrompt: null,
+      ...(setup ? {} : { queuedPrompt: null }),
       endedAt: this.#now().toISOString(),
       review: row.worktree === null ? null : 'pending',
     });
-    this.#records.dropPictures(id);
+    if (!setup) this.#records.dropPictures(id);
     this.#records.announce(id);
   }
 }

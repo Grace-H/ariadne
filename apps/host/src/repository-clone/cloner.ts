@@ -29,6 +29,15 @@ export interface CloneDeps {
   gitEnvOf(identityId: string): Env;
   /** Tells every window the list changed. */
   changed(clones: RepositoryClone[]): void;
+  /**
+   * Sets up a repository that was cloned and linked (#1081): runs its
+   * setup command, or the one its lock file suggests. Answers a warning for
+   * a clone that is whole but whose setup failed or was stopped, else null.
+   */
+  setUp?(
+    clone: Pick<RepositoryClone, 'projectId' | 'folder'>,
+    signal: AbortSignal,
+  ): Promise<string | null>;
   /** Counts the clone as work an update waits for; call the answer when it ends. */
   begin(): () => void;
   /** Where new clones go; `~/Code` when left out. */
@@ -52,6 +61,10 @@ interface Working {
   cancelled: boolean;
   /** The folder Git writes into; `undefined` once it is the destination. */
   staging: string | undefined;
+  /** Run the repository's setup once it is linked. */
+  setup: boolean;
+  /** Stops the setup step. */
+  readonly abort: AbortController;
   done: Promise<void>;
 }
 
@@ -126,7 +139,10 @@ export class RepositoryCloner {
     projectId: string,
     address: string,
     folderAsked: string,
-    replacesAsked?: string,
+    {
+      replaces: replacesAsked,
+      setup = false,
+    }: { replaces?: string | undefined; setup?: boolean | undefined } = {},
   ): Promise<RepositoryClone> {
     if (this.#closed) throw new RpcError('bad_request', 'Ariadne is closing');
     const project = this.#deps.projects.get(projectId);
@@ -194,6 +210,8 @@ export class RepositoryCloner {
       process: undefined,
       cancelled: false,
       staging,
+      setup,
+      abort: new AbortController(),
       done: Promise.resolve(),
     };
     this.#working.set(clone.id, working);
@@ -210,6 +228,7 @@ export class RepositoryCloner {
     if (working) {
       working.cancelled = true;
       working.process?.stop();
+      working.abort.abort();
       await working.done;
     }
     return { ...clone };
@@ -265,6 +284,7 @@ export class RepositoryCloner {
       await publish(staging, clone);
       working.staging = undefined;
       this.#link(clone);
+      if (working.setup && this.#deps.setUp) await this.#setUp(clone, working);
       clone.state = 'done';
     } catch (error) {
       // Clean up before the clone shows as ended, so what a reader sees
@@ -340,6 +360,21 @@ export class RepositoryCloner {
     await git(['lfs', 'install', '--local']);
     await git(['lfs', 'pull']);
     return null;
+  }
+
+  /** Runs the repository's setup; a failure is a warning, the clone is whole. */
+  async #setUp(clone: RepositoryClone, working: Working): Promise<void> {
+    this.#move(clone, { phase: 'setup', percent: null, detail: '' });
+    let warning: string | null;
+    try {
+      warning = await this.#deps.setUp!(clone, working.abort.signal);
+    } catch (error) {
+      warning = `Setting up ${clone.name} failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    if (warning !== null)
+      clone.warning = [clone.warning, warning]
+        .filter((text) => text !== null)
+        .join(' ');
   }
 
   /** Links the finished folder to its project; a deleted project keeps the folder. */

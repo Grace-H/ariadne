@@ -96,6 +96,101 @@
   color: var(--text);
 }
 
+/* Setup: the command, what it printed, and the files copied into run copies. */
+.setup-command,
+.setup-copy-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.setup-command {
+  flex: 1 1 18em;
+}
+
+.setup-command .field,
+.setup-copy-add .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.setup-suggestion {
+  overflow-wrap: anywhere;
+}
+
+.setup-result {
+  display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.setup-result p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.setup-result.setup-failed p {
+  color: var(--danger);
+}
+
+.setup-result pre {
+  max-height: 240px;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.setup-copy-field {
+  display: flex;
+  align-self: flex-start;
+  flex: 1 1 18em;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.setup-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-copy:empty {
+  display: none;
+}
+
+.setup-copy > li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setup-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-left: calc(96px + var(--space-3));
+}
+
+@media (width < 900px) {
+  .setup-candidates {
+    padding-left: 0;
+  }
+}
+
 /* Repository instructions: one row per repository, its files under it. */
 .repository-instructions {
   display: flex;

@@ -508,6 +508,8 @@ export class AgentRuns {
       throw new RunError(CLOUD_NOT_ALLOWED);
   }
 
+  retrySetup = (id: string): AgentRun => this.#queue.retrySetup(id);
+
   /** Stops a run, leaves the queue, or stops tracking a cloud run. */
   async stop(id: string): Promise<AgentRun> {
     const row = this.#records.require(id);
@@ -535,6 +537,7 @@ export class AgentRuns {
   async close(): Promise<void> {
     this.#closed = true;
     this.commands.close();
+    this.#queue.stop();
     await this.copies.stop();
     await this.#returns.stop();
     await this.#sessions.close();
@@ -545,12 +548,7 @@ export class AgentRuns {
     this.#records.insert(newRunRow(id, params, made, this.#now()), params);
   }
 
-  /**
-   * Records who a run works as when it first starts (a queued one when its
-   * turn comes, not when it was queued): its project's identity, and that
-   * identity's connection for the run's agent. A run that has started
-   * keeps both, since its session lives in that connection's folder.
-   */
+  /** Who a run works as, recorded when it first starts. */
   #runFolders(): RunFolders {
     return new RunFolders(
       this.#records,

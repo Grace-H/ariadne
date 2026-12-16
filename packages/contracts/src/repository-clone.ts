@@ -131,7 +131,8 @@ export const CloneId = z.uuid();
  * Where a clone is: `starting` (connecting), `counting` (the server
  * prepares), `receiving` (downloading), `resolving` (Git checks what came),
  * `checkout` (writing files), `lfs` (downloading large files) and
- * `linking` (finding its default branch and linking it).
+ * `linking` (finding its default branch and linking it) and `setup`
+ * (running the repository's setup command, #1081).
  */
 export const ClonePhase = z.enum([
   'starting',
@@ -141,6 +142,7 @@ export const ClonePhase = z.enum([
   'checkout',
   'lfs',
   'linking',
+  'setup',
 ]);
 export type ClonePhase = z.infer<typeof ClonePhase>;
 
@@ -244,6 +246,12 @@ export const RepositoryCloneMethods = {
        * place of in the project's list (**Clone again**, #1201).
        */
       replaces: FolderPath.optional(),
+      /**
+       * Run the repository's setup command once it is cloned (#1081): the
+       * one suggested from its lock file, unless the project already has
+       * one for it. A failure leaves the clone whole, with a warning.
+       */
+      setup: z.boolean().optional(),
     }),
     result: RepositoryClone,
   },
