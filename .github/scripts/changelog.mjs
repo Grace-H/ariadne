@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { listReleases, newestBuilds } from '../../scripts/windows-releases.mjs';
 import {
   entryFor,
   mergeChangelogs,
@@ -56,12 +57,10 @@ let changelog = parseChangelog(JSON.parse(readFileSync(FILE, 'utf8')));
 
 // 1. What the newest published build knows.
 try {
-  const releases = JSON.parse(
-    retry(() => run('gh', ['api', `repos/${repo}/releases?per_page=30`])),
+  const releases = listReleases((path) =>
+    JSON.parse(retry(() => run('gh', ['api', `repos/${repo}/${path}`]))),
   );
-  const builds = releases.filter((release) =>
-    release.tag_name.startsWith('build-'),
-  );
+  const builds = newestBuilds(releases);
   const latest = builds.find((release) =>
     release.assets.some((asset) => asset.name === 'changelog.json'),
   );

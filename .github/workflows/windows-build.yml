@@ -396,27 +396,28 @@ jobs:
         with:
           name: ariadne-windows-installer
           path: installer
-      - name: Write release notes
-        run: node .github/scripts/release-notes.mjs "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$BUILD" > notes.md
+      - name: Plan publication and write notes for a new build
+        id: release
+        run: node .github/scripts/release-notes.mjs "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$BUILD" --publish > notes.md
       - name: Publish prerelease
+        if: steps.release.outputs.action == 'create' || steps.release.outputs.action == 'upload'
+        env:
+          ACTION: ${{ steps.release.outputs.action }}
         run: |
           files=("installer/Ariadne-Setup-0.1.$BUILD.exe" "installer/Ariadne-Setup-0.1.$BUILD.exe.blockmap" installer/latest.yml installer/changelog.json)
-          # A re-run of the same workflow run reuses its build number. Replace
-          # its files in place: re-creating the release would make it the
-          # newest one, and installed apps take the newest release as the
-          # latest build even when a later build exists.
-          if gh release view "build-$BUILD" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "$ACTION" = upload ]; then
             gh release upload "build-$BUILD" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "build-$BUILD" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
           else
             gh release create "build-$BUILD" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
               --title "Ariadne build $BUILD (${GITHUB_SHA::7})" --notes-file notes.md
           fi
-      - name: Keep only the three newest builds
+      - name: Keep only the three highest build numbers
+        if: steps.release.outputs.prune != ''
+        env:
+          PRUNE: ${{ steps.release.outputs.prune }}
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
-          while read -r tag; do
+          # $PRUNE is unquoted on purpose: a space-separated list of tags, each matching ^build-[0-9]+$.
+          for tag in $PRUNE; do
             gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
           done

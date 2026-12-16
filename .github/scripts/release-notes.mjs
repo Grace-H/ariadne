@@ -2,22 +2,38 @@
 // build grouped under New, Improved and Fixed (from each pull request's
 // "What's new" lines, like the app's changelog), then each pull request's
 // "Try it" steps.
-// Usage: node release-notes.mjs <owner/repo> <sha> <build-number>  (needs gh)
+// Usage: node release-notes.mjs <owner/repo> <sha> <build-number> [--publish]  (needs gh)
 import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { listReleases, releasePlan } from '../../scripts/windows-releases.mjs';
 import { notesByKind } from '../../apps/desktop/src/renderer/whats-new/changelog.ts';
 
-const [repo, sha, build] = process.argv.slice(2);
+const [repo, sha, build, mode] = process.argv.slice(2);
 const gh = (...args) =>
   execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64e6 });
 const api = (path) => JSON.parse(gh('api', `repos/${repo}/${path}`));
 
-const releases = api('releases?per_page=30').filter(
-  (r) => r.tag_name.startsWith('build-') && r.tag_name !== `build-${build}`,
-);
-const previous = releases[0]?.tag_name;
+const buildNumber = Number(build);
+if (!Number.isInteger(buildNumber) || buildNumber < 1) {
+  console.error(
+    `The build number must be a positive whole number, got "${build}".`,
+  );
+  process.exit(1);
+}
+const releases = listReleases(api);
+const { action, since, prune } = releasePlan(releases, buildNumber);
+if (mode === '--publish') {
+  const output = process.env.GITHUB_OUTPUT;
+  if (!output) {
+    console.error(
+      '--publish writes its answer to GITHUB_OUTPUT, which is not set.',
+    );
+    process.exit(1);
+  }
+  appendFileSync(output, `action=${action}\nprune=${prune.join(' ')}\n`);
+  if (action !== 'create') process.exit(0);
+}
 
-// The first build lists everything since the v2 fresh start.
-const since = previous ?? 'v0-archive';
 // A build covers an epic's merges, often several days: page through them, since one
 // compare page holds 30 commits by default.
 const commits = [];
@@ -51,7 +67,7 @@ const lines = [
   '',
   'The installer is not signed yet: if Windows SmartScreen warns you, choose **More info → Run anyway**.',
   '',
-  `## Changes since ${previous ?? 'the v2 fresh start'}`,
+  `## Changes since ${since === 'v0-archive' ? 'the v2 fresh start' : since}`,
   '',
 ];
 if (prNumbers.length === 0)
