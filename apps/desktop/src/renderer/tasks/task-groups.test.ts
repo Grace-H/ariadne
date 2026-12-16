@@ -83,7 +83,7 @@ function source(tasks: Task[], more: Partial<GroupSource> = {}): GroupSource {
     fields: [ENGINE],
     projects: [GAME],
     project: undefined,
-    sort: 'manual',
+    ordered: false,
     today: '2026-12-11',
     ...more,
   };
@@ -283,7 +283,10 @@ describe('grouping the list', () => {
       task({ title: 'Old', updatedAt: '2026-12-01T00:00:00.000Z' }),
       task({ title: 'Fresh', updatedAt: '2026-12-10T00:00:00.000Z' }),
     ];
-    const groups = groupTasks('priority', source(tasks, { sort: 'updated' }));
+    const groups = groupTasks(
+      'priority',
+      source(tasks.reverse(), { ordered: true }),
+    );
     expect(groups.at(-1)!.tasks.map((t) => t.title)).toEqual(['Fresh', 'Old']);
   });
 });
@@ -296,7 +299,7 @@ describe('manual order across statuses', () => {
       task({ title: 'Doing', status: 'doing', position: 0 }),
       task({ title: 'First', status: 'todo', position: 1 }),
     ];
-    expect(inOrder(tasks, 'manual', []).map((t) => t.title)).toEqual([
+    expect(inOrder(tasks, false).map((t) => t.title)).toEqual([
       'First',
       'Second',
       'Doing',

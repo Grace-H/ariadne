@@ -208,7 +208,19 @@ describe('task planning through the agent server, seen by the open app', () => {
         projectId: game.id,
         settings: {
           layout: 'board',
-          filters: { sprint: 'current', priority: 'high', due: 'any' },
+          filter: {
+            join: 'and',
+            items: [
+              { property: 'currentSprint', operator: 'is', value: true },
+              {
+                join: 'or',
+                conditions: [
+                  { property: 'priority', operator: 'is', value: 'high' },
+                  { property: 'priority', operator: 'is', value: 'urgent' },
+                ],
+              },
+            ],
+          },
         },
       },
     ]);

@@ -1,12 +1,8 @@
+import { filterTasks, sortTasks } from '../tasks/query-test-setup.ts';
 import type { CustomField, Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  filterTasks,
-  NO_FILTERS,
-  parseFilters,
-  sortTasks,
-} from '../tasks/task-fields.ts';
-import { fieldFilterOptions, fieldsInScope } from './field-filters.ts';
+import { NO_FILTERS, parseFilters } from '../tasks/view-filters.ts';
+import { fieldsInScope } from './field-filters.ts';
 
 const GAME = '00000000-0000-4000-c000-000000000001';
 const UNITY = '00000000-0000-4000-d000-000000000001';
@@ -66,22 +62,14 @@ const tasks = [
 ];
 const titles = (list: Task[]) => list.map((t) => t.title);
 const shown = (field: string) =>
-  titles(filterTasks(tasks, { ...NO_FILTERS, field }, '2026-12-09'));
+  titles(
+    filterTasks(tasks, { ...NO_FILTERS, field }, '2026-12-09', undefined, [
+      ENGINE,
+      POINTS,
+    ]),
+  );
 
 describe('custom field filters', () => {
-  it('offers each choice and empty for a choice field, filled in for others', () => {
-    expect(
-      fieldFilterOptions([ENGINE, POINTS]).map(([, text]) => text),
-    ).toEqual([
-      'Any field',
-      'Engine: Unity',
-      'Engine: Godot',
-      'Engine: empty',
-      'Points: filled in',
-      'Points: empty',
-    ]);
-  });
-
   it('keeps the tasks with a choice, with any value, or with none', () => {
     expect(shown(`${ENGINE.id}:${GODOT}`)).toEqual(['Godot, 8', 'Godot, 2']);
     expect(shown(`${POINTS.id}:set`)).toEqual([

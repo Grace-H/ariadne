@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { addFilter, addSort } from '../tasks/query-test-setup.ts';
 import type { Project, Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Picker } from '../picker/picker.ts';
-import { FILTERS_KEY } from '../tasks/task-fields.ts';
+import { FILTERS_KEY } from '../tasks/view-filters.ts';
 import { LAYOUT_KEY } from '../tasks/tasks-context.ts';
 import { setup, task } from '../tasks/tasks-test-setup.ts';
 
@@ -48,9 +49,6 @@ async function gameTable(stored = new Map<string, string>()) {
     dialog.querySelector<HTMLInputElement>(selector)!;
   return { ...t, tasks, dialog, opener, input };
 }
-
-const change = (element: HTMLElement) =>
-  element.dispatchEvent(new Event('change', { bubbles: true }));
 
 describe('custom fields in the task view', () => {
   it('adds an Engine field, sets it on three tasks and filters the table to Godot', async () => {
@@ -108,26 +106,14 @@ describe('custom fields in the task view', () => {
       'Engine: Godot',
     ]);
 
-    const filter = t.root.querySelector<Picker>(
-      '[aria-label="Filter by custom field"]',
-    )!;
-    expect([...filter.choices].map((o) => o.text)).toEqual([
-      'Any field',
-      'Engine: Unity',
-      'Engine: Godot',
-      'Engine: empty',
-    ]);
-    filter.value = [...filter.choices].find(
-      (o) => o.text === 'Engine: Godot',
-    )!.value;
-    change(filter);
     await t.settle();
+    addFilter(t.root, 'Engine', 'Godot');
     const rows = [
       ...t.root.querySelectorAll<HTMLElement>('.task-db-table tbody .db-title'),
     ].map((title) => title.textContent);
     expect(rows).toEqual(['Port shaders', 'Physics']);
     expect(JSON.parse(t.stored.get(FILTERS_KEY)!)).toMatchObject({
-      field: filter.value,
+      filter: { items: [{ property: engine, operator: 'is' }] },
     });
     expect(t.errors).toEqual([]);
   });
@@ -188,16 +174,10 @@ describe('custom fields in the task view', () => {
     t.dialog.querySelector('form')!.requestSubmit();
     await t.settle();
     await t.settle();
-    // The list orders by a field; the table sorts from its columns.
+    // The same sort menu is available on the list.
     t.root.querySelector<HTMLButtonElement>('[data-layout="list"]')!.click();
-    const sort = t.root.querySelector<Picker>('[aria-label="Ordering"]')!;
-    expect([...sort.choices].map((o) => o.text).at(-1)).toBe('Engine');
-    const filter = t.root.querySelector<Picker>(
-      '[aria-label="Filter by custom field"]',
-    )!;
-    filter.value = filter.choices[2]!.value;
-    change(filter);
-
+    addSort(t.root, 'Engine');
+    addFilter(t.root, 'Engine', 'Godot');
     const remove = [...t.dialog.querySelectorAll('button')].find((b) =>
       b.getAttribute('aria-label')?.startsWith('Delete Engine'),
     )!;
@@ -208,7 +188,7 @@ describe('custom fields in the task view', () => {
     expect(JSON.parse(stored.get(FILTERS_KEY)!)).toMatchObject({
       field: 'any',
     });
-    expect(filter.hidden).toBe(true);
+    expect(t.root.querySelector('.filter-chip')).toBeNull();
   });
 
   it('adds two choices quickly without losing the first, and renames one', async () => {

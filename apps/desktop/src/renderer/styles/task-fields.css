@@ -1,11 +1,30 @@
 /* Task filters and fields: priority, due date, labels, epics, subtasks and grouped boards. */
 
-/* Filters and order above the list and board. */
+/* Anchor the panels inside Tasks even when the layout switch wraps. */
 .task-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-filters .db-view-bar {
+  width: 100%;
+}
+
+.task-filters .db-view-actions .task-filter-panel.db-view-panel:not([hidden]) {
+  left: 0;
+  right: auto;
+  width: min(100%, 560px);
+}
+
+.task-filters .task-display > .task-filter-panel {
+  left: 0;
+  right: auto;
+  max-width: 100%;
 }
 
 .task-fields .picker,

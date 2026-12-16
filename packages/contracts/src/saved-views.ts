@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { Calculation, DatabaseSort, MAX_SORTS } from './database-queries.ts';
+import {
+  Calculation,
+  DatabaseFilter,
+  DatabaseSort,
+  MAX_SORTS,
+} from './database-queries.ts';
 import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from './database-views.ts';
 import { ProjectId } from './projects.ts';
 import { DUE_FILTERS, PRIORITY_FILTERS } from './tasks.ts';
@@ -37,6 +42,8 @@ const Columns = z.array(SettingKey).max(200);
  */
 export const SavedViewSettings = z.object({
   layout: z.enum(TASK_LAYOUTS),
+  filter: DatabaseFilter.optional(),
+  sorts: z.array(DatabaseSort).max(MAX_SORTS).optional(),
   filters: z.object({
     priority: z.enum(PRIORITY_FILTERS),
     due: z.enum(DUE_FILTERS),

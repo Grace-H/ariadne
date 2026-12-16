@@ -35,10 +35,19 @@ type Menu = 'filter' | 'sort' | 'display';
 
 const SEARCH_MS = 120;
 
-export class ViewToolbar {
+interface QueryOptions extends Omit<ViewToolbarOptions, 'views' | 'run'> {
+  views: {
+    current(): { id: string; settings: DatabaseViewSettings } | undefined;
+    change(update: (s: DatabaseViewSettings) => DatabaseViewSettings): void;
+  };
+  tabs?: ViewTabs;
+  display?: HTMLElement;
+}
+
+export class QueryToolbar {
   readonly element: HTMLElement;
-  readonly tabs: ViewTabs;
-  #options: ViewToolbarOptions;
+
+  #options: QueryOptions;
   #filter: FilterPanel;
   #sort: SortPanel;
   #display: DisplayPanel;
@@ -56,9 +65,9 @@ export class ViewToolbar {
   /** The view whose settings the menus show. */
   #drawnView: string | undefined;
 
-  constructor(options: ViewToolbarOptions) {
+  constructor(options: QueryOptions) {
     this.#options = options;
-    this.tabs = this.#makeTabs();
+
     const properties = options.properties;
     this.#filter = new FilterPanel({
       properties,
@@ -95,13 +104,13 @@ export class ViewToolbar {
       { className: 'db-view-actions' },
       this.#toggles.filter.group,
       this.#toggles.sort.group,
-      this.#toggles.display.group,
+      options.display ?? this.#toggles.display.group,
       this.#searchBox(),
     ));
     const row = el(
       'div',
       { className: 'db-view-bar' },
-      this.tabs.element,
+      ...(options.tabs ? [options.tabs.element] : []),
       actions,
     );
     this.element = el(
@@ -122,7 +131,7 @@ export class ViewToolbar {
   /** Whether a popover, menu or rename field is open. */
   get busy(): boolean {
     return (
-      this.tabs.busy ||
+      !!this.#options.tabs?.busy ||
       Object.values(this.#toggles).some((toggle) => toggle.popover.open)
     );
   }
@@ -136,18 +145,19 @@ export class ViewToolbar {
       this.#drawnView = view?.id;
       this.close();
     }
-    this.tabs.draw();
+    this.#options.tabs?.draw();
     const { filter, sort, display } = this.#toggles;
     filter.count(settings ? conditionCount(settings.filter) : 0);
-    sort.count(settings?.sorts.length ?? 0);
-    sort.toggle.title = (settings?.sorts ?? [])
+    const sorts = settings?.sorts ?? [];
+    sort.count(sorts.length);
+    sort.toggle.title = sorts
       .flatMap((s) => sortText(this.#options.properties(), s) ?? [])
       .join('; ');
     this.#drawChips(settings);
     // An open menu draws only after its own changes, never under the keys.
     if (!filter.popover.open) this.#filter.draw();
     if (!sort.popover.open) this.#sort.draw();
-    if (!display.popover.open) this.#display.draw();
+    if (!this.#options.display && !display.popover.open) this.#display.draw();
     for (const toggle of Object.values(this.#toggles)) {
       toggle.toggle.disabled = !view;
     }
@@ -184,36 +194,15 @@ export class ViewToolbar {
     if (this.#options.connected()) this.#options.views.change(update);
   }
 
-  #makeTabs(): ViewTabs {
-    const { views, run } = this.#options;
-    return new ViewTabs({
-      views: () => views.list(),
-      current: () => views.current(),
-      connected: this.#options.connected,
-      choose: (id) => views.choose(id),
-      create: () =>
-        run(
-          views.create().then((view) => {
-            if (view) this.tabs.startRename(view.id);
-          }),
-        ),
-      rename: (id, name) => run(views.rename(id, name)),
-      duplicate: (id) => run(views.duplicate(id)),
-      move: (id, step) =>
-        run(views.move(id, step).then(() => this.tabs.focus())),
-      remove: (id) => run(views.remove(id).then(() => this.tabs.focus())),
-    });
-  }
-
   #makeToggles(): Record<Menu, FilterToggle> {
     const toggles = {
       filter: createFilterToggle({
-        panelId: 'db-filter-panel',
+        panelId: this.#options.tabs ? 'db-filter-panel' : 'task-filter-panel',
         onShow: () => this.#filter.draw(),
       }),
       sort: createFilterToggle({
         label: 'Sort',
-        panelId: 'db-sort-panel',
+        panelId: this.#options.tabs ? 'db-sort-panel' : 'task-sort-panel',
         panelLabel: 'Sorts',
         onShow: () => this.#sort.draw(),
       }),
@@ -238,7 +227,10 @@ export class ViewToolbar {
 
   #searchBox(): HTMLElement {
     const search = this.#search;
-    search.setAttribute('aria-label', 'Search in this database');
+    search.setAttribute(
+      'aria-label',
+      this.#options.tabs ? 'Search in this database' : 'Search tasks',
+    );
     search.addEventListener('input', () => {
       clearTimeout(this.#typing);
       this.#typing = setTimeout(
@@ -280,5 +272,33 @@ export class ViewToolbar {
     );
     this.#clear.hidden = items.length === 0;
     this.#filters.hidden = items.length === 0;
+  }
+}
+function makeTabs(options: ViewToolbarOptions): ViewTabs {
+  const { views, run } = options;
+  const tabs = new ViewTabs({
+    views: () => views.list(),
+    current: () => views.current(),
+    connected: options.connected,
+    choose: (id) => views.choose(id),
+    create: () =>
+      run(
+        views.create().then((view) => {
+          if (view) tabs.startRename(view.id);
+        }),
+      ),
+    rename: (id, name) => run(views.rename(id, name)),
+    duplicate: (id) => run(views.duplicate(id)),
+    move: (id, step) => run(views.move(id, step).then(() => tabs.focus())),
+    remove: (id) => run(views.remove(id).then(() => tabs.focus())),
+  });
+  return tabs;
+}
+export class ViewToolbar extends QueryToolbar {
+  readonly tabs: ViewTabs;
+  constructor(options: ViewToolbarOptions) {
+    const tabs = makeTabs(options);
+    super({ ...options, tabs });
+    this.tabs = tabs;
   }
 }

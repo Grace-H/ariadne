@@ -216,6 +216,7 @@ export * from './run-diff.ts';
 export * from './sample.ts';
 export * from './task-templates.ts';
 export * from './saved-views.ts';
+export * from './task-query.ts';
 export * from './schedules.ts';
 export * from './shortcuts.ts';
 export * from './milestones.ts';

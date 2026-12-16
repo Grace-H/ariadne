@@ -27,6 +27,8 @@ const TrackedFields = z.object({
   labels: z.array(z.string()),
   kind: TaskKind,
   parentId: TaskId.nullable(),
+  sprintId: z.string().nullable(),
+  milestoneId: z.string().nullable(),
   projectId: z.string().nullable(),
   blockedBy: z.array(TaskId),
   repeat: TaskRepeat.nullable(),
@@ -215,6 +217,8 @@ function restoredFields(
     ...(still('repeat') ? { repeat: before.repeat } : {}),
     ...(still('labels') ? { labels: before.labels } : {}),
     ...(still('kind') ? { kind: before.kind } : {}),
+    ...(still('sprintId') ? { sprintId: before.sprintId } : {}),
+    ...(still('milestoneId') ? { milestoneId: before.milestoneId } : {}),
     ...(still('parentId') ? { parentId: before.parentId } : {}),
     // A parent brings its project: going back out takes back that too.
     ...(still('projectId') ? { projectId: before.projectId } : {}),

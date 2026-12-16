@@ -1,3 +1,4 @@
+import { cachedContent } from './task-cache.ts';
 import {
   DEFAULT_STATUSES,
   byTargetDate,
@@ -16,19 +17,19 @@ import {
   type Task,
   type TaskLabel,
   type WorkedOutTask,
+  currentSprint,
+  matchesDue,
+  taskFilter,
+  type DatabaseFilter,
+  type DatabaseSort,
 } from '@ariadne/contracts';
 import { queryRows } from '@ariadne/database';
 import { PRIORITY_LABELS } from './task-fields.ts';
-import { columnKeyOf, moveTo } from '../task-statuses/statuses.ts';
+import { isFiltered } from './view-filters.ts';
+import { outsideArchived } from '../archived-projects.ts';
+import { columnKeyOf, moveTo, statusesFor } from '../task-statuses/statuses.ts';
 import { boardOrder } from './task-moves.ts';
-import {
-  boardStatuses,
-  findTask,
-  scoped,
-  visible,
-  type TaskFieldChange,
-  type TasksContext,
-} from './tasks-context.ts';
+import type { TaskFieldChange, TasksContext } from './tasks-context.ts';
 
 /*
  * A project's tasks as rows of the shared database table (#1172): what a
@@ -299,7 +300,7 @@ function placed(
   kind: Task['kind'],
   parentId: string | null = kind === 'epic' ? null : task.parentId,
 ): ColumnChange {
-  const parent = findTask(tasks, parentId ?? undefined);
+  const parent = tasks.find((t) => t.id === parentId);
   const why =
     parent && parent.projectId !== task.projectId
       ? `${parent.key} is in another project.`
@@ -434,10 +435,10 @@ export function tableProperties(context: TasksContext): Property[] {
 export function tableContent(
   context: TasksContext,
   pending: PendingValues = new Map(),
-  worked: ReadonlyMap<string, WorkedOutTask> = new Map(),
+  worked: ReadonlyMap<string, WorkedOutTask> = context.worked ?? new Map(),
 ): TableContent {
   const properties = tableProperties(context);
-  const shown = visible(context).sort(boardOrder);
+  const shown = scoped(context).sort(boardOrder);
   const byId = new Map<string, Task>();
   for (const task of context.tasks) byId.set(task.id, task);
   const index = {
@@ -448,10 +449,132 @@ export function tableContent(
   const rows = shown.map((task) =>
     withPending(withWorkedOut(new TaskRow(task, index), worked), pending),
   );
-  const { sorts } = context.table;
+  const filter = context.filters.filter ?? taskFilter(context.filters);
+  const sorts = context.table.sorts;
+  const search = context.filters.search;
+  const matched = queryTasks(
+    { properties, rows },
+    {
+      filter,
+      sorts,
+      search,
+      today: context.today(),
+      current: currentSprint(context.sprints)?.id,
+    },
+    byId,
+    context.pinned,
+  );
   return {
     byId,
     properties,
-    rows: sorts.length ? queryRows({ properties, rows }, { sorts }) : rows,
+    rows: matched,
   };
+}
+
+/**
+ * The tasks of the project shown, or of every project in use. `tasks` keeps
+ * all of them, since moves are numbered among every task in a status, as
+ * the host numbers them.
+ */
+export function scoped(context: TasksContext): Task[] {
+  const active = context.tasks.filter((task) => !task.archived);
+  return context.project === undefined
+    ? [...outsideArchived(active, context.archivedProjects())]
+    : active.filter((task) => task.projectId === context.project);
+}
+
+/**
+ * The statuses the board and list show: those of the project shown, or the
+ * built-in three when every project's tasks are shown together.
+ */
+export function boardStatuses(context: TasksContext): ProjectTaskStatus[] {
+  return statusesFor(context.statuses, context.project);
+}
+
+export function ordered(context: TasksContext) {
+  return context.table.sorts.length > 0;
+}
+
+export function visible(context: TasksContext): Task[] {
+  if (!ordered(context) && !isFiltered(context.filters)) return scoped(context);
+  // A grouped board reads the same result for every lane, and key presses ask
+  // again and again: keep the last result for as long as its inputs stand.
+  const { rows, byId } = context.drawing
+    ? (context.drawing.result ??= tableContent(context))
+    : cachedContent(context, tableContent);
+  return rows.map((row) => byId.get(row.id)!);
+}
+
+const relative = {
+  currentSprint: 'Current sprint',
+  week: 'Due this week',
+  later: 'Due later',
+  overdue: 'Overdue',
+} as const;
+export function queryProperties(properties: Property[]): Property[] {
+  return [
+    ...properties,
+    ...Object.entries(relative).map(([id, name]): Property => ({
+      id,
+      name,
+      databaseId: '',
+      type: 'checkbox',
+      options: {},
+    })),
+  ];
+}
+
+interface TaskQuery {
+  filter: DatabaseFilter;
+  sorts: DatabaseSort[];
+  search: string | undefined;
+  today: string;
+  current: string | undefined;
+}
+
+/** Query-only values keep relative filters live. An epic belongs to its
+ * own lane for filtering, but its parent cell must remain empty. */
+function queryTasks(
+  source: { properties: Property[]; rows: DatabaseRow[] },
+  query: TaskQuery,
+  byId: ReadonlyMap<string, Task>,
+  pinned: ReadonlySet<string>,
+) {
+  const { filter, sorts, search, today, current } = query;
+  if (!filter.items.length && !search?.trim() && !sorts.length)
+    return source.rows;
+
+  const ids = new Set(
+    [
+      ...filter.items.flatMap((item) =>
+        'conditions' in item ? item.conditions : [item],
+      ),
+      ...sorts,
+    ].map((c) => c.property),
+  );
+  const extra = Object.keys(relative).some((key) => ids.has(key));
+  const original = new Map<string, DatabaseRow>();
+  const rows = source.rows.map((row) => {
+    const task = byId.get(row.id)!;
+    if (!extra && (task.kind !== 'epic' || !ids.has('epic'))) return row;
+    original.set(row.id, row);
+    const values = { ...row.values };
+    if (task.kind === 'epic') values.epic = task.id;
+    if (extra) {
+      values.currentSprint = task.sprintId === current;
+      for (const when of ['week', 'later', 'overdue'] as const)
+        values[when] = matchesDue(task, when, today);
+    }
+    return { ...row, values };
+  });
+  return queryRows(
+    {
+      properties: extra
+        ? queryProperties(source.properties)
+        : source.properties,
+      rows,
+    },
+    { filter, sorts, search },
+    { now: today, keep: pinned },
+  ).map((row) => original.get(row.id) ?? row);
 }

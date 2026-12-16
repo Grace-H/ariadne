@@ -1,6 +1,7 @@
 import type {
   CustomField,
   Property,
+  PropertyValue,
   RowProperties,
   Task,
 } from '@ariadne/contracts';
@@ -98,4 +99,17 @@ export function fieldProperties(fields: readonly CustomField[]): Property[] {
     type: f.type === 'choice' ? 'select' : f.type,
     options: f.type === 'choice' ? { choices: f.choices } : {},
   }));
+}
+
+/** `values` with `change` applied; null clears a field. */
+export function withValues(
+  values: Task['fieldValues'],
+  change: Record<string, PropertyValue | null> = {},
+): Task['fieldValues'] {
+  const next = { ...values };
+  for (const [id, value] of Object.entries(change)) {
+    if (value === null) delete next[id];
+    else next[id] = value;
+  }
+  return next;
 }

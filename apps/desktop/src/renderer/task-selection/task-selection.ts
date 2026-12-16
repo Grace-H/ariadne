@@ -1,6 +1,6 @@
 import type { BulkTaskChange, TaskStatus } from '@ariadne/contracts';
 import type { Asked } from '../latest-answer.ts';
-import { isFiltered } from '../tasks/task-fields.ts';
+import { isFiltered } from '../tasks/view-filters.ts';
 import { didAction } from '../tips/actions.ts';
 import { tableContent } from '../tasks/task-columns.ts';
 import { listOrder } from '../tasks/task-groups.ts';
@@ -12,6 +12,8 @@ import {
   visible,
   type TasksContext,
 } from '../tasks/tasks-context.ts';
+import { taskRowBar } from './parts/row-bar.ts';
+import { el } from '../dom.ts';
 import { createBulkBar } from './parts/bulk-bar.ts';
 import { followSelectInput, selectEvery } from './parts/select-input.ts';
 import {
@@ -212,14 +214,15 @@ export function createTaskSelection(
   let undoFocused: Asked | undefined;
   /** A change, delete or undo on its way; the bar waits for it. */
   let busy = false;
-  const bar = createBulkBar({
-    today: context.today,
-    change: (change) => context.run(apply(change, [...state.ids])),
+  const actions = {
+    change: (change: BulkTaskChange) =>
+      context.run(apply(change, [...state.ids])),
     delete: () => context.run(deleteSelected()),
     undo: () => context.run(undoLast()),
     clear: () => select(NOTHING),
-  });
-
+  };
+  const { element, draw } = selectionBars(context, actions);
+  const drawBar = () => draw(state.ids.size, busy, !!undo);
   function setState(next: Selected): void {
     state = next;
     context.selected = next.ids;
@@ -232,14 +235,6 @@ export function createTaskSelection(
     setState(next);
     context.render();
   }
-
-  const drawBar = (): void =>
-    bar.draw({
-      count: state.ids.size,
-      busy,
-      canUndo: undo !== undefined,
-      ...barChoices(context),
-    });
 
   /** Runs `work` with the bar waiting, then draws it again. */
   async function waiting(work: () => Promise<void>): Promise<void> {
@@ -276,7 +271,7 @@ export function createTaskSelection(
       } finally {
         await context.refresh();
       }
-      if (bar.element.contains(document.activeElement))
+      if (element.contains(document.activeElement))
         focusAfter(context, pane, next);
     });
 
@@ -311,7 +306,7 @@ export function createTaskSelection(
   followSelectInput(input);
 
   return {
-    bar: bar.element,
+    bar: element,
     change: (change, ids = [...state.ids]) => context.run(apply(change, ids)),
     toggle: (id) =>
       select(
@@ -330,6 +325,35 @@ export function createTaskSelection(
     clear() {
       setState(NOTHING);
       drawBar();
+    },
+  };
+}
+
+function selectionBars(
+  context: TasksContext,
+  actions: Parameters<typeof taskRowBar>[1],
+) {
+  const bar = createBulkBar({ ...actions, today: context.today });
+  const rows = taskRowBar(context, actions);
+  const element = el('div', {}, bar.element, rows.element);
+
+  return {
+    element,
+    draw(count: number, busy: boolean, canUndo: boolean) {
+      const table = context.layout === 'table';
+      if (!table || !count || context.offline) rows.close();
+      rows.draw({
+        count: table ? count : 0,
+        busy,
+        canUndo,
+        connected: !context.offline,
+      });
+      bar.draw({
+        count: table ? 0 : count,
+        busy,
+        canUndo,
+        ...barChoices(context),
+      });
     },
   };
 }

@@ -10,7 +10,7 @@ Type a title in **Add a task** and press Enter. Words in it can set the task's d
 
 Click a task's due date, or Tab to it and start typing, to open its date picker. Type the same words **Add a task** reads, such as `fri`, `in 3 days`, `14 dec` or `next month`: the line under the box says the day they mean, and Enter sets it. Or pick **Today**, **Tomorrow**, **Next week** (its Monday) or **No date**, or a day in the month. **↓** moves from the box into the month, where the arrow keys move by a day or a week and **Page Up** and **Page Down** by a month; **Esc** closes it without a change. **Delete** on a due date takes it off. Dates show in your system's language and format. Your own date fields, a sprint's days and a time entry's day use the same picker.
 
-![A task's date picker reading “in 3 days” as Monday 14 December, with Today, Tomorrow, Next week, No date and the month below](/shots/date-picker.png)
+![A task's date picker reading “in 3 days” as a calendar date, with Today, Tomorrow, Next week, No date and the month below](/shots/date-picker.png)
 
 Click a task's key to open it. There you can write a **Description**, set its fields and type, add subtasks, mark which tasks block it, see where it is **Mentioned in**, and follow its agent runs and code. Ctrl+click a web link in the description to open it in a [browser](/use/browser) tab.
 
@@ -28,7 +28,7 @@ Choose **Templates** beside **Add a task**, or press **Ctrl+K** and run **New ta
 
 In **Add a task**, the capture box on Home and quick capture (as a **Task**), a few words set the new task's fields. Each shows as a chip under the box, and the words leave the title. Typing `Call Jonas tomorrow #Cave Game !high` adds **Call Jonas**, due tomorrow, in Cave Game, with High priority.
 
-![Add a task with chips for the due date, project and priority read from its words](/shots/task-words.png)
+![Add a task with chips for the due date and priority read from its words](/shots/task-words.png)
 
 | Type                                                               | Sets                                                                                  |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -58,17 +58,16 @@ The switch under the title changes the layout. Each project remembers the one yo
 
 ## Group and order the list
 
-**Display**, at the right of the toolbar, sets how the list and board show tasks:
+Use **Display** to choose how the list and board group tasks.
 
 - **Grouping** groups the list by **Status**, **Priority**, **Project**, **Label**, **Epic**, **Sprint**, **Milestone**, **Due date** or one of your own choice fields (such as **Engine**), or **No grouping** for one plain list. A task with several labels shows under each of them. Due dates fall into **Overdue**, **Today**, **This week**, **Later**, **Past** (finished tasks that were due before today) and **No due date**. On the board, **Grouping** puts each epic in its own row, or not.
-- **Ordering** orders the tasks in each group: **Manual order** (the order you drag them in), **Priority**, **Due date**, **Created** (newest first), **Updated** (latest first), **Title** or one of your own fields.
 - **Show empty groups** shows groups with no tasks in them, so you can drop or add a task there.
 
 Click a group's name to fold it, and again to show it; each grouping remembers which groups you folded, and so does each saved view. **J** and **K** skip folded groups. **Ctrl+K** has **Fold every group**, **Show every group**, **Group tasks by…**, **Order tasks by…** and **Display options** too.
 
-Drag a task by its key onto another group to give it that group's value: drop it on **High** to make it high priority, on a label to swap the label it was under for that one (on **No labels** to take every label off), on a sprint, an epic, a project or a choice to move it there. A subtask moves with its parent, so drag the parent to another project or epic. Dropped on **Today** it is due today, and on **No due date** its date goes. **Ctrl+Z** takes back a priority, due date or project you changed this way. Groups that name no single value, such as **Overdue** or a closed sprint, don't take tasks. Grouped by status in **Manual order**, a task also lands where you drop it.
+Drag a task by its key onto another group to give it that group's value: drop it on **High** to make it high priority, on a label to swap the label it was under for that one (on **No labels** to take every label off), on a sprint, an epic, a project or a choice to move it there. A subtask moves with its parent, so drag the parent to another project or epic. Dropped on **Today** it is due today, and on **No due date** its date goes. **Ctrl+Z** takes back a priority, due date or project you changed this way. Groups that name no single value, such as **Overdue** or a closed sprint, don't take tasks. Grouped by status with no sorts, a task also lands where you drop it.
 
-![The task list grouped by priority, with the Display menu open](/shots/task-display.png)
+![The task list with the Display menu open, showing Grouping and Show empty groups](/shots/task-display.png)
 
 ## The table
 
@@ -88,7 +87,9 @@ The table keeps its columns, widths, sort and totals for next time, and each [sa
 
 In the list, the table or the board, hold Ctrl (⌘ on macOS) and click tasks to select them (in the table, tick a row's box), or click one and Shift-click another to select every task between them. **Ctrl+A** selects every task shown, and **Esc** clears the selection. With the keyboard, move to a task with **J** and **K** and press **X** (or **Shift+Space**).
 
-A bar at the bottom shows how many tasks are selected. Use it to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
+In the table, tick the boxes beside two tasks and choose **Set property** in the bar below. Choose **Priority**, then **High**, to change both at once. You can also set status, due date, labels, type, epic, sprint, milestone or a property the selected tasks share. Setting **Labels** replaces the whole set. **Undo** or **Ctrl+Z** takes the change back.
+
+In the list and board, use the selection bar to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
 
 ## Work from the keyboard
 
@@ -96,7 +97,7 @@ In the list, the board or the table, press **J** and **K** to move from task to 
 
 On a task, a letter opens a small menu to change it: **S** for its status, **P** its priority, **D** its due date, **L** its labels and **M** its project. Type a few letters to find a choice, use ↑ and ↓, and press **Enter**; **Esc** closes the menu without a change. **D** opens the task's date picker, where you can type a day in words, such as _fri_, _next week_, _in 3 days_ or _14 dec_. **Ctrl+Z** puts back what the last status, priority, label or project change set.
 
-![The priority menu that P opens on a task, with No priority checked](/shots/task-keys.png)
+![The priority menu that P opens on a task, with High checked](/shots/task-keys.png)
 
 **X** selects the task, so you can pick several and change them all at once: with tasks selected, the same letters change every one of them. **Ctrl+K** on a task lists these actions too, with their keys.
 
@@ -106,7 +107,13 @@ The keys don't work while you type in a field, such as a task's title. See every
 
 ## Filter and save views
 
-**Filter** opens the filters: priority, due date, label, epic, sprint, milestone and your own fields. The button shows how many are on, and each one in use shows as a chip beside it, such as **Priority: Urgent**. Click a chip to remove that filter, or **Clear** to remove them all. Filters are kept when you restart.
+The list, board, table and calendar share **Filter**, **Sort** and **Search**. Switch layouts to see the same tasks another way. In **Ctrl+K**, choose **Filter tasks**, **Sort tasks** or **Search tasks in this view**.
+
+- Choose **Filter** → **Add filter**, then a property, a condition and a value. Try **Priority** **is** **High**. Join conditions with **And** or **Or**. Use **Add filter group** to find open tasks with either of two labels. Remove a chip to drop its filter, or choose **Clear** to remove all filters.
+- Choose **Sort** → **Add sort**. Try **Due** ascending, then **Priority** descending to put urgent tasks first on the same day. Move a sort up or down to change which one takes precedence. Remove all sorts to drag tasks into your own order again.
+- Type a title, task key, label or property value in **Search**. Each word must match somewhere on the task. **Esc** clears the search. Search stays in this window and is left out of saved views.
+
+![Filtering the task list by priority](/shots/task-filter.png)
 
 **Save view** stores the layout, filters, grouping, ordering and columns as a tab, such as "Bugs this sprint". When you change a saved view, its tab says **Edited**: **Save changes** keeps it and **Revert** goes back.
 
@@ -138,13 +145,13 @@ At that time Ariadne shows a desktop notification with the task's key and title.
 
 ## Sprints
 
-**Sprints** at the top right plans sprints with **Add sprint**. Set a task's **Sprint** when it is open, and filter by **Current sprint** or **Backlog** (tasks in no sprint). **Close sprint…** moves unfinished tasks to a new sprint or the backlog.
+**Sprints** at the top right plans sprints with **Add sprint**. Set a task's **Sprint** when it is open, and filter by **Current sprint** checked or **Sprint** **is empty** for the backlog. **Close sprint…** moves unfinished tasks to a new sprint or the backlog.
 
 ## Milestones
 
 A [project's milestones](/start/projects#milestones) are the dates it works towards. Open a task in a project that has milestones and choose one under **Milestone**, or choose **No milestone** to take it out. A task is in one milestone, always one of its own project's. Epics only group other tasks, so the milestone's count of tasks done leaves them out.
 
-- **Filter** has **Milestone**: **Any milestone**, **No milestone** or one milestone. With every project showing, each milestone's name has its project beside it.
+- In **Filter**, choose **Milestone** and a milestone, or **is empty** for tasks with no milestone.
 - **Grouping** can group the list by **Milestone**, in date order, with **No milestone** last. Drag a task onto a milestone to put it there; a milestone of another project doesn't take it.
 - The table has a **Milestone** column, hidden until you show it.
 - **Activity** on a task notes when it was put in or taken out of a milestone.
@@ -159,7 +166,7 @@ A relation to a database's rows or to a project's tasks can show on the other si
 
 They show on the open task under its own fields, as on a database row's page. Click a value, or Tab to the properties and press **↑** and **↓** to move and **Enter** to change one; **Delete** clears it, with **Undo** in the notice. Empty properties fold away behind **Show empty properties**. **Add a property** at the end adds one to every task of the project. Click a property's name (or press **Shift+F10** on its value) to rename it, change its type, duplicate it, move it or delete it; changing the type or deleting says what it will do and offers **Undo**. **Ctrl+K** has the same actions: **Add a property**, **Show or hide empty properties**, and rename, change the type of, duplicate, move or delete the property you are on. While Ariadne reconnects to its background service, the properties show but can't be changed. A task in no project has no properties.
 
-Every kind shows as a column in [the table](#the-table), the worked-out ones too: a rollup, a formula, an ID, **Created by** and **Edited by** show the same values there as on the open task, and change as soon as something they read changes, in this window, another one or by an agent. **Fields** at the top right also adds and edits text, number, choice and date properties; those four also show under **Filter** and in the Display menu's grouping and ordering. A task that moves to another project leaves the old project's values behind.
+Every kind shows as a column in [the table](#the-table), the worked-out ones too: a rollup, a formula, an ID, **Created by** and **Edited by** show the same values there as on the open task, and change as soon as something they read changes, in this window, another one or by an agent. **Fields** at the top right also adds and edits text, number, choice and date properties; use **Filter** and **Sort** with any task property. A task that moves to another project leaves the old project's values behind.
 
 Agents set every kind you fill in by name and read them all, worked-out ones included, as they do on database rows (`update_task`, `list_task_fields`, `read_task`), and add properties to a project's tasks with `add_property`.
 

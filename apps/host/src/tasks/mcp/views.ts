@@ -14,6 +14,8 @@ const Create = {
   project: ProjectRef.optional(),
   name: SavedViewName,
   layout: SavedViewSettings.shape.layout,
+  filter: SavedViewSettings.shape.filter,
+  sorts: SavedViewSettings.shape.sorts,
   filters: SavedViewSettings.shape.filters
     .partial()
     .optional()
@@ -79,25 +81,29 @@ export function registerViews(
     'create_saved_view',
     {
       description:
-        'Save a named task view as a tab for a project, or for all tasks when project is omitted. Copy filters and table settings from list_saved_views or omit them for defaults.',
+        'Save a named task view as a tab for a project, or for all tasks when project is omitted. Copy filter, sorts and table settings from list_saved_views or omit them for defaults.',
       inputSchema: Create,
     },
-    guard(({ project, name, layout, filters, table }: ViewArgs) => {
-      const unknown = unknownIds(tasks, filters);
-      if (unknown) return failure(unknown);
-      const settings = SavedViewSettings.parse({
-        layout,
-        filters: { ...DEFAULT_VIEW_FILTERS, ...filters },
-        table: table ?? { order: [], hidden: [] },
-      });
-      return text(
-        line(
-          tasks.views.create(
-            { name, projectId: scope(project)?.id ?? null, settings },
-            origin,
+    guard(
+      ({ project, name, layout, filters, table, filter, sorts }: ViewArgs) => {
+        const unknown = unknownIds(tasks, filters);
+        if (unknown) return failure(unknown);
+        const settings = SavedViewSettings.parse({
+          layout,
+          filter,
+          sorts,
+          filters: { ...DEFAULT_VIEW_FILTERS, ...filters },
+          table: table ?? { order: [], hidden: [] },
+        });
+        return text(
+          line(
+            tasks.views.create(
+              { name, projectId: scope(project)?.id ?? null, settings },
+              origin,
+            ),
           ),
-        ),
-      );
-    }),
+        );
+      },
+    ),
   );
 }

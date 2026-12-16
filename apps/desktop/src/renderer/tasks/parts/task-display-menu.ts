@@ -8,11 +8,8 @@ import {
   groupingLabel,
   GROUPING_LABELS,
   LIST_GROUPINGS,
-  SORT_LABELS,
-  sortLabel,
-  TASK_SORTS,
-  type TaskFilters,
 } from '../task-fields.ts';
+import { type TaskFilters } from '../view-filters.ts';
 import { groupingFields } from '../task-groups.ts';
 import { columnsPart } from '../../databases/table-parts.ts';
 import { tableProperties } from '../task-columns.ts';
@@ -35,27 +32,19 @@ const BOARD_GROUPS: readonly PickerChoice[] = [
   { value: 'epic', text: 'Epic' },
 ];
 
-/** Drops a sort or grouping by a field that is gone, once fields are known. */
-function dropLost(
-  context: TasksContext,
-  sorts: PickerChoice[],
-  groups: PickerChoice[],
-): void {
-  const { sort, listGroup } = context.filters;
-  const lostSort = !sorts.some((c) => c.value === sort);
+/** Drops a grouping by a field that is gone, once fields are known. */
+function dropLost(context: TasksContext, groups: PickerChoice[]): void {
+  const { listGroup } = context.filters;
   const lostGroup = !groups.some((c) => c.value === listGroup);
-  if (context.tasksLoaded && (lostSort || lostGroup)) {
+  if (context.tasksLoaded && lostGroup) {
     context.filters = {
       ...context.filters,
-      ...(lostSort ? { sort: 'manual' } : {}),
-      ...(lostGroup ? { listGroup: 'status' } : {}),
+      listGroup: 'status',
     };
     saveFilters(context);
     return;
   }
   // Until the fields load, keep a stored one so it survives.
-  if (lostSort)
-    sorts.push({ value: sort, text: sortLabel(sort, context.fields) });
   if (lostGroup) {
     groups.push({
       value: listGroup,
@@ -64,13 +53,9 @@ function dropLost(
   }
 }
 
-/** The list's orderings and groupings: built-in ones, then the fields'. */
+/** The list's groupings: built-in ones, then the fields'. */
 function listChoices(context: TasksContext) {
   const fields = fieldsInScope(context.fields, context.project);
-  const sorts: PickerChoice[] = [
-    ...TASK_SORTS.map((value) => ({ value, text: SORT_LABELS[value] })),
-    ...fields.map((f) => ({ value: fieldKey(f.id), text: f.name })),
-  ];
   const listGroups: PickerChoice[] = [
     ...LIST_GROUPINGS.filter((g) => g !== 'none').map((value) => ({
       value,
@@ -82,7 +67,7 @@ function listChoices(context: TasksContext) {
     })),
     { value: 'none', text: GROUPING_LABELS.none },
   ];
-  return { sorts, listGroups };
+  return listGroups;
 }
 
 /**
@@ -114,8 +99,7 @@ function renderColumns(context: TasksContext, columns: HTMLElement): void {
 
 /**
  * The Display menu of the list and board (#820), as Linear's display
- * options: what the list (or the board's rows) is grouped by, how tasks are
- * ordered in each group, and whether the list shows empty groups; for the
+ * options: what the list (or the board's rows) is grouped by and whether the list shows empty groups; for the
  * table, whether long text wraps and which columns show (#1172). The
  * calendar goes by day, so it shows none.
  * `change` applies a change to the filters and remembers it.
@@ -133,16 +117,12 @@ export function createTaskDisplayMenu(
   count(0);
   toggle.classList.add('with-icon');
   toggle.prepend(icon('display'));
-  toggle.title = 'Grouping and ordering';
+  toggle.title = 'Grouping';
   group.classList.add('task-display');
 
   const grouping = createPicker({
     className: 'field small',
     label: 'Grouping',
-  });
-  const ordering = createPicker({
-    className: 'field small',
-    label: 'Ordering',
   });
   const empty = el('input', { type: 'checkbox' });
   const row = (name: string, control: HTMLElement) =>
@@ -162,7 +142,7 @@ export function createTaskDisplayMenu(
     'div',
     { className: 'task-display-groups' },
     row('Grouping', grouping),
-    row('Ordering', ordering),
+
     emptyRow,
   );
   // The table's: wrap and which columns show (#1172).
@@ -176,9 +156,6 @@ export function createTaskDisplayMenu(
         : { listGroup: grouping.value as TaskFilters['listGroup'] },
     ),
   );
-  ordering.addEventListener('change', () =>
-    change({ sort: ordering.value as TaskFilters['sort'] }),
-  );
   empty.addEventListener('change', () =>
     change({ emptyGroups: empty.checked }),
   );
@@ -189,19 +166,18 @@ export function createTaskDisplayMenu(
     group.hidden = layout === 'calendar';
     groupRows.hidden = table;
     columns.hidden = !table;
-    toggle.title = table ? 'Columns and wrapping' : 'Grouping and ordering';
+    toggle.title = table ? 'Columns and wrapping' : 'Grouping';
     if (table) {
       renderColumns(context, columns);
       return;
     }
     columns.replaceChildren();
-    const { sorts, listGroups } = listChoices(context);
-    dropLost(context, sorts, listGroups);
+    const listGroups = listChoices(context);
+    dropLost(context, listGroups);
     const board = layout === 'board';
     grouping.setChoices(board ? BOARD_GROUPS : listGroups);
     grouping.value = board ? context.filters.group : context.filters.listGroup;
-    ordering.setChoices(sorts);
-    ordering.value = context.filters.sort;
+
     empty.checked = context.filters.emptyGroups;
     emptyRow.hidden = board || context.filters.listGroup === 'none';
     if (emptyRow.hidden && emptyRow.contains(document.activeElement)) {

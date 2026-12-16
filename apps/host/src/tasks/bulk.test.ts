@@ -35,6 +35,29 @@ const field = <K extends keyof ReturnType<TaskStore['get']>>(
 ) => ids.map((id) => tasks.get(id)[key]);
 
 describe('BulkTaskChanges', () => {
+  it('sets one property on several tasks and undoes only values still held', () => {
+    const projectId = projects.create('Game').id;
+    const points = tasks.fields.create({
+      projectId,
+      name: 'Points',
+      type: 'number',
+      choices: [],
+    });
+    const a = tasks.add('Art', { projectId }).id;
+    const b = tasks.add('Build', { projectId }).id;
+    const { undo } = bulk.change([a, b], {
+      field: 'property',
+      fields: { fieldValues: { [points.id]: 8 } },
+    });
+    expect(field([a, b], 'fieldValues')).toEqual([
+      { [points.id]: 8 },
+      { [points.id]: 8 },
+    ]);
+    tasks.setFields(b, { fieldValues: { [points.id]: 3 } });
+    bulk.undo(undo!);
+    expect(field([a, b], 'fieldValues')).toEqual([{}, { [points.id]: 3 }]);
+  });
+
   it('sets the priority of three tasks, and one undo puts them back', () => {
     const a = tasks.add('Art', { priority: 'low' }).id;
     const b = tasks.add('Build', { priority: 'high' }).id;

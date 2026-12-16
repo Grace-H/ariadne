@@ -1,4 +1,3 @@
-// Shared by the task view's tests: a fake host and helpers to drive the view.
 import {
   descendantsOf,
   type AgentRun,
@@ -13,7 +12,7 @@ import {
   type SavedView,
   type Milestone,
   type Sprint,
-  type Task,
+  Task,
   type TaskLabel,
   type TaskStatus,
   type WorkedOutTask,
@@ -22,6 +21,7 @@ import { toBase64 } from '@ariadne/editor';
 import { vi } from 'vitest';
 import * as Y from 'yjs';
 import {
+  withValues,
   customFieldCall,
   fieldProperties,
   taskRow,
@@ -466,19 +466,6 @@ export function setup(
   };
 }
 
-/** `values` with `change` applied; null clears a field. */
-function withValues(
-  values: Task['fieldValues'],
-  change: Record<string, PropertyValue | null> = {},
-): Task['fieldValues'] {
-  const next = { ...values };
-  for (const [id, value] of Object.entries(change)) {
-    if (value === null) delete next[id];
-    else next[id] = value;
-  }
-  return next;
-}
-
 /** Changes, undoes and deletes several tasks, as the host does. */
 function bulkCall(
   tasks: Task[],
@@ -508,6 +495,12 @@ function bulkCall(
     }
     next = next.map((t) => {
       if (t.id !== id || !change) return t;
+      if (change.field === 'property')
+        return Task.parse({
+          ...t,
+          ...change.fields,
+          fieldValues: withValues(t.fieldValues, change.fields.fieldValues),
+        });
       if (change.field === 'priority')
         return { ...t, priority: change.priority };
       if (change.field === 'dueDate') return { ...t, dueDate: change.dueDate };
@@ -530,7 +523,6 @@ function bulkCall(
   };
 }
 
-/** The fake host's answer to a `savedViews.*` call, and the views after. */
 function savedViewCall(
   views: SavedView[],
   method: string,

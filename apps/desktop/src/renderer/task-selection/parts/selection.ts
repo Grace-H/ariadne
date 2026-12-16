@@ -203,6 +203,8 @@ export function changeWords(
   switch (change.field) {
     case 'status':
       return `${tasksWord(count)} moved to ${names.status(change)}.`;
+    case 'property':
+      return `Property changed ${on}.`;
     case 'priority':
       return `Priority set to ${PRIORITY_LABELS[change.priority]} ${on}.`;
     case 'dueDate':

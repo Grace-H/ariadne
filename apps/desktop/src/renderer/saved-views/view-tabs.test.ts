@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { addFilter } from '../tasks/query-test-setup.ts';
 import type { SavedView, SavedViewSettings, Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
-import type { Picker } from '../picker/picker.ts';
-import { FILTERS_KEY } from '../tasks/task-fields.ts';
+
+import { FILTERS_KEY } from '../tasks/view-filters.ts';
 import { LAYOUT_KEY } from '../tasks/tasks-context.ts';
 import { setup, task } from '../tasks/tasks-test-setup.ts';
 import { SHOWN_VIEWS_KEY } from './view-settings.ts';
@@ -77,11 +78,9 @@ function typeName(root: HTMLElement, name: string): void {
 }
 
 function setPriority(root: HTMLElement, value: string): void {
-  const select = root.querySelector<Picker>(
-    '[aria-label="Filter by priority"]',
-  )!;
-  select.value = value;
-  select.dispatchEvent(new Event('change'));
+  if (value === 'any')
+    root.querySelector<HTMLButtonElement>('.clear-filters')!.click();
+  else addFilter(root, 'Priority', value);
 }
 
 describe('saved views', () => {
@@ -110,7 +109,12 @@ describe('saved views', () => {
         name: 'Bugs this sprint',
         settings: {
           layout: 'board',
-          filters: expect.objectContaining({ priority: 'urgent' }),
+          filter: {
+            join: 'and',
+            items: [{ property: 'priority', operator: 'is', value: 'urgent' }],
+          },
+          sorts: [],
+          filters: expect.any(Object),
           table: expect.objectContaining({
             order: expect.any(Array),
             hidden: ['sprint', 'milestone', 'created', 'updated'],

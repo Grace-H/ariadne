@@ -1,26 +1,14 @@
 import {
-  DEFAULT_VIEW_FILTERS,
-  DUE_FILTERS,
   epicOf,
-  matchesDue,
-  matchesPriority,
-  PRIORITY_FILTERS,
-  TASK_PRIORITIES,
-  type DueFilter,
   type LabelColor,
   type CustomField,
-  type PriorityFilter,
   type Task,
   type TaskLabel,
   type TaskPriority,
 } from '@ariadne/contracts';
 import {
-  byField,
-  fieldIdOf,
   fieldName,
-  isFieldFilter,
   isFieldKey,
-  matchesFieldFilter,
   type FieldKey,
 } from '../custom-fields/field-filters.ts';
 import { el } from '../dom.ts';
@@ -31,24 +19,6 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   medium: 'Medium',
   high: 'High',
   urgent: 'Urgent',
-};
-
-export const PRIORITY_FILTER_LABELS: Record<PriorityFilter, string> = {
-  any: 'Any priority',
-  urgent: 'Urgent',
-  high: 'High and up',
-  medium: 'Medium and up',
-  low: 'Low and up',
-  none: 'No priority',
-};
-
-export const DUE_FILTER_LABELS: Record<DueFilter, string> = {
-  any: 'Any due date',
-  overdue: 'Overdue',
-  today: 'Due today',
-  week: 'Due this week',
-  later: 'Due later',
-  none: 'No due date',
 };
 
 /**
@@ -70,7 +40,7 @@ export type TaskSort = BuiltInSort | FieldKey;
 const isFieldSort = (sort: TaskSort): sort is FieldKey =>
   sort.startsWith('field:');
 
-export const SORT_LABELS: Record<BuiltInSort, string> = {
+const SORT_LABELS: Record<BuiltInSort, string> = {
   manual: 'Manual order',
   priority: 'Priority',
   due: 'Due date',
@@ -98,35 +68,6 @@ export const COLOR_LABELS: Record<LabelColor, string> = {
   purple: 'Purple',
   pink: 'Pink',
 };
-
-/** What the task list and board show: filters plus an order. */
-export interface TaskFilters {
-  priority: PriorityFilter;
-  due: DueFilter;
-  /** `any`, `none` (tasks without labels) or a label id. */
-  label: string;
-  /** `any`, `none` (tasks in no epic) or an epic's id: it and its tasks. */
-  epic: string;
-  /**
-   * `any`, `current` (the current sprint: the open one that starts first),
-   * `none` (the backlog: tasks in no sprint) or a sprint's id.
-   */
-  sprint: string;
-  /** `any`, `none` (tasks in no milestone) or a milestone's id. */
-  milestone: string;
-  /** `any`, or a custom field and what it holds (see `matchesFieldFilter`). */
-  field: string;
-  sort: TaskSort;
-  /** The board in one row per epic, or not. */
-  group: TaskGroup;
-  /** What the list groups its tasks by (`task-groups.ts`). */
-  listGroup: ListGrouping;
-  /** Whether the list shows groups with no tasks in them. */
-  emptyGroups: boolean;
-}
-
-const TASK_GROUPS = ['none', 'epic'] as const;
-type TaskGroup = (typeof TASK_GROUPS)[number];
 
 /**
  * What the list can group by: a field of every task, a custom choice
@@ -167,73 +108,6 @@ export function groupingLabel(
     : GROUPING_LABELS[grouping];
 }
 
-export const NO_FILTERS: TaskFilters = { ...DEFAULT_VIEW_FILTERS };
-
-export const FILTERS_KEY = 'ariadne.tasks.filters';
-
-/** True when some tasks may be hidden. */
-export function isFiltered(filters: TaskFilters): boolean {
-  return (
-    filters.priority !== 'any' ||
-    filters.due !== 'any' ||
-    filters.label !== 'any' ||
-    filters.epic !== 'any' ||
-    filters.sprint !== 'any' ||
-    filters.milestone !== 'any' ||
-    filters.field !== 'any'
-  );
-}
-
-/** Reads stored filters, dropping anything unknown. */
-export function parseFilters(stored: string | null): TaskFilters {
-  if (!stored) return { ...NO_FILTERS };
-  try {
-    return filtersFrom(JSON.parse(stored));
-  } catch {
-    return { ...NO_FILTERS };
-  }
-}
-
-/** Filters from any value (stored or saved in a view), dropping anything unknown. */
-export function filtersFrom(parsed: unknown): TaskFilters {
-  if (typeof parsed !== 'object' || parsed === null) return { ...NO_FILTERS };
-  const raw: Partial<Record<keyof TaskFilters, unknown>> = parsed;
-  const pick = <T extends string>(
-    options: readonly T[],
-    value: unknown,
-    or: T,
-  ) => (options.includes(value as T) ? (value as T) : or);
-  const id = (value: unknown) =>
-    typeof value === 'string' && value.length <= 64 ? value : 'any';
-  return {
-    priority: pick(PRIORITY_FILTERS, raw.priority, 'any'),
-    due: pick(DUE_FILTERS, raw.due, 'any'),
-    label: id(raw.label),
-    epic: id(raw.epic),
-    sprint: id(raw.sprint),
-    milestone: id(raw.milestone),
-    field: isFieldFilter(raw.field) ? raw.field : 'any',
-    sort: isFieldKey(raw.sort)
-      ? raw.sort
-      : pick(TASK_SORTS, raw.sort, 'manual'),
-    group: pick(TASK_GROUPS, raw.group, 'none'),
-    listGroup: isFieldKey(raw.listGroup)
-      ? raw.listGroup
-      : pick(LIST_GROUPINGS, raw.listGroup, 'status'),
-    emptyGroups: raw.emptyGroups !== false,
-  };
-}
-
-/** The filters `storage` kept, or none when it can't be read. */
-export function storedFilters(storage: Pick<Storage, 'getItem'>): TaskFilters {
-  try {
-    return parseFilters(storage.getItem(FILTERS_KEY));
-  } catch {
-    // Storage unavailable: show everything.
-    return { ...NO_FILTERS };
-  }
-}
-
 /**
  * The epic a task belongs to for grouping: the epic itself for an epic, the
  * nearest epic above it otherwise, or `none`.
@@ -241,91 +115,6 @@ export function storedFilters(storage: Pick<Storage, 'getItem'>): TaskFilters {
 export function laneOf(tasks: readonly Task[], task: Task): string {
   if (task.kind === 'epic') return task.id;
   return epicOf(tasks, task)?.id ?? 'none';
-}
-
-/**
- * Whether `task` is in the sprint `filter` names. `current` is the sprint
- * with id `current`; with none running, no task is in it.
- */
-function matchesSprint(
-  task: Task,
-  filter: string,
-  current: string | undefined,
-): boolean {
-  if (filter === 'any') return true;
-  if (filter === 'none') return task.sprintId === null;
-  const id = filter === 'current' ? current : filter;
-  return id !== undefined && task.sprintId === id;
-}
-
-/** Whether `task` is in the milestone `filter` names (`none`: in no milestone). */
-function matchesMilestone(task: Task, filter: string): boolean {
-  if (filter === 'any') return true;
-  return filter === 'none'
-    ? task.milestoneId === null
-    : task.milestoneId === filter;
-}
-
-/**
- * The tasks the filters let through, in the order given. `currentSprint` is
- * the id of the current sprint, if any.
- */
-export function filterTasks(
-  tasks: readonly Task[],
-  filters: TaskFilters,
-  today: string,
-  currentSprint?: string,
-): Task[] {
-  return tasks.filter(
-    (task) =>
-      (filters.epic === 'any' || laneOf(tasks, task) === filters.epic) &&
-      matchesSprint(task, filters.sprint, currentSprint) &&
-      matchesMilestone(task, filters.milestone) &&
-      matchesPriority(task.priority, filters.priority) &&
-      matchesDue(task, filters.due, today) &&
-      matchesFieldFilter(task, filters.field) &&
-      (filters.label === 'any' ||
-        (filters.label === 'none'
-          ? task.labels.length === 0
-          : task.labels.includes(filters.label))),
-  );
-}
-
-const rank = (priority: TaskPriority) => TASK_PRIORITIES.indexOf(priority);
-
-/** Made once: `localeCompare` with options makes a collator per call. */
-const byTitle = new Intl.Collator(undefined, { sensitivity: 'base' });
-
-/**
- * Tasks of one status in `sort` order. Ties, and `manual`, keep position
- * order. Tasks without a due date, or without a value for the custom field
- * sorted by, come after those with one. A field not in `fields` keeps
- * position order.
- */
-export function sortTasks(
-  tasks: readonly Task[],
-  sort: TaskSort,
-  fields: readonly CustomField[] = [],
-): Task[] {
-  const byPosition = (a: Task, b: Task) => a.position - b.position;
-  if (isFieldSort(sort)) {
-    const field = fields.find((f) => f.id === fieldIdOf(sort));
-    return [...tasks].sort(field ? byField(field, byPosition) : byPosition);
-  }
-  const compare: Record<BuiltInSort, (a: Task, b: Task) => number> = {
-    manual: byPosition,
-    priority: (a, b) => rank(b.priority) - rank(a.priority) || byPosition(a, b),
-    due: (a, b) =>
-      (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') ||
-      rank(b.priority) - rank(a.priority) ||
-      byPosition(a, b),
-    newest: (a, b) =>
-      b.createdAt.localeCompare(a.createdAt) || byPosition(a, b),
-    updated: (a, b) =>
-      b.updatedAt.localeCompare(a.updatedAt) || byPosition(a, b),
-    title: (a, b) => byTitle.compare(a.title, b.title) || byPosition(a, b),
-  };
-  return [...tasks].sort(compare[sort]);
 }
 
 /**

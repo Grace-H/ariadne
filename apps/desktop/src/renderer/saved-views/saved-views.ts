@@ -210,7 +210,7 @@ function apply(context: TasksContext, settings: ViewSettings): void {
   // A copy, so later changes never reach a kept draft.
   const copy = readSettings(settingsOf(settings));
   context.layout = copy.layout;
-  context.filters = copy.filters;
+  context.filters = { ...copy.filters, search: context.filters.search ?? '' };
   context.table = copy.table;
   // Pinned tasks belong to the filters left behind.
   context.pinned.clear();

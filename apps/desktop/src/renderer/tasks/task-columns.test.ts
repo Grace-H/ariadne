@@ -3,7 +3,7 @@ import type { Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import { typicalMs } from '../../../../../test-fixtures/timing.ts';
 import { DEFAULT_TABLE } from './table-settings.ts';
-import { NO_FILTERS } from './task-fields.ts';
+import { NO_FILTERS } from './view-filters.ts';
 import { columnChange, tableContent } from './task-columns.ts';
 import type { TasksContext } from './tasks-context.ts';
 import { task } from './tasks-test-setup.ts';
@@ -102,5 +102,16 @@ describe('the task table at scale', () => {
       sorts: [{ property: 'due', direction: 'descending' }],
     });
     expect(typicalMs(() => tableContent(sorted))).toBeLessThan(600);
+    sorted.filters = {
+      ...NO_FILTERS,
+      search: 'Task 9999',
+      filter: {
+        join: 'and',
+        items: [{ property: 'due', operator: 'is_not_empty' }],
+      },
+    };
+    expect(tableContent(sorted).rows.map((row) => row.title)).toEqual([
+      'Task 9999',
+    ]);
   });
 });

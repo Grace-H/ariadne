@@ -1,16 +1,13 @@
+import { filterTasks, sortTasks } from './query-test-setup.ts';
 import type { Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
+import { dueText, isOverdue, laneOf } from './task-fields.ts';
 import {
-  dueText,
-  filterTasks,
   filtersFrom,
   isFiltered,
-  isOverdue,
-  laneOf,
   NO_FILTERS,
   parseFilters,
-  sortTasks,
-} from './task-fields.ts';
+} from './view-filters.ts';
 
 let n = 0;
 function task(fields: Partial<Task> = {}): Task {

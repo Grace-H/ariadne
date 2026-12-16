@@ -35,6 +35,7 @@ import {
   isReadOnly,
   isTaskColumn,
   tableContent,
+  tableProperties,
   type TableContent,
 } from '../task-columns.ts';
 import { blockedMark } from '../parts/task-blocks.ts';
@@ -116,7 +117,7 @@ export class TaskTable {
     options.context.api.onHostEvent((event) => {
       if (event.event !== 'databases.changed') return;
       this.#worked.stale();
-      if (!this.element.hidden && needsWorkedOut(this.#shownProperties())) {
+      if (needsWorkedOut(options.context.properties)) {
         options.context.render();
       }
     });
@@ -148,9 +149,21 @@ export class TaskTable {
   render(): void {
     const shown = this.#context.layout === 'table';
     this.element.hidden = !shown;
+    const c = this.#context;
+    const querying = !!(
+      c.filters.search ||
+      c.filters.filter?.items.length ||
+      c.table.sorts.length
+    );
+    const compute = querying && needsWorkedOut(tableProperties(c));
+    if (compute)
+      this.#worked.sync(
+        scoped(c).map((t) => t.id),
+        this.#connected,
+      );
     if (!shown) {
       this.#closeAll();
-      this.#worked.close();
+      if (!compute) this.#worked.close();
       return;
     }
     this.#held =
@@ -180,7 +193,7 @@ export class TaskTable {
     });
     // Properties belong to a project: All tasks has none to add to.
     this.#grid.addButton.hidden = context.project === undefined;
-    if (needsWorkedOut(this.#shownProperties())) {
+    if (!compute && needsWorkedOut(this.#shownProperties())) {
       this.#worked.sync(
         this.#content.rows.map((row) => row.id),
         this.#connected,

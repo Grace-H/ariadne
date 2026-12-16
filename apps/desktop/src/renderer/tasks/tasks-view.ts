@@ -12,8 +12,8 @@ import { createTaskControls } from './task-controls.ts';
 import { createTaskDetail, type TaskFocus } from './task-detail.ts';
 import { createSavedViews } from '../saved-views/saved-views.ts';
 import { createViewTabs } from '../saved-views/view-tabs.ts';
-import { storedFilters } from './task-fields.ts';
-import { createTaskFilterBar } from './parts/task-filter-bar.ts';
+import { storedSettings } from '../saved-views/view-settings.ts';
+import { createTaskToolbar } from './parts/task-toolbar.ts';
 import {
   copiesAndRepeats,
   moveAt,
@@ -23,8 +23,7 @@ import {
   withFields,
 } from './task-moves.ts';
 import { createTaskCalendar } from './parts/task-calendar-view.ts';
-import { createLayoutSwitch, storedLayout } from './task-layout-switch.ts';
-import { storedTable } from './table-settings.ts';
+import { createLayoutSwitch } from './task-layout-switch.ts';
 import { TaskTable } from './table/task-table.ts';
 import { createTasksBoard } from './parts/tasks-board.ts';
 import {
@@ -143,9 +142,7 @@ export function createTasksView({
     labelsLoaded: false,
     tasksLoaded: false,
     project: undefined,
-    layout: storedLayout(storage),
-    filters: storedFilters(storage),
-    table: storedTable(storage),
+    ...storedSettings(storage),
     savedView: undefined,
     openId: undefined,
     changes: latestAnswer(),
@@ -200,7 +197,7 @@ export function createTasksView({
   // Asks what happens to open subtasks when their parent moves to Done.
   const confirm = createSubtasksConfirm();
 
-  const filterBar = createTaskFilterBar(context);
+  const filterBar = createTaskToolbar(context);
   const toolbar = createViewToolbar(layoutSwitch.element, filterBar.element);
   const drawWaiting = () => {
     if (renderLater) render();
@@ -226,8 +223,7 @@ export function createTasksView({
     context,
     selection,
     notify,
-    openFilters: () =>
-      filterBar.element.querySelector<HTMLElement>('button')?.focus(),
+    openFilters: filterBar.open,
   });
   const layouts = [list, board, table, calendar].map((part) => part.element);
   const empty = createTasksEmpty(context, [...layouts, board.hint], add);
@@ -252,7 +248,7 @@ export function createTasksView({
   );
   const displayCommands = createDisplayCommands({
     context,
-    display: filterBar.display,
+    toolbar: filterBar,
     foldAll: (folded) => list.foldAll(folded),
     showing: () => !root.hidden && !listPane.hidden,
   });
@@ -504,17 +500,18 @@ export function createTasksView({
     viewTabs.render();
     layoutSwitch.render();
     filterBar.render();
+    context.drawing = {};
     selection.render();
     list.render();
     board.render();
     table.render();
     calendar.render();
     empty.render();
+    context.drawing = undefined;
     detail.renderFields();
     picker.render();
     sprints.render();
     fieldsDialog.render();
-    // Else on Add: its row is folded away.
     restoreFocus();
   }
 
@@ -543,6 +540,7 @@ export function createTasksView({
       keys.close();
       selection.clear();
       viewTabs.close();
+      filterBar.close();
       // A question about subtasks has nothing to come back to.
       confirm.cancel();
       sprints.close();
@@ -564,7 +562,9 @@ export function createTasksView({
     ],
     setConnected: (connected) => {
       detail.properties.setConnected(connected);
+      context.offline = !connected;
       table.setConnected(connected);
+      selection.render();
     },
     today: {
       toggle,
@@ -584,10 +584,9 @@ export function createTasksView({
     setProject(id) {
       if (id === context.project) return;
       context.project = id;
-      // Pinned tasks belong to the filters of the project left behind.
       context.pinned.clear();
-      // A name typed for the project left behind does not belong here.
       viewTabs.close();
+      filterBar.close();
       table.close();
       savedViews.projectChanged();
       if (context.openId && context.project !== undefined) {

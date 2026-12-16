@@ -2,8 +2,9 @@
 import type { Task, TaskLabel } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Picker } from '../../picker/picker.ts';
+import { addSort } from '../query-test-setup.ts';
 import { FOLDED_KEY } from '../folded-groups.ts';
-import { FILTERS_KEY } from '../task-fields.ts';
+import { FILTERS_KEY } from '../view-filters.ts';
 import { drag, setup, task } from '../tasks-test-setup.ts';
 
 const BUG: TaskLabel = {
@@ -165,7 +166,7 @@ describe('grouping the list', () => {
     }));
     const t = await shown(setup(list));
     pick(t, 'Grouping', 'priority');
-    pick(t, 'Ordering', 'updated');
+    addSort(t.root, 'updated', 'descending');
     expect(groups(t).at(-1)).toEqual([
       'No priority 3',
       ['Docs', 'Typo', 'Crash'],
@@ -269,7 +270,7 @@ describe('dragging between groups', () => {
     // The copy keeps the keyboard through a redraw.
     const copy = t.root.querySelectorAll<HTMLElement>('li.task .task-key')[1]!;
     copy.focus();
-    pick(t, 'Ordering', 'title');
+    await t.view.refresh();
     expect(document.activeElement?.getAttribute('data-focus-key')).toBe(
       `${id}~${design.id}:open`,
     );

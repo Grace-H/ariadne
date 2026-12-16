@@ -21,19 +21,21 @@ const keywords = ['display', 'view', 'tasks', 'list'];
  */
 export function createDisplayCommands({
   context,
-  display,
+  toolbar,
   foldAll,
   showing,
 }: {
   context: TasksContext;
-  display: TaskDisplayMenu;
+  toolbar: { display: TaskDisplayMenu; commands: Command[] };
   foldAll(folded: boolean): void;
   /** Whether the task list is in front, not an open task. */
   showing(): boolean;
 }): CommandSource {
   return () => {
     const { layout, filters } = context;
-    if (!showing() || (layout !== 'list' && layout !== 'board')) return [];
+    if (!showing()) return [];
+    const { commands, display } = toolbar;
+    if (layout !== 'list' && layout !== 'board') return commands;
     const fields = fieldsInScope(context.fields, context.project);
     const open: Command = {
       id: 'tasks.display',
@@ -42,7 +44,7 @@ export function createDisplayCommands({
       run: () => display.open(),
     };
     const orders = [...TASK_SORTS, ...fields.map((f) => fieldKey(f.id))].filter(
-      (sort) => sort !== filters.sort,
+      (sort) => sort !== 'manual' || context.table.sorts.length > 0,
     );
     const orderBy = orders.map((sort: TaskSort): Command => ({
       id: `tasks.orderBy.${sort}`,
@@ -50,7 +52,7 @@ export function createDisplayCommands({
       keywords: [...keywords, 'sort', 'order'],
       run: () => display.set({ sort }),
     }));
-    if (layout === 'board') return [open, ...orderBy];
+    if (layout === 'board') return [...commands, open, ...orderBy];
     const groupings = [
       ...LIST_GROUPINGS,
       ...groupingFields(fields).map((f) => fieldKey(f.id)),
@@ -64,8 +66,10 @@ export function createDisplayCommands({
       keywords: [...keywords, 'group'],
       run: () => display.set({ listGroup }),
     }));
-    if (filters.listGroup === 'none') return [open, ...groupBy, ...orderBy];
+    if (filters.listGroup === 'none')
+      return [...commands, open, ...groupBy, ...orderBy];
     return [
+      ...commands,
       open,
       ...groupBy,
       ...orderBy,

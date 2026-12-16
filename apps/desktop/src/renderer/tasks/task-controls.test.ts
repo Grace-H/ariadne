@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { addFilter, addSort } from '../tasks/query-test-setup.ts';
 import type { Task, TaskLabel } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DatePicker } from '../date-picker/date-picker.ts';
@@ -63,29 +64,20 @@ describe('priority, due date and labels', () => {
       { today: () => TODAY },
     );
     await t.view.show();
-    const select = (name: string) =>
-      t.root.querySelector<Picker>(`[aria-label="${name}"]`)!;
-    change(select('Filter by priority'), 'high');
-    change(select('Filter by due date'), 'week');
+    addFilter(t.root, 'Priority', '', 'is_not_empty');
+    addFilter(t.root, 'Due this week', 'true');
+    addFilter(t.root, 'Priority', 'low', 'is_not');
     expect(t.cards('todo')).toEqual(['Ship']);
     expect(t.cards('doing')).toEqual(['Review']);
     expect(
       t.root.querySelector('.task-column[data-status="todo"] h2')!.textContent,
     ).toBe('To do 1 of 2');
-    expect(t.root.querySelector('.filter-summary')!.textContent).toBe(
-      'Showing 2 of 4 tasks',
-    );
-
     // The list shows the same tasks, and the choice survives a restart.
     t.root.querySelector<HTMLButtonElement>('[data-layout="list"]')!.click();
     expect(t.rows('todo')).toEqual(['Ship']);
     const again = setup([], stored, { today: () => TODAY });
     await again.view.show();
-    expect(
-      again.root.querySelector<Picker>('[aria-label="Filter by priority"]')!
-        .value,
-    ).toBe('high');
-
+    expect(again.root.querySelectorAll('.filter-chip')).toHaveLength(3);
     const clear = t.root.querySelector<HTMLButtonElement>('.clear-filters')!;
     expect(clear.hidden).toBe(false);
     clear.click();
@@ -343,10 +335,7 @@ describe('priority, due date and labels', () => {
       { today: () => TODAY },
     );
     await t.view.show();
-    change(
-      t.root.querySelector<Picker>('[aria-label="Filter by priority"]')!,
-      'high',
-    );
+    addFilter(t.root, 'Priority', '', 'is_not_empty');
     const open = (title: string) =>
       t.cardOf(title).querySelector<HTMLButtonElement>('.task-card-open')!;
     open('A').focus();
@@ -365,10 +354,7 @@ describe('priority, due date and labels', () => {
       params: { status: 'todo', index: 2 },
     });
 
-    change(
-      t.root.querySelector<Picker>('[aria-label="Ordering"]')!,
-      'priority',
-    );
+    addSort(t.root, 'priority', 'descending');
     open('A').focus();
     open('A').dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -380,7 +366,7 @@ describe('priority, due date and labels', () => {
     expect(t.cards('todo')).toEqual(['B', 'A']);
     expect(
       t.root.querySelector('.visually-hidden[role="status"]')!.textContent,
-    ).toMatch(/^Sorted by priority/);
+    ).toMatch(/^Clear sorts/);
     open('A').dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'ArrowRight',
@@ -430,11 +416,7 @@ describe('priority, due date and labels', () => {
     add.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await t.settle();
     expect(t.rows('todo')).toEqual(['Big', 'New one']);
-    // Changing the filters lets them go.
-    change(
-      t.root.querySelector<Picker>('[aria-label="Filter by due date"]')!,
-      'any',
-    );
+    addFilter(t.root, 'Priority', 'high');
     expect(t.rows('todo')).toEqual([]);
   });
 

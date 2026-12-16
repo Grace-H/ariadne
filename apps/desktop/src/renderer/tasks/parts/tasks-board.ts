@@ -1,7 +1,8 @@
 import { stageOf, type ProjectTaskStatus, type Task } from '@ariadne/contracts';
 import type { TaskControls } from '../task-controls.ts';
 import { createTaskDrag } from '../task-drag.ts';
-import { laneOf, sortLabel } from '../task-fields.ts';
+import { ordered } from '../task-columns.ts';
+import { laneOf } from '../task-fields.ts';
 import { dropIndex } from '../task-moves.ts';
 import {
   columnKeyOf,
@@ -96,11 +97,8 @@ export function createTasksBoard(
     current: ProjectTaskStatus,
     { cards, index, down }: { cards: Task[]; index: number; down: boolean },
   ): { target: ProjectTaskStatus; to: number } | boolean {
-    const { filters } = context;
-    if (filters.sort !== 'manual') {
-      context.announce(
-        `Sorted by ${sortLabel(filters.sort, context.fields).toLowerCase()}. Choose Manual order to reorder cards.`,
-      );
+    if (ordered(context)) {
+      context.announce('Clear sorts to reorder cards.');
       return true;
     }
     const neighbour = cards[index + (down ? 1 : -1)];
@@ -122,7 +120,6 @@ export function createTasksBoard(
     key: string,
     lane: string | undefined,
   ): { target: ProjectTaskStatus; to: number | undefined } | boolean {
-    const { filters } = context;
     const shown = shownColumns(context, lane);
     const statuses = boardStatuses(context);
     const here = columnKeyOf(task, statuses);
@@ -139,7 +136,7 @@ export function createTasksBoard(
     if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
     const next = statuses[column + (key === 'ArrowLeft' ? -1 : 1)];
     if (!next) return true;
-    if (filters.sort !== 'manual') return { target: next, to: undefined };
+    if (ordered(context)) return { target: next, to: undefined };
     // Beside the card at the same height in the next column.
     const beside = (shown[next.id] ?? [])[index];
     const there = tasksInStatus(context.tasks, next);
@@ -398,7 +395,7 @@ export function createTasksBoard(
       const end = last ? others.indexOf(last) + 1 : others.length;
       // A sorted column has no order of its own: the card only changes status.
       const dest = moveTo(status);
-      if (context.filters.sort !== 'manual')
+      if (ordered(context))
         context.move(id, dest.status, undefined, {
           statusId: dest.statusId,
         });

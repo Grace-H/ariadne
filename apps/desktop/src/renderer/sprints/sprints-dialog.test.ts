@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { addFilter } from '../tasks/query-test-setup.ts';
 import type { Sprint } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Picker } from '../picker/picker.ts';
-import { FILTERS_KEY } from '../tasks/task-fields.ts';
+import { FILTERS_KEY } from '../tasks/view-filters.ts';
 import { setup, task } from '../tasks/tasks-test-setup.ts';
 
 const TODAY = '2026-12-16';
@@ -141,13 +142,11 @@ describe('sprints in the task view', () => {
     ]);
     const t = await sprintView(stored);
     expect(t.rows('todo')).toEqual(['Write']);
-    const filter = t.root.querySelector<Picker>(
-      '[aria-label="Filter by sprint"]',
-    )!;
-    expect(filter.value).toBe('current');
-    expect(filter.textContent).toBe('Current sprint (Sprint 1)');
-    filter.value = 'none';
-    filter.dispatchEvent(new Event('change'));
+    expect(t.root.querySelector('.filter-chip')?.textContent).toContain(
+      'Current sprint',
+    );
+    t.root.querySelector<HTMLButtonElement>('.clear-filters')!.click();
+    addFilter(t.root, 'Sprint', '', 'is_empty');
     expect(t.rows('todo')).toEqual(['Someday']);
   });
 
@@ -159,9 +158,7 @@ describe('sprints in the task view', () => {
       ],
     ]);
     const t = await sprintView(stored);
-    expect(
-      t.root.querySelector<Picker>('[aria-label="Filter by sprint"]')!.value,
-    ).toBe('any');
+    expect(t.root.querySelector('.filter-chip')).toBeNull();
     expect(JSON.parse(stored.get(FILTERS_KEY)!)).toMatchObject({
       sprint: 'any',
     });

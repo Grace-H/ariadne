@@ -1,3 +1,4 @@
+import { taskFilter, taskSorts, viewSorts } from '@ariadne/contracts';
 import type {
   SavedView,
   SavedViewSettings,
@@ -9,7 +10,7 @@ import {
   filtersFrom,
   storedFilters,
   type TaskFilters,
-} from '../tasks/task-fields.ts';
+} from '../tasks/view-filters.ts';
 import {
   savedTable,
   storedTable,
@@ -48,6 +49,8 @@ export function settingsOf({
 }: ViewSettings): SavedViewSettings {
   return {
     layout,
+    filter: filters.filter ?? taskFilter(filters),
+    sorts: table.sorts,
     filters: {
       priority: filters.priority,
       due: filters.due,
@@ -70,10 +73,15 @@ export function settingsOf({
  * app no longer knows are dropped.
  */
 export function readSettings(saved: SavedViewSettings): ViewSettings {
+  const filters = filtersFrom(saved.filters);
+  if (saved.filter?.items.length) filters.filter = saved.filter;
   return {
     layout: saved.layout,
-    filters: filtersFrom(saved.filters),
-    table: tableSettingsFrom(saved.table),
+    filters,
+    table: tableSettingsFrom({
+      ...saved.table,
+      sorts: viewSorts({ ...saved, filters }),
+    }),
   };
 }
 
@@ -86,10 +94,15 @@ export function sameSettings(a: ViewSettings, b: ViewSettings): boolean {
 export function storedSettings(
   storage: Pick<Storage, 'getItem'>,
 ): ViewSettings {
+  const layout = storedLayout(storage);
+  const filters = storedFilters(storage);
+  const table = storedTable(storage);
+  if (layout !== 'table' && !filters.filter && filters.sort !== 'manual')
+    table.sorts = taskSorts(filters.sort);
   return {
-    layout: storedLayout(storage),
-    filters: storedFilters(storage),
-    table: storedTable(storage),
+    layout,
+    filters,
+    table,
   };
 }
 
@@ -100,7 +113,10 @@ export function storeSettings(
 ): void {
   try {
     storage.setItem(LAYOUT_KEY, layout);
-    storage.setItem(FILTERS_KEY, JSON.stringify(filters));
+    storage.setItem(
+      FILTERS_KEY,
+      JSON.stringify({ ...filters, search: undefined }),
+    );
     storage.setItem(TABLE_KEY, JSON.stringify(table));
   } catch {
     // Not remembered, but the view still changes.

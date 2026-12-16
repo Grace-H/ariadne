@@ -124,7 +124,20 @@ describe('the databases migration (0078, 0079)', () => {
           [VIEW, PROJECT, 'Godot work'],
         ],
       );
-      expect(views[1]?.settings).toEqual(SETTINGS);
+      expect(views[1]?.settings.filter).toEqual({
+        join: 'and',
+        items: [{ property: ENGINE, operator: 'is', value: GODOT }],
+      });
+      const migrated = opened.db.$client
+        .prepare('SELECT settings FROM views WHERE id = ?')
+        .get(VIEW) as { settings: string };
+      expect(JSON.parse(migrated.settings)).toMatchObject({
+        layout: 'table',
+        filter: { join: 'and' },
+        sorts: [],
+        hidden: [],
+      });
+      expect(new SavedViewStore(opened.db).list()).toEqual(views);
       // A choice field is a select property now.
       const row = opened.db.$client
         .prepare('SELECT type, options FROM properties WHERE id = ?')

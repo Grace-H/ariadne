@@ -1,4 +1,5 @@
 import type { BulkTaskChange, Task } from '@ariadne/contracts';
+import { ordered } from '../task-columns.ts';
 import { createTaskDrag } from '../task-drag.ts';
 import type { GroupMove, ListGroup } from '../task-groups.ts';
 import { dropIndex, groupByStatus } from '../task-moves.ts';
@@ -62,7 +63,7 @@ export function createListDrops({
 
   /** In manual order by status, a drop lands at a place in the group. */
   const placed = () =>
-    context.filters.listGroup === 'status' && context.filters.sort === 'manual';
+    context.filters.listGroup === 'status' && !ordered(context);
 
   /** What dropping the dragged task on `group` does, if it can go there. */
   function dropOf(

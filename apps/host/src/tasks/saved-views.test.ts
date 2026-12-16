@@ -90,24 +90,36 @@ describe('saved views over RPC', () => {
       await app.call('savedViews.update', { id: bugs.id, name: 'Writing' }),
     ).toMatchObject({ error: { code: 'bad_request' } });
 
-    expect(result(await other.call('savedViews.list'))).toEqual([
+    expect(result(await other.call('savedViews.list'))).toMatchObject([
       {
         id: expect.any(String),
         projectId: null,
         name: 'Writing',
-        settings: BOARD,
+        settings: {
+          layout: 'board',
+          filter: {
+            items: [{ property: 'currentSprint', operator: 'is', value: true }],
+          },
+          sorts: [{ property: 'priority', direction: 'descending' }],
+        },
       },
       {
         id: bugs.id,
         projectId: project.id,
         name: 'Bugs',
-        settings: { ...BOARD, layout: 'list' },
+        settings: {
+          layout: 'list',
+          sorts: [{ property: 'priority', direction: 'descending' }],
+        },
       },
       {
         id: writing.id,
         projectId: project.id,
         name: 'Writing',
-        settings: TABLE,
+        settings: {
+          layout: 'table',
+          sorts: [{ property: 'due', direction: 'descending' }],
+        },
       },
     ]);
 

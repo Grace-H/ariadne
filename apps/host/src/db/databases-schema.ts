@@ -148,7 +148,15 @@ export const views = sqliteTable(
     }),
     name: text('name').notNull(),
     settings: text('settings', { mode: 'json' })
-      .$type<SavedViewSettings | DatabaseViewSettings>()
+      .$type<
+        | SavedViewSettings
+        | (DatabaseViewSettings & {
+            taskGroups?: Pick<
+              SavedViewSettings['filters'],
+              'group' | 'listGroup' | 'emptyGroups'
+            >;
+          })
+      >()
       .notNull(),
     position: integer('position').notNull(),
     createdAt: text('created_at').notNull(),

@@ -27,7 +27,7 @@ import {
 import type { TaskControls } from './task-controls.ts';
 import { statusChoices, statusPicker } from '../task-marks/task-marks.ts';
 import { columnKeyOf } from '../task-statuses/statuses.ts';
-import { isFiltered } from './task-fields.ts';
+import { isFiltered } from './view-filters.ts';
 import {
   moveToStatus,
   statusesOfTask,

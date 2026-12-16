@@ -6,7 +6,7 @@ import type { TaskControls } from '../task-controls.ts';
 import { statusMark } from '../../task-marks/task-marks.ts';
 import { markSelected } from '../../task-selection/task-selection.ts';
 import { foldedGroups, setFolded } from '../folded-groups.ts';
-import { isFiltered } from '../task-fields.ts';
+import { isFiltered } from '../view-filters.ts';
 import { listGroups, shownGroups, type ListGroup } from '../task-groups.ts';
 import {
   openKeyButton,

@@ -99,7 +99,7 @@ describe('task table', () => {
     expect(t.errors).toEqual([]);
   });
 
-  it('sorts from a column menu, keeps the sort, and the board ignores it', async () => {
+  it('sorts from a column menu, keeps the sort, and shares it with the board', async () => {
     const stored = new Map<string, string>();
     const t = tableSetup(
       [
@@ -120,7 +120,7 @@ describe('task table', () => {
 
     t.root.querySelector<HTMLButtonElement>('[data-layout="board"]')!.click();
     expect(grid(t).hidden).toBe(true);
-    expect(t.cards('todo')).toEqual(['Undated', 'Late']);
+    expect(t.cards('todo')).toEqual(['Late', 'Undated']);
     t.root.querySelector<HTMLButtonElement>('[data-layout="table"]')!.click();
 
     const again = setup([], stored);
@@ -500,7 +500,7 @@ describe('task table', () => {
     });
   });
 
-  it("picks rows with their boxes and the tasks' own bar", async () => {
+  it('changes selected rows through the shared bar and undoes in one step', async () => {
     const a = task('A', 'todo', 0);
     const b = task('B', 'todo', 1);
     const t = tableSetup([a, b]);
@@ -508,12 +508,41 @@ describe('task table', () => {
     grid(t)
       .querySelector<HTMLInputElement>(`tr[data-id="${a.id}"] .db-select-box`)!
       .click();
-    expect(t.root.querySelector<HTMLElement>('.task-bulk-bar')!.hidden).toBe(
+    expect(t.root.querySelector<HTMLElement>('.db-bulk-bar')!.hidden).toBe(
       false,
     );
     const second = cell(t, b.id, 'priority');
     second.focus();
     key(second, 'x');
+
+    const bar = t.root.querySelector<HTMLElement>('.db-bulk-bar')!;
+    bar.querySelector<HTMLButtonElement>('button')!.click();
+    const option = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ].find((el) => el.textContent === 'Priority');
+    option!.click();
+    choose('High');
+    await t.settle();
+    expect(
+      t.calls.filter((call) => call.method === 'tasks.changeMany'),
+    ).toEqual([
+      {
+        method: 'tasks.changeMany',
+        params: {
+          ids: [a.id, b.id],
+          change: { field: 'priority', priority: 'high' },
+        },
+      },
+    ]);
+    expect(label(t, b.id, 'priority')).toBe('Priority: High');
+    [...bar.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Undo')!
+      .click();
+    await t.settle();
+    expect(
+      t.calls.filter((call) => call.method === 'tasks.undoMany'),
+    ).toHaveLength(1);
+    expect(label(t, b.id, 'priority')).not.toBe('Priority: High');
     expect(
       grid(t)
         .querySelector(`tr[data-id="${b.id}"]`)!

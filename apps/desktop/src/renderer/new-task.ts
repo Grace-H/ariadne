@@ -1,7 +1,7 @@
 import type { Task, TaskStatus } from '@ariadne/contracts';
 import { chooseTaskTemplate } from './task-templates/choose.ts';
 import { button, el } from './dom.ts';
-import { isFiltered } from './tasks/task-fields.ts';
+import { isFiltered } from './tasks/view-filters.ts';
 import { STATUS_LABELS } from './tasks/task-moves.ts';
 import type { TasksContext } from './tasks/tasks-context.ts';
 import { createTaskWordChips } from './task-words/task-word-chips.ts';

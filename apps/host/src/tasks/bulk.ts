@@ -165,6 +165,8 @@ function applyChange(
     case 'status':
       applyStatus(tasks, task, change, origin);
       return;
+    case 'property':
+      return applyProperty(tasks, task, change, origin);
     case 'priority':
       tasks.setFields(task.id, { priority: change.priority }, origin);
       return;
@@ -199,4 +201,24 @@ function applyChange(
       return;
     }
   }
+}
+
+function applyProperty(
+  tasks: TaskStore,
+  task: Task,
+  change: Extract<BulkTaskChange, { field: 'property' }>,
+  origin: unknown,
+): void {
+  const fields = change.fields;
+  if (
+    fields.parentId !== undefined &&
+    task.parentId &&
+    tasks.get(task.parentId).kind !== 'epic'
+  )
+    throw new TaskError('Change the parent task’s epic instead.');
+  tasks.setFields(
+    task.id,
+    fields.kind === 'epic' ? { ...fields, parentId: null } : fields,
+    origin,
+  );
 }

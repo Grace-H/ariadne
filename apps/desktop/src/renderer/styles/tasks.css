@@ -58,6 +58,8 @@ main[data-view='tasks'] > #empty {
 
 /* The toolbar ends on a hairline across the panel, like the saved views. */
 .task-list > .view-toolbar {
+  /* The layout switch stays level with Filter when chips add a row below. */
+  align-items: flex-start;
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--hairline);
 }

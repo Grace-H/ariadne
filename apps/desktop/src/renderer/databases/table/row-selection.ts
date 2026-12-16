@@ -3,7 +3,6 @@ import {
   isSetByAriadne,
   MAX_BULK_ROWS,
   type Property,
-  type DatabaseRow,
   type PropertyValue,
 } from '@ariadne/contracts';
 import { forgetTrashed } from '../../page-tree/trash-page.ts';
@@ -20,7 +19,7 @@ import {
 import { didAction } from '../../tips/actions.ts';
 import { createEditors, type Editors } from '../property-editors.ts';
 import { el } from '../../dom.ts';
-import { createRowBulkBar, type RowBulkBar } from './bulk-bar.ts';
+import { common, createRowBulkBar, type RowBulkBar } from './bulk-bar.ts';
 import type { SelectKeyAction } from './table-keys.ts';
 import type { TableRows } from './table-rows.ts';
 
@@ -59,18 +58,6 @@ interface SetRecord {
   value: PropertyValue | null;
   /** Each row's value before the first pick, by row. */
   before: Map<string, PropertyValue | null>;
-}
-
-/** A value equal on every one of `rows`, or undefined when they differ. */
-function common(
-  rows: readonly DatabaseRow[],
-  id: string,
-): PropertyValue | undefined {
-  const [first, ...rest] = rows.map((row) => row.values[id]);
-  const key = JSON.stringify(first ?? null);
-  return rest.every((value) => JSON.stringify(value ?? null) === key)
-    ? first
-    : undefined;
 }
 
 export class RowSelection {

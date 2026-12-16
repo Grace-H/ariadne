@@ -14,12 +14,9 @@ import {
 } from '@ariadne/contracts';
 import { fieldIdOf, fieldsInScope } from '../custom-fields/field-filters.ts';
 import { foldedGroups } from './folded-groups.ts';
-import {
-  PRIORITY_LABELS,
-  sortTasks,
-  type ListGrouping,
-  type TaskSort,
-} from './task-fields.ts';
+import { PRIORITY_LABELS, type ListGrouping } from './task-fields.ts';
+import { cacheInputs } from './task-cache.ts';
+import { ordered } from './task-columns.ts';
 import { boardOrder } from './task-moves.ts';
 import { columnKeyOf, moveTo } from '../task-statuses/statuses.ts';
 import {
@@ -84,21 +81,16 @@ export interface GroupSource {
   projects: readonly Project[];
   /** The project shown, which new tasks go to; undefined for all. */
   project: string | undefined;
-  sort: TaskSort;
+  ordered: boolean;
   today: string;
 }
 
 /**
- * `tasks` in the order `sort` gives. Manual order is the board's: by
+ * `tasks` in query order when sorted. Manual order is the board's: by
  * status, then each task's place in it, since places are per status.
  */
-export function inOrder(
-  tasks: readonly Task[],
-  sort: TaskSort,
-  fields: readonly CustomField[],
-): Task[] {
-  const byBoard = [...tasks].sort(boardOrder);
-  return sort === 'manual' ? byBoard : sortTasks(byBoard, sort, fields);
+export function inOrder(tasks: readonly Task[], ordered: boolean): Task[] {
+  return ordered ? [...tasks] : [...tasks].sort(boardOrder);
 }
 
 /** A group before its tasks are known. */
@@ -447,7 +439,7 @@ function groupingOf(grouping: ListGrouping, source: GroupSource): Grouping {
 
 /**
  * The list's groups for `grouping`, every one of them (empty ones too), in
- * order, each with its tasks in the order `source.sort` gives. A grouping
+ * order, each with its tasks in query order. A grouping
  * by a field that is gone groups by status.
  */
 export function groupTasks(
@@ -456,7 +448,7 @@ export function groupTasks(
 ): ListGroup[] {
   const { heads, keysOf } = groupingOf(grouping, source);
   const tasks = new Map<string, Task[]>(heads.map((head) => [head.key, []]));
-  for (const task of inOrder(source.tasks, source.sort, source.fields)) {
+  for (const task of inOrder(source.tasks, source.ordered)) {
     for (const key of keysOf(task)) tasks.get(key)?.push(task);
   }
   return heads.map(({ adds, ...head }) => ({
@@ -491,25 +483,6 @@ const cache = new WeakMap<
   { inputs: readonly unknown[]; groups: ListGroup[] }
 >();
 
-/** Everything the list's groups are made from; a new value means regroup. */
-function cacheInputs(context: TasksContext): readonly unknown[] {
-  return [
-    context.tasks,
-    context.filters,
-    context.project,
-    context.labels,
-    context.sprints,
-    context.milestones,
-    context.statuses,
-    context.fields,
-    context.today(),
-    context.projects(),
-    context.archivedProjects(),
-    // Pinned tasks stay in view; the set changes in place.
-    [...context.pinned].join(),
-  ];
-}
-
 function groupsOf(context: TasksContext, tasks: readonly Task[]): ListGroup[] {
   const inScope = scoped(context);
   return groupTasks(context.filters.listGroup, {
@@ -526,7 +499,7 @@ function groupsOf(context: TasksContext, tasks: readonly Task[]): ListGroup[] {
         ? context.projects()
         : context.projects().filter((p) => p.id === context.project),
     project: context.project,
-    sort: context.filters.sort,
+    ordered: ordered(context),
     today: context.today(),
   });
 }

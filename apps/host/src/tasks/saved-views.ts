@@ -1,11 +1,14 @@
 import {
+  readViewSettings,
+  taskFilter,
+  viewSorts,
+  DEFAULT_VIEW_FILTERS,
   MAX_SAVED_VIEWS,
-  type DatabaseViewSettings,
   type RpcMethodName,
   type SavedView,
   type SavedViewSettings,
 } from '@ariadne/contracts';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceDb } from '../db/index.ts';
 import { views } from '../db/databases-schema.ts';
@@ -19,14 +22,63 @@ type ViewRow = typeof views.$inferSelect;
 /** Views of tasks, not of a database's rows. */
 const taskViews = isNull(views.databaseId);
 
-/** Whether stored settings are a task view's, not a database view's. */
-const isTaskSettings = (
-  settings: SavedViewSettings | DatabaseViewSettings,
-): settings is SavedViewSettings => 'filters' in settings;
+// The task RPC also accepts pre-toolbar clients. On disk, every layout
+// stores the database settings directly, plus task-specific grouping.
+function stored(settings: SavedViewSettings) {
+  const { layout, filters, table } = settings;
+  const { group, listGroup, emptyGroups } = filters;
+  return {
+    ...readViewSettings({
+      ...table,
+      layout,
+      filter: settings.filter ?? taskFilter(filters),
+      sorts: viewSorts(settings),
+    }),
+    taskGroups: { group, listGroup, emptyGroups },
+  };
+}
 
 function toView({ id, projectId, name, settings }: ViewRow): SavedView {
-  if (!isTaskSettings(settings)) throw new TaskError('View not found');
-  return { id, projectId, name, settings };
+  if ('filters' in settings) return { id, projectId, name, settings };
+  const { filter, sorts, order, hidden, widths, wrap, calculations, layout } =
+    readViewSettings(settings);
+  if (layout === 'timeline' || layout === 'gallery')
+    throw new TaskError('View not found');
+  const groups = 'taskGroups' in settings ? settings.taskGroups : {};
+  return {
+    id,
+    projectId,
+    name,
+    settings: {
+      layout,
+      filter,
+      sorts,
+      filters: { ...DEFAULT_VIEW_FILTERS, ...groups },
+      table: { order, hidden, widths, wrap, calculations },
+    },
+  };
+}
+
+/** Upgrade only old task rows. Reopening a workspace never rewrites a
+ * migrated view, and page databases share neither this selection nor update. */
+function migrateTaskViews(db: WorkspaceDb) {
+  const old = db
+    .select()
+    .from(views)
+    .where(
+      and(taskViews, sql`json_type(${views.settings}, '$.filters') = 'object'`),
+    )
+    .all();
+  if (!old.length) return;
+  db.transaction((tx) => {
+    for (const row of old) {
+      if ('filters' in row.settings)
+        tx.update(views)
+          .set({ settings: stored(row.settings) })
+          .where(eq(views.id, row.id))
+          .run();
+    }
+  });
 }
 
 /** A view's new name or settings, as `update` takes them. */
@@ -45,6 +97,7 @@ export class SavedViewStore {
   #listeners = new Set<(origin: unknown) => void>();
 
   constructor(db: WorkspaceDb, changed?: (origin: unknown) => void) {
+    migrateTaskViews(db);
     this.#db = db;
     if (changed) this.onChange(changed);
   }
@@ -83,6 +136,7 @@ export class SavedViewStore {
       const created: ViewRow = {
         id: randomUUID(),
         ...view,
+        settings: stored(view.settings),
         databaseId: null,
         position: Math.max(-1, ...siblings.map((s) => s.position)) + 1,
         createdAt: now(),
@@ -106,7 +160,7 @@ export class SavedViewStore {
       }
       const next = {
         name: change.name ?? before.name,
-        settings: change.settings ?? before.settings,
+        settings: change.settings ? stored(change.settings) : before.settings,
       };
       tx.update(views).set(next).where(eq(views.id, id)).run();
       return { ...before, ...next };

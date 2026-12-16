@@ -64,6 +64,7 @@ export function createWorkedOut(context: TasksContext): WorkedOut {
       values = new Map(
         answered.flatMap(({ rows }) => rows.map((row) => [row.id, row])),
       );
+      context.worked = values;
       context.render();
     } catch (error) {
       if (asked.stale()) return;

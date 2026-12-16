@@ -6,6 +6,7 @@ import {
   type Property,
 } from '@ariadne/contracts';
 import { today } from './dates.ts';
+import { valueOf } from './fields.ts';
 import { filterTest } from './filter.ts';
 import { sortRows } from './sort.ts';
 
@@ -19,6 +20,8 @@ export interface RowSource {
 }
 
 export interface QueryOptions {
+  /** Newly added or edited rows stay in view until the query changes. */
+  keep?: ReadonlySet<string>;
   /** The local day relative days count from; today when left out. */
   now?: string | undefined;
   /** Linked titles and identities' names, so search and sort read names. */
@@ -44,7 +47,7 @@ function searchTest(
     const text = [
       row.title,
       ...properties.map((p) => {
-        const value = row.values[p.id];
+        const value = valueOf(row, p);
         // A number is found as written (1,200) and as typed (1200).
         const plain = typeof value === 'number' ? ` ${value}` : '';
         return propertyValueText(p, value, names) + plain;
@@ -64,13 +67,15 @@ function searchTest(
 export function queryRows(
   source: RowSource,
   query: DatabaseQuery,
-  { now = today(), words }: QueryOptions = {},
+  { now = today(), words, keep }: QueryOptions = {},
 ): DatabaseRow[] {
   const { properties } = source;
   const passes = query.filter && filterTest(properties, query.filter, now);
   const found = searchTest(properties, query.search ?? '', words);
   const kept = source.rows.filter(
-    (row) => (!passes || passes(row)) && (!found || found(row)),
+    (row) =>
+      keep?.has(row.id) === true ||
+      ((!passes || passes(row)) && (!found || found(row))),
   );
   return sortRows(kept, properties, query.sorts ?? [], words);
 }

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { addFilter } from '../tasks/query-test-setup.ts';
 import type { AgentRun, Project, TaskStatus } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Picker } from '../picker/picker.ts';
@@ -236,21 +237,16 @@ describe('epics and subtasks', () => {
     const stored = new Map([[LAYOUT_KEY, 'board']]);
     const t = setup(all, stored);
     await t.view.show();
-    const epicFilter = t.root.querySelector<Picker>(
-      '[aria-label="Filter by epic"]',
-    )!;
-    epicFilter.value = epic.id;
-    epicFilter.dispatchEvent(new Event('change'));
+    addFilter(t.root, 'Epic', epic.id);
     expect([
       ...t.cards('todo'),
       ...t.cards('doing'),
       ...t.cards('done'),
     ]).toEqual(['Hit boxes', 'Draw boxes', 'Combat', 'Damage']);
-    epicFilter.value = 'none';
-    epicFilter.dispatchEvent(new Event('change'));
+    t.root.querySelector<HTMLButtonElement>('.clear-filters')!.click();
+    addFilter(t.root, 'Epic', '', 'is_empty');
     expect(t.cards('todo')).toEqual(['Menu music']);
-    epicFilter.value = 'any';
-    epicFilter.dispatchEvent(new Event('change'));
+    t.root.querySelector<HTMLButtonElement>('.clear-filters')!.click();
 
     const group = t.root.querySelector<Picker>('[aria-label="Grouping"]')!;
     expect(group.hidden).toBe(false);

@@ -1,6 +1,6 @@
 import type { SavedViewSettings } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
-import { NO_FILTERS } from '../tasks/task-fields.ts';
+import { NO_FILTERS } from '../tasks/view-filters.ts';
 import { DEFAULT_TABLE } from '../tasks/table-settings.ts';
 import {
   readSettings,

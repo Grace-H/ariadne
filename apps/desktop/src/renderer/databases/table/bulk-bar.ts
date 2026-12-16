@@ -1,4 +1,4 @@
-import type { Property } from '@ariadne/contracts';
+import type { Property, DatabaseRow, PropertyValue } from '@ariadne/contracts';
 import { deleteButton } from '../../armed-button.ts';
 import { button, el } from '../../dom.ts';
 import { createMenuButton, type MenuChoice } from '../../menu-button.ts';
@@ -14,7 +14,7 @@ import { plural } from '../../plural.ts';
 export interface RowBulkBarOptions {
   /** Opens property `property`'s editor for every selected row. */
   set(property: Property): void;
-  duplicate(): void;
+  duplicate?(): void;
   delete(): void;
   undo(): void;
   clear(): void;
@@ -69,10 +69,11 @@ export function createRowBulkBar(
       settable().map((property) => ({ label: property.name, property })),
     choose: (choice) => options.set(choice.property),
   });
-  const duplicate = button('Duplicate', () => options.duplicate(), {
+  const duplicate = button('Duplicate', () => options.duplicate?.(), {
     className: 'quiet small',
     title: 'Copy every selected row, each right after itself',
   });
+  duplicate.hidden = !options.duplicate;
   const remove = deleteButton('the selected rows', () => options.delete());
   const undo = button('Undo', () => options.undo(), {
     className: 'quiet small',
@@ -117,4 +118,15 @@ export function createRowBulkBar(
       undo.hidden = !state.canUndo;
     },
   };
+}
+/** A value equal on every one of `rows`, or undefined when they differ. */
+export function common(
+  rows: readonly DatabaseRow[],
+  id: string,
+): PropertyValue | undefined {
+  const [first, ...rest] = rows.map((row) => row.values[id]);
+  const key = JSON.stringify(first ?? null);
+  return rest.every((value) => JSON.stringify(value ?? null) === key)
+    ? first
+    : undefined;
 }

@@ -1,4 +1,4 @@
-import type { TaskFilters } from './task-fields.ts';
+import type { TaskFilters } from './view-filters.ts';
 import { button, el } from '../dom.ts';
 import { icon } from '../icons.ts';
 import type { Picker } from '../picker/picker.ts';

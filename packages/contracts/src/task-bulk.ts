@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ProjectId } from './projects.ts';
 import {
+  TaskMethods,
   Task,
   TaskDueDate,
   TaskId,
@@ -35,6 +36,17 @@ export const BulkTaskChange = z.discriminatedUnion('field', [
     field: z.literal('status'),
     status: TaskStatus,
     statusId: z.string().min(1).max(64).optional(),
+  }),
+  z.object({
+    field: z.literal('property'),
+    fields: TaskMethods['tasks.setFields'].params.pick({
+      kind: true,
+      parentId: true,
+      labels: true,
+      sprintId: true,
+      milestoneId: true,
+      fieldValues: true,
+    }),
   }),
   z.object({ field: z.literal('priority'), priority: TaskPriority }),
   /** Null clears it. */

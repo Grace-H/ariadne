@@ -29,7 +29,7 @@ import {
   createTaskDrag,
   type TaskDrag,
 } from '../task-drag.ts';
-import { sortTasks } from '../task-fields.ts';
+
 import { visible, type TasksContext } from '../tasks-context.ts';
 import {
   createVirtualList,
@@ -191,7 +191,7 @@ export function createTaskCalendar(
       const now = scope();
       current = now;
       const { days, undated: none } = byDueDate(
-        sortTasks(visible(context), context.filters.sort, context.fields),
+        visible(context),
         now.dues.dueOf,
       );
       const shownDays = calendarWeeks(anchor, mode).flat();

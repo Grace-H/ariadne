@@ -14,3 +14,5 @@ export {
   withWidth,
 } from './views/view-columns.ts';
 export { columnsPart } from './views/shown-columns.ts';
+export { QueryToolbar } from './views/view-toolbar.ts';
+export { common, createRowBulkBar } from './table/bulk-bar.ts';

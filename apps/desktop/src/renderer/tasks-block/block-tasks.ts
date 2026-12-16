@@ -4,7 +4,7 @@ import {
   type TaskStatus,
   type TasksBlockFilter,
 } from '@ariadne/contracts';
-import { filterTasks, NO_FILTERS, sortTasks } from '../tasks/task-fields.ts';
+import { laneOf } from '../tasks/task-fields.ts';
 
 /** The statuses a block's filter lets through, in board order. */
 export function statusesOf(filter: TasksBlockFilter): TaskStatus[] {
@@ -35,11 +35,15 @@ export function blockTasks(
       ? tasks
       : tasks.filter((task) => task.projectId === filter.project);
   // Only label and epic are set, so the day and sprint don't matter.
-  return filterTasks(
-    inProject,
-    { ...NO_FILTERS, label: filter.label, epic: filter.epic },
-    '',
-  ).filter((task) => statuses.includes(task.status) || kept.has(task.id));
+  return inProject.filter(
+    (task) =>
+      (filter.epic === 'any' || laneOf(inProject, task) === filter.epic) &&
+      (filter.label === 'any' ||
+        (filter.label === 'none'
+          ? !task.labels.length
+          : task.labels.includes(filter.label))) &&
+      (statuses.includes(task.status) || kept.has(task.id)),
+  );
 }
 
 /** Each status's tasks in their own order, for the statuses given. */
@@ -49,10 +53,9 @@ function byStatus(
 ): { status: TaskStatus; tasks: Task[] }[] {
   return statuses.map((status) => ({
     status,
-    tasks: sortTasks(
-      tasks.filter((task) => task.status === status),
-      'manual',
-    ),
+    tasks: tasks
+      .filter((task) => task.status === status)
+      .sort((a, b) => a.position - b.position),
   }));
 }
 
