@@ -82,6 +82,58 @@ describe('changeParts', () => {
     expect(link).toMatchObject({ parts: [{ type: 'link', title: 'Docs' }] });
   });
 
+  it('adds a search named after what it looks for, and edits it', () => {
+    const added = changeParts(
+      [],
+      { action: 'add', type: 'search', searchKind: 'page', since: 'week' },
+      NO_FACTS,
+    );
+    expect(added).toMatchObject({
+      parts: [
+        {
+          id: 'search',
+          type: 'search',
+          title: 'Pages changed this week',
+          kind: 'page',
+          words: '',
+          since: 'week',
+        },
+      ],
+    });
+    if ('error' in added) throw new Error(added.error);
+    // Changing only the title keeps what it looks for; new words rename it.
+    const renamed = changeParts(
+      added.parts,
+      { action: 'edit', part: 'search', title: 'This week' },
+      NO_FACTS,
+    );
+    expect(renamed).toMatchObject({
+      parts: [{ title: 'This week', since: 'week' }],
+    });
+    const wider = changeParts(
+      added.parts,
+      { action: 'edit', part: 'search', words: 'plan', searchKind: 'task' },
+      NO_FACTS,
+    );
+    expect(wider).toMatchObject({
+      parts: [{ title: 'Tasks about “plan” changed this week', kind: 'task' }],
+    });
+    expect(
+      changeParts(
+        [{ id: 'pages', type: 'pages', hidden: false }],
+        { action: 'edit', part: 'pages', words: 'x' },
+        NO_FACTS,
+      ),
+    ).toHaveProperty('error');
+    expect(
+      changeParts(
+        [],
+        { action: 'add', type: 'search', words: 'x'.repeat(201) },
+        NO_FACTS,
+      ),
+    ).toHaveProperty('error');
+  });
+
   it('refuses a page that is not in the project', () => {
     expect(
       changeParts(
@@ -216,6 +268,35 @@ describe('sidebar tools', () => {
     expect(sidebarParts(projects.get(project.id)).at(-1)).toMatchObject({
       type: 'page',
       pageId: rules.id,
+    });
+  });
+
+  it('adds a search through the tool, reads it back and edits it', async () => {
+    const project = projects.create('Notes');
+    answer = 'allowed';
+    const added = await call('change_project_sidebar', {
+      project: 'Notes',
+      action: 'add',
+      type: 'search',
+      search_kind: 'page',
+      words: 'plan',
+      since: 'week',
+    });
+    expect(added.isError).toBe(false);
+    expect(
+      (await call('read_project_sidebar', { project: 'Notes' })).text,
+    ).toContain('search (search “Pages about “plan” changed this week”');
+    const edited = await call('change_project_sidebar', {
+      project: 'Notes',
+      action: 'edit',
+      part: 'search',
+      since: 'today',
+    });
+    expect(edited.isError).toBe(false);
+    expect(sidebarParts(projects.get(project.id)).at(-1)).toMatchObject({
+      type: 'search',
+      words: 'plan',
+      since: 'today',
     });
   });
 

@@ -20,6 +20,7 @@ export const SIDEBAR_PART_TYPES = [
   'page',
   'tasks',
   'link',
+  'search',
 ] as const;
 export type SidebarPartType = (typeof SIDEBAR_PART_TYPES)[number];
 
@@ -33,6 +34,7 @@ export const SIDEBAR_PART_NAMES: Readonly<Record<SidebarPartType, string>> = {
   page: 'Page',
   tasks: 'Task view',
   link: 'Link',
+  search: 'Search',
 };
 
 /** The parts a project has once, whatever their id. */
@@ -42,6 +44,22 @@ export const BUILT_IN: ReadonlySet<string> = new Set([
   'favourites',
   'pages',
 ]);
+
+/** What a smart section (a saved search) looks for: pages or tasks. */
+export const SEARCH_PART_KINDS = ['page', 'task'] as const;
+export const SearchPartKind = z.enum(SEARCH_PART_KINDS);
+export type SearchPartKind = z.infer<typeof SearchPartKind>;
+
+/** How far back a smart section looks: from the start of today, this week or this month. */
+export const SEARCH_SINCE = ['any', 'today', 'week', 'month'] as const;
+export const SearchSince = z.enum(SEARCH_SINCE);
+export type SearchSince = z.infer<typeof SearchSince>;
+
+/** Most rows a smart section lists before its See all row. */
+export const MAX_SMART_ROWS = 10;
+
+/** Most characters of words a smart section searches for. */
+export const MAX_SEARCH_PART_WORDS = 200;
 
 /** A part's own id: stable, unique within its project. */
 export const SidebarPartId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
@@ -70,6 +88,15 @@ export const SidebarPart = z.discriminatedUnion('type', [
     type: z.literal('link'),
     url: WebUrl,
     title: z.string().trim().min(1).max(100),
+  }),
+  z.object({
+    ...Shared,
+    type: z.literal('search'),
+    title: z.string().trim().min(1).max(100),
+    kind: SearchPartKind,
+    /** What to look for; empty lists the most recently changed. */
+    words: z.string().trim().max(MAX_SEARCH_PART_WORDS),
+    since: SearchSince,
   }),
 ]);
 export type SidebarPart = z.infer<typeof SidebarPart>;
@@ -142,7 +169,42 @@ export function partsForKind(kind: ProjectKind): SidebarPart[] {
 
 /** A part's name as the sidebar shows it, for lists and tooltips. */
 export function partTitle(part: SidebarPart): string {
-  return part.type === 'link' ? part.title : SIDEBAR_PART_NAMES[part.type];
+  return part.type === 'link' || part.type === 'search'
+    ? part.title
+    : SIDEBAR_PART_NAMES[part.type];
+}
+
+/** What a smart section is called when its maker gives no title. */
+export function suggestSearchTitle(search: {
+  kind: SearchPartKind;
+  words: string;
+  since: SearchSince;
+}): string {
+  const things = search.kind === 'page' ? 'Pages' : 'Tasks';
+  const words = search.words.trim();
+  const about = words ? ` about “${words.slice(0, 40)}”` : '';
+  if (search.since === 'any')
+    return words ? `${things}${about}` : `Recent ${things.toLowerCase()}`;
+  const when = { today: 'today', week: 'this week', month: 'this month' }[
+    search.since
+  ];
+  return `${things}${about} changed ${when}`;
+}
+
+/**
+ * The time a smart section keeps to, as an ISO time: the start of today,
+ * of this week (Monday) or of this month, in local time. Undefined for any time.
+ */
+export function searchSinceTime(
+  since: SearchSince,
+  now: Date,
+): string | undefined {
+  if (since === 'any') return undefined;
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (since === 'week')
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  if (since === 'month') start.setDate(1);
+  return start.toISOString();
 }
 
 /**

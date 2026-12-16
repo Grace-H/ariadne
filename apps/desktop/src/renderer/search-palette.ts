@@ -52,6 +52,7 @@ import {
 } from './search-filters/filter-words.ts';
 import type { SearchFilters } from './search-filters/read-search-filters.ts';
 import type { ShortcutsView } from './shortcuts.ts';
+import { onSearchRequest } from './search-request.ts';
 import { $, isMac, onCommandKey, type Shell } from './shell.ts';
 
 export interface SearchPaletteOptions {
@@ -214,12 +215,14 @@ export function createSearchPalette(
     onError: shell.showError,
   });
 
-  function openSearch(filters?: SearchFilters): void {
+  function openSearch(filters?: SearchFilters, words?: string): void {
     if (!shell.connected) return;
     // Send typed text first, so search sees the latest words.
     void shell.saveAll();
-    palette.show(filters);
+    palette.show(filters, words);
   }
+  // A sidebar section's See all opens the search it shows.
+  onSearchRequest((filters, words) => openSearch(filters, words));
 
   api.onHostEvent(({ event }) => {
     if (event === 'calendars.changed') palette.refreshEvents();

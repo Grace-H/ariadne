@@ -327,7 +327,7 @@ export interface PaletteOptions {
 /** The Ctrl+K palette: finds pages and tasks, and runs commands. */
 export function createPalette(options: PaletteOptions): {
   /** Opens empty, or narrowed by `filters` (`mail:` for `/` in Mail). */
-  show(filters?: SearchFilters): void;
+  show(filters?: SearchFilters, words?: string): void;
   hide(): void;
   /** The control that opened the palette, while it has the keys. */
   origin(): HTMLElement | null;
@@ -489,14 +489,14 @@ export function createPalette(options: PaletteOptions): {
     options.open(hit);
   };
 
-  function show(filters?: SearchFilters): void {
+  function show(filters?: SearchFilters, words = ''): void {
     if (!root.hidden) {
       input.select();
       return;
     }
     returnFocus = document.activeElement as HTMLElement | null;
     root.hidden = false;
-    input.value = '';
+    input.value = words;
     options.filters?.reset(filters);
     update();
     input.focus();

@@ -152,6 +152,7 @@ describe('the sidebar edit mode', () => {
       'Database…',
       'Task view…',
       'Link…',
+      'Search…',
     ]);
     items[1]!.click();
     await vi.waitFor(() => expect(names()).toContain('Code'));

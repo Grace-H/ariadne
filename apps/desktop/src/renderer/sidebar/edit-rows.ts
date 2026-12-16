@@ -15,6 +15,7 @@ import { icon } from '../icons.ts';
 import type { EditChanges } from './edit-changes.ts';
 import { createPartDrag } from './edit-drag.ts';
 import { PART_ICONS, partDetail, partLabel } from './part-edit.ts';
+import { askSearchEdit } from './search-edit.ts';
 
 export interface PartRowsOptions {
   /** The element the rows go in. */
@@ -47,6 +48,26 @@ function switchButton(
   toggle.setAttribute('aria-label', name);
   toggle.dataset['focusKey'] = key;
   return toggle;
+}
+
+/** The filter button of a smart section: asks again what it looks for. */
+function editSearchButton(
+  project: Project,
+  part: Extract<SidebarPart, { type: 'search' }>,
+  label: string,
+  change: PartRowsOptions['change'],
+): HTMLButtonElement[] {
+  const edit = button('', () => {
+    void askSearchEdit(part, edit).then((request) => {
+      if (request) change(project, request, `edit:${part.id}`);
+    });
+  });
+  edit.className = 'edit-remove';
+  edit.append(icon('filter'));
+  edit.setAttribute('aria-label', `Edit ${label}`);
+  edit.title = 'Edit what it looks for';
+  edit.dataset['focusKey'] = `edit:${part.id}`;
+  return [edit];
 }
 
 export function createPartRows(options: PartRowsOptions): PartRows {
@@ -120,6 +141,11 @@ export function createPartRows(options: PartRowsOptions): PartRows {
     remove.append(icon('close'));
     remove.setAttribute('aria-label', `Remove ${label} from the sidebar`);
     remove.title = 'Remove from the sidebar';
+    // A smart section's words, kind and time can be changed.
+    const editButton =
+      part.type === 'search'
+        ? editSearchButton(project, part, label, change)
+        : [];
     const item = el(
       'div',
       { className: 'edit-part' },
@@ -130,6 +156,7 @@ export function createPartRows(options: PartRowsOptions): PartRows {
         ? [el('span', { className: 'edit-detail', textContent: detail })]
         : []),
       toggle,
+      ...editButton,
       remove,
     );
     item.setAttribute('role', 'listitem');

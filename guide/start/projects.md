@@ -108,6 +108,7 @@ Below the row of views, the sidebar is built from **parts**, and each project ha
 - A **page** or **database** of the project that is pinned as a part, such as a Rulebook, with its icon and name.
 - A **saved task view**, which opens Tasks on that view.
 - A **link**, which opens a web address in the Browser.
+- A **smart section**: a saved search of the project's pages or tasks, such as _Pages changed this week_. It lists what matches, ten rows at most, with **See all** under them when there are more. Press a row to open it, or the section's name (or **See all**) to open the same search in [search](/use/search) with its words and filters set. Its **⋯** menu has **Edit search…** and **Remove from sidebar**. It follows your work: a page you save or a task you finish joins or leaves the list within a second or so, in every window. See [Add a smart section](#add-a-smart-section).
 
 A new project gets the parts of the kind you picked: **Software** has Agents, Code, Favourites and Pages; **Game** and **Research** have Agents, Favourites and Pages; **Board game** has Favourites and Pages; **Writing** has Pages above Favourites; **Empty** has only Pages. Projects made before this keep Favourites and Pages. Under **All projects** the sidebar shows those two.
 
@@ -140,7 +141,7 @@ To change the parts, press the project's name, then **Edit sidebar**, or right-c
 - Drag a part by its grip (the six dots) to move it, or press Alt+↑ or Alt+↓ on the grip. The icons of the row of views stay draggable above the list, and **Words under the icons** is its first switch.
 - The switch beside a part shows or hides it. A hidden part keeps its place, so showing it again puts it back where it was.
 - **✕** takes a part out of the sidebar.
-- **Add to sidebar** lists every part: Agents, Code, Favourites and Pages, then **Page…**, **Database…**, **Task view…** and **Link…**, which ask which page, database or saved task view of the project to pin, or the title and web address of the link.
+- **Add to sidebar** lists every part: Agents, Code, Favourites and Pages, then **Page…**, **Database…**, **Task view…**, **Link…** and **Search…**, which ask which page, database or saved task view of the project to pin, the title and web address of the link, or what a [smart section](#add-a-smart-section) looks for.
 - **Reset…** starts the sidebar again from a kind of project.
 
 Every change shows at once and its notice has **Undo**; Ctrl+Z undoes the last one too. Press **Done** or Esc to leave. Choosing another project also leaves.
@@ -148,6 +149,19 @@ Every change shows at once and its notice has **Undo**; Ctrl+Z undoes the last o
 The same controls are in [Settings › General › Projects › Sidebar](/settings/general#projects): under **Parts of the sidebar**, untick a part to hide it, press ↑ or ↓ to move it and **✕** to take it out, then **Add to sidebar**, or **Reset the sidebar to** a kind. The assistant and agents can read and change the parts too; each change waits for your **Change** in a question in the app (see [Assistant](/use/assistant)).
 
 A pinned page or view that was deleted still shows as a quiet row saying so. Take it out in **Edit sidebar** to clear it.
+
+### Add a smart section
+
+![A smart section, Pages changed this week, listing ten pages with See all under them](/shots/sidebar-smart-section.png)
+
+A smart section lists what a search finds, so a list you would otherwise search for again and again stays in the sidebar. To add one, press **Add to sidebar** and choose **Search…** (in **Edit sidebar** or in Settings), or press Ctrl+K and type `add a search`. The question has four fields:
+
+- **Look in**: **Pages** or **Tasks** of this project.
+- **Words**: what to look for. Leave it empty to list the latest.
+- **Changed**: **Any time**, **Today**, **This week** (from Monday) or **This month**. The span moves on by itself: _This week_ means the week it is now, tomorrow too.
+- **Title**: the section's name. Left empty, it is named after the search, such as _Pages changed this week_.
+
+To change it later, press **⋯** on the section and **Edit search…**, or the filter button beside it in **Edit sidebar** (**Edit…** in Settings). The same switch, ✕ and grip as any part hide, remove and move it, and every change has **Undo**. Pages you archived and pages in the trash are left out. While Ariadne can't search (the host is away) the section keeps the rows it had; with none it says **Couldn’t search just now** and offers **Try again**. The assistant and agents can add and change a search part too, after your **Change**.
 
 ## Project home
 

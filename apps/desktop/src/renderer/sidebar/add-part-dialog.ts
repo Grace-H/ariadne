@@ -4,9 +4,14 @@
  * title of a link. Built-in parts need no question.
  */
 import {
+  MAX_SEARCH_PART_WORDS,
   MAX_SIDEBAR_PARTS,
+  SEARCH_SINCE,
   sidebarParts,
+  suggestSearchTitle,
   WebUrl,
+  type SearchPartKind,
+  type SearchSince,
   type Page,
   type Project,
   type SavedView,
@@ -20,10 +25,23 @@ import { createPicker } from '../picker/picker.ts';
 import type { AddChoice } from './part-edit.ts';
 
 /** What the dialog chose, to add to the change that makes the part. */
-type PartTarget = Pick<SidebarChange, 'page' | 'savedView' | 'url' | 'title'>;
+type PartTarget = Pick<
+  SidebarChange,
+  'page' | 'savedView' | 'url' | 'title' | 'words' | 'searchKind' | 'since'
+>;
 
-interface AddPartQuestion {
+/** What a smart section looks for, as the dialog asks and fills it. */
+interface SearchValues {
+  title: string;
+  kind: SearchPartKind;
+  words: string;
+  since: SearchSince;
+}
+
+export interface AddPartQuestion {
   type: SidebarPartType;
+  /** Editing a smart section: what it looks for now. */
+  initial?: SearchValues;
   /** The project's pages and saved views the part could point at. */
   pages: readonly Page[];
   views: readonly SavedView[];
@@ -38,7 +56,84 @@ const HEADINGS: Partial<Record<SidebarPartType, string>> = {
   database: 'Add a database to the sidebar',
   tasks: 'Add a task view to the sidebar',
   link: 'Add a link to the sidebar',
+  search: 'Add a search to the sidebar',
 };
+
+const SINCE_WORDS: Record<SearchSince, string> = {
+  any: 'Any time',
+  today: 'Today',
+  week: 'This week',
+  month: 'This month',
+};
+
+/** The fields of a smart section: its title, what it looks in, the words and the time. */
+function searchFields({ initial }: AddPartQuestion): {
+  fields: HTMLElement[];
+  read: () => PartTarget | undefined;
+  first: HTMLElement;
+} {
+  const labelled = (text: string, field: HTMLElement) =>
+    el(
+      'label',
+      { className: 'dialog-field' },
+      el('span', { textContent: text }),
+      field,
+    );
+  const title = el('input', {
+    type: 'text',
+    className: 'field',
+    maxLength: 100,
+    value: initial?.title ?? '',
+    placeholder: 'Named after the search, such as Pages changed this week',
+  });
+  const kind = createPicker({
+    className: 'field',
+    label: 'Look in',
+    choices: [
+      { value: 'page', text: 'Pages' },
+      { value: 'task', text: 'Tasks' },
+    ],
+    value: initial?.kind ?? 'page',
+  });
+  const words = el('input', {
+    type: 'text',
+    className: 'field',
+    maxLength: MAX_SEARCH_PART_WORDS,
+    value: initial?.words ?? '',
+    placeholder: 'Optional. Leave empty to list the latest.',
+  });
+  const since = createPicker({
+    className: 'field',
+    label: 'Changed',
+    choices: SEARCH_SINCE.map((value) => ({
+      value,
+      text: SINCE_WORDS[value],
+    })),
+    value: initial?.since ?? 'any',
+  });
+  return {
+    fields: [
+      labelled('Look in', kind),
+      labelled('Words', words),
+      labelled('Changed', since),
+      labelled('Title', title),
+    ],
+    first: kind,
+    read: () => {
+      const values = {
+        kind: kind.value as SearchPartKind,
+        words: words.value.trim(),
+        since: since.value as SearchSince,
+      };
+      return {
+        title: title.value.trim() || suggestSearchTitle(values),
+        searchKind: values.kind,
+        words: values.words,
+        since: values.since,
+      };
+    },
+  };
+}
 
 /** The things the part could point at: [value, words]. */
 function candidates({
@@ -93,6 +188,10 @@ function targetFields(
   let focusFirst: HTMLElement | undefined;
   let canAdd = true;
 
+  if (type === 'search') {
+    const made = searchFields(question);
+    return { ...made, focusFirst: made.first, canAdd: true };
+  }
   if (type === 'link') {
     const name = el('input', {
       type: 'text',
@@ -164,13 +263,15 @@ function targetFields(
  * Asks what a part points at. Resolves with it, or undefined when cancelled;
  * the keyboard goes back to the opener either way.
  */
-function askPartTarget(
+export function askPartTarget(
   question: AddPartQuestion,
 ): Promise<PartTarget | undefined> {
   const { type, opener } = question;
   const title = el('h2', {
     className: 'dialog-title',
-    textContent: HEADINGS[type] ?? 'Add to the sidebar',
+    textContent: question.initial
+      ? 'Edit the search'
+      : (HEADINGS[type] ?? 'Add to the sidebar'),
   });
   title.id = 'add-part-title';
   const problem = el('p', { className: 'field-problem' });
@@ -179,8 +280,8 @@ function askPartTarget(
   const { fields, read, focusFirst, canAdd } = targetFields(question, problem);
 
   const cancel = button('Cancel', () => close(undefined));
-  const confirm = button('Add', () => {
-    if (question.parts.length >= MAX_SIDEBAR_PARTS) {
+  const confirm = button(question.initial ? 'Save' : 'Add', () => {
+    if (!question.initial && question.parts.length >= MAX_SIDEBAR_PARTS) {
       problem.textContent = `A sidebar holds at most ${MAX_SIDEBAR_PARTS} parts.`;
       problem.hidden = false;
       return;
@@ -260,6 +361,17 @@ export async function addRequest(
       : 'The sidebar has that part already.';
   }
   const views = choice.type === 'tasks' ? await context.views() : [];
+  if (choice.type === 'search') {
+    const target = await askPartTarget({
+      type: 'search',
+      pages: [],
+      views: [],
+      parts,
+      opener: context.opener,
+    });
+    if (!target || context.project()?.id !== project.id) return undefined;
+    return { action: 'add', type: 'search', ...target };
+  }
   const target = await askPartTarget({
     type: choice.type,
     pages: context.pages().filter((p) => p.projectId === project.id),

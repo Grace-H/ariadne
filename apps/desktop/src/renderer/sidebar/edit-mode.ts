@@ -7,7 +7,12 @@
  * The tool bar's icons stay draggable above the list, and its words-under-the-
  * icons setting is the first row.
  */
-import type { Project, SavedView, SidebarSettings } from '@ariadne/contracts';
+import type {
+  Project,
+  SavedView,
+  SidebarChange,
+  SidebarSettings,
+} from '@ariadne/contracts';
 import { anyProject } from '../archived-projects.ts';
 import { keepingFocus } from '../dom.ts';
 import { $, type Shell } from '../shell.ts';
@@ -35,6 +40,8 @@ export interface SidebarEdit {
   stop(): void;
   /** Shows the project as it is now: ends the mode for another project. */
   render(): void;
+  /** Makes one change to a project's parts, with an Undo; false for a refusal. */
+  change(project: Project, request: SidebarChange): boolean;
 }
 
 export function createSidebarEdit({
@@ -148,6 +155,7 @@ export function createSidebarEdit({
     },
     start,
     stop,
+    change: (project, request) => changes.change(project, request),
     render() {
       if (!editing) return;
       const project = current();

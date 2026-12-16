@@ -3,6 +3,10 @@ import type { Page } from './pages.ts';
 import type { SavedView } from './saved-views.ts';
 import {
   BUILT_IN,
+  MAX_SEARCH_PART_WORDS,
+  SearchPartKind,
+  SearchSince,
+  suggestSearchTitle,
   DEFAULT_SIDEBAR_PARTS,
   MAX_SIDEBAR_PARTS,
   PROJECT_KIND_INFO,
@@ -29,6 +33,7 @@ export const SIDEBAR_ACTIONS = [
   'move',
   'use_kind',
   'reset',
+  'edit',
 ] as const;
 export type SidebarAction = (typeof SIDEBAR_ACTIONS)[number];
 
@@ -46,6 +51,10 @@ export interface SidebarChange {
   /** For `move` and `add`: the place among the parts, from 0. */
   index?: number | undefined;
   kind?: ProjectKind | undefined;
+  /** For a search part: what it looks for, and in what. */
+  words?: string | undefined;
+  searchKind?: SearchPartKind | undefined;
+  since?: SearchSince | undefined;
 }
 
 /** What a change did: the new list and a sentence for the user's question. */
@@ -138,6 +147,28 @@ function linkPart(
   };
 }
 
+/** A smart section: a search of the project's pages or tasks. */
+function searchPart(
+  change: SidebarChange,
+  parts: readonly SidebarPart[],
+): Extract<SidebarPart, { type: 'search' }> | string {
+  const kind = SearchPartKind.safeParse(change.searchKind ?? 'page');
+  const since = SearchSince.safeParse(change.since ?? 'any');
+  const words = (change.words ?? '').trim();
+  if (!kind.success || !since.success)
+    return 'search_kind is page or task, and since is any, today, week or month.';
+  if (words.length > MAX_SEARCH_PART_WORDS)
+    return `The words to search for are at most ${MAX_SEARCH_PART_WORDS} characters.`;
+  const search = { kind: kind.data, words, since: since.data };
+  return {
+    id: freshId('search', parts),
+    type: 'search',
+    hidden: false,
+    title: (change.title?.trim() || suggestSearchTitle(search)).slice(0, 100),
+    ...search,
+  };
+}
+
 /** The part an `add` makes, or what is wrong with the call. */
 function newPart(
   change: SidebarChange,
@@ -155,6 +186,7 @@ function newPart(
   if (type === 'page' || type === 'database')
     return pagePart(change, parts, facts);
   if (type === 'tasks') return viewPart(change, parts, facts);
+  if (type === 'search') return searchPart(change, parts);
   return linkPart(change, parts);
 }
 
@@ -211,13 +243,47 @@ export function changeParts(
   return changeOne(parts, found, change);
 }
 
-/** An action on the one part it names: remove, hide, show or move. */
+/** Changes what a smart section looks for, or its title. */
+function editSearch(
+  parts: readonly SidebarPart[],
+  found: SidebarPart,
+  change: SidebarChange,
+): SidebarResult {
+  if (found.type !== 'search')
+    return { error: `${name(found)} has nothing to edit; only searches do.` };
+  const made = searchPart(
+    {
+      ...change,
+      words: change.words ?? found.words,
+      searchKind: change.searchKind ?? found.kind,
+      since: change.since ?? found.since,
+      // A new search that gave no title is named afresh, an old title stays.
+      title:
+        change.title ??
+        (change.words === undefined &&
+        change.searchKind === undefined &&
+        change.since === undefined
+          ? found.title
+          : undefined),
+    },
+    parts.filter((part) => part.id !== found.id),
+  );
+  if (typeof made === 'string') return { error: made };
+  const edited = { ...made, id: found.id, hidden: found.hidden };
+  return {
+    parts: parts.map((part) => (part.id === found.id ? edited : part)),
+    summary: `Update the search “${edited.title}” in the sidebar.`,
+  };
+}
+
+/** An action on the one part it names: remove, hide, show, move or edit. */
 function changeOne(
   parts: readonly SidebarPart[],
   found: SidebarPart,
   change: SidebarChange,
 ): SidebarResult {
   const { action } = change;
+  if (action === 'edit') return editSearch(parts, found, change);
   if (action === 'remove')
     return {
       parts: parts.filter((part) => part.id !== found.id),

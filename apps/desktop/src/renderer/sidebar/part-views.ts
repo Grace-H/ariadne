@@ -14,9 +14,15 @@ import {
   type AgentsState,
 } from './agents-part.ts';
 import { drawCode, type CodeActions, type CodeState } from './code-part.ts';
+import {
+  drawSearch,
+  type SearchActions,
+  type SearchState,
+} from './search-part.ts';
+import type { SearchResult } from './search-watch.ts';
 
 /** What the window lets a part do when it is pressed. */
-export interface PartActions extends CodeActions, AgentActions {
+export interface PartActions extends CodeActions, AgentActions, SearchActions {
   openPage(id: string): void;
   openSavedView(id: string): void;
   openLink(url: string): void;
@@ -32,6 +38,8 @@ export interface PartContext {
   code: CodeState;
   /** What the host counted in the project's runs, for the Agents part. */
   agents: AgentsState;
+  /** What a smart section found, by part id. */
+  search(part: SidebarPart): SearchResult | undefined;
   actions: PartActions;
 }
 
@@ -122,6 +130,10 @@ export function drawPart(
       return single(taskView(part, context));
     case 'link':
       return single(link(part, context));
+    case 'search': {
+      const state: SearchState = { result: context.search(part) };
+      return drawSearch(part, state, context.actions);
+    }
     default:
       return undefined;
   }

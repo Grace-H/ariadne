@@ -29,6 +29,7 @@ export const PART_ICONS: Readonly<Record<SidebarPartType, IconName>> = {
   page: 'pages',
   tasks: 'tasks',
   link: 'link',
+  search: 'search',
 };
 
 /** What a pinned part points at, in words; nothing for the built-in ones. */
@@ -48,6 +49,8 @@ export function partDetail(
       );
     case 'link':
       return part.url;
+    case 'search':
+      return `${part.kind === 'page' ? 'Pages' : 'Tasks'}${part.words ? ` about “${part.words}”` : ''}`;
     default:
       return '';
   }
@@ -115,6 +118,7 @@ export function addChoices(parts: readonly SidebarPart[]): AddChoice[] {
     ['database', 'Database…'],
     ['tasks', 'Task view…'],
     ['link', 'Link…'],
+    ['search', 'Search…'],
   ] as const;
   pinned.forEach(([type, label], index) =>
     choices.push({

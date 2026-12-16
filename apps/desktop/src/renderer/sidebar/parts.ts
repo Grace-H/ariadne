@@ -21,8 +21,7 @@ import { partKey } from './part-key.ts';
 import { drawPart, type PartActions } from './part-views.ts';
 import { runActivityOf } from '../run-activity/feed.ts';
 import { syncWorking } from '../run-activity/sync.ts';
-import { createAgentsWatch } from './agents-watch.ts';
-import { createWorkspaceWatch } from './workspace-watch.ts';
+import { createPartWatches } from './part-watches.ts';
 
 export interface SidebarPartsOptions {
   shell: Pick<
@@ -35,7 +34,7 @@ export interface SidebarPartsOptions {
   >;
   /** The element that holds the sections. */
   root: HTMLElement;
-  actions: PartActions;
+  actions: Omit<PartActions, 'retry'>;
 }
 
 export interface SidebarParts {
@@ -95,8 +94,7 @@ export function createSidebarParts({
   const drawn = new Map<string, { key: string; element: HTMLElement }>();
   let savedViews: readonly SavedView[] | undefined;
   const loads = latestAnswer();
-  const workspace = createWorkspaceWatch(api, () => render());
-  const agents = createAgentsWatch(api, () => render());
+  const watches = createPartWatches(api, () => render());
   /** Whether the saved views were asked for already. */
   let requested = false;
 
@@ -125,8 +123,7 @@ export function createSidebarParts({
       project,
       page: (id) => shell.pagesById.get(id),
       savedViews,
-      code: workspace.state(project),
-      agents: agents.state(project),
+      ...watches.facts(project),
     });
   }
 
@@ -142,9 +139,8 @@ export function createSidebarParts({
       project,
       page: (id) => shell.pagesById.get(id),
       savedViews: () => savedViews,
-      code: workspace.state(project),
-      agents: agents.state(project),
-      actions,
+      ...watches.facts(project),
+      actions: { ...actions, retry: watches.retry },
     });
     if (!element) {
       drawn.delete(part.id);
@@ -206,10 +202,8 @@ export function createSidebarParts({
       }
     place(root, wanted, own);
     showWorking(project);
-    // Counting runs and reading branches go on only while their part shows.
-    const shows = (type: string) => parts.some((part) => part.type === type);
-    agents.watch(shows('agents') ? project : undefined);
-    workspace.watch(shows('code') ? project : undefined);
+    // Counting runs, reading branches and searching go on only while their part shows.
+    watches.watch(project, parts);
   }
 
   return { render };

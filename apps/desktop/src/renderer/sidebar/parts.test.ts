@@ -96,6 +96,10 @@ function setup(parts: readonly SidebarPart[] | undefined) {
     openFolders: vi.fn(),
     openFolder: vi.fn(),
     copyPath: vi.fn(),
+    openTask: vi.fn(),
+    seeAll: vi.fn(),
+    edit: vi.fn(),
+    remove: vi.fn(),
   };
   const sidebar = createSidebarParts({
     shell: shell,

@@ -49,6 +49,9 @@ _Avoid_: Metadata, YAML header
 and shown properties (once "saved view").
 _Avoid_: Saved search, filter
 
+**Smart section**: A sidebar part that lists the pages or tasks a search of the project finds (ten rows at most, with See all), such as "Pages changed this week". It is a search the project keeps, not a **View**.
+_Avoid_: Saved search
+
 **Database block**: A database shown live inside a page: an **inline
 database** (made there with `/database`, a subpage of that page) or a
 **linked view** (a view of a database that lives elsewhere, made with

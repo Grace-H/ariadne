@@ -6,6 +6,7 @@
 import {
   DEFAULT_SIDEBAR,
   type Project,
+  type SidebarChange,
   type RunState,
   type SidebarSettings,
 } from '@ariadne/contracts';
@@ -14,6 +15,10 @@ import { $, type Shell } from '../shell.ts';
 import { mountAskBox } from './ask-box.ts';
 import { createSidebarEdit } from './edit-mode.ts';
 import { createSidebarHead } from './head.ts';
+import { searchOf } from './search-of.ts';
+import { addSearchCommand } from './search-command.ts';
+import { askSearchEdit } from './search-edit.ts';
+import { requestSearch } from '../search-request.ts';
 import { createSidebarParts } from './parts.ts';
 import { addResetCommand, createSidebarResize } from './resize.ts';
 import type { PartActions } from './part-views.ts';
@@ -64,8 +69,40 @@ const OWN_COMMANDS: Record<OwnViewId, string> = {
 function partActions(
   shell: Shell,
   options: Pick<SidebarOptions, 'openSettings' | 'showSavedView' | 'runs'>,
-): PartActions {
+  change: (project: Project, request: SidebarChange) => void,
+): Omit<PartActions, 'retry'> {
+  const current = () => anyProject(shell, shell.selectedProject);
   return {
+    openTask: (id) => shell.showTasks(id),
+    seeAll: (part) => {
+      const project = current();
+      if (project) requestSearch(...searchOf(project, part));
+    },
+    edit: (part) => {
+      const opener =
+        document.querySelector<HTMLElement>(
+          `[data-focus-key="search:${part.id}:more"]`,
+        ) ?? $('#project-menu-button');
+      const project = current();
+      if (!project) return;
+      shell.run(
+        askSearchEdit(part, opener).then((request) => {
+          // Another project chosen meanwhile: nothing to change here.
+          if (request && current()?.id === project.id) change(project, request);
+        }),
+      );
+    },
+    remove: (part) => {
+      const project = current();
+      if (!project) return;
+      change(project, { action: 'remove', part: part.id });
+      // The section is gone: the keyboard goes to the next control of the parts.
+      queueMicrotask(() =>
+        $('#sidebar-parts')
+          .querySelector<HTMLElement>('button:not([disabled])')
+          ?.focus(),
+      );
+    },
     openRuns: () => document.getElementById('open-runs')?.click(),
     openRunsIn: (state) => options.runs.showState(state),
     openRun: (id) => options.runs.open(id),
@@ -157,7 +194,9 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     shell,
     api: shell.api,
     root: $('#sidebar-parts'),
-    actions: partActions(shell, options),
+    actions: partActions(shell, options, (project, request) =>
+      edit.change(project, request),
+    ),
   });
   // The page tree drew again: a pinned page may have a new title.
   $('#sidebar-parts').addEventListener('tree-drawn', () => parts.render());
@@ -210,6 +249,8 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
       if (project) save(project, { tiles: !(project.sidebar?.tiles ?? false) });
     },
   });
+
+  addSearchCommand(shell, (project, request) => edit.change(project, request));
 
   addResetCommand(shell, resize);
 

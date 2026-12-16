@@ -8,6 +8,7 @@ import {
 import { button, el } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import { factsFor, partDetail, partLabel } from '../../sidebar/part-edit.ts';
+import { askSearchEdit } from '../../sidebar/search-edit.ts';
 
 /** What a row of the sidebar's parts needs from Settings. */
 export interface PartRowContext {
@@ -66,6 +67,25 @@ export function partRow(
   );
   remove.append(icon('close'));
   remove.title = 'Remove from the sidebar';
+  const editSearch =
+    part.type === 'search'
+      ? [
+          control(
+            {
+              text: 'Edit…',
+              name: `Edit ${label}`,
+              key: `sidebar:edit:${part.id}`,
+            },
+            () => {
+              const opener = document.activeElement as HTMLElement;
+              void askSearchEdit(part, opener).then((request) => {
+                if (request)
+                  change(project, request, `sidebar:edit:${part.id}`);
+              });
+            },
+          ),
+        ]
+      : [];
   return el(
     'div',
     { className: 'setting-part' },
@@ -88,6 +108,7 @@ export function partRow(
       () => move(1),
       index === total - 1,
     ),
+    ...editSearch,
     remove,
   );
 }

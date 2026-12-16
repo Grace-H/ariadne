@@ -1,6 +1,9 @@
 import {
   changeParts,
   ProjectKind,
+  MAX_SEARCH_PART_WORDS,
+  SearchPartKind,
+  SearchSince,
   SIDEBAR_ACTIONS,
   SIDEBAR_PART_TYPES,
   sidebarParts,
@@ -51,8 +54,15 @@ function describeParts(project: Project): string {
             : 'url' in part
               ? ` ${part.url}`
               : '';
-      const title = part.type === 'link' ? ` “${part.title}”` : '';
-      return `${index}. ${part.id} (${part.type}${title}${target})${part.hidden ? ', hidden' : ''}`;
+      const title =
+        part.type === 'link' || part.type === 'search'
+          ? ` “${part.title}”`
+          : '';
+      const looks =
+        part.type === 'search'
+          ? ` ${part.kind}s${part.words ? ` about “${part.words}”` : ''}, ${part.since === 'any' ? 'any time' : `since the start of ${part.since === 'week' ? 'this week' : part.since === 'today' ? 'today' : 'this month'}`}`
+          : '';
+      return `${index}. ${part.id} (${part.type}${title}${target}${looks})${part.hidden ? ', hidden' : ''}`;
     })
     .join('\n');
 }
@@ -85,7 +95,7 @@ export function registerSidebarTools(
     {
       title: 'Read project sidebar',
       description:
-        'List the parts of a project’s sidebar in order, with each part’s id, kind and whether it is hidden. Parts are Agents, Code, Favourites, Pages, a database or page of the project, a saved task view and a link. Change them with change_project_sidebar.',
+        'List the parts of a project’s sidebar in order, with each part’s id, kind and whether it is hidden. Parts are Agents, Code, Favourites, Pages, a database or page of the project, a saved task view, a link and a search (a smart section listing the pages or tasks that match). Change them with change_project_sidebar.',
       inputSchema: { project: ProjectRef },
       annotations: { readOnlyHint: true },
     },
@@ -99,7 +109,7 @@ export function registerSidebarTools(
     'change_project_sidebar',
     {
       title: 'Change project sidebar',
-      description: `Add, remove, hide, show or move one part of a project’s sidebar, start it again from a kind of project, or put it back to Favourites and Pages. Ariadne asks the user in the app and changes nothing until they click Change; if they say no or do not answer, nothing changes. Actions: ${SIDEBAR_ACTIONS.join(', ')}. For add, give type (${SIDEBAR_PART_TYPES.join(', ')}) and, for page or database, the page id as page; for tasks, a saved view id as saved_view; for link, url and title. For remove, hide, show and move, give part: its id from read_project_sidebar, or a built-in name such as agents. Kinds: ${ProjectKind.options.join(', ')}.`,
+      description: `Add, remove, hide, show or move one part of a project’s sidebar, start it again from a kind of project, change a search part, or put it back to Favourites and Pages. Ariadne asks the user in the app and changes nothing until they click Change; if they say no or do not answer, nothing changes. Actions: ${SIDEBAR_ACTIONS.join(', ')}. For add, give type (${SIDEBAR_PART_TYPES.join(', ')}) and, for page or database, the page id as page; for tasks, a saved view id as saved_view; for link, url and title; for search, search_kind (page or task), words, since (any, today, week or month) and a title. For edit, give part (a search part’s id) and what to change. For remove, hide, show and move, give part: its id from read_project_sidebar, or a built-in name such as agents. Kinds: ${ProjectKind.options.join(', ')}.`,
       inputSchema: z.strictObject({
         project: ProjectRef,
         action: z.enum(SIDEBAR_ACTIONS),
@@ -111,10 +121,17 @@ export function registerSidebarTools(
         title: z.string().max(100).optional(),
         index: z.number().int().nonnegative().optional(),
         kind: ProjectKind.optional(),
+        search_kind: SearchPartKind.optional(),
+        words: z.string().max(MAX_SEARCH_PART_WORDS).optional(),
+        since: SearchSince.optional(),
       }),
     },
-    ({ project, saved_view: savedView, ...change }, extra) =>
+    (
+      { project, saved_view: savedView, search_kind: searchKind, ...rest },
+      extra,
+    ) =>
       withProject(project, async (found) => {
+        const change = { ...rest, searchKind };
         const parts = [...sidebarParts(found)];
         const facts: SidebarFacts = {
           pages: new Map(

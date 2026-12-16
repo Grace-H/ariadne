@@ -6,6 +6,8 @@
 import type { Page, Project, SavedView, SidebarPart } from '@ariadne/contracts';
 import { agentsKey, type AgentsState } from './agents-part.ts';
 import type { CodeState } from './code-part.ts';
+import { searchKey } from './search-part.ts';
+import type { SearchResult } from './search-watch.ts';
 
 export interface PartKeyContext {
   project: Project;
@@ -14,6 +16,7 @@ export interface PartKeyContext {
   savedViews: readonly SavedView[] | undefined;
   code: CodeState;
   agents: AgentsState;
+  search(part: SidebarPart): SearchResult | undefined;
 }
 
 export function partKey(part: SidebarPart, context: PartKeyContext): string {
@@ -44,6 +47,8 @@ export function partKey(part: SidebarPart, context: PartKeyContext): string {
         : (savedViews.find((v) => v.id === part.savedViewId)?.name ?? 'gone');
     case 'link':
       return `${part.title}|${part.url}`;
+    case 'search':
+      return searchKey(part, { result: context.search(part) });
     default:
       return part.type;
   }
