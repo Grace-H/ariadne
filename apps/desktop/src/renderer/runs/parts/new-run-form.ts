@@ -17,6 +17,7 @@ import { createAgentSignIn } from './agent-sign-in.ts';
 import { connectionIn } from '../../identities/identity-setup.ts';
 import { createAlsoChoice } from './also-choice.ts';
 import { createCloudChoice } from './cloud-choice.ts';
+import { createFormDefaults } from './form-defaults.ts';
 import { createFormTask, type TaskLink } from './form-task.ts';
 import { createProjectChoice, field } from './project-choice.ts';
 import { createPromptTools } from './prompt-tools.ts';
@@ -85,6 +86,7 @@ export function createNewRunForm({
 
   function render(): void {
     choice.render();
+    parts.defaults.apply();
     agent.rename();
     parts.askCloud();
     renderState();
@@ -99,14 +101,12 @@ export function createNewRunForm({
     startButton.disabled =
       !picturesReady() || starting || !context.connected || !choice.ready;
     queueButton.disabled = startButton.disabled;
-    showPairButtons(parts);
+    showPairButtons(parts, parts.defaults.queueFirst());
     showCloudFields(parts);
     showWhy(parts);
     parts.prompts.render();
   }
-  also.onChange(renderButtons);
-  parts.signIn.onChange(renderButtons);
-  cloud.onChange(renderButtons);
+  for (const part of [also, parts.signIn, cloud]) part.onChange(renderButtons);
 
   async function start(asked: boolean): Promise<void> {
     const prompt = promptInput.value.trim();
@@ -153,6 +153,7 @@ export function createNewRunForm({
         pictures.clear();
       if (draft.prompt) promptInput.value = draft.prompt;
       choice.pick(draft.projectId);
+      parts.defaults.apply();
       agent.rename();
       parts.askCloud();
       renderState();
@@ -270,16 +271,26 @@ function showWhy({
 }
 
 /** Two agents only go through the queue, each on a branch of its own. */
-function showPairButtons({
-  also,
-  startButton,
-  queueButton,
-}: Pick<ReturnType<typeof layout>, 'also' | 'startButton' | 'queueButton'>) {
+function showPairButtons(
+  {
+    also,
+    startButton,
+    queueButton,
+  }: Pick<ReturnType<typeof layout>, 'also' | 'startButton' | 'queueButton'>,
+  /** The project's runs join the queue unless the user starts one now. */
+  queueFirst: boolean,
+) {
   const paired = also.agent !== undefined;
   startButton.hidden = paired;
-  startButton.textContent = 'Start';
   queueButton.hidden = false;
-  queueButton.textContent = paired ? 'Add both to queue' : 'Add to queue';
+  // The main button, Ctrl+Enter's, is the project's way; the other is beside it.
+  const first = queueFirst && !paired;
+  startButton.textContent = first ? 'Add to queue' : 'Start';
+  queueButton.textContent = paired
+    ? 'Add both to queue'
+    : first
+      ? 'Start now'
+      : 'Add to queue';
   queueButton.classList.toggle('primary', paired);
 }
 
@@ -315,28 +326,36 @@ function showCloudFields({
   startButton.textContent = 'Start in the cloud';
 }
 
-/** Starts on Start or Ctrl+Enter in the prompt; queues on Add to queue. */
+/**
+ * Starts on Start or Ctrl+Enter in the prompt and queues on Add to queue,
+ * or the other way round in a project whose runs join the queue by default.
+ */
 function onSubmit(
   parts: Pick<
     ReturnType<typeof layout>,
-    'element' | 'promptInput' | 'queueButton'
+    'element' | 'promptInput' | 'queueButton' | 'defaults'
   >,
   submit: (queue: boolean) => void,
 ): void {
-  parts.queueButton.addEventListener('click', () => submit(true));
+  const queueFirst = () => parts.defaults.queueFirst();
+  // The second button does what the main one does not.
+  parts.queueButton.addEventListener('click', () => submit(!queueFirst()));
   parts.element.addEventListener('submit', (event) => {
     event.preventDefault();
-    submit(false);
+    submit(queueFirst());
   });
   parts.promptInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      submit(false);
+      submit(queueFirst());
     }
   });
 }
 
-/** The form's fields, made once. */
+/**
+ * The form's fields, made once. Each agent is named by the connection the
+ * chosen project's identity picks.
+ */
 function layout(
   context: RunsContext,
   links: Pick<NewRunFormOptions, 'editProjects' | 'openSettings'>,
@@ -347,19 +366,18 @@ function layout(
     choices: labelled(RunPermissionMode.options, PERMISSION_MODE_LABEL),
     value: 'acceptEdits',
   });
-  // Each agent by the connection the chosen project's identity picks.
   const agent = createAgentChoice(context, {
     project: () =>
       context.projects().find((project) => project.id === choice.projectId),
   });
   choice.onChange(() => agent.rename());
+  const defaults = createFormDefaults(context, { choice, agent, modeSelect });
   const signIn = agentSignIn(context, choice, agent, links.openSettings);
   const also = createAlsoChoice(context);
   const cloud = createCloudChoice(context);
   const askCloud = () =>
     cloud.update(agent.harness, choice.projectId, choice.folder);
-  agent.onChange(askCloud);
-  choice.onChange(askCloud);
+  for (const part of [agent, choice]) part.onChange(askCloud);
   const promptInput = el('textarea', {
     className: 'field new-run-prompt',
     rows: 6,
@@ -441,6 +459,7 @@ function layout(
   return {
     element,
     choice,
+    defaults,
     modeSelect,
     promptInput,
     startButton,

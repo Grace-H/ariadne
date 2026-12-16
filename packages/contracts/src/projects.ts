@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AiChoice } from './models.ts';
 import { LabelColor } from './colors.ts';
 import { IdentityId } from './identities.ts';
+import { ProjectRunDefaults } from './project-run-defaults.ts';
 import {
   DEFAULT_SIDEBAR_PARTS,
   MAX_SIDEBAR_PARTS,
@@ -164,6 +165,11 @@ export const Project = z.object({
   cloudRuns: z.boolean(),
   /** The same leave for its Codex runs, whose work goes to OpenAI. */
   codexCloudRuns: z.boolean(),
+  /**
+   * What new runs, schedules and runs started from its tasks begin with
+   * (#1083). Null or left out for none: they start from what was last used.
+   */
+  runDefaults: ProjectRunDefaults.nullable().optional(),
   /** Its sidebar's tool bar; left out reads as `DEFAULT_SIDEBAR`. */
   sidebar: SidebarSettings.optional(),
   /**
@@ -268,6 +274,8 @@ export const ProjectMethods = {
       identityId: IdentityId.nullable().optional(),
       cloudRuns: z.boolean().optional(),
       codexCloudRuns: z.boolean().optional(),
+      /** What new runs begin with; null clears it. */
+      runDefaults: ProjectRunDefaults.nullable().optional(),
       /** The tool bar's order and tiles; what is left out stays. */
       sidebar: SidebarSettings.partial().optional(),
       /** True archives it, false restores it to where it was. */

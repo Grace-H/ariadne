@@ -5,7 +5,9 @@ import { TILE_LINES } from './parts/draw.ts';
 import { fakeMemory } from '../project-memory/fake-memory.ts';
 import { fakeInstructions } from '../project-instructions/fake-instructions.ts';
 import { fakeShared } from '../project-shared-files/fake-shared.ts';
+import { fakeRepositoryStates } from '../repository-state/fake-states.ts';
 import { createWorkspaceStrip } from './workspace-strip.ts';
+import { resetConnectionChecks } from '../connection-checks.ts';
 
 const ID = '00000000-0000-4000-a000-000000000001';
 const NOW = '2026-12-12T00:00:00.000Z';
@@ -36,13 +38,26 @@ function fakeHost() {
     resolve: (answer: ProjectWorkspace) => void;
     reject: (error: Error) => void;
   }[] = [];
-  const call = vi.fn(
-    () =>
-      new Promise<ProjectWorkspace>((resolve, reject) =>
-        waiting.push({ resolve, reject }),
-      ),
-  );
-  return { call, waiting };
+  const call = vi.fn((method: string): Promise<unknown> => {
+    // What Ready to work reads besides the folders answers at once.
+    if (method === 'connections.status') return Promise.resolve(host.statuses);
+    if (method === 'repositories.brings') return Promise.resolve(host.brings);
+    return new Promise<ProjectWorkspace>((resolve, reject) =>
+      waiting.push({ resolve, reject }),
+    );
+  });
+  /** How many times the folders were looked at. */
+  const looks = () =>
+    call.mock.calls.filter(([method]) => method === 'projects.workspace')
+      .length;
+  const host = {
+    call,
+    waiting,
+    looks,
+    statuses: [] as unknown[],
+    brings: { projectId: ID, repositories: [] as unknown[] },
+  };
+  return host;
 }
 
 /** `sharedKnown`: the host has told the project has no shared folder. */
@@ -65,7 +80,13 @@ function setup(sharedKnown = true) {
   const chooseShared = vi.fn();
   const findFolder = vi.fn();
   const cloneAgain = vi.fn();
+  const states = fakeRepositoryStates();
+  const signInAgent = vi.fn();
+  const editSetup = vi.fn();
   const strip = createWorkspaceStrip({
+    repositoryStates: states,
+    signInAgent,
+    editSetup,
     api: { call: host.call } as never,
     instructions: instructions.follower,
     memory: memory.follower,
@@ -95,6 +116,9 @@ function setup(sharedKnown = true) {
   return {
     host,
     strip,
+    states,
+    signInAgent,
+    editSetup,
     editFolders,
     linkFolders,
     findFolder,
@@ -538,10 +562,10 @@ describe('the Workspace strip', () => {
       folders: [{ state: 'missing', path: '/mnt/art' }],
     });
     await settle();
-    expect(host.call).toHaveBeenCalledTimes(1);
+    expect(host.looks()).toBe(1);
     // The same path, now there: the host says so after the clone.
     strip.update(project(['/mnt/art']));
-    expect(host.call).toHaveBeenCalledTimes(2);
+    expect(host.looks()).toBe(2);
   });
 
   it('offers no repair for a folder gone in an archived project', async () => {
@@ -588,7 +612,7 @@ describe('the Workspace strip', () => {
     strip.element
       .querySelector<HTMLButtonElement>('.workspace-failed button')!
       .click();
-    expect(host.call).toHaveBeenCalledTimes(2);
+    expect(host.looks()).toBe(2);
     host.waiting[1]!.resolve({
       projectId: ID,
       git: true,
@@ -621,21 +645,21 @@ describe('the Workspace strip', () => {
     const p = project(['/work/game']);
     strip.show(p);
     strip.update({ ...p, name: 'Renamed' });
-    expect(host.call).toHaveBeenCalledTimes(1);
+    expect(host.looks()).toBe(1);
     strip.update(project(['/work/game', '/work/art']));
-    expect(host.call).toHaveBeenCalledTimes(2);
+    expect(host.looks()).toBe(2);
     // A look is on its way: focus starts no other.
     window.dispatchEvent(new Event('focus'));
-    expect(host.call).toHaveBeenCalledTimes(2);
+    expect(host.looks()).toBe(2);
     host.waiting[1]!.resolve({ projectId: ID, git: true, folders: [] });
     await settle();
     window.dispatchEvent(new Event('focus'));
-    expect(host.call).toHaveBeenCalledTimes(3);
+    expect(host.looks()).toBe(3);
     host.waiting[2]!.resolve({ projectId: ID, git: true, folders: [] });
     await settle();
     strip.hide();
     window.dispatchEvent(new Event('focus'));
-    expect(host.call).toHaveBeenCalledTimes(3);
+    expect(host.looks()).toBe(3);
   });
 
   it('drops an answer that comes after a newer question or after it closes', async () => {
@@ -659,7 +683,7 @@ describe('the Workspace strip', () => {
     );
     strip.hide();
     void strip.refresh();
-    expect(host.call).toHaveBeenCalledTimes(2);
+    expect(host.looks()).toBe(2);
   });
 
   it('asks once whether to follow a repository’s instruction files, with their first lines', () => {
@@ -715,5 +739,196 @@ describe('the Workspace strip', () => {
       ],
     });
     expect(strip.element.querySelector('.workspace-ask')).toBeNull();
+  });
+});
+
+const signedIn = {
+  id: 'claude',
+  found: '/usr/bin/claude',
+  version: '2.1.0',
+  signedIn: true,
+  account: 'me@example.com',
+  problem: null,
+  fixes: [],
+};
+
+const repositoryState = (setup: Record<string, unknown>) => ({
+  projectId: ID,
+  git: true,
+  repositories: [
+    {
+      root: '/work/game',
+      folders: ['/work/game'],
+      name: 'game',
+      branch: 'main',
+      defaultBranch: 'main',
+      comparedWith: null,
+      ahead: 0,
+      behind: 0,
+      changes: 0,
+      remote: true,
+      fetchedAt: null,
+      branchStart: 'default',
+      setup: {
+        command: null,
+        suggested: null,
+        copy: [],
+        candidates: [],
+        ...setup,
+      },
+    },
+  ],
+});
+
+describe('Ready to work: accounts, setup and what the repository brings', () => {
+  const READY = '.workspace-ready';
+  const open = async (
+    configure: (host: ReturnType<typeof setup>['host']) => void = () => {},
+  ) => {
+    resetConnectionChecks();
+    const world = setup();
+    configure(world.host);
+    world.strip.show(project(['/work/game']));
+    world.host.waiting[0]?.resolve({
+      projectId: ID,
+      git: true,
+      folders: [repository('/work/game')],
+    });
+    await settle();
+    return world;
+  };
+
+  it('names the account runs use, and ticks Ready to work through', async () => {
+    const { host, strip } = await open((h) => {
+      h.statuses = [signedIn];
+    });
+    await settle();
+    const block = strip.element.querySelector(READY)!;
+    expect(block.querySelector('h3')!.textContent).toBe('Ready to work');
+    expect(block.textContent).toContain(
+      'Runs use Claude Code on your Claude subscription as me@example.com.',
+    );
+    expect(host.call).toHaveBeenCalledWith('connections.status');
+  });
+
+  it('says when the agent is signed out and takes the user to its Sign in', async () => {
+    const { strip, signInAgent } = await open((h) => {
+      h.statuses = [{ ...signedIn, signedIn: false, problem: 'Not signed in' }];
+    });
+    await settle();
+    const block = strip.element.querySelector(READY)!;
+    expect(block.querySelector('h3')!.textContent).toBe(
+      'Ready to work: 1 thing left',
+    );
+    expect(block.textContent).toContain('isn’t signed in');
+    block.querySelector<HTMLButtonElement>('button')!.click();
+    expect(signInAgent).toHaveBeenCalledWith('claude');
+  });
+
+  it('follows the project’s default agent', async () => {
+    const world = await open((h) => {
+      h.statuses = [
+        signedIn,
+        {
+          ...signedIn,
+          id: 'codex',
+          found: null,
+          signedIn: null,
+          account: null,
+        },
+      ];
+    });
+    await settle();
+    world.strip.update({
+      ...project(['/work/game']),
+      runDefaults: {
+        harness: 'codex',
+        model: null,
+        permissionMode: 'acceptEdits',
+        queue: false,
+      },
+    });
+    expect(world.strip.element.querySelector(READY)!.textContent).toContain(
+      'Codex isn’t installed on this computer',
+    );
+  });
+
+  it('asks for a setup command a lock file calls for, and keeps the suggestion on one click', async () => {
+    const { strip, states } = await open((h) => {
+      h.statuses = [signedIn];
+    });
+    states.tell(
+      repositoryState({
+        suggested: { command: 'pnpm install', file: 'pnpm-lock.yaml' },
+      }) as never,
+    );
+    const block = strip.element.querySelector(READY)!;
+    expect(block.textContent).toContain(
+      'game has a pnpm-lock.yaml but no setup command',
+    );
+    const use = [...block.querySelectorAll('button')].find((b) =>
+      b.textContent?.startsWith('Use'),
+    )!;
+    expect(use.textContent).toBe('Use “pnpm install”');
+    use.click();
+    expect(states.setSetup).toHaveBeenCalledWith(ID, '/work/game', {
+      command: 'pnpm install',
+    });
+  });
+
+  it('shows what a failed setup printed, retries it, and ignores a failure of an older command', async () => {
+    const { strip, states } = await open((h) => {
+      h.statuses = [signedIn];
+    });
+    const last = {
+      command: 'pnpm install',
+      ok: false,
+      output: 'ERR_PNPM_FETCH no network',
+      at: NOW,
+    };
+    states.tell(repositoryState({ command: 'pnpm install', last }) as never);
+    const block = strip.element.querySelector(READY)!;
+    expect(block.textContent).toContain(
+      'Setting up game with “pnpm install” failed.',
+    );
+    expect(block.querySelector('pre')!.textContent).toBe(
+      'ERR_PNPM_FETCH no network',
+    );
+    const retry = [...block.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Retry',
+    )!;
+    retry.click();
+    expect(states.runSetup).toHaveBeenCalledWith(ID, '/work/game');
+    expect(
+      strip.element.querySelector('button[aria-disabled="true"]')!.textContent,
+    ).toBe('Running setup…');
+    await settle();
+    // The command was changed since: the old failure says nothing of the new one.
+    states.tell(repositoryState({ command: 'npm ci', last }) as never);
+    expect(strip.element.querySelector(READY)!.textContent).not.toContain(
+      'failed',
+    );
+  });
+
+  it('lists what the repository brings', async () => {
+    const { strip } = await open((h) => {
+      h.statuses = [signedIn];
+      h.brings = {
+        projectId: ID,
+        repositories: [
+          {
+            root: '/work/game',
+            name: 'game',
+            mcpServers: ['db', 'github'],
+            skills: ['review'],
+            hooks: [],
+          },
+        ],
+      };
+    });
+    await settle();
+    expect(strip.element.querySelector(READY)!.textContent).toContain(
+      'game brings 2 MCP servers (db, github), 1 skill (review).',
+    );
   });
 });

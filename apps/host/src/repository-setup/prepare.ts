@@ -1,7 +1,7 @@
 import type { WorkspaceDb } from '../db/index.ts';
 import { copyIntoRunCopy } from './copy-files.ts';
 import { runSetupCommand, type SetupStop } from './run-command.ts';
-import { setupOf } from './store.ts';
+import { recordSetupResult, setupOf } from './store.ts';
 
 /** What preparing a run's copy did, to show in the run's stream. */
 export interface Prepared {
@@ -31,7 +31,7 @@ export async function prepareRunCopy({
   signal,
   started,
 }: {
-  db: Pick<WorkspaceDb, 'select'>;
+  db: Pick<WorkspaceDb, 'select' | 'insert'>;
   projectId: string;
   /** The repository's top folder. */
   root: string;
@@ -52,6 +52,9 @@ export async function prepareRunCopy({
     return { command, ok: true, output: '', stopped: null, ...files };
   started?.(command);
   const result = await runSetupCommand(command, workdir, { signal });
+  // How it ended is what Ready to work says; a stopped run says nothing of it.
+  if (result.stopped !== 'cancelled')
+    recordSetupResult(db, projectId, root, result);
   return {
     command,
     ok: result.ok,

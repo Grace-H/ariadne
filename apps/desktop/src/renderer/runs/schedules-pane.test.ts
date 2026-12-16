@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import type { HostEvent, Project, RunSchedule } from '@ariadne/contracts';
+import type {
+  HostEvent,
+  Project,
+  ProjectRunDefaults,
+  RunSchedule,
+} from '@ariadne/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Picker } from '../picker/picker.ts';
 import { createRunsView, RUN_KEY } from './runs-view.ts';
@@ -45,6 +50,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 function setup(
   listed: RunSchedule[] = [makeSchedule()],
   selected: string | undefined = PROJECT,
+  /** What the project's new runs begin with (#1083). */
+  defaults?: ProjectRunDefaults,
 ) {
   document.body.innerHTML = '<section id="runs" hidden></section>';
   localStorage.clear();
@@ -132,7 +139,9 @@ function setup(
   const view = createRunsView({
     root,
     api: api as never,
-    projects: () => [project],
+    projects: () => [
+      defaults ? { ...project, runDefaults: defaults } : project,
+    ],
     selectedProject: () => selected,
     editProjects: vi.fn(),
     openSettings: vi.fn(),
@@ -274,6 +283,33 @@ describe('schedules in Agent runs', () => {
     // Back on the list, with the new schedule in it.
     expect(rows(t).map(([title]) => title)).toEqual(['Write the changelog']);
     expect(t.notices[0]).toMatch(/^Schedule saved\. Next /);
+  });
+
+  it('starts a new schedule from the project’s defaults, but not one being edited', async () => {
+    const defaults = {
+      harness: 'codex',
+      model: 'gpt-big',
+      permissionMode: 'plan',
+      queue: true,
+    } as const;
+    const t = setup([makeSchedule()], PROJECT, defaults);
+    await openSchedules(t);
+    t.q<HTMLButtonElement>('.schedule-new').click();
+    await flush();
+    expect(t.q<Picker>('.new-run-harness').value).toBe('codex');
+    expect(t.q<Picker>('.new-run-mode').value).toBe('plan');
+    expect(t.q<HTMLInputElement>('.schedule-queue input').checked).toBe(true);
+    t.q<HTMLTextAreaElement>('.new-run-prompt').value = 'Write the changelog';
+    t.q<HTMLFormElement>('.schedule-form').requestSubmit();
+    await flush();
+    expect(
+      t.calls.find((c) => c.method === 'schedules.create')?.params,
+    ).toMatchObject({
+      harness: 'codex',
+      model: 'gpt-big',
+      permissionMode: 'plan',
+      queue: true,
+    });
   });
 
   it('offers Add schedule under All projects too', async () => {

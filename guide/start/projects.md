@@ -99,6 +99,19 @@ In the project's settings, **AI model** picks the model the assistant and Mail s
 
 Conversations with the [assistant](/use/assistant#conversations-in-a-project) started while a project is chosen belong to it: the Assistant view lists them first, and their replies follow the project even after you switch.
 
+## Choose a project's agents
+
+In the project's settings, **Agents and runs** ([Settings › General › Projects](/settings/general#projects)) says what its work begins with, so you don't set it again for every run:
+
+- **Default agent**: the agent the new run form, new [schedules](/use/agent-runs#schedules) and runs you start from a task begin with, such as **Claude Code** or **Codex**. Each signs in with the [identity](#choose-who-a-project-works-as) the project works as, never an API key. **None** goes back to starting from what you used last.
+- **Model**: one of the models that agent lists, or **Default**.
+- **Permissions**: **Ask before any change**, **Edit files, ask before commands** or **Only read and plan**.
+- **Add new runs to the queue**: with it ticked, the new run form's main button reads **Add to queue** and Ctrl+Enter queues; **Start now** is beside it for the run that can't wait. A queued run needs a folder in a Git repository.
+
+The form shows these when you open it for that project, and again when you pick another project. Whatever you change for one run stays for that run: a redraw never puts the defaults back. Changing the defaults in Settings changes only the runs you start after.
+
+**Ready to work** on the project's home (see [Project home](#project-home)) names the agent the project's runs use and the account behind it, such as _Runs use Claude Code on your Claude subscription as you@example.com_.
+
 ## Choose who a project works as
 
 If you added [identities](/settings/ai#identities), such as a Work one with your work accounts, **Identity** in the project's settings picks the one it works as. Its agent runs and assistant replies then sign in with that identity's connections. **Default** follows the default identity. Project home shows **Works as** with the identity's name beside **Edit project**; click it to change it.
@@ -231,6 +244,8 @@ Write a short note about what changed and choose **Post update** (Ctrl+Enter). E
 - **Memory** is what you and your agents learned about the project, kept on a page that every chat and run in the project keeps in mind. With none yet, the tile says **Keep what you and agents learn about the project**: click it to start the page (see [Memory](#memory) below). Once there is one, the tile counts its lines, and clicking it opens the page.
 - **Shared files** is a folder on your computer that you and every agent in the project read and write (see [Shared files](#shared-files) below). With none yet, the tile says **A folder you and agents both read and write**: click it to make one in _Documents › Ariadne_ and list it. Once there is one, the tile counts its files, says how many came in since you last looked (_24 files, 3 new_) and names the folder, and clicking it opens the list of shared files further down the home. A folder that isn't there any more says **Folder not found**, with **Make it again** beside the tile; clicking the tile opens its settings.
 
+![Ready to work with a failed setup, its output, Retry, and the account and repository lines with ticks](/shots/project-ready.png)
+
 While something stops agents from working in the project, **Ready to work** above the tiles says how many things are left and lists each with a button that fixes it:
 
 - **Agents need a folder to work in**: **Link a folder…** opens the folder picker and links the folder you choose to the project, and **Choose a shared folder…** picks a folder to share instead. A project with a [shared folder](#shared-files) and no linked folder runs its agents in the shared folder, so making one on the Shared files tile fixes this too.
@@ -238,7 +253,11 @@ While something stops agents from working in the project, **Ready to work** abov
 - The **shared folder wasn't found**: **Make it again** makes it where it was.
 - **This project is archived**: **Restore project** brings it back, with **Undo**.
 
-Once nothing is missing, **Ready to work** goes away.
+- **The agent isn't signed in** (or isn't installed): the line says which, and **Sign in** opens that agent's row in [Settings › Assistant and subscriptions](/settings/ai#assistant-and-subscriptions). The agent is the project's **Default agent**, or Claude Code when it has none.
+- **A repository needs a setup command**: it has a lock file (such as `pnpm-lock.yaml`) but no [setup command](#set-up-each-copy), so each run's copy would start without its packages. **Use “pnpm install”** keeps the suggestion as the command; **Edit in settings** opens the repository's settings to write another.
+- **The last setup failed**: it names the repository and the command, with **What it printed** to open the end of its output. **Retry** runs it again (the button says **Running setup…** meanwhile), and a command that works takes the line away. After you change the command, the old failure no longer counts.
+
+Once nothing is missing, **Ready to work** stays as a short list of what is in place, with a tick on each line: the account the project's runs use, who the project works as when you have more than one [identity](/settings/ai#identities) (and the GitHub account its pull requests are opened as), and what each linked repository brings that agents pick up in its folder by themselves: the **MCP servers** its `.mcp.json` names, its **skills** (folders with a `SKILL.md` under `.claude/skills` or `.agents/skills`) and the **hooks** in its `.claude/settings.json`. Ariadne only lists them by name; it doesn't run or approve anything.
 
 When a linked repository has its own instruction files (`CLAUDE.md` or `AGENTS.md`) that you haven't answered for, the strip asks **Follow _its name_'s instructions?** above the tiles, once per repository in each project, with the first lines of its file. **Follow** makes chats in the project follow them; **Don't follow** leaves them out. See [Repository instructions](#repository-instructions).
 

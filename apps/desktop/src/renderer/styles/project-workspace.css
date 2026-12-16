@@ -41,6 +41,38 @@
   overflow-wrap: anywhere;
 }
 
+/* What is in place: a tick beside its words, in a quieter tone. */
+.workspace-ready-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-1) 0;
+  font-size: var(--text-sm);
+}
+
+.workspace-ready-note > .icon,
+.workspace-ready-note > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+.workspace-ready-output {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+}
+
+.workspace-ready-output pre {
+  max-height: 12em;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border-radius: var(--radius-sm, 4px);
+}
+
 /* Two by two, so a tile has room for a folder's name and its branch. */
 .workspace-tiles {
   display: grid;

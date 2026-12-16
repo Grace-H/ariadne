@@ -156,6 +156,7 @@ describe('Settings › Projects', () => {
       'Memory',
       'Shared files',
       'AI and identity',
+      'Agents and runs',
       'Cloud runs',
       'Archive or delete',
     ]);
@@ -428,6 +429,55 @@ describe('Settings › Projects', () => {
       { id: game.id, ai: { provider: 'local', model: 'qwen3:8b' } },
     ]);
     expect(t.q('#project-settings-identity')).toBeTruthy();
+  });
+
+  it('sets what new runs begin with, a field at a time, and clears it with the agent', async () => {
+    const game = testProject('Game');
+    const t = setup([game]);
+    t.part.show?.();
+    const pick = async (id: string, value: string) => {
+      const picker = t.q<Picker>(id);
+      picker.value = value;
+      picker.dispatchEvent(new Event('change'));
+      await t.settle();
+    };
+    // With no default agent the other rows wait for one.
+    expect(t.q<Picker>('#project-settings-run-model').disabled).toBe(true);
+    expect(t.q<HTMLInputElement>('#project-settings-run-queue').disabled).toBe(
+      true,
+    );
+    await pick('#project-settings-run-agent', 'codex');
+    expect(t.calls('projects.update')).toEqual([
+      {
+        id: game.id,
+        runDefaults: {
+          harness: 'codex',
+          model: null,
+          permissionMode: 'acceptEdits',
+          queue: false,
+        },
+      },
+    ]);
+    expect(t.q<Picker>('#project-settings-run-model').disabled).toBe(false);
+    await pick('#project-settings-run-permissions', 'plan');
+    t.q<HTMLInputElement>('#project-settings-run-queue').click();
+    await t.settle();
+    expect(t.host.all()[0]!.runDefaults).toEqual({
+      harness: 'codex',
+      model: null,
+      permissionMode: 'plan',
+      queue: true,
+    });
+    // Another agent has other models: it starts from its own default.
+    await pick('#project-settings-run-agent', 'claude');
+    expect(t.host.all()[0]!.runDefaults).toMatchObject({
+      harness: 'claude',
+      model: null,
+      permissionMode: 'plan',
+      queue: true,
+    });
+    await pick('#project-settings-run-agent', '');
+    expect(t.host.all()[0]!.runDefaults).toBeNull();
   });
 
   it('ticks cloud runs for each agent on its own', async () => {

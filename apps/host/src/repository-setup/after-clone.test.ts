@@ -102,7 +102,8 @@ describe('setting up a clone', () => {
     expect(setupOf(database.db, project.id, root).command).toBe(
       'pnpm install --frozen-lockfile',
     );
-    expect(told).toEqual([project.id]);
+    // Once for the command it keeps, once for how it ended.
+    expect(told).toEqual([project.id, project.id]);
     if (warning !== null) {
       expect(warning).toContain('Settings › Projects › Repositories');
       expect(warning).toContain('pnpm install --frozen-lockfile');

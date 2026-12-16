@@ -194,6 +194,7 @@ export const RENDERER_METHODS = [
   'repositories.setBranchStart',
   'repositories.setSetup',
   'repositories.runSetup',
+  'repositories.brings',
   'projects.list',
   'projects.create',
   'projects.update',

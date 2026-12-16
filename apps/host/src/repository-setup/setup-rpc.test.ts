@@ -79,6 +79,7 @@ describe('a repository’s setup in the project', () => {
       },
       copy: [],
       candidates: ['.env'],
+      last: null,
     });
   });
 
@@ -173,5 +174,91 @@ describe('a repository’s setup in the project', () => {
     expect(
       await call('repositories.runSetup', { projectId: project.id, root }),
     ).toMatchObject({ ok: false, output: expect.stringContaining('nope') });
+  });
+
+  it('keeps how the command last ended, so Ready to work can say when it failed', async () => {
+    const root = repository('last');
+    const project = workspace.projects.create('Last', '', [root]);
+    const command = `node -e "console.error('no network');process.exit(1)"`;
+    await call('repositories.setSetup', {
+      projectId: project.id,
+      root,
+      command,
+      copy: [],
+    });
+    await call('repositories.runSetup', { projectId: project.id, root });
+    const failed = (await call('repositories.state', {
+      projectId: project.id,
+    })) as { repositories: { setup: { last: Record<string, unknown> } }[] };
+    expect(failed.repositories[0]!.setup.last).toMatchObject({
+      command,
+      ok: false,
+      output: expect.stringContaining('no network'),
+    });
+    // A command that works replaces it.
+    const fixed = `node -e "console.log('fine')"`;
+    await call('repositories.setSetup', {
+      projectId: project.id,
+      root,
+      command: fixed,
+      copy: [],
+    });
+    await call('repositories.runSetup', { projectId: project.id, root });
+    const after = (await call('repositories.state', {
+      projectId: project.id,
+    })) as { repositories: { setup: { last: Record<string, unknown> } }[] };
+    expect(after.repositories[0]!.setup.last).toMatchObject({
+      command: fixed,
+      ok: true,
+    });
+  });
+
+  it('lists what a repository brings: MCP servers, skills and hooks, by name', async () => {
+    const root = repository('brings');
+    execFileSync('mkdir', ['-p', join(root, '.claude', 'skills', 'review')]);
+    execFileSync('mkdir', ['-p', join(root, '.claude', 'skills', 'empty')]);
+    writeFileSync(join(root, '.claude', 'skills', 'review', 'SKILL.md'), '# x');
+    writeFileSync(
+      join(root, '.mcp.json'),
+      JSON.stringify({ mcpServers: { github: {}, db: { command: 'x' } } }),
+    );
+    writeFileSync(
+      join(root, '.claude', 'settings.json'),
+      JSON.stringify({ hooks: { PreToolUse: [], Stop: [] } }),
+    );
+    const project = workspace.projects.create('Brings', '', [root]);
+    expect(
+      await call('repositories.brings', { projectId: project.id }),
+    ).toEqual({
+      projectId: project.id,
+      repositories: [
+        {
+          root,
+          name: 'brings',
+          mcpServers: ['db', 'github'],
+          skills: ['review'],
+          hooks: ['PreToolUse', 'Stop'],
+        },
+      ],
+    });
+  });
+
+  it('reads a repository with broken or oversized files as bringing nothing', async () => {
+    const root = repository('broken');
+    writeFileSync(join(root, '.mcp.json'), '{ not json');
+    execFileSync('mkdir', ['-p', join(root, '.claude')]);
+    writeFileSync(join(root, '.claude', 'settings.json'), 'x'.repeat(300_000));
+    // A pipe would block an open for ever; it is skipped, not opened.
+    rmSync(join(root, '.mcp.json'));
+    execFileSync('mkfifo', [join(root, '.mcp.json')]);
+    const project = workspace.projects.create('Broken', '', [root]);
+    const brings = (await call('repositories.brings', {
+      projectId: project.id,
+    })) as { repositories: Record<string, unknown>[] };
+    expect(brings.repositories[0]).toMatchObject({
+      mcpServers: [],
+      skills: [],
+      hooks: [],
+    });
   });
 });

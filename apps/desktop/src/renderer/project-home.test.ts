@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { fakeClones } from './repository-clone/fake-clones.ts';
+import { fakeRepositoryStates } from './repository-state/fake-states.ts';
 import type { AgentRun, Page, Project, Task } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -127,7 +128,7 @@ function setup(runs?: ProjectHomeRuns, improve?: ProjectHomeImprove) {
     async () => undefined,
   );
   const files = {
-    call: vi.fn(async () => ({ entries: [], truncated: false })),
+    call: vi.fn(filesAnswer),
     openFolder,
     openProjectFile: vi.fn(async () => undefined),
   } as unknown as ProjectHomeOptions['files'];
@@ -151,6 +152,8 @@ function setup(runs?: ProjectHomeRuns, improve?: ProjectHomeImprove) {
     shared: fakeShared(),
     sharedList: fakeSharedList(),
     clones: fakeClones(),
+    openSettings: vi.fn(),
+    repositoryStates: fakeRepositoryStates(),
     ...(runs ? { runs } : {}),
     ...(improve ? { improve } : {}),
     onError: (error) => errors.push(error),
@@ -180,6 +183,14 @@ describe('openTasksOf', () => {
     ]);
   });
 });
+
+/** The host's answer to the file lists, and to the checks Ready to work asks for. */
+async function filesAnswer(method?: string) {
+  if (method === 'connections.status') return [];
+  if (method === 'repositories.brings')
+    return { projectId: '', repositories: [] };
+  return { entries: [], truncated: false };
+}
 
 describe('project home', () => {
   it('shows the project’s pages as a tree, its open tasks and folders', () => {
@@ -403,7 +414,7 @@ describe('project home shared files', () => {
     let shown: Project | undefined = project(P1, 'Game');
     const sharedList = fakeSharedList();
     const api = {
-      call: vi.fn(async () => ({ entries: [], truncated: false })),
+      call: vi.fn(filesAnswer),
       onHostEvent: () => () => {},
     };
     const home = createProjectHome({
@@ -423,6 +434,8 @@ describe('project home shared files', () => {
       shared: fakeShared(),
       sharedList,
       clones: fakeClones(),
+      openSettings: vi.fn(),
+      repositoryStates: fakeRepositoryStates(),
       onError: vi.fn(),
     });
     home.show();
@@ -442,7 +455,7 @@ describe('project home activity', () => {
     const call = vi.fn(async (method: string) =>
       method === 'projects.activity'
         ? { entries: [], more: false }
-        : { entries: [], truncated: false },
+        : filesAnswer(method),
     );
     const api = { call, onHostEvent: () => () => {} };
     const home = createProjectHome({
@@ -462,6 +475,8 @@ describe('project home activity', () => {
       shared: fakeShared(),
       sharedList: fakeSharedList(),
       clones: fakeClones(),
+      openSettings: vi.fn(),
+      repositoryStates: fakeRepositoryStates(),
       activity: api as unknown as NonNullable<ProjectHomeOptions['activity']>,
       onError: vi.fn(),
     });

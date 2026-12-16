@@ -33,6 +33,7 @@ export function projectInUse(db: WorkspaceDb, project: Project): boolean {
     project.identityId ||
     project.cloudRuns ||
     project.codexCloudRuns ||
+    project.runDefaults ||
     project.archivedAt
   )
     return true;

@@ -1,11 +1,18 @@
 import {
   CopyPath,
+  MAX_SETUP_COMMAND_CHARS,
+  MAX_SETUP_OUTPUT_CHARS,
+  type LastSetup,
   type RepositorySetup,
+  type SetupResult,
   MAX_COPY_FILES,
 } from '@ariadne/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { WorkspaceDb } from '../db/index.ts';
-import { repositorySetups } from '../db/project-context-schema.ts';
+import {
+  repositorySetupResults,
+  repositorySetups,
+} from '../db/project-context-schema.ts';
 import { copyCandidates } from './copy-files.ts';
 import { suggestSetup } from './suggest.ts';
 
@@ -66,6 +73,57 @@ export function setSetup(
     .run();
 }
 
+/** Keeps how the setup command of the repository at `root` last ended. */
+export function recordSetupResult(
+  db: Pick<WorkspaceDb, 'insert'>,
+  projectId: string,
+  root: string,
+  { command, ok, output }: SetupResult,
+): void {
+  const row = {
+    projectId,
+    root,
+    command: command.slice(0, MAX_SETUP_COMMAND_CHARS),
+    ok,
+    // The end of it is what says why it failed.
+    output: output.slice(-MAX_SETUP_OUTPUT_CHARS),
+    at: new Date().toISOString(),
+  };
+  db.insert(repositorySetupResults)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [repositorySetupResults.projectId, repositorySetupResults.root],
+      set: row,
+    })
+    .run();
+}
+
+/** How the setup command of the repository at `root` last ended; null if never. */
+function lastSetupOf(
+  db: Pick<WorkspaceDb, 'select'>,
+  projectId: string,
+  root: string,
+): LastSetup | null {
+  const row = db
+    .select()
+    .from(repositorySetupResults)
+    .where(
+      and(
+        eq(repositorySetupResults.projectId, projectId),
+        eq(repositorySetupResults.root, root),
+      ),
+    )
+    .get();
+  return row
+    ? {
+        command: row.command,
+        ok: row.ok,
+        output: row.output,
+        at: row.at,
+      }
+    : null;
+}
+
 /**
  * The repository's setup as the app shows it: the user's choice, what its
  * lock file suggests (looked for in `folder`, the linked folder) and the
@@ -82,5 +140,10 @@ export async function describeSetup(
     suggestSetup(folder),
     copyCandidates(root, chosen.copy),
   ]);
-  return { ...chosen, suggested, candidates };
+  return {
+    ...chosen,
+    suggested,
+    candidates,
+    last: lastSetupOf(db, projectId, root),
+  };
 }

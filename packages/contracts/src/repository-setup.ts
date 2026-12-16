@@ -63,6 +63,21 @@ export const SuggestedSetup = z.object({
 });
 export type SuggestedSetup = z.infer<typeof SuggestedSetup>;
 
+/**
+ * How the setup command last ended in a repository, whichever way it ran:
+ * after a clone, from **Run setup**, or in a run's copy. `command` is the
+ * one that ran, so a result of a command since replaced is not mistaken
+ * for the new one's.
+ */
+export const LastSetup = z.object({
+  command: z.string().max(MAX_SETUP_COMMAND_CHARS),
+  ok: z.boolean(),
+  /** The end of what it printed. */
+  output: z.string().max(MAX_SETUP_OUTPUT_CHARS + 200),
+  at: z.iso.datetime(),
+});
+export type LastSetup = z.infer<typeof LastSetup>;
+
 /** How a repository is set up in a project, and what could be. */
 export const RepositorySetup = z.object({
   /** The command the user chose; null for none. */
@@ -76,6 +91,8 @@ export const RepositorySetup = z.object({
    * (`.env`, `.env.local`), not already in `copy`.
    */
   candidates: z.array(CopyPath).max(MAX_COPY_FILES),
+  /** How the command last ended; null or left out when it never ran. */
+  last: LastSetup.nullable().optional(),
 });
 export type RepositorySetup = z.infer<typeof RepositorySetup>;
 

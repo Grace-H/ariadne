@@ -2,7 +2,6 @@ import {
   isRunLive,
   RUN_HARNESSES,
   type AgentRun,
-  type RunPermissionMode,
   type RunStatus,
 } from '@ariadne/contracts';
 import { nameOf } from '../../connection-names.ts';
@@ -110,9 +109,4 @@ export function needsSignIn(run: Pick<AgentRun, 'status' | 'error'>): boolean {
   return run.status === 'failed' && /\bsign(ed)? ?in\b/i.test(run.error ?? '');
 }
 
-/** What each permission mode lets the agent do without asking. */
-export const PERMISSION_MODE_LABEL: Record<RunPermissionMode, string> = {
-  ask: 'Ask before any change',
-  acceptEdits: 'Edit files, ask before commands',
-  plan: 'Only read and plan',
-};
+export { PERMISSION_MODE_LABEL } from '../../permission-mode-label.ts';

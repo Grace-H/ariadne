@@ -184,6 +184,7 @@ export * from './projects.ts';
 export * from './sidebar-change.ts';
 export * from './sidebar-parts.ts';
 export * from './project-workspace.ts';
+export * from './project-run-defaults.ts';
 export * from './project-instructions.ts';
 export * from './project-memory.ts';
 export * from './project-shared-folder.ts';

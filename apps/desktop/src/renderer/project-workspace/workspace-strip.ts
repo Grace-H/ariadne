@@ -8,12 +8,14 @@ import type { InstructionsFollower } from '../project-instructions/follow-instru
 import type { RepositoryFollower } from '../project-instructions/follow-repositories.ts';
 import type { MemoryFollower } from '../project-memory/follow-memory.ts';
 import type { SharedFolderFollower } from '../project-shared-files/follow-shared-folder.ts';
+import type { RepositoryStateFollower } from '../repository-state/follow-states.ts';
+import { createReadiness } from './readiness.ts';
 import { repositoryAsks } from './parts/ask-repository.ts';
 import { stripContent, type StripActions } from './parts/draw.ts';
 
 export interface WorkspaceStripOptions extends Omit<
   StripActions,
-  'retry' | 'followRepository'
+  'retry' | 'followRepository' | 'useSetup' | 'retrySetup'
 > {
   api: Pick<AriadneBridge, 'call'>;
   /** Each project's instructions, as the host tells them. */
@@ -26,6 +28,11 @@ export interface WorkspaceStripOptions extends Omit<
   repositories: Pick<
     RepositoryFollower,
     'get' | 'load' | 'onChange' | 'follow'
+  >;
+  /** Each project's repositories as on disk, and their setup commands. */
+  repositoryStates: Pick<
+    RepositoryStateFollower,
+    'get' | 'load' | 'onChange' | 'setSetup' | 'runSetup'
   >;
   onError(error: unknown): void;
 }
@@ -83,6 +90,7 @@ export function createWorkspaceStrip({
   memory,
   shared,
   repositories,
+  repositoryStates,
   onError,
   ...actions
 }: WorkspaceStripOptions): WorkspaceStrip {
@@ -96,20 +104,16 @@ export function createWorkspaceStrip({
   let looking = false;
   const loads = latestAnswer(() => shown);
   const drawn = drawnState();
-  const around = { current: () => project?.id, draw: () => draw() };
+  const around = {
+    current: () => project?.id,
+    shown: () => shown,
+    draw: () => draw(),
+  };
+  const readiness = createReadiness({ api, repositoryStates, around, onError });
   const context = contextLoads({ instructions, memory, shared }, around);
-  /** Loads the project's instructions and memory; `load` its shared folder. */
-  const loadContext = (id: string) => context.loadPages(id);
   const asks = repositoryAsks(repositories, () => project?.id, draw, onError);
-
   const { heading, content, element } = stripElements();
   const held = holdRedraws(content, () => draw());
-
-  const foldersKey = (p: Project) =>
-    JSON.stringify([
-      p.id,
-      p.folders.map((folder) => [folder.path, folder.missing]),
-    ]);
 
   async function load(): Promise<void> {
     const p = project;
@@ -118,6 +122,7 @@ export function createWorkspaceStrip({
     // Files change on disk as folders do: read them on the same looks.
     asks.load(p.id);
     context.sharing.load(p.id);
+    readiness.load(p.id);
     const asked = loads.ask();
     looking = true;
     try {
@@ -134,11 +139,7 @@ export function createWorkspaceStrip({
     draw();
   }
 
-  /**
-   * Looks again when the window comes back: a branch may have changed. Each
-   * look starts Git per folder, so focus moving back and forth while one is
-   * on its way starts no more.
-   */
+  /** Looks again when the window comes back (a branch may have changed), unless a look is on its way. */
   const onFocus = () => {
     if (!looking) load().catch(onError);
   };
@@ -155,11 +156,16 @@ export function createWorkspaceStrip({
   const stripActions: StripActions = {
     ...actions,
     followRepository: asks.answer,
-    retry: () => {
-      load().catch(onError);
-      if (project) loadContext(project.id);
-    },
+    ...readiness.actions,
+    retry: () => void refresh().catch(onError),
   };
+
+  /** Looks at the folders again, and at what the home's tiles say, if shown. */
+  async function refresh(): Promise<void> {
+    if (!shown) return;
+    if (project) context.loadPages(project.id);
+    await load();
+  }
 
   function draw(): void {
     const p = project;
@@ -170,6 +176,7 @@ export function createWorkspaceStrip({
       failed,
       ...context.states(p.id),
       repositories: repositories.get(p.id),
+      ...readiness.state(p),
     };
     if (!drawn.changed(state)) return;
     redrawKeepingFocus(content, heading, () =>
@@ -183,15 +190,16 @@ export function createWorkspaceStrip({
       if (!shown) window.addEventListener('focus', onFocus);
       if (!shown) context.each((each) => each.follow());
       asks.follow();
+      readiness.follow();
       shown = true;
       take(next);
       draw();
       load().catch(onError);
-      loadContext(next.id);
+      context.loadPages(next.id);
     },
     update(next) {
       if (!shown) return;
-      if (project?.id !== next.id) loadContext(next.id);
+      if (project?.id !== next.id) context.loadPages(next.id);
       take(next);
       if (foldersKey(next) !== lookedAt) load().catch(onError);
       draw();
@@ -199,18 +207,22 @@ export function createWorkspaceStrip({
     hide() {
       shown = false;
       looking = false;
+      readiness.unfollow();
       window.removeEventListener('focus', onFocus);
       context.each((each) => each.unfollow());
       asks.unfollow();
       loads.drop();
     },
-    async refresh() {
-      if (!shown) return;
-      if (project) loadContext(project.id);
-      await load();
-    },
+    refresh,
   };
 }
+
+/** The linked folders as the strip looks at them: when they change, it looks again. */
+const foldersKey = (p: Project) =>
+  JSON.stringify([
+    p.id,
+    p.folders.map((folder) => [folder.path, folder.missing]),
+  ]);
 
 /** The strip's section, its heading and where its content goes. */
 function stripElements() {

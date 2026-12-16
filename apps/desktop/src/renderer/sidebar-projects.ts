@@ -42,6 +42,7 @@ import { movedProjects } from './rail/rail-moves.ts';
 import { createProjectRail } from './rail/project-rail.ts';
 import { runActivityOf } from './run-activity/feed.ts';
 import { createConfirmations } from './confirmations/confirm-dialog.ts';
+import { followRepositoryStates } from './repository-state/follow-states.ts';
 import { followNeedsYouCount } from './needs-you/count.ts';
 import { saveFromRail, type RailSaveOptions } from './rail/rail-save.ts';
 import { createSidebar, type SidebarOptions } from './sidebar/sidebar.ts';
@@ -497,6 +498,8 @@ export function createSidebarProjects(
     clones,
     openTask: (id) => shell.showTasks(id),
     files: api,
+    openSettings: (target) => openSettings(target),
+    repositoryStates: followRepositoryStates(api, shell.showError),
     editProjects: (field = 'name') =>
       projectSettings.open(shell.selectedProject, field),
     linkFolders: (project) => clones.link(project),

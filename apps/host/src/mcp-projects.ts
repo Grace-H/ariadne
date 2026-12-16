@@ -259,6 +259,14 @@ function registerArchiveTool(server: McpServer, projects: ProjectStore): void {
   );
 }
 
+/** What new runs start with, as a line of `list_projects`; empty for none. */
+function runDefaultsLine({ runDefaults }: Project): string {
+  if (!runDefaults) return '';
+  const model = runDefaults.model ? ` (${runDefaults.model})` : '';
+  const queue = runDefaults.queue ? ', added to the queue' : '';
+  return `\n  new runs start with: ${runDefaults.harness}${model}, permissions ${runDefaults.permissionMode}${queue}`;
+}
+
 function projectDetails(project: Project): string {
   const tile = project.color ? `\n  colour: ${project.color}` : '';
   const description = project.description
@@ -276,7 +284,8 @@ function projectDetails(project: Project): string {
   const parts = project.sidebar?.parts
     ? `\n  sidebar parts: ${project.sidebar.parts.map((part) => `${part.id}${part.hidden ? ' (hidden)' : ''}`).join(', ')}`
     : '';
-  return `${goal}${status}${tile}${description}${bar}${tiles}${width}${parts}${project.pinned ? '\n  pinned' : ''}`;
+  const runs = runDefaultsLine(project);
+  return `${goal}${status}${tile}${description}${bar}${tiles}${width}${parts}${runs}${project.pinned ? '\n  pinned' : ''}`;
 }
 
 /** The sidebar settings `update_project` takes: the tool bar, its tiles and the width. */
@@ -299,7 +308,10 @@ const sidebarFields = {
     .describe('The sidebar’s width in pixels; null takes the usual one'),
 };
 
-/** Keep folder access, identities and cloud permissions in the app. */
+/**
+ * Keep folder access, identities, cloud permissions and what new runs may do
+ * without asking (their defaults) in the app: agents read them, the user sets them.
+ */
 function registerProjectWrites(
   server: McpServer,
   projects: ProjectStore,

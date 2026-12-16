@@ -33,6 +33,11 @@ export const projects = sqliteTable('projects', {
   codexCloudRuns: integer('codex_cloud_runs', { mode: 'boolean' })
     .notNull()
     .default(false),
+  /**
+   * What its new runs begin with, as JSON (`Project.runDefaults`); null for
+   * none.
+   */
+  runDefaults: text('run_defaults'),
   /** The tool bar's view order as a JSON array (`Project.sidebar.views`). */
   sidebarViews: text('sidebar_views').notNull().default('[]'),
   /**

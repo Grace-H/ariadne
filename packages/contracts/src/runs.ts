@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RunEvent, RunId } from './run-events.ts';
 import { RunPictures } from './run-pictures.ts';
+import { RunPermissionMode } from './project-run-defaults.ts';
 import { Told } from './agent-told.ts';
 import {
   CloudContext,
@@ -147,14 +148,7 @@ export function isRunLive(status: RunStatus): boolean {
   return status === 'running' || status === 'waiting';
 }
 
-/**
- * What the agent may do without asking:
- * - `ask`: nothing that changes files or runs commands.
- * - `acceptEdits`: edit files in the folder; commands still ask.
- * - `plan`: only read and plan, never change anything.
- */
-export const RunPermissionMode = z.enum(['ask', 'acceptEdits', 'plan']);
-export type RunPermissionMode = z.infer<typeof RunPermissionMode>;
+export { RunPermissionMode };
 
 /**
  * Where a queued run's work stands once it has stopped working:

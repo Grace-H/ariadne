@@ -1,5 +1,6 @@
 import {
   AiChoice,
+  ProjectRunDefaults,
   LabelColor,
   SidebarViewId,
   DEFAULT_SIDEBAR_PARTS,
@@ -42,6 +43,8 @@ export interface ProjectFields {
   cloudRuns?: boolean | undefined;
   /** Whether its Codex runs may go to the cloud. */
   codexCloudRuns?: boolean | undefined;
+  /** What new runs begin with; null clears it. */
+  runDefaults?: ProjectRunDefaults | null | undefined;
   /** The tool bar's order and tiles; what is left out stays. */
   sidebar?:
     | {
@@ -96,6 +99,7 @@ export function changedFields(
     ...set,
     ...changedSidebar(before, fields.sidebar),
     ...changedAi(before, fields.ai),
+    ...changedRunDefaults(before, fields.runDefaults),
     ...changedArchive(before, fields.archived),
   };
 }
@@ -202,4 +206,32 @@ export function clonedOf(row: FolderRow): Pick<ProjectFolder, 'cloned'> {
   return row.clonedFrom === null
     ? {}
     : { cloned: { url: row.clonedFrom, defaultBranch: row.defaultBranch } };
+}
+
+/** The run defaults column `runDefaults` changes; `null` clears it. */
+function changedRunDefaults(
+  before: ProjectRow,
+  runDefaults: ProjectFields['runDefaults'],
+): Partial<ProjectRow> {
+  if (runDefaults === undefined) return {};
+  const stored =
+    runDefaults === null
+      ? null
+      : JSON.stringify(ProjectRunDefaults.parse(runDefaults));
+  return stored === before.runDefaults ? {} : { runDefaults: stored };
+}
+
+/**
+ * A project's stored run defaults, or null for none. Defaults a later
+ * version wrote that this one can't read count as none rather than
+ * breaking the project list.
+ */
+export function runDefaultsOf(row: ProjectRow): ProjectRunDefaults | null {
+  if (row.runDefaults === null) return null;
+  try {
+    const parsed = ProjectRunDefaults.safeParse(JSON.parse(row.runDefaults));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }

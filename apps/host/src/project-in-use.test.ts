@@ -23,10 +23,11 @@ describe('projectInUse', () => {
       // work that can be restored alone, usage is history that stays, and a
       // project's own task statuses go with it (its tasks are checked), and
       // where a repository's new branches start and how its copies are set
-      // up are settings.
+      // up are settings, and how its setup last ended is a record of those.
       const apart = [
         'repository_branch_starts',
         'repository_setups',
+        'repository_setup_results',
         'project_folders',
         'pages',
         'task_trash',

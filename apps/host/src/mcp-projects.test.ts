@@ -170,11 +170,24 @@ describe('MCP project tools', () => {
     expect((await call('list_projects')).text).toContain(
       'tool bar: runs, tasks',
     );
+    // Agents read what new runs start with; only the user sets it.
+    projects.update(garden!.id, {
+      runDefaults: {
+        harness: 'codex',
+        model: null,
+        permissionMode: 'plan',
+        queue: true,
+      },
+    });
+    expect((await call('list_projects')).text).toContain(
+      'new runs start with: codex, permissions plan, added to the queue',
+    );
+    projects.update(garden!.id, { runDefaults: null });
     await call('update_project', { project: garden!.id, sidebar_views: [] });
     expect(projects.get(garden!.id).sidebar?.views).toEqual([]);
     // Creating is the outside agent's; every edit has the caller's one origin.
     expect(heard[0]).toBe(AGENT_ORIGIN);
-    expect(heard.slice(1)).toHaveLength(4);
+    expect(heard.slice(1)).toHaveLength(6);
     expect(heard.slice(1)).not.toContain(AGENT_ORIGIN);
   });
 

@@ -4,6 +4,7 @@ import { archiveGroup } from './parts/archive.ts';
 import { cloudGroup } from './parts/cloud.ts';
 import { foldersGroup } from './parts/folders.ts';
 import { lookGroup } from './parts/look.ts';
+import { runDefaultsGroup } from './parts/run-defaults.ts';
 import { sidebarGroup } from './parts/sidebar.ts';
 import { repositoryStateGroup } from '../repository-state/state-group.ts';
 import { repositoryInstructionsGroup } from '../project-instructions/repository-group.ts';
@@ -27,6 +28,7 @@ export const PROJECT_SETTINGS_GROUPS: readonly ProjectSettingsGroup[] = [
   memoryGroup,
   sharedFilesGroup,
   aiGroup,
+  runDefaultsGroup,
   cloudGroup,
   archiveGroup,
 ];

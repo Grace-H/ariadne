@@ -62,6 +62,31 @@ export const RepositoryState = z.object({
 });
 export type RepositoryState = z.infer<typeof RepositoryState>;
 
+/** Most names of one kind a repository's brings list. */
+export const MAX_BRINGS = 30;
+
+const BringName = z.string().max(100);
+
+/** What one repository brings that agents pick up by themselves. */
+export const RepositoryBrings = z.object({
+  /** The repository's top folder, as `RepositoryState.root`. */
+  root: FolderPath,
+  name: z.string().max(300),
+  /** The MCP servers its `.mcp.json` names. */
+  mcpServers: z.array(BringName).max(MAX_BRINGS),
+  /** Its skills (folders with a `SKILL.md`). */
+  skills: z.array(BringName).max(MAX_BRINGS),
+  /** The hook events its Claude Code settings run commands for. */
+  hooks: z.array(BringName).max(MAX_BRINGS),
+});
+export type RepositoryBrings = z.infer<typeof RepositoryBrings>;
+
+export const ProjectRepositoryBrings = z.object({
+  projectId: ProjectId,
+  repositories: z.array(RepositoryBrings).max(MAX_PROJECT_FOLDERS),
+});
+export type ProjectRepositoryBrings = z.infer<typeof ProjectRepositoryBrings>;
+
 export const ProjectRepositoryStates = z.object({
   projectId: ProjectId,
   repositories: z.array(RepositoryState).max(MAX_PROJECT_FOLDERS),
@@ -119,6 +144,15 @@ export const RepositoryStateMethods = {
   'repositories.runSetup': {
     params: z.object({ projectId: ProjectId, root: FolderPath }),
     result: SetupResult,
+  },
+  /**
+   * What each linked repository brings that agents working in it pick up
+   * by themselves: MCP servers, skills and hooks (#1083). Names only, read
+   * from its files; nothing is run or approved here.
+   */
+  'repositories.brings': {
+    params: z.object({ projectId: ProjectId }),
+    result: ProjectRepositoryBrings,
   },
 } as const;
 

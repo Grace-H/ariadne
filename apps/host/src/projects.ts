@@ -12,6 +12,7 @@ import { projectFolders, projects } from './db/schema.ts';
 import type { PageStore } from './pages.ts';
 import {
   aiChoiceOf,
+  runDefaultsOf,
   changedFields,
   sidebarOf,
   clonedOf,
@@ -182,6 +183,7 @@ export class ProjectStore {
         identityId: null,
         cloudRuns: false,
         codexCloudRuns: false,
+        runDefaults: null,
         sidebarViews: '[]',
         sidebarParts: startingParts(kind),
         sidebarTiles: false,
@@ -521,6 +523,7 @@ export class ProjectStore {
       identityId: row.identityId,
       cloudRuns: row.cloudRuns,
       codexCloudRuns: row.codexCloudRuns,
+      runDefaults: runDefaultsOf(row),
       sidebar: sidebarOf(row),
       archivedAt: row.archivedAt,
       createdAt: row.createdAt,

@@ -202,6 +202,49 @@ describe('ProjectStore', () => {
     expect(projects.get(game.id).ai).toBeNull();
   });
 
+  it('keeps what a project’s new runs begin with until it is cleared', () => {
+    const game = projects.create('Game');
+    const site = projects.create('Website');
+    expect(game.runDefaults).toBeNull();
+    const defaults = {
+      harness: 'codex',
+      model: null,
+      permissionMode: 'plan',
+      queue: true,
+    } as const;
+    expect(
+      projects.update(game.id, { runDefaults: defaults }).runDefaults,
+    ).toEqual(defaults);
+    // Another project and a change to something else leave it alone.
+    projects.update(game.id, { name: 'Game 2' });
+    expect(projects.get(game.id).runDefaults).toEqual(defaults);
+    expect(projects.get(site.id).runDefaults).toBeNull();
+    expect(
+      projects.update(game.id, { runDefaults: null }).runDefaults,
+    ).toBeNull();
+  });
+
+  it('reads defaults a later version wrote that it can’t read as none', () => {
+    const game = projects.create('Game');
+    projects.update(game.id, {
+      runDefaults: {
+        harness: 'claude',
+        model: null,
+        permissionMode: 'ask',
+        queue: false,
+      },
+    });
+    expect(projects.get(game.id).runDefaults?.permissionMode).toBe('ask');
+    (
+      database.db.$client as {
+        prepare(sql: string): { run(...a: unknown[]): void };
+      }
+    )
+      .prepare('UPDATE projects SET run_defaults = ? WHERE id = ?')
+      .run('{"harness":"someone-new"}', game.id);
+    expect(projects.get(game.id).runDefaults).toBeNull();
+  });
+
   it('reads a model of a provider it does not know as none', () => {
     const game = projects.create('Game');
     database.db.$client

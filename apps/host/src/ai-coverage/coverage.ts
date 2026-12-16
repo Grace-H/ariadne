@@ -275,6 +275,9 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'repositories.state': gap(
     "see a project's repositories: branch, default branch, behind and ahead, changes (#1085)",
   ),
+  'repositories.brings': plumbing(
+    'the MCP servers, skills and hooks Ready to work lists; agents see them in their own folder',
+  ),
   'repositories.fetch': plumbing('agents run git fetch in their own folder'),
   'repositories.setBranchStart': SETTING,
   'repositories.setSetup': userOnly(

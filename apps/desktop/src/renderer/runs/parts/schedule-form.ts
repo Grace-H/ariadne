@@ -11,6 +11,7 @@ import { createTimeField } from '../../time-field/time-field.ts';
 import { PERMISSION_MODE_LABEL } from '../state/run-text.ts';
 import { REPEAT_LABEL, WEEKDAY_NAMES } from '../state/schedule-text.ts';
 import { createAgentChoice } from './agent-choice.ts';
+import { projectRunDefaults } from './form-defaults.ts';
 import type { RunsContext } from './context.ts';
 import { createProjectChoice, field } from './project-choice.ts';
 import { createPromptTools } from './prompt-tools.ts';
@@ -68,8 +69,18 @@ export function createScheduleForm({
     parts.unmatched.hidden = !unmatched;
   }
 
+  /** A new schedule begins from its project's defaults (#1083). */
+  const applyDefaults = () => {
+    const defaults = projectRunDefaults(context, choice.projectId);
+    if (editing !== undefined || !defaults) return;
+    agent.set(defaults.harness, defaults.model);
+    parts.modeSelect.value = defaults.permissionMode;
+    parts.queueBox.checked = defaults.queue;
+  };
   choice.onChange(() => {
     unmatched = false;
+    // The user picked another project for a new schedule: its way of working.
+    applyDefaults();
     renderButtons();
   });
 
@@ -143,6 +154,7 @@ export function createScheduleForm({
       parts.heading.textContent = schedule ? 'Edit schedule' : 'New schedule';
       saveButton.textContent = schedule ? 'Save' : 'Add schedule';
       const matched = fill(parts, schedule, context.selectedProject());
+      applyDefaults();
       // A new schedule starts from the first project that can run.
       unmatched = schedule !== undefined && !matched;
       renderButtons();

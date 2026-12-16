@@ -3,9 +3,14 @@ import { identityGit } from '../identities/identity-git-env.ts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { GitError, run } from '../git.ts';
 import { RpcError } from '../rpc.ts';
-import { setupOf, setSetup } from '../repository-setup/store.ts';
+import {
+  recordSetupResult,
+  setupOf,
+  setSetup,
+} from '../repository-setup/store.ts';
 import { SetupRuns } from '../repository-setup/setup-runs.ts';
 import { setBranchStart } from './branch-start.ts';
+import { projectBrings } from './brings.ts';
 import { projectRepositoryStates } from './state.ts';
 
 /** Longest a fetch may take before it is given up on. */
@@ -32,6 +37,7 @@ export function repositoryStateFeature({
   | 'repositories.setBranchStart'
   | 'repositories.setSetup'
   | 'repositories.runSetup'
+  | 'repositories.brings'
 > {
   const setupRuns = new SetupRuns(() => tracker.begin());
   const read = (projectId: string) =>
@@ -60,6 +66,8 @@ export function repositoryStateFeature({
   return {
     handlers: {
       'repositories.state': ({ projectId }) => read(projectId),
+      'repositories.brings': ({ projectId }) =>
+        projectBrings(projects.get(projectId)),
       'repositories.fetch': async ({ projectId, root }) => {
         const repository = await known(projectId, root);
         if (!repository.remote)
@@ -119,6 +127,7 @@ export function repositoryStateFeature({
           command,
           repository.folders[0] ?? root,
         );
+        recordSetupResult(db, projectId, root, result);
         told(projectId);
         return result;
       },

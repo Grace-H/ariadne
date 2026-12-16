@@ -33,6 +33,8 @@ If the agent you pick is installed but not signed in, the new run form says so u
    - **Only read and plan**
 3. Press **Start** (or **Ctrl+Enter**) to run it now, or **Add to queue** to run it on its own branch (see below).
 
+A project can set what the form begins with: its agent, model, permissions and whether a run is added to the queue. See [Choose a project's agents](/start/projects#choose-a-project-s-agents). The same defaults start a new schedule and the form you open from a task. In a project that queues by default the main button reads **Add to queue** and **Start now** sits beside it.
+
 To show a bug, paste a screenshot into **What to do**, drop pictures on the form or choose **Add pictures**. Add up to four PNG, JPEG or WebP pictures (3.75 MB each, 5 MiB total). Use the × on a picture to remove it. Claude Code and Codex can see pictures on **This computer**, including in the queue. If a chip says the agent can’t take pictures, switch agents or remove the pictures before starting. The run's first message says how many pictures were sent with the prompt. Only that first prompt takes pictures: a reply, **Run again** and a resumed run send words only. Saved prompts keep only the words.
 
 While it works, the run streams its messages and tool calls. When it asks permission, choose **Allow** or **Deny**. Permission prompts from every run also wait in [Needs you](/use/needs-you), where you can answer them without opening the run. Type a reply and press **Send** to continue the same session, or **Stop** to end it.

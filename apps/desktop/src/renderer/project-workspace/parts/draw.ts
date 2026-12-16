@@ -1,16 +1,13 @@
 import type {
   Project,
   ProjectInstructions,
-  ProjectFolder,
   ProjectMemory,
   ProjectRepositoryInstructions,
-  ProjectWorkspace,
   SharedFolderState,
 } from '@ariadne/contracts';
 import { isArchived } from '@ariadne/contracts';
 import { button, el } from '../../dom.ts';
 import { icon, type IconName } from '../../icons.ts';
-import { plural } from '../../plural.ts';
 import { instructionsTile } from '../../project-instructions/instructions-text.ts';
 import { memoryTile } from '../../project-memory/memory-text.ts';
 import {
@@ -19,20 +16,17 @@ import {
 } from '../../project-shared-files/shared-text.ts';
 import { askRepositories, type AskActions } from './ask-repository.ts';
 import {
-  folderName,
-  readyProblems,
-  repositoriesTile,
-  type ReadyProblem,
-} from '../workspace-state.ts';
+  readyBlock,
+  repairButtons,
+  type ReadyActions,
+  type ReadyState,
+} from './draw-ready.ts';
+import { folderName, repositoriesTile } from '../workspace-state.ts';
 
 /** What the strip's buttons do. */
-export interface StripActions extends AskActions {
+export interface StripActions extends AskActions, ReadyActions {
   /** Opens the project's settings at its linked folders. */
   editFolders(): void;
-  /** Asks for folders to link to the project, right here. */
-  linkFolders(project: Project): void;
-  /** Restores an archived project, with Undo. */
-  restore(project: Project): void;
   /** Looks at the folders again after a look failed. */
   retry(): void;
   /** Opens the project's Instructions page, making it first if need be. */
@@ -46,26 +40,12 @@ export interface StripActions extends AskActions {
    * when there is none.
    */
   openShared(project: Project): void;
-  /** **Make it again**: makes a shared folder that went, where it was. */
-  remakeShared(project: Project): void;
   /** Opens the project's settings at Shared files. */
   editShared(): void;
-  /** **Choose a shared folder…**: picks a folder to share. */
-  chooseShared(project: Project): void;
-  /** **Find it…**: asks where a missing linked folder is now, and links that. */
-  findFolder(project: Project, path: string): void;
-  /** **Clone again…**: clones a missing folder from where it came from. */
-  cloneAgain(
-    project: Project,
-    folder: ProjectFolder,
-    opener: HTMLElement,
-  ): void;
 }
 
 /** What the strip draws: the project, and what the host last found. */
-export interface StripState {
-  project: Project;
-  found: ProjectWorkspace | undefined;
+export interface StripState extends ReadyState {
   /** Why the last look failed, if it did. */
   failed: string | undefined;
   /** Its instructions as the host last told, or undefined until it did. */
@@ -78,10 +58,6 @@ export interface StripState {
   memoryFailed?: string | undefined;
   /** Its repositories' own instruction files, once the host told. */
   repositories?: ProjectRepositoryInstructions | undefined;
-  /** Its shared folder as the host last told, or undefined until it did. */
-  shared?: SharedFolderState | undefined;
-  /** Why the shared folder couldn't be read, if it couldn't. */
-  sharedFailed?: string | undefined;
 }
 
 /** How many linked folders the Repositories tile lists before `N more`. */
@@ -241,103 +217,6 @@ function sharedButton(
   });
   remake.dataset['focusKey'] = 'tile:remake-shared';
   return el('li', { className: 'workspace-tile-with-action' }, b, remake);
-}
-
-function fix(
-  problem: ReadyProblem,
-  project: Project,
-  actions: StripActions,
-): HTMLElement {
-  const text = el('span', { className: 'workspace-ready-text' });
-  let action: HTMLButtonElement;
-  let second: HTMLButtonElement | undefined;
-  switch (problem.kind) {
-    case 'archived':
-      text.textContent =
-        'This project is archived, so agents can’t start runs in it.';
-      action = button('Restore project', () => actions.restore(project));
-      break;
-    case 'noFolder':
-      text.textContent =
-        'Agents need a folder to work in: link one, or give the project a shared folder.';
-      action = button('Link a folder…', () => actions.linkFolders(project));
-      second = button('Choose a shared folder…', () =>
-        actions.chooseShared(project),
-      );
-      break;
-    case 'sharedMissing':
-      text.textContent = `The shared folder ${problem.path} wasn’t found.`;
-      action = button('Make it again', () => actions.remakeShared(project));
-      break;
-    case 'folderMissing': {
-      text.textContent = `The folder ${problem.path} wasn’t found.`;
-      const [find, again] = repairButtons(project, problem.path, actions);
-      action = find;
-      second = again;
-      break;
-    }
-  }
-  const key = `fix:${problem.kind}:${'path' in problem ? problem.path : ''}`;
-  action.className = 'small';
-  action.dataset.focusKey = key;
-  if (!second)
-    return el('li', { className: 'workspace-ready-item' }, text, action);
-  second.className = 'small';
-  second.dataset.focusKey = `${key}:second`;
-  return el(
-    'li',
-    { className: 'workspace-ready-item' },
-    text,
-    el('span', { className: 'workspace-ready-actions' }, action, second),
-  );
-}
-
-/** **Ready to work** with each fix, or undefined when nothing is missing. */
-function readyBlock(
-  { project, found, shared, sharedFailed }: StripState,
-  actions: StripActions,
-): HTMLElement | undefined {
-  const problems = readyProblems(
-    project,
-    found,
-    shared,
-    sharedFailed !== undefined,
-  );
-  if (problems.length === 0) return undefined;
-  const title = el('h3', {
-    textContent: `Ready to work: ${plural(problems.length, 'thing')} left`,
-  });
-  title.id = 'workspace-ready-title';
-  const list = el('ul');
-  list.setAttribute('aria-labelledby', title.id);
-  list.append(...problems.map((problem) => fix(problem, project, actions)));
-  return el('div', { className: 'workspace-ready' }, title, list);
-}
-
-/**
- * **Find it…** and, for a folder Ariadne cloned (so its address is
- * known), **Clone again…**, for a linked folder that is not on this
- * computer. Each names the folder for a screen reader.
- */
-function repairButtons(
-  project: Project,
-  path: string,
-  actions: StripActions,
-): [HTMLButtonElement, HTMLButtonElement | undefined] {
-  const name = folderName(path);
-  const find = button('Find it…', () => actions.findFolder(project, path), {
-    title: 'Pick where the folder is now: the link moves there',
-  });
-  find.setAttribute('aria-label', `Find ${name}`);
-  const folder = project.folders.find((each) => each.path === path);
-  if (!folder?.cloned) return [find, undefined];
-  const again = button(
-    'Clone again…',
-    () => actions.cloneAgain(project, folder, again),
-    { title: 'Clone it again from the address it came from' },
-  );
-  again.setAttribute('aria-label', `Clone ${name} again`);
-  return [find, again];
 }
 
 /** Under the Repositories tile: a way to repair each folder that went missing. */

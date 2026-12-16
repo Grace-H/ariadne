@@ -29,6 +29,8 @@ import { projectProgress } from './project-progress/progress.ts';
 import { progressSection } from './project-progress/progress-section.ts';
 import { createRunLinks, type RunLinks } from './runs/run-links.ts';
 import { createViewHead } from './view-head.ts';
+import type { RepositoryStateFollower } from './repository-state/follow-states.ts';
+import { connectionSettings } from './connection-checks.ts';
 import { createWorkspaceStrip } from './project-workspace/workspace-strip.ts';
 import type { InstructionsUi } from './project-instructions/instructions-ui.ts';
 import type { MemoryUi } from './project-memory/memory-ui.ts';
@@ -81,7 +83,16 @@ export interface ProjectHomeOptions {
    * Opens the project's settings, on its name (the default) or its
    * identity field.
    */
-  editProjects: (field?: 'name' | 'folders' | 'identity' | 'shared') => void;
+  editProjects: (
+    field?: 'name' | 'folders' | 'identity' | 'shared' | 'setup',
+  ) => void;
+  /** Opens Settings on a section, as `section#anchor` (a connection's sign-in). */
+  openSettings: (target: string) => void;
+  /** Each project's repositories as on disk, and their setup commands. */
+  repositoryStates: Pick<
+    RepositoryStateFollower,
+    'get' | 'load' | 'onChange' | 'setSetup' | 'runSetup'
+  >;
   /** Asks for folders to link to `project`, and links them. */
   linkFolders: (project: Project) => void;
   /** Restores an archived project, with Undo. */
@@ -156,6 +167,8 @@ export function createProjectHome({
   openTask,
   files,
   editProjects,
+  openSettings,
+  repositoryStates,
   linkFolders,
   restoreProject,
   instructions,
@@ -375,7 +388,10 @@ export function createProjectHome({
     memory: memory.follower,
     shared: shared.follower,
     repositories: instructions.repositories,
+    repositoryStates,
     editFolders: () => editProjects('folders'),
+    editSetup: () => editProjects('setup'),
+    signInAgent: (connection) => openSettings(connectionSettings(connection)),
     linkFolders,
     restore: restoreProject,
     openInstructions: (p) => {

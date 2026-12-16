@@ -153,3 +153,25 @@ export const repositorySetups = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.root] })],
 );
+
+/**
+ * How the setup command last ended in a repository of a project (#1083),
+ * whether a clone, **Run setup** or a run's copy ran it. One row for each
+ * repository: **Ready to work** says when the last one failed.
+ */
+export const repositorySetupResults = sqliteTable(
+  'repository_setup_results',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The repository's top folder, as `RepositoryState.root`. */
+    root: text('root').notNull(),
+    command: text('command').notNull(),
+    ok: integer('ok', { mode: 'boolean' }).notNull(),
+    /** The end of what the command printed. */
+    output: text('output').notNull(),
+    at: text('at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.root] })],
+);

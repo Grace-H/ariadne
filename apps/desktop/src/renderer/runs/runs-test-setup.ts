@@ -4,6 +4,7 @@ import type {
   ConnectionStatus,
   HostEvent,
   Project,
+  ProjectRunDefaults,
   RunEvent,
   RunFile,
 } from '@ariadne/contracts';
@@ -102,6 +103,8 @@ export function setup({
   others = [] as AgentRun[],
   /** For What it was told; left out, runs show none. */
   toldLinks = undefined as RunToldLinks | undefined,
+  /** What the project's new runs begin with (#1083). */
+  defaults = undefined as ProjectRunDefaults | undefined,
 } = {}) {
   document.body.innerHTML = '<section id="runs" hidden></section>';
   localStorage.clear();
@@ -274,7 +277,9 @@ export function setup({
   const view = createRunsView({
     root,
     api: api as never,
-    projects: () => [project],
+    projects: () => [
+      defaults ? { ...project, runDefaults: defaults } : project,
+    ],
     selectedProject: () => PROJECT,
     editProjects: vi.fn(),
     openSettings,

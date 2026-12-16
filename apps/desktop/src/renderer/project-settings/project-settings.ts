@@ -58,7 +58,13 @@ export interface ProjectSettingsLink {
 
 /** The setting `open` puts the keyboard on. */
 export type ProjectSettingsField =
-  'name' | 'folders' | 'identity' | 'repositories' | 'shared' | 'sidebar';
+  | 'name'
+  | 'folders'
+  | 'identity'
+  | 'repositories'
+  | 'shared'
+  | 'sidebar'
+  | 'setup';
 
 const FIELD_ANCHORS: Readonly<Record<ProjectSettingsField, string>> = {
   name: 'project-settings-name',
@@ -67,6 +73,7 @@ const FIELD_ANCHORS: Readonly<Record<ProjectSettingsField, string>> = {
   repositories: 'project-settings-repository-instructions',
   shared: 'project-settings-shared-files',
   sidebar: 'project-settings-sidebar',
+  setup: 'project-settings-repositories',
 };
 
 export interface ProjectSettings {
