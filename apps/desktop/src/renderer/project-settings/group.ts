@@ -61,8 +61,13 @@ export interface ProjectSettingsContext {
   take(project: Project): void;
   /** Archives or restores a project, with Undo; settles once saved. */
   setArchived(project: Project, archived: boolean): Promise<void>;
-  /** Tells the window project `id` was deleted; the keyboard goes to the picker. */
-  deleted(id: string): void;
+  /**
+   * **Delete project**: asks what to do with its shared folder, then
+   * deletes it; the keyboard goes to the picker once it is gone.
+   */
+  confirmDelete(project: Project, opener: HTMLElement): void;
+  /** **Duplicate project**: makes a copy and shows it; settles once done. */
+  duplicate(project: Project): Promise<void>;
   showNotice: ShowNotice;
   onError(error: unknown): void;
   /** Draws the chosen project's settings again, once nothing is in use. */

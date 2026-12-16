@@ -267,3 +267,102 @@ main[data-view='projects'] > #empty {
   padding: var(--space-1) 0 var(--space-2) var(--space-5);
   font-size: var(--text-sm);
 }
+
+/* New project… (#1084) and Delete project: their dialogs. */
+.dialog.new-project-dialog,
+.dialog.delete-project {
+  width: min(520px, 100%);
+}
+
+.new-project-body,
+.delete-project-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.new-project-body p,
+.delete-project-body p,
+.new-project-step {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.new-project-name {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.new-project-name .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.new-project-choice,
+.delete-choice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.new-project-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.new-project-choice-name {
+  font-weight: 600;
+}
+
+.new-project-choice .hint {
+  margin: 0;
+}
+
+.new-project-folders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-project-folders li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.new-project-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.delete-folder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.delete-folder[hidden] {
+  display: none;
+}
+
+.delete-folder legend {
+  padding: 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.new-project-layer {
+  position: relative;
+}

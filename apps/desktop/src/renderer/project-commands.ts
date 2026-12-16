@@ -83,6 +83,48 @@ export function projectSettingsCommand(
   };
 }
 
+/**
+ * **New project…** (the walk-through) and, while a project is chosen,
+ * **Duplicate project**, in Ctrl+K.
+ */
+export function projectLifecycleCommands(
+  shell: Pick<Shell, 'connected'>,
+  actions: {
+    newProject(opener: HTMLElement | null): void;
+    duplicate(project: Project): Promise<void>;
+  },
+  chosen: () => Project | undefined,
+  onError: (error: unknown) => void,
+): Command[] {
+  return [
+    {
+      id: 'projects.new',
+      title: 'New project…',
+      keywords: [
+        'create',
+        'add',
+        'start',
+        'clone',
+        'repository',
+        'github',
+        'folder',
+      ],
+      enabled: () => shell.connected,
+      run: () => actions.newProject(null),
+    },
+    {
+      id: 'projects.duplicate',
+      title: 'Duplicate project',
+      keywords: ['copy', 'template', 'instructions', 'settings'],
+      enabled: () => shell.connected && chosen() !== undefined,
+      run: () => {
+        const project = chosen();
+        if (project) actions.duplicate(project).catch(onError);
+      },
+    },
+  ];
+}
+
 export function addHomeCommands(
   shell: Shell,
   showHome: () => void,

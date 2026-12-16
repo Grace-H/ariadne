@@ -54,3 +54,36 @@ export function modalDialog(
   backdrop.hidden = true;
   return backdrop;
 }
+
+/**
+ * Escape, or a click on the backdrop outside the dialog, calls `cancel`.
+ * Escape that a menu or popover inside already used (it called
+ * `preventDefault`) only closes that.
+ */
+export function cancelsOnEscapeOrOutside(
+  backdrop: HTMLElement,
+  cancel: () => void,
+): void {
+  backdrop.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+  });
+  backdrop.addEventListener('click', (event) => {
+    if (event.target === backdrop) cancel();
+  });
+}
+
+/**
+ * A line a screen reader reads out when its text changes: `role` `alert`
+ * for a problem, `status` for progress. A problem starts hidden.
+ */
+export function announcingLine(
+  className: string,
+  role: 'alert' | 'status',
+): HTMLParagraphElement {
+  const line = el('p', { className, hidden: role === 'alert' });
+  line.setAttribute('role', role);
+  return line;
+}

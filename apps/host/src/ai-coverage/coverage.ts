@@ -238,6 +238,9 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'projects.addFolder': userOnly('grants access to a folder on disk'),
   'projects.moveFolder': userOnly('grants access to a folder on disk'),
   'projects.removeFolder': SETTING,
+  'projects.duplicate': userOnly(
+    'copies the project’s Instructions, which only the user changes',
+  ),
   'projects.delete': gap('delete a project'),
   'projects.activity': tools('read_project_activity'),
   'projects.workspace': gap(

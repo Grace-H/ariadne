@@ -1,11 +1,11 @@
 import { isArchived, type Project } from '@ariadne/contracts';
-import { armOnce } from '../../armed-button.ts';
 import { button, el } from '../../dom.ts';
 import type { ProjectSettingsGroup } from '../group.ts';
 
 /**
- * Archive (or Restore) and Delete project. Archiving offers Undo; a delete
- * asks twice and leaves the project's pages and tasks in no project.
+ * Archive (or Restore) and Delete project. Archiving offers Undo; Duplicate project copies how it works, and a
+ * delete asks about the shared folder and leaves the project's pages and tasks
+ * in no project.
  */
 export const archiveGroup: ProjectSettingsGroup = {
   id: 'archive',
@@ -18,8 +18,14 @@ export const archiveGroup: ProjectSettingsGroup = {
       anchor: 'project-settings-archive-button',
     },
     {
+      label: 'Duplicate project',
+      help: 'Makes a new project with this one’s instructions, settings and agents, and no memory or files.',
+      keywords: ['copy', 'clone', 'template', 'new project from'],
+      anchor: 'project-settings-duplicate',
+    },
+    {
       label: 'Delete project',
-      help: 'Deletes the project; its pages and tasks stay, in no project.',
+      help: 'Deletes the project and asks what to do with its shared folder; its pages and tasks stay, in no project.',
       keywords: ['remove'],
       anchor: 'project-settings-delete',
     },
@@ -46,31 +52,28 @@ export const archiveGroup: ProjectSettingsGroup = {
       return element;
     }
 
+    function duplicate(project: Project): HTMLButtonElement {
+      const element = button('Duplicate project', () => {
+        element.setAttribute('aria-disabled', 'true');
+        context
+          .duplicate(project)
+          .catch(context.onError)
+          .finally(() => element.removeAttribute('aria-disabled'));
+      });
+      element.id = 'project-settings-duplicate';
+      element.dataset['focusKey'] = 'duplicate';
+      element.title =
+        'A new project with the same instructions, settings and agents, and no memory or files';
+      return element;
+    }
+
     function remove(project: Project): HTMLButtonElement {
-      const element = button('Delete project', () => {});
+      const element = button('Delete project', () =>
+        context.confirmDelete(project, element),
+      );
       element.id = 'project-settings-delete';
       element.className = 'project-delete';
       element.dataset['focusKey'] = 'delete';
-      armOnce(element, {
-        armedText:
-          'Delete project and run copies? Uncommitted work will be lost',
-        armedLabel: `Confirm deleting ${project.name} and its run copies. Uncommitted work will be lost.`,
-        onConfirm: () => {
-          element.disabled = true;
-          context.api
-            .call('projects.delete', { id: project.id })
-            .then(() => {
-              context.deleted(project.id);
-              context.showNotice(
-                `Deleted ${project.name}. Its pages and tasks are now in no project.`,
-              );
-            })
-            .catch((error: unknown) => {
-              element.disabled = false;
-              context.onError(error);
-            });
-        },
-      });
       return element;
     }
 
@@ -80,12 +83,13 @@ export const archiveGroup: ProjectSettingsGroup = {
           className: 'settings-intro',
           textContent: isArchived(project)
             ? 'Archived: out of the rail, the project lists, Home and search. Restore puts it back where it was.'
-            : 'Archiving takes a finished project out of the rail, the project lists, Home and search; its pages, tasks and settings stay. Deleting asks twice and leaves its pages and tasks in no project.',
+            : 'Archiving takes a finished project out of the rail, the project lists, Home and search; its pages, tasks and settings stay. Duplicating makes a new project with its instructions, settings and agents. Deleting asks what to do with its shared folder and leaves its pages and tasks in no project.',
         }),
         el(
           'div',
           { className: 'settings-actions' },
           toggle(project),
+          duplicate(project),
           remove(project),
         ),
       ],

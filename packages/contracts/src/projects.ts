@@ -249,7 +249,21 @@ export const ProjectMethods = {
       folders: z.array(FolderPath).max(MAX_PROJECT_FOLDERS).default([]),
       /** What it starts from: sets its first sidebar parts (#1218). */
       kind: ProjectKind.optional(),
+      /** Who it works as; left out for the default identity (#1084). */
+      identityId: IdentityId.optional(),
+      /** Starts its Instructions from this project's (#1084). */
+      instructionsFrom: ProjectId.optional(),
     }),
+    result: Project,
+  },
+  /**
+   * **Duplicate project** (#1084): a new project with the same icon,
+   * colour, AI model, identity, run defaults, sidebar and Instructions, and
+   * no memory, files, folders, pages or tasks. `name` defaults to
+   * `<name> copy`.
+   */
+  'projects.duplicate': {
+    params: z.object({ id: ProjectId, name: ProjectName.optional() }),
     result: Project,
   },
   /**
@@ -319,7 +333,14 @@ export const ProjectMethods = {
    * are only unlinked.
    */
   'projects.delete': {
-    params: z.object({ id: ProjectId }),
+    params: z.object({
+      id: ProjectId,
+      /**
+       * Also removes its shared folder, which the caller has emptied into
+       * the trash; a folder that still holds something is left (#1084).
+       */
+      removeSharedFolder: z.boolean().optional(),
+    }),
     result: z.object({ deleted: ProjectId }),
   },
 } as const;

@@ -16,6 +16,7 @@ import * as Y from 'yjs';
 import { inside } from '../ai/prompt-blocks.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { projectContext } from '../db/project-context-schema.ts';
+import { copyContent, editPage } from '../page-edit.ts';
 import { PageSlot } from './page-slot.ts';
 import type { PageStore } from '../pages.ts';
 import type { ProjectStore } from '../projects.ts';
@@ -117,6 +118,33 @@ export class ProjectInstructionsStore {
    */
   open(projectId: string): Page {
     return this.#slot.open(projectId);
+  }
+
+  /**
+   * Starts project `toId`'s Instructions from project `fromId`'s page: the
+   * same text, none of its history. False, and nothing made, when
+   * `fromId` has no instructions that say something.
+   */
+  copy(fromId: string, toId: string): boolean {
+    const source = this.#slot.liveId(fromId);
+    if (source === undefined || !saysSomething(this.#markdown(source)))
+      return false;
+    const target = this.open(toId);
+    const state = copyContent(this.#pages.load(source));
+    try {
+      const blocks = state
+        .getXmlFragment(PAGE_CONTENT_FIELD)
+        .toArray()
+        .map((block) => block.clone() as Y.XmlElement | Y.XmlText);
+      editPage(this.#pages, target.id, (doc) => {
+        const content = doc.getXmlFragment(PAGE_CONTENT_FIELD);
+        content.delete(0, content.length);
+        content.insert(0, blocks);
+      });
+    } finally {
+      state.destroy();
+    }
+    return true;
   }
 
   /** The page's Markdown as agents read it, chips named. */

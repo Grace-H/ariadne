@@ -46,6 +46,8 @@ function setup(
   const opened: string[] = [];
   const openProjects = vi.fn();
   const deleted = vi.fn();
+  const confirmed: { project: Project; opener: HTMLElement }[] = [];
+  const duplicated: Project[] = [];
   const instructions = fakeInstructions();
   const memory = fakeMemory();
   const shared = fakeShared();
@@ -78,9 +80,18 @@ function setup(
       await host.call('projects.update', { id: project.id, archived });
       settings.render();
     },
-    deleted: (id) => {
-      deleted(id);
-      settings.render();
+    // The dialog is `delete-dialog.test.ts`'s: here it deletes at once.
+    confirmDelete: (project, opener, after) => {
+      confirmed.push({ project, opener });
+      void host.call('projects.delete', { id: project.id }).then(() => {
+        deleted(project.id);
+        settings.render();
+        after();
+      });
+    },
+    duplicate: (project) => {
+      duplicated.push(project);
+      return Promise.resolve();
     },
     openProjects,
     openSettings: (target) => {
@@ -120,6 +131,8 @@ function setup(
     opened,
     openProjects,
     deleted,
+    confirmed,
+    duplicated,
     settle,
     q,
     calls,
@@ -672,23 +685,27 @@ describe('Settings › Projects', () => {
     ).toBe('Archive project');
   });
 
-  it('deletes on the second press and shows the next project', async () => {
+  it('asks before deleting, then shows the next project', async () => {
     const game = testProject('Game');
     const site = testProject('Site');
     const t = setup([game, site]);
     t.part.show?.();
     const remove = t.q<HTMLButtonElement>('#project-settings-delete');
     remove.click();
-    expect(t.calls('projects.delete')).toEqual([]);
-    remove.click();
+    expect(t.confirmed).toEqual([{ project: game, opener: remove }]);
     await t.settle();
     expect(t.calls('projects.delete')).toEqual([{ id: game.id }]);
     expect(t.deleted).toHaveBeenCalledWith(game.id);
-    expect(t.notices.at(-1)?.text).toBe(
-      'Deleted Game. Its pages and tasks are now in no project.',
-    );
     expect(t.q<HTMLInputElement>('#project-settings-name').value).toBe('Site');
     expect(document.activeElement?.id).toBe('project-settings-project');
+  });
+
+  it('duplicates the project from its settings', () => {
+    const game = testProject('Game');
+    const t = setup([game]);
+    t.part.show?.();
+    t.q<HTMLButtonElement>('#project-settings-duplicate').click();
+    expect(t.duplicated).toEqual([game]);
   });
 
   it('says it is loading, and offers to create the first project', () => {

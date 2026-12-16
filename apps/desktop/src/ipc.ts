@@ -197,6 +197,7 @@ export const RENDERER_METHODS = [
   'repositories.brings',
   'projects.list',
   'projects.create',
+  'projects.duplicate',
   'projects.update',
   'projects.move',
   'projects.addFolder',

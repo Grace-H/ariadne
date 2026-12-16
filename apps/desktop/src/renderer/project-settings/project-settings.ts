@@ -46,8 +46,10 @@ export interface ProjectSettingsLink {
   take(project: Project): void;
   /** Archives or restores a project, with Undo; settles once saved. */
   setArchived(project: Project, archived: boolean): Promise<void>;
-  /** Tells the window project `id` was deleted. */
-  deleted(id: string): void;
+  /** Asks about the project's shared folder, deletes it, then runs `after`. */
+  confirmDelete(project: Project, opener: HTMLElement, after: () => void): void;
+  /** Makes a copy of a project and shows it; settles once done. */
+  duplicate(project: Project): Promise<void>;
   /** Shows the Projects view, where projects are created. */
   openProjects(): void;
   /** Opens Settings on a section, as `section#anchor`. */
@@ -230,11 +232,10 @@ function mountSection(
       }),
     take: link.take,
     setArchived: link.setArchived,
-    deleted: (id) => {
-      link.deleted(id);
+    confirmDelete: (project, opener) =>
       // The pane shows another project now: the keyboard goes to its picker.
-      picker.focus();
-    },
+      link.confirmDelete(project, opener, () => picker.focus()),
+    duplicate: link.duplicate,
     showNotice: link.showNotice,
     onError: link.onError,
     redraw: () => redraw(true),

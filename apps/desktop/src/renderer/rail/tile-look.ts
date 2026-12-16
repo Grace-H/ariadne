@@ -57,7 +57,10 @@ export function tileText(project: Pick<Project, 'name' | 'icon'>): string {
  * Gives `element` the look of `project`'s tile: its colour and its icon or
  * first letter, which screen readers skip (the element carries the name).
  */
-export function paintTile(element: HTMLElement, project: Project): void {
+export function paintTile(
+  element: HTMLElement,
+  project: Pick<Project, 'name' | 'icon' | 'color'>,
+): void {
   element.classList.add('rail-tile');
   element.dataset.color = tileColor(project);
   const mark = el('span', {

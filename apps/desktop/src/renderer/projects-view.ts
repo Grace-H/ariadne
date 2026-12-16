@@ -1,25 +1,22 @@
 import type { Project } from '@ariadne/contracts';
-import type { AriadneBridge } from '../ipc.ts';
 import { button, el, keepingFocus } from './dom.ts';
 import { createEmptyState } from './empty-state.ts';
 import { paintTile } from './rail/tile-look.ts';
-import { createKindPicker } from './sidebar/kind-picker.ts';
 import { createViewHead } from './view-head.ts';
 import { createArchivedList } from './projects-archived.ts';
 
 export interface ProjectsViewOptions {
   root: HTMLElement;
-  api: Pick<AriadneBridge, 'call'>;
   /** The projects in use, as last loaded. */
   projects: () => readonly Project[];
   /** The archived projects, as last loaded. */
   archived: () => readonly Project[];
   /** Archives a project, or restores it; settles once the host answered. */
   onArchive: (project: Project, archived: boolean) => Promise<void>;
-  /** Called with a project this view created. */
-  onProject: (project: Project) => void;
-  /** Called after this view deleted a project. */
-  onDeleted: (id: string) => void;
+  /** **New project…**: opens the walk-through; `opener` gets the keyboard back. */
+  onNew: (opener: HTMLElement) => void;
+  /** **Delete project**: asks first, then deletes; `after` runs once it is gone. */
+  onDelete: (project: Project, opener: HTMLElement, after: () => void) => void;
   /** Called when the user picks a project to work in. */
   onSelect: (id: string) => void;
   /** Opens Settings › Projects on project `id`. */
@@ -36,7 +33,7 @@ export interface ProjectsView {
 }
 
 const EMPTY_TEXT =
-  'No projects yet. Name your first one above and press Create project.';
+  'No projects yet. Press New project… above to make your first one.';
 
 /** What a project's row says under its name: its folders. */
 export function projectSummary(project: Project): string {
@@ -48,18 +45,18 @@ export function projectSummary(project: Project): string {
 }
 
 /**
- * Where projects are made: a name field, the projects in use with Open and
+
+ * Where projects are made: **New project…**, the projects in use with Open and
  * Settings (every setting of a project lives in Settings › Projects), and
  * the archived ones.
  */
 export function createProjectsView({
   root,
-  api,
   projects,
   archived,
   onArchive,
-  onProject,
-  onDeleted,
+  onNew,
+  onDelete,
   onSelect,
   openSettings,
   onError,
@@ -72,25 +69,13 @@ export function createProjectsView({
     textContent:
       'A project groups the pages, tasks and agent runs of one game or product. Its name, tile, folders, AI model and identity are in its settings.',
   });
-  const nameInput = el('input', {
-    className: 'field',
-    placeholder: 'New project name',
-    maxLength: 100,
+  const newButton = button('New project…', () => onNew(newButton), {
+    className: 'primary',
+    title: 'Name it, link or clone its code, and choose how it starts',
   });
-  nameInput.setAttribute('aria-label', 'New project name');
-  // What it starts from picks the first parts of its sidebar.
-  const kindPicker = createKindPicker({ label: 'New project kind' });
-  const form = el(
-    'form',
-    { className: 'new-project' },
-    nameInput,
-    el('button', {
-      type: 'submit',
-      className: 'primary',
-      textContent: 'Create project',
-    }),
-    kindPicker.element,
-  );
+  newButton.id = 'new-project';
+  newButton.dataset.focusKey = 'new-project';
+  const form = el('div', { className: 'new-project' }, newButton);
   const list = el('ul', { className: 'project-list' });
   list.setAttribute('aria-label', 'Projects');
   // The name field above is the action that adds the first one.
@@ -100,7 +85,7 @@ export function createProjectsView({
   const archivedList = createArchivedList({
     open: (project) => onSelect(project.id),
     restore: (project) => restore(project),
-    remove: (project) => remove(project),
+    remove,
   });
   root.replaceChildren(
     head.element,
@@ -118,37 +103,12 @@ export function createProjectsView({
       .querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`)
       ?.focus();
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const name = nameInput.value.trim();
-    if (!name) return;
-    nameInput.value = '';
-    run(
-      api.call('projects.create', { name, kind: kindPicker.kind() }).then(
-        (project) => {
-          onProject(project);
-          announcer.textContent = `Created ${project.name}. Its settings are next to it.`;
-          render();
-          focus(`${project.id}:settings`);
-        },
-        (error: unknown) => {
-          // Give the name back, so nothing typed is lost.
-          if (!nameInput.value) nameInput.value = name;
-          throw error;
-        },
-      ),
-    );
-  });
-
-  function remove(project: Project): void {
-    run(
-      api.call('projects.delete', { id: project.id }).then(() => {
-        onDeleted(project.id);
-        announcer.textContent = `Deleted ${project.name}. Its pages and tasks are now in no project.`;
-        render();
-        nameInput.focus();
-      }),
-    );
+  function remove(project: Project, opener: HTMLElement): void {
+    onDelete(project, opener, () => {
+      announcer.textContent = `Deleted ${project.name}. Its pages and tasks are now in no project.`;
+      render();
+      newButton.focus();
+    });
   }
 
   /** Restores `project`, keeping the keyboard on the archived list or it. */
@@ -218,17 +178,17 @@ export function createProjectsView({
     empty.say(
       archived().length === 0
         ? EMPTY_TEXT
-        : 'Every project is archived. Name a new one above, or restore one below.',
+        : 'Every project is archived. Make a new one above, or restore one below.',
     );
     // The last project went: keep the keyboard in the view.
-    if (all.length === 0 && wasInList) nameInput.focus();
+    if (all.length === 0 && wasInList) newButton.focus();
   }
 
   return {
     show() {
       root.hidden = false;
       render();
-      if (projects().length === 0) nameInput.focus();
+      if (projects().length === 0) newButton.focus();
       else heading.focus();
     },
     hide() {

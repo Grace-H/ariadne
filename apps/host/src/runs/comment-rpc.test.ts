@@ -18,8 +18,8 @@ import {
 } from './runs-test-setup.ts';
 import type { AgentRuns } from './runs.ts';
 
-/** Longer on Windows only, where starting Git is several times slower. */
-const WINDOWS_GIT_MS = process.platform === 'win32' ? 60_000 : 15_000;
+/** 101 Git reads: slow on a busy CI machine (it timed out at 15 s twice), and several times slower on Windows. */
+const WINDOWS_GIT_MS = process.platform === 'win32' ? 60_000 : 45_000;
 
 useRunsFixture();
 

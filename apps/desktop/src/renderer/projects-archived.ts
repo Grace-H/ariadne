@@ -1,5 +1,4 @@
 import type { Project } from '@ariadne/contracts';
-import { armOnce } from './armed-button.ts';
 import { button, el } from './dom.ts';
 import { paintTile } from './rail/tile-look.ts';
 
@@ -7,7 +6,8 @@ export interface ArchivedListOptions {
   /** Shows the project's pages and tasks, to read them. */
   open(project: Project): void;
   restore(project: Project): void;
-  remove(project: Project): void;
+  /** **Delete project**: asks first; `opener` gets the keyboard back if it is not deleted. */
+  remove(project: Project, opener: HTMLElement): void;
 }
 
 export interface ArchivedList {
@@ -19,7 +19,7 @@ export interface ArchivedList {
 /**
  * The Projects view's Archived projects: each finished project with Open
  * (its pages and tasks stay readable), Restore (back where it was in the
- * rail) and Delete project, which asks twice.
+ * rail) and Delete project, which asks what to do with the shared folder.
  */
 export function createArchivedList(options: ArchivedListOptions): ArchivedList {
   const heading = el('h2', { textContent: 'Archived projects' });
@@ -53,14 +53,13 @@ export function createArchivedList(options: ArchivedListOptions): ArchivedList {
     });
     restore.setAttribute('aria-label', `Restore ${project.name}`);
     restore.dataset.focusKey = `${project.id}:restore`;
-    const remove = button('Delete project', () => undefined, {
-      className: 'project-delete',
-    });
+    const remove = button(
+      'Delete project',
+      () => options.remove(project, remove),
+      { className: 'project-delete' },
+    );
+    remove.setAttribute('aria-label', `Delete ${project.name}`);
     remove.dataset.focusKey = `${project.id}:delete`;
-    armOnce(remove, {
-      armedText: 'Delete project and run copies? Uncommitted work will be lost',
-      onConfirm: () => options.remove(project),
-    });
     const head = el(
       'div',
       { className: 'project-head' },

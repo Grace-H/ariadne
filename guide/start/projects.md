@@ -2,14 +2,20 @@
 
 A project groups pages, tasks, saved task views and agent runs around one goal, and can link to folders on your computer. Your projects live in the **project rail**, the narrow column of square tiles on the far left.
 
-![The project rail with a project's menu open, showing Archive project and Edit project, beside the Projects view](/shots/projects.png)
+![The Projects view with New project… and the project rail beside it](/shots/projects.png)
 
 ## Create a project
 
-1. Choose **+** (Create or edit projects) at the end of the project rail. Projects lists every project with how many folders it links, **Open** and **Settings**.
-2. Type a name, such as "Ember Run".
-3. Pick what it is under the name: **Software**, **Game**, **Board game**, **Writing**, **Research** or **Empty**. The line next to it says which parts of the [sidebar](#choose-the-parts-of-a-project-s-sidebar) it starts with. **Software** is picked to begin with.
-4. Press Enter, or **Create project**.
+1. Choose **+** (Create or edit projects) at the end of the project rail, then **New project…**. Or press Ctrl+K and type `new project`. A short walk-through opens; **Back** keeps what you answered, and Esc cancels it. Nothing is made until the last step.
+2. **Name your project.** Type a name, such as "Ember Run", and press Enter (or **Next**) to go on. The tile beside it picks an emoji for its icon; without one the rail shows the first letter. Pick what it is under the name: **Software**, **Game**, **Board game**, **Writing**, **Research** or **Empty**. The line next to it says which parts of the [sidebar](#choose-the-parts-of-a-project-s-sidebar) it starts with. **Software** is picked to begin with.
+3. **Where does the work live?** **Clone a repository** makes the project, then opens [Add repository…](#clone-a-repository) on it, so you pick one from your GitHub account or paste its address. **Link a folder I already have** shows **Choose folder…**: pick one or more folders, and **Remove** takes one back out of the list. **No code** is for a book, a game design or research: agents then work in the project's [shared folder](#shared-files).
+4. **Who does it work as?** This step shows only when you have more than one [identity](#choose-who-a-project-works-as): the one whose accounts clone, commit, push and run agents. **Default** is the first choice.
+5. **How does work start?** This step shows only when you have another project. **Start blank** leaves the [Instructions](#instructions) page to you: it starts with a few headings to fill in when you first open it. **Copy another project's instructions** copies that page's text (not its history) into the new project, and the other project keeps its own. A project with nothing written in its Instructions can't be copied: Create project says so.
+6. Press **Create project**. You land on the new project's home, where its Workspace strip shows what is left to set up before agents can work in it. If you chose to clone, the clone dialog opens on top of it.
+
+![The New project walk-through on its first step, with a name, an icon and the kind Game](/shots/new-project.png)
+
+If the host refuses the project (a name it can't use, say), the dialog stays open with the reason and everything you typed.
 
 You can also [ask the assistant](/use/assistant#set-up-a-project) to set up a project with pages and tasks, rename it, change its description or tile, or move it in the list.
 
@@ -138,7 +144,18 @@ When a project is done, archive it instead of deleting it. Right-click its tile 
 
 An archived project leaves the rail, the project menus, **All projects**, Home, the daily note and search, including agents' search by meaning and the notes mail drafts draw on. Nothing is deleted: its pages, tasks, folders and settings stay as they were. Agents can't start runs in it until you bring it back.
 
-To read it, open Projects (**+**) and find it under **Archived projects**: **Open** shows its pages and tasks, with _(archived)_ after its name at the top of the sidebar. **Restore** puts it back in the rail where it was, and **Delete project** (press it twice) deletes it; its pages and tasks stay, in no project. Deleting removes the project’s [run working copies](/settings/ai#working-copies), including uncommitted changes in them. Your linked folders and Git branches stay. Its settings can still be changed: pick it in [Settings › General › Projects](/settings/general#projects), where **Restore project** brings it back too. **Restore project** followed by its name in Ctrl+K works too.
+To read it, open Projects (**+**) and find it under **Archived projects**: **Open** shows its pages and tasks, with _(archived)_ after its name at the top of the sidebar. **Restore** puts it back in the rail where it was, and **Delete project** asks first, as [below](#duplicate-or-delete-a-project). Its settings can still be changed: pick it in [Settings › General › Projects](/settings/general#projects), where **Restore project** brings it back too. **Restore project** followed by its name in Ctrl+K works too.
+
+## Duplicate or delete a project
+
+**Duplicate project** (under **Archive or delete** in the project's settings, or in Ctrl+K with the project chosen) makes a new project, called "Ember Run copy" unless you rename it, with the same icon and colour (not its description or goal), [AI model](#choose-a-project-s-ai-model), [identity](#choose-who-a-project-works-as), [agents](#choose-a-project-s-agents) and sidebar, and a copy of its [Instructions](#instructions). Its memory, shared files, linked folders, pages and tasks stay with the original, so a second game can start the way the first one works. You land on the copy's home.
+
+**Delete project** (in the project's settings, or on an archived project in Projects) asks first. Its pages and tasks stay, in no project; its linked folders and Git branches are never touched; and the project's [run working copies](/settings/ai#working-copies) are removed, including uncommitted changes in them. If the project has a shared folder, the question also asks what to do with it:
+
+- **Keep the folder** (the default) leaves the folder and its files where they are.
+- **Move to trash** sends what is in the folder to the system trash, where **Put back** finds it, and removes the folder once it is empty. Hidden files (names starting with a dot) are not moved, so a folder that holds some stays. A folder with too many items to move at once stays too, and the dialog says so.
+
+Cancel, Esc or a click outside leaves the project as it was.
 
 ## Arrange the sidebar's views
 

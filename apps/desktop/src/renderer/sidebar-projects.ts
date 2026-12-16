@@ -7,6 +7,7 @@ import {
   type ProjectHomeRuns,
 } from './project-home.ts';
 import { createProjectsView } from './projects-view.ts';
+import { createProjectActions } from './new-project/project-actions.ts';
 import {
   archiveCommands,
   addHomeCommands,
@@ -384,6 +385,15 @@ export function createSidebarProjects(
     else run(shell.loadTasks());
   }
 
+  const lifecycle = createProjectActions({
+    api,
+    shell,
+    clones,
+    take: takeProject,
+    openHome,
+    deleted,
+  });
+
   const projectSettings = createProjectSettings({
     api,
     instructions,
@@ -396,7 +406,8 @@ export function createSidebarProjects(
     chosen: () => shell.selectedProject,
     take: takeProject,
     setArchived,
-    deleted,
+    confirmDelete: lifecycle.confirmDelete,
+    duplicate: lifecycle.duplicate,
     openProjects: () => showProjects(),
     openSettings,
     showNotice: shell.showNotice,
@@ -405,12 +416,11 @@ export function createSidebarProjects(
 
   const projectsView = createProjectsView({
     root: $('#projects'),
-    api,
     projects: () => shell.projects,
     archived: () => shell.archivedProjects,
     onArchive: setArchived,
-    onProject: takeProject,
-    onDeleted: deleted,
+    onNew: lifecycle.newProject,
+    onDelete: lifecycle.confirmDelete,
     onSelect: openHome,
     openSettings: (id) => projectSettings.open(id),
     onError: shell.showError,
@@ -433,10 +443,9 @@ export function createSidebarProjects(
     projectsButton.setAttribute('aria-pressed', 'false');
   }
 
-  projectsButton.addEventListener('click', () => {
-    if (projectsView.visible) hideProjects();
-    else showProjects();
-  });
+  projectsButton.addEventListener('click', () =>
+    projectsView.visible ? hideProjects() : showProjects(),
+  );
   shell.commands.add({
     id: 'projects.open',
     title: 'Open Projects',
