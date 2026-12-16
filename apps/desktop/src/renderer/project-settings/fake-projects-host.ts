@@ -42,6 +42,23 @@ const EMPTY_LISTS = new Set([
   'savedViews.list',
 ]);
 
+/** Answers that never change, or undefined for a method it keeps state for. */
+function fixedAnswer(method: string, params?: unknown): unknown {
+  // The model lists the AI model field offers.
+  if (method === 'ai.localServer')
+    return { url: 'http://localhost:11434/v1', models: ['qwen3:8b'] };
+  if (method === 'runs.models') return { models: [] };
+  if (EMPTY_LISTS.has(method)) return [];
+  // No repository on disk: the Repositories group says so.
+  if (method === 'repositories.state')
+    return {
+      projectId: (params as { projectId: string }).projectId,
+      repositories: [],
+      git: true,
+    };
+  return undefined;
+}
+
 export function fakeProjectsHost(initial: Project[] = []) {
   let projects = [...initial];
   const calls: { method: string; params: unknown }[] = [];
@@ -61,11 +78,8 @@ export function fakeProjectsHost(initial: Project[] = []) {
     kind?: ProjectKind;
   };
   function answer(method: string, params?: unknown): unknown {
-    // The model lists the AI model field offers.
-    if (method === 'ai.localServer')
-      return { url: 'http://localhost:11434/v1', models: ['qwen3:8b'] };
-    if (method === 'runs.models') return { models: [] };
-    if (EMPTY_LISTS.has(method)) return [];
+    const fixed = fixedAnswer(method, params);
+    if (fixed !== undefined) return fixed;
     if (
       method === 'runs.cloudContext' ||
       method === 'runs.approveCloudContext'

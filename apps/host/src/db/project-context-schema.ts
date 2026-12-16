@@ -115,3 +115,21 @@ export const projectRepositories = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.root] })],
 );
+
+/**
+ * Where a queued run's new branch starts in a repository (#1080): `default`
+ * (the default branch) or `current` (the branch checked out). A repository
+ * with no row starts from its default branch.
+ */
+export const repositoryBranchStarts = sqliteTable(
+  'repository_branch_starts',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The repository's top folder, as `RepositoryState.root`. */
+    root: text('root').notNull(),
+    start: text('start', { enum: ['default', 'current'] }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.root] })],
+);

@@ -21,8 +21,10 @@ describe('projectInUse', () => {
       );
       // Left out on purpose: folders belong to the project, the trash holds
       // work that can be restored alone, usage is history that stays, and a
-      // project's own task statuses go with it (its tasks are checked).
+      // project's own task statuses go with it (its tasks are checked), and
+      // where a repository's new branches start is a setting.
       const apart = [
+        'repository_branch_starts',
         'project_folders',
         'pages',
         'task_trash',

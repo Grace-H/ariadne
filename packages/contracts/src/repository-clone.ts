@@ -176,6 +176,8 @@ export const RepositoryClone = z.object({
   /** The repository's name, as its folder is named. */
   name: z.string().max(300),
   folder: FolderPath,
+  /** The missing linked folder this clone takes the place of, if any. */
+  replaces: FolderPath.nullable(),
   /** Who it clones as: the project's identity at the start. */
   identityName: z.string().max(300),
   /** That identity's id, for **Sign in as …**. */
@@ -237,6 +239,11 @@ export const RepositoryCloneMethods = {
       projectId: ProjectId,
       address: z.string().max(MAX_CLONE_ADDRESS_CHARS),
       folder: FolderPath,
+      /**
+       * A linked folder that went missing, which the new folder takes the
+       * place of in the project's list (**Clone again**, #1201).
+       */
+      replaces: FolderPath.optional(),
     }),
     result: RepositoryClone,
   },

@@ -26,7 +26,8 @@ export interface DesktopApi {
   /**
    * Asks the user to choose folders to link; with `'shared'`, one folder
    * to share with a project's agents; with `'clone'`, one folder to clone
-   * a repository into. Resolves to [] when they cancel.
+   * a repository into; with `'find'`, the one folder a linked folder that
+   * went missing is in now. Resolves to [] when they cancel.
    */
   pickFolders(purpose?: FolderPurpose): Promise<string[]>;
   /** Shows a folder some project links or shares in the system file manager. */
@@ -37,8 +38,8 @@ export interface DesktopApi {
   openPageWindow(id: string): Promise<void>;
 }
 
-/** What a folder is chosen for: linking to a project, sharing with its agents, or cloning into. */
-type FolderPurpose = 'link' | 'shared' | 'clone' | 'run';
+/** What a folder is chosen for: linking to a project, sharing with its agents, cloning into, or finding a missing one. */
+type FolderPurpose = 'link' | 'shared' | 'clone' | 'find' | 'run';
 
 export function desktopApi(ipc: RendererIpc): DesktopApi {
   return {

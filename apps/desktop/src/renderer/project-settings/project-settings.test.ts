@@ -62,6 +62,9 @@ function setup(
           : host.call(method, params),
       pickFolders: () => Promise.resolve(folders),
       onHostEvent: () => () => {},
+      // Never connected: nothing is read again on a reconnect.
+      getHostState: () => new Promise(() => {}),
+      onHostState: () => () => {},
     } as never,
     projects: host.active,
     archived: host.archived,
@@ -148,6 +151,7 @@ describe('Settings › Projects', () => {
       'Sidebar',
       'Folders',
       'Task statuses',
+      'Repositories',
       'Repository instructions',
       'Memory',
       'Shared files',
@@ -289,6 +293,55 @@ describe('Settings › Projects', () => {
     );
     t.q<HTMLButtonElement>('#project-settings-add-repository').click();
     expect(t.clones.calls).toEqual([`open:${game.id}`]);
+  });
+
+  it('marks a folder that is gone, with Clone again for one that was cloned and Find it for any', () => {
+    const cloned = {
+      url: 'https://github.com/acme/game.git',
+      defaultBranch: 'main',
+    };
+    const game = testProject('Game', {
+      folders: [
+        { path: '/code/game', missing: true, cloned },
+        { path: '/code/art', missing: true },
+        { path: '/code/here', missing: false },
+      ],
+    });
+    const t = setup([game]);
+    t.part.show?.();
+    expect(
+      [...t.root.querySelectorAll('.project-folders .badge')].map(
+        (badge) => badge.textContent,
+      ),
+    ).toEqual(['Folder not found', 'Folder not found']);
+    expect(
+      [...t.root.querySelectorAll('.project-folders button')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual([
+      'Clone again…',
+      'Find it…',
+      'Unlink',
+      'Find it…',
+      'Unlink',
+      'Unlink',
+    ]);
+    t.q<HTMLButtonElement>('[aria-label="Clone /code/game again"]').click();
+    t.q<HTMLButtonElement>('[aria-label="Find /code/art"]').click();
+    expect(t.clones.calls).toEqual([
+      `again:${game.id}:/code/game`,
+      `find:${game.id}:/code/art`,
+    ]);
+  });
+
+  it('offers no repair for a gone folder of an archived project', () => {
+    const game = testProject('Game', {
+      archivedAt: '2026-12-11T10:00:00.000Z',
+      folders: [{ path: '/code/game', missing: true }],
+    });
+    const t = setup([game]);
+    t.part.show?.();
+    expect(t.root.querySelector('[aria-label="Find /code/game"]')).toBeNull();
   });
 
   it('links a folder, and unlinks it with Undo', async () => {

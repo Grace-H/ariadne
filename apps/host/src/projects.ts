@@ -5,8 +5,6 @@ import {
 } from '@ariadne/contracts';
 import { and, asc, eq, inArray, max } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { stat } from 'node:fs/promises';
-import { isAbsolute, resolve, sep } from 'node:path';
 import type { WorkspaceDb } from './db/index.ts';
 import { identities } from './db/identities-schema.ts';
 import { projectContext } from './db/project-context-schema.ts';
@@ -22,12 +20,22 @@ import {
   type NewProject,
   type ProjectFields,
 } from './project-fields.ts';
+import {
+  folderExists,
+  isInside,
+  normalizeFolder,
+} from './project-folder-paths.ts';
 import { projectInUse } from './project-in-use.ts';
 import { searchChoiceFor } from './project-folder-search.ts';
 import { ProjectError, recordStatus } from './project-status.ts';
 import type { TaskStore } from './tasks/store.ts';
 
 export { ProjectError } from './project-status.ts';
+export {
+  folderExists,
+  isInside,
+  normalizeFolder,
+} from './project-folder-paths.ts';
 type ProjectRow = typeof projects.$inferSelect;
 type FolderRow = typeof projectFolders.$inferSelect;
 type Tx = Pick<WorkspaceDb, 'select' | 'insert' | 'update' | 'delete'>;
@@ -39,67 +47,8 @@ export interface ProjectChange {
 
 const now = () => new Date().toISOString();
 
-/** How long a folder check may take before the folder counts as missing. */
-const FOLDER_CHECK_MS = 3000;
 /** How long a folder check is trusted before it is made again. */
 const FOLDER_RECHECK_MS = 30_000;
-
-/**
- * True when `path` is a folder that exists right now. Asynchronous and
- * capped, since a network share that is gone can block for a long time and
- * must never stall the host.
- */
-export async function folderExists(path: string): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      stat(path).then(
-        (info) => info.isDirectory(),
-        () => false,
-      ),
-      new Promise<boolean>((resolve) => {
-        timer = setTimeout(() => resolve(false), FOLDER_CHECK_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * The folder path as stored: absolute on this machine, without `..` parts or
- * a trailing separator. Anything relative is refused, since it would depend
- * on where the host happened to start.
- */
-export function normalizeFolder(path: string): string {
-  const trimmed = path.trim();
-  if (!isAbsolute(trimmed)) {
-    throw new ProjectError('A linked folder needs a full path');
-  }
-  return resolve(trimmed);
-}
-
-/**
- * True when `path` is `folder` or lies inside it. Both are normalized. Case
- * is ignored on Windows and macOS, whose file systems usually ignore it too.
- */
-export function isInside(
-  path: string,
-  folder: string,
-  ignoreCase = process.platform === 'win32' || process.platform === 'darwin',
-  separator: string = sep,
-): boolean {
-  // macOS often stores names decomposed (NFD); agents send them composed.
-  const a = ignoreCase
-    ? path.normalize('NFC').toLowerCase()
-    : path.normalize('NFC');
-  const b = ignoreCase
-    ? folder.normalize('NFC').toLowerCase()
-    : folder.normalize('NFC');
-  if (a === b) return true;
-  // A root such as `/` or `C:\` already ends with the separator.
-  return a.startsWith(b.endsWith(separator) ? b : b + separator);
-}
 
 /** Projects and their linked folders, stored in the workspace database. */
 export class ProjectStore {
@@ -355,14 +304,28 @@ export class ProjectStore {
 
   /**
    * Links a folder Ariadne cloned (#1199), with the address it came from
-   * and its default branch; a folder linked already gets them too.
+   * and its default branch; a folder linked already gets them too. With
+   * `replaces`, a missing folder's link moves to it.
    */
   linkClone(
     id: string,
     path: string,
     cloned: { url: string; defaultBranch: string | null },
+    replaces?: string,
   ): Project {
+    const target = normalizeFolder(path);
+    if (replaces !== undefined && replaces !== target) {
+      // **Clone again** (#1201): the new folder takes the missing one's place,
+      // or, when the project links it already, the missing link goes.
+      const linked = this.get(id).folders.map((folder) => folder.path);
+      if (linked.includes(replaces)) {
+        if (linked.includes(target)) this.removeFolder(id, replaces);
+        else this.moveFolder(id, replaces, target);
+      }
+    }
     this.addFolder(id, path, undefined);
+    // It was just cloned there: no waiting for the next check to say so.
+    this.#folders.set(target, { missing: false, at: Date.now() });
     this.#db
       .update(projectFolders)
       .set({ clonedFrom: cloned.url, defaultBranch: cloned.defaultBranch })
@@ -374,6 +337,40 @@ export class ProjectStore {
       )
       .run();
     this.#emit(undefined);
+    return this.get(id);
+  }
+
+  /**
+   * Points the link at `path` to `to` instead (**Find it**, #1201): the
+   * folder moved, so the link keeps its place, its search choice and where
+   * it was cloned from. Refuses a folder the project links already.
+   */
+  moveFolder(id: string, path: string, to: string, origin?: unknown): Project {
+    const target = normalizeFolder(to);
+    const moved = this.#db.transaction((tx) => {
+      this.#require(id, tx);
+      const linked = this.#foldersOf([id], tx).get(id) ?? [];
+      const from = linked.find((row) => row.path === path);
+      if (!from) throw new ProjectError('That folder is not linked');
+      if (from.path === target) return false;
+      if (linked.some((row) => row.path === target))
+        throw new ProjectError('The project links that folder already');
+      tx.update(projectFolders)
+        .set({ path: target })
+        .where(
+          and(
+            eq(projectFolders.projectId, id),
+            eq(projectFolders.path, from.path),
+          ),
+        )
+        .run();
+      tx.update(projects)
+        .set({ updatedAt: now() })
+        .where(eq(projects.id, id))
+        .run();
+      return true;
+    });
+    if (moved) this.#emit(origin);
     return this.get(id);
   }
 

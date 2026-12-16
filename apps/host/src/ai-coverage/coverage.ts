@@ -236,6 +236,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   ),
   'projects.move': tools('move_project'),
   'projects.addFolder': userOnly('grants access to a folder on disk'),
+  'projects.moveFolder': userOnly('grants access to a folder on disk'),
   'projects.removeFolder': SETTING,
   'projects.delete': gap('delete a project'),
   'projects.activity': tools('read_project_activity'),
@@ -269,6 +270,13 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'repositories.cancelClone': plumbing('stops a clone the user started'),
   'repositories.dismissClone': plumbing('clears an ended clone from the list'),
   'repositories.clones': SYNC,
+  // Agents run `git fetch` and `git status` in their own folder; reading a
+  // repository's state through Ariadne comes with #1085.
+  'repositories.state': gap(
+    "see a project's repositories: branch, default branch, behind and ahead, changes (#1085)",
+  ),
+  'repositories.fetch': plumbing('agents run git fetch in their own folder'),
+  'repositories.setBranchStart': SETTING,
   'projects.instructionsFile': plumbing('the Save as AGENTS.md… confirm'),
   'projects.saveInstructionsFile': userOnly(
     'agents edit AGENTS.md with their own tools; this saves the user’s page there',

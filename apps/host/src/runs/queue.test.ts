@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { IdentityStore } from '../identities/store.ts';
 import { agentRuns } from '../db/schema.ts';
 import { queuedRunPictures } from '../db/run-pictures-schema.ts';
+import { setBranchStart } from '../repository-state/branch-start.ts';
 import { RunError } from './run-error.ts';
 import { lastTestRun } from './review/review.ts';
 import {
@@ -410,6 +412,32 @@ describe('AgentRuns queue', () => {
       output: '3 passed',
       isError: false,
     });
+  });
+
+  it('starts a queued run’s branch from the default branch, or from the checked-out one when the project says so', async () => {
+    const main = git(folder, 'rev-parse', 'main').trim();
+    git(folder, 'checkout', '-q', '-b', 'old-work');
+    git(folder, 'commit', '--allow-empty', '-q', '-m', 'Old work');
+    const oldWork = git(folder, 'rev-parse', 'HEAD').trim();
+    const runs = create(writer(), { worktrees });
+    const start = async (prompt: string) => {
+      const { id } = await runs.start({
+        projectId,
+        prompt,
+        permissionMode: 'acceptEdits',
+        queue: true,
+      });
+      await until(runs, () => runs.get(id).status === 'done');
+      return id;
+    };
+    const first = await start('Alpha');
+    const base = (id: string) =>
+      git(join(worktrees, id), 'rev-parse', 'HEAD').trim();
+    expect(base(first)).toBe(main);
+
+    setBranchStart(database.db, projectId, realpathSync(folder), 'current');
+    const second = await start('Beta');
+    expect(base(second)).toBe(oldWork);
   });
 
   it('sends a run back with a comment, resuming its session', async () => {

@@ -23,6 +23,11 @@ export interface CloneDialogOptions {
   opener: HTMLElement | null;
   /** What to start with: an address and folder from a clone that failed. */
   retry?: { address: string; folder: string } | undefined;
+  /**
+   * **Clone again** (#1201): the linked folder that went missing, which the
+   * new folder takes the place of in the project.
+   */
+  replaces?: string | undefined;
   /** Opens the folder picker at once: the fix for a folder that failed. */
   pickFirst?: boolean | undefined;
   /** **Sign in as …**: Settings › Identities. */
@@ -31,6 +36,12 @@ export interface CloneDialogOptions {
   /** Runs once it closed. */
   onClose?(): void;
 }
+
+/** The form's title: **Add repository…**, or **Clone again** for a missing folder. */
+const formTitle = (project: string, replaces: string | undefined) =>
+  replaces === undefined
+    ? `Add repository to ${project}`
+    : `Clone again into ${project}`;
 
 /**
  * **Add repository…** (#1199): the address and the folder, then the
@@ -87,7 +98,7 @@ export function openCloneDialog(options: CloneDialogOptions): {
   function showForm(): void {
     following = undefined;
     show({
-      title: `Add repository to ${project.name}`,
+      title: formTitle(project.name, options.replaces),
       body: form.fields,
       actions: [button('Cancel', close), form.cloneButton],
       focus: form.address,

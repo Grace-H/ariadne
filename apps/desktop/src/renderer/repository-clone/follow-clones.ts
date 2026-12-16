@@ -19,6 +19,8 @@ export interface CloneFollower {
     projectId: string,
     address: string,
     folder: string,
+    /** A linked folder that went missing, which the clone takes the place of. */
+    replaces?: string,
   ): Promise<RepositoryClone>;
   /** Stops a clone; settles once what it wrote is gone. */
   cancel(id: string): Promise<void>;
@@ -71,12 +73,13 @@ export function followClones(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async start(projectId, address, folder) {
+    async start(projectId, address, folder, replaces) {
       loads.drop();
       const clone = await api.call('repositories.clone', {
         projectId,
         address,
         folder,
+        ...(replaces === undefined ? {} : { replaces }),
       });
       // The event may have come first and told more since: keep the newest.
       if (!clones.some((each) => each.id === clone.id)) put(clone);

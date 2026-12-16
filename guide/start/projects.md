@@ -48,6 +48,38 @@ If the project is deleted while its repository clones, the finished folder is ke
 
 A clone that failed stays under **Folders** with its fix and **Dismiss** until you deal with it. A repository that uses Git LFS when Git LFS isn't installed is cloned anyway, with a note that its large files are placeholders until you install Git LFS. Ariadne only takes https and SSH addresses, and asks you to leave a password or token out of the address: sign the identity in instead.
 
+## See a repository's state
+
+![Settings, Projects, Repositories](/shots/repository-state.png)
+
+Under **Repositories** in the project's settings, each linked repository shows what it is on your computer right now:
+
+- the branch checked out (or **No branch checked out** for a detached head) and the repository's **Default branch**;
+- how far it is from its remote: _Up to date with origin/main_, or _2 behind, 1 ahead of origin/main_. It compares the branch with its upstream, or with the default branch's copy from the remote when it has none;
+- how many files have changes you haven't committed, and when it was last fetched.
+
+**Fetch** brings the remote's news into the repository as the project's [identity](#choose-who-a-project-works-as), so _behind_ is true. It changes nothing in your folder: no files, no branch. While it works the button says **Fetching…**, and if it fails the notice says why. Press Ctrl+K and type `fetch repositories` to fetch every repository of the project you are working in. Ariadne reads the state again whenever you come back to the window, so a branch you switched in a terminal shows at once.
+
+### Where new branches start
+
+Queued runs and schedules each work on a branch of their own. **New branches start from** decides what that branch is built on:
+
+- **The default branch** (the first choice, and how every repository starts): the newer of the default branch and its copy from the remote, so a run doesn't build on whatever branch you left checked out. A default branch with commits you haven't pushed yet is kept. A repository with no default branch known starts from the branch checked out.
+- **The checked-out branch**: from the commit you have open in the folder, as runs worked before.
+
+The choice is per repository and applies to the next run that starts; runs already working keep their branch. Fetch first when you want a run to start from the remote's latest.
+
+## A folder that went missing
+
+![Ready to work with a folder not found](/shots/folder-not-found.png)
+
+If a linked folder was moved, deleted or sits on a drive that isn't connected, **Folders** in the project's settings, the **Repositories** tile on the project's home and **Ready to work** all say **Folder not found**, with two ways out:
+
+- **Find it…** asks where the folder is now. The link moves there and keeps its place in the list and where it was cloned from; the notice has **Undo**.
+- **Clone again…**, for a repository Ariadne cloned (so it knows the address), opens the clone dialog with its address and its old place filled in. Choose **Clone** to download it there again, or **Change…** to put it in another folder. The new folder takes the missing one's place in the project, as the project's identity.
+
+A folder you linked by hand has no recorded address, so it only offers **Find it…**. Neither is offered for an archived project. Ariadne never deletes or moves anything on disk: it only changes where the project's link points.
+
 ## Choose a project's AI model
 
 In the project's settings, **AI model** picks the model the assistant and Mail start with while that project is chosen, and the one [Ask AI](/use/pages#rewrite-with-ask-ai) rewrites the project's pages and tasks with. Models are listed under the connection they run through, such as **Claude Code**. Projects without one use the default in [Settings › AI](/settings/ai).
@@ -182,7 +214,7 @@ Write a short note about what changed and choose **Post update** (Ctrl+Enter). E
 **Workspace**, below the project status, has a tile for each part of what you and your agents work with in the project:
 
 - **Instructions** is how work is done in the project, written once on a page that every chat and every agent run in the project follows. With none yet, the tile says **Write how work is done here, for every chat and run**: click it to make the page (see [Instructions](#instructions) below). Once there is one, the tile says how long it is, and clicking it opens the page.
-- **Repositories** lists the project's linked folders: for each, its name and the Git branch checked out in it, or **Folder** when it isn't a Git repository, or **Not found** when it isn't there any more. The first line counts them, such as _2 repositories, 1 folder_. Two linked folders in the same repository count as one repository. Ariadne looks again whenever you come back to the window, so a branch you switched in a terminal shows at once. Click the tile to link, unlink or change folders in the project's settings; with no folder linked yet, the tile says **Link a folder or repository** and clicking it takes you there. If Ariadne can't check the folders (for example while it is reconnecting), the strip says why, with **Try again**.
+- **Repositories** lists the project's linked folders: for each, its name and the Git branch checked out in it, or **Folder** when it isn't a Git repository, or **Folder not found** when it isn't there any more, with **Find it…** and, for a repository Ariadne cloned, **Clone again…** under the tile (see [A folder that went missing](#a-folder-that-went-missing)). The first line counts them, such as _2 repositories, 1 folder_. Two linked folders in the same repository count as one repository. Ariadne looks again whenever you come back to the window, so a branch you switched in a terminal shows at once. Click the tile to link, unlink or change folders in the project's settings; with no folder linked yet, the tile says **Link a folder or repository** and clicking it takes you there. If Ariadne can't check the folders (for example while it is reconnecting), the strip says why, with **Try again**.
 - **Memory** is what you and your agents learned about the project, kept on a page that every chat and run in the project keeps in mind. With none yet, the tile says **Keep what you and agents learn about the project**: click it to start the page (see [Memory](#memory) below). Once there is one, the tile counts its lines, and clicking it opens the page.
 - **Shared files** is a folder on your computer that you and every agent in the project read and write (see [Shared files](#shared-files) below). With none yet, the tile says **A folder you and agents both read and write**: click it to make one in _Documents › Ariadne_ and list it. Once there is one, the tile counts its files, says how many came in since you last looked (_24 files, 3 new_) and names the folder, and clicking it opens the list of shared files further down the home. A folder that isn't there any more says **Folder not found**, with **Make it again** beside the tile; clicking the tile opens its settings.
 

@@ -1,5 +1,5 @@
 import type { HostContext, HostFeature } from '../host-feature.ts';
-import { gitAsEnv, gitAsOf, gitHubFolder } from '../identities/git-as.ts';
+import { identityGit } from '../identities/identity-git-env.ts';
 import { listGitHubRepositories } from './github-list.ts';
 import { RepositoryCloner, type CloneDeps } from './cloner.ts';
 
@@ -28,20 +28,10 @@ export function repositoryCloneFeature(
   | 'repositories.dismissClone'
   | 'repositories.clones'
 > {
-  const gitAsFor = (identityId: string | null) => {
-    const identity = identities.resolve(identityId);
-    return gitAsOf(identity, identity.id === identities.setup().defaultId);
-  };
-  const gitEnvOf = (identityId: string) => {
-    const as = gitAsFor(identityId);
-    return gitAsEnv(as, {
-      inherited: process.env,
-      gitHubFolder:
-        dataFolder === undefined
-          ? undefined
-          : gitHubFolder(dataFolder, as.identityId),
-    });
-  };
+  const gitAsFor = (identityId: string | null) =>
+    identityGit({ identities, dataFolder }, identityId).as;
+  const gitEnvOf = (identityId: string) =>
+    identityGit({ identities, dataFolder }, identityId).env;
   const cloner = new RepositoryCloner({
     ...options,
     projects,
@@ -64,8 +54,8 @@ export function repositoryCloneFeature(
           identityName: as.identityName,
         });
       },
-      'repositories.clone': ({ projectId, address, folder }) =>
-        cloner.start(projectId, address, folder),
+      'repositories.clone': ({ projectId, address, folder, replaces }) =>
+        cloner.start(projectId, address, folder, replaces),
       'repositories.cancelClone': ({ id }) => cloner.cancel(id),
       'repositories.dismissClone': ({ id }) => {
         cloner.dismiss(id);

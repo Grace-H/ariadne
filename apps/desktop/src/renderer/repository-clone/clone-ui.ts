@@ -1,7 +1,12 @@
-import type { Project, RepositoryClone } from '@ariadne/contracts';
+import type {
+  Project,
+  ProjectFolder,
+  RepositoryClone,
+} from '@ariadne/contracts';
 import type { AriadneBridge } from '../../ipc.ts';
 import type { FollowHostApi } from '../follow-host.ts';
 import type { ShowNotice } from '../notice.ts';
+import { linkFolders } from '../project-files/link-folders.ts';
 import { openCloneDialog } from './clone-dialog.ts';
 import { fixFor } from './clone-text.ts';
 import { followClones, type CloneFollower } from './follow-clones.ts';
@@ -15,9 +20,16 @@ export interface CloneUiOptions {
   openSettings(target: string): void;
   /** Opens Settings › Projects at the project's Folders group. */
   openFolders(projectId: string): void;
+  /** Shows a project the host answered with, in every view of the window. */
+  take(project: Project): void;
 }
 
-/** Cloning repositories in the window: the list, and the dialog. */
+/**
+ * Cloning repositories in the window: the list, and the dialog. Also the
+ * other ways a project gets or finds a repository folder: **Link
+ * folder…**, and **Clone again** and **Find it** for one that went missing
+ * (#1201).
+ */
 export interface CloneUi {
   readonly follower: CloneFollower;
   /**
@@ -38,6 +50,23 @@ export interface CloneUi {
     clone: RepositoryClone,
     opener: HTMLElement | null,
   ): void;
+  /**
+   * **Clone again** for a linked folder that is not on this computer: the
+   * dialog with its recorded address and place, to clone it there or in
+   * another folder. Does nothing for a folder with no recorded address.
+   */
+  again(
+    project: Pick<Project, 'id' | 'name'>,
+    folder: ProjectFolder,
+    opener: HTMLElement | null,
+  ): void;
+  /**
+   * **Find it**: asks where a missing linked folder is now, and moves the
+   * link there, keeping its place. Settles once done, with Undo shown.
+   */
+  find(project: Pick<Project, 'id'>, path: string): Promise<void>;
+  /** **Link folder…**: asks for folders and links them to `project`. */
+  link(project: Pick<Project, 'id'>): void;
 }
 
 /**
@@ -80,29 +109,77 @@ export function createCloneUi(options: CloneUiOptions): CloneUi {
       follower.dismiss(clone.id).catch(options.onError);
       ui.open(project, opener, clone);
     },
-    open(project, opener, retry) {
-      dialog?.close();
-      dialog = openCloneDialog({
-        api: options.api,
-        clones: {
-          ...follower,
-          start: async (...args) => {
-            const clone = await follower.start(...args);
-            started.add(clone.id);
-            return clone;
-          },
-        },
-        project,
-        opener,
-        retry: retry && { address: retry.url, folder: retry.folder },
-        pickFirst:
-          retry !== undefined &&
-          fixFor(retry.problem?.kind ?? 'failed') === 'pick-folder',
-        openIdentities: () => options.openSettings('identities'),
-        onError: options.onError,
-        onClose: () => (dialog = undefined),
+    open: (project, opener, retry) => show(project, opener, retry),
+    again(project, folder, opener) {
+      if (!folder.cloned) return;
+      show(project, opener, undefined, {
+        address: folder.cloned.url,
+        folder: folder.path,
       });
     },
+    async find(project, path) {
+      const [picked] = await options.api.pickFolders('find');
+      if (picked === undefined) return;
+      options.take(
+        await options.api.call('projects.moveFolder', {
+          id: project.id,
+          path,
+          to: picked,
+        }),
+      );
+      options.showNotice(`Linked ${picked} in place of ${path}.`, {
+        label: 'Undo',
+        name: `Link ${path} again`,
+        run: () =>
+          void options.api
+            .call('projects.moveFolder', {
+              id: project.id,
+              path: picked,
+              to: path,
+            })
+            .then(options.take)
+            .catch(options.onError),
+      });
+    },
+    link(project) {
+      linkFolders(options, project).catch(options.onError);
+    },
   };
+
+  /** The dialog, from a failed clone to retry or a missing folder to clone again. */
+  function show(
+    project: Pick<Project, 'id' | 'name'>,
+    opener: HTMLElement | null,
+    retry?: RepositoryClone,
+    again?: { address: string; folder: string },
+  ): void {
+    dialog?.close();
+    dialog = openCloneDialog({
+      api: options.api,
+      clones: {
+        ...follower,
+        start: async (projectId, address, folder) => {
+          const clone = await follower.start(
+            projectId,
+            address,
+            folder,
+            again?.folder,
+          );
+          started.add(clone.id);
+          return clone;
+        },
+      },
+      project,
+      opener,
+      retry: again ?? (retry && { address: retry.url, folder: retry.folder }),
+      replaces: again?.folder,
+      pickFirst:
+        retry !== undefined &&
+        fixFor(retry.problem?.kind ?? 'failed') === 'pick-folder',
+      openIdentities: () => options.openSettings('identities'),
+      onError: options.onError,
+      onClose: () => (dialog = undefined),
+    });
+  }
   return ui;
 }

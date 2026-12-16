@@ -128,6 +128,37 @@ button.workspace-tile:hover {
   right: var(--space-2);
 }
 
+/* A tile with a folder that went missing: ways to repair it under the card. */
+.workspace-tiles > li.workspace-tile-with-repairs {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.workspace-repairs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+}
+
+.workspace-repair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.workspace-repair-name {
+  flex: 1 1 6em;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* No folder linked yet: the status is the tile's action. */
 .workspace-tile.empty .workspace-tile-status {
   color: var(--accent);

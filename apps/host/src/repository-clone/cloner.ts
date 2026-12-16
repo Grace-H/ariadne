@@ -126,6 +126,7 @@ export class RepositoryCloner {
     projectId: string,
     address: string,
     folderAsked: string,
+    replacesAsked?: string,
   ): Promise<RepositoryClone> {
     if (this.#closed) throw new RpcError('bad_request', 'Ariadne is closing');
     const project = this.#deps.projects.get(projectId);
@@ -134,6 +135,13 @@ export class RepositoryCloner {
     const parsed = cloneAddress(address);
     if (typeof parsed === 'string') throw new RpcError('bad_request', parsed);
     const folder = normalizeFolder(folderAsked);
+    const replaces =
+      replacesAsked === undefined ? null : normalizeFolder(replacesAsked);
+    if (
+      replaces !== null &&
+      !project.folders.some((linked) => linked.path === replaces)
+    )
+      throw new RpcError('bad_request', 'That folder is not linked any more');
     if (
       project.folders.length >= MAX_PROJECT_FOLDERS &&
       !project.folders.some((linked) => linked.path === folder)
@@ -167,6 +175,7 @@ export class RepositoryCloner {
       url: parsed.url,
       name: parsed.name,
       folder,
+      replaces,
       identityName: identity.name,
       identityId: identity.id,
       state: 'cloning',
@@ -336,10 +345,12 @@ export class RepositoryCloner {
   /** Links the finished folder to its project; a deleted project keeps the folder. */
   #link(clone: RepositoryClone): void {
     try {
-      this.#deps.projects.linkClone(clone.projectId, clone.folder, {
-        url: clone.url,
-        defaultBranch: clone.defaultBranch,
-      });
+      this.#deps.projects.linkClone(
+        clone.projectId,
+        clone.folder,
+        { url: clone.url, defaultBranch: clone.defaultBranch },
+        clone.replaces ?? undefined,
+      );
     } catch (error) {
       // The clone is whole: keep it, and say where it is.
       const why =

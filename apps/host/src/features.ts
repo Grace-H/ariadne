@@ -41,6 +41,7 @@ import { runFeature } from './runs/rpc.ts';
 import { sampleFeature } from './sample/rpc.ts';
 import { scheduleFeature } from './runs/schedule-rpc.ts';
 import { repositoryCloneFeature } from './repository-clone/rpc.ts';
+import { repositoryStateFeature } from './repository-state/rpc.ts';
 import { taskTemplateFeature } from './tasks/templates.ts';
 import { savedViewFeature } from './tasks/saved-views.ts';
 import { searchFeature } from './search-rpc.ts';
@@ -86,6 +87,7 @@ export function startFeatures(context: HostContext) {
     projectMemoryFeature(context),
     projectSharedFolderFeature(context),
     repositoryCloneFeature(context),
+    repositoryStateFeature(context),
     sharedFiles,
     sampleFeature(context),
     projectFiles,

@@ -89,7 +89,7 @@ export function folderName(path: string): string {
 interface FolderLine {
   path: string;
   name: string;
-  /** Its branch, `Folder` or `Not found`; empty while the host looks. */
+  /** Its branch, `Folder` or `Folder not found`; empty while the host looks. */
   detail: string;
   /** `detail` is a branch's name, shown as code. */
   branch: boolean;
@@ -112,7 +112,13 @@ function folderLine(
   if (!folder) return { path, name, detail: '', branch: false, missing: false };
   switch (folder.state) {
     case 'missing':
-      return { path, name, detail: 'Not found', branch: false, missing: true };
+      return {
+        path,
+        name,
+        detail: 'Folder not found',
+        branch: false,
+        missing: true,
+      };
     case 'folder':
       return { path, name, detail: 'Folder', branch: false, missing: false };
     case 'repository':

@@ -34,6 +34,7 @@ import {
 } from './project-shared-files/shared-ui.ts';
 import { createSharedList } from './project-shared-files/shared-list.ts';
 import { addRepositoryCommand } from './repository-clone/clone-command.ts';
+import { fetchRepositoriesCommand } from './repository-state/fetch-command.ts';
 import { createCloneUi } from './repository-clone/clone-ui.ts';
 import type { SharedFolderFollower } from './project-shared-files/follow-shared-folder.ts';
 import { movedProjects } from './rail/rail-moves.ts';
@@ -44,7 +45,6 @@ import { followNeedsYouCount } from './needs-you/count.ts';
 import { saveFromRail, type RailSaveOptions } from './rail/rail-save.ts';
 import { createSidebar, type SidebarOptions } from './sidebar/sidebar.ts';
 import { followProjectsChanged } from './projects-changed.ts';
-import { linkFolders } from './project-files/link-folders.ts';
 import { latestAnswer } from './latest-answer.ts';
 import {
   anyProject,
@@ -152,6 +152,7 @@ export function createSidebarProjects(
     onError: shell.showError,
     openSettings: (target) => openSettings(target),
     openFolders: (id) => projectSettings.open(id, 'folders'),
+    take: takeProject,
   });
   const sharedList = createSharedList({
     api,
@@ -448,6 +449,7 @@ export function createSidebarProjects(
     addRepositoryCommand(shell, clones, () =>
       projectSettings.open(undefined, 'folders'),
     ),
+    fetchRepositoriesCommand(shell),
   );
   shell.commands.addSource(() =>
     shell.connected
@@ -490,17 +492,12 @@ export function createSidebarProjects(
     memory,
     shared,
     sharedList,
+    clones,
     openTask: (id) => shell.showTasks(id),
     files: api,
     editProjects: (field = 'name') =>
       projectSettings.open(shell.selectedProject, field),
-    linkFolders: (project) =>
-      run(
-        linkFolders(
-          { api, take: takeProject, showNotice: shell.showNotice },
-          project,
-        ).then(() => {}),
-      ),
+    linkFolders: (project) => clones.link(project),
     restoreProject: (project) => run(setArchived(project, false)),
     runs: { api, ...runs },
     improve,

@@ -1,6 +1,7 @@
 import type {
   Project,
   ProjectInstructions,
+  ProjectFolder,
   ProjectMemory,
   ProjectRepositoryInstructions,
   ProjectWorkspace,
@@ -18,6 +19,7 @@ import {
 } from '../../project-shared-files/shared-text.ts';
 import { askRepositories, type AskActions } from './ask-repository.ts';
 import {
+  folderName,
   readyProblems,
   repositoriesTile,
   type ReadyProblem,
@@ -50,6 +52,14 @@ export interface StripActions extends AskActions {
   editShared(): void;
   /** **Choose a shared folder…**: picks a folder to share. */
   chooseShared(project: Project): void;
+  /** **Find it…**: asks where a missing linked folder is now, and links that. */
+  findFolder(project: Project, path: string): void;
+  /** **Clone again…**: clones a missing folder from where it came from. */
+  cloneAgain(
+    project: Project,
+    folder: ProjectFolder,
+    opener: HTMLElement,
+  ): void;
 }
 
 /** What the strip draws: the project, and what the host last found. */
@@ -259,10 +269,13 @@ function fix(
       text.textContent = `The shared folder ${problem.path} wasn’t found.`;
       action = button('Make it again', () => actions.remakeShared(project));
       break;
-    case 'folderMissing':
-      text.textContent = `${problem.path} wasn’t found.`;
-      action = button('Change folders…', () => actions.editFolders());
+    case 'folderMissing': {
+      text.textContent = `The folder ${problem.path} wasn’t found.`;
+      const [find, again] = repairButtons(project, problem.path, actions);
+      action = find;
+      second = again;
       break;
+    }
   }
   const key = `fix:${problem.kind}:${'path' in problem ? problem.path : ''}`;
   action.className = 'small';
@@ -270,7 +283,7 @@ function fix(
   if (!second)
     return el('li', { className: 'workspace-ready-item' }, text, action);
   second.className = 'small';
-  second.dataset.focusKey = `${key}:shared`;
+  second.dataset.focusKey = `${key}:second`;
   return el(
     'li',
     { className: 'workspace-ready-item' },
@@ -299,6 +312,62 @@ function readyBlock(
   list.setAttribute('aria-labelledby', title.id);
   list.append(...problems.map((problem) => fix(problem, project, actions)));
   return el('div', { className: 'workspace-ready' }, title, list);
+}
+
+/**
+ * **Find it…** and, for a folder Ariadne cloned (so its address is
+ * known), **Clone again…**, for a linked folder that is not on this
+ * computer. Each names the folder for a screen reader.
+ */
+function repairButtons(
+  project: Project,
+  path: string,
+  actions: StripActions,
+): [HTMLButtonElement, HTMLButtonElement | undefined] {
+  const name = folderName(path);
+  const find = button('Find it…', () => actions.findFolder(project, path), {
+    title: 'Pick where the folder is now: the link moves there',
+  });
+  find.setAttribute('aria-label', `Find ${name}`);
+  const folder = project.folders.find((each) => each.path === path);
+  if (!folder?.cloned) return [find, undefined];
+  const again = button(
+    'Clone again…',
+    () => actions.cloneAgain(project, folder, again),
+    { title: 'Clone it again from the address it came from' },
+  );
+  again.setAttribute('aria-label', `Clone ${name} again`);
+  return [find, again];
+}
+
+/** Under the Repositories tile: a way to repair each folder that went missing. */
+function repairRows(
+  project: Project,
+  paths: readonly string[],
+  actions: StripActions,
+): HTMLElement {
+  return el(
+    'div',
+    { className: 'workspace-repairs' },
+    ...paths.slice(0, TILE_LINES).map((path) => {
+      const [find, again] = repairButtons(project, path, actions);
+      find.dataset['focusKey'] = `tile:find:${path}`;
+      if (again) again.dataset['focusKey'] = `tile:again:${path}`;
+      for (const each of [find, again])
+        if (each) each.className = 'quiet small';
+      return el(
+        'span',
+        { className: 'workspace-repair' },
+        el('span', {
+          className: 'workspace-repair-name',
+          textContent: folderName(path),
+          title: path,
+        }),
+        find,
+        ...(again ? [again] : []),
+      );
+    }),
+  );
 }
 
 function repositoriesButton(
@@ -347,7 +416,18 @@ function repositoriesButton(
     );
   if (lines.length > 0)
     b.append(el('span', { className: 'workspace-lines' }, ...lines));
-  return el('li', {}, b);
+  const missing = tile.lines.filter((line) => line.missing);
+  if (missing.length === 0 || isArchived(project)) return el('li', {}, b);
+  return el(
+    'li',
+    { className: 'workspace-tile-with-repairs' },
+    b,
+    repairRows(
+      project,
+      missing.map((line) => line.path),
+      actions,
+    ),
+  );
 }
 
 /** Why the folders couldn't be checked, and a way to try again. */

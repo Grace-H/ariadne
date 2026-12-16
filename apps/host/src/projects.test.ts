@@ -105,6 +105,63 @@ describe('ProjectStore', () => {
     expect(projects.get(a.id).folders).toHaveLength(2);
   });
 
+  it('moves a link to where the folder went, keeping its place and where it was cloned from', () => {
+    const a = projects.create('A');
+    const first = join(folder, 'first');
+    const second = join(folder, 'second');
+    const moved = join(folder, 'moved');
+    projects.linkClone(a.id, first, {
+      url: 'https://github.com/acme/game',
+      defaultBranch: 'main',
+    });
+    projects.addFolder(a.id, second);
+    const heard: unknown[] = [];
+    projects.onChange(({ origin }) => heard.push(origin));
+    const after = projects.moveFolder(a.id, first, moved, 'me');
+    expect(after.folders.map((each) => each.path)).toEqual([moved, second]);
+    expect(after.folders[0]?.cloned).toEqual({
+      url: 'https://github.com/acme/game',
+      defaultBranch: 'main',
+    });
+    expect(heard).toEqual(['me']);
+    // Moving to where it is changes nothing and tells no one.
+    projects.moveFolder(a.id, moved, moved, 'me');
+    expect(heard).toEqual(['me']);
+    expect(() => projects.moveFolder(a.id, moved, second)).toThrow(
+      'links that folder already',
+    );
+    expect(() => projects.moveFolder(a.id, first, moved)).toThrow('not linked');
+  });
+
+  it('clones again over a missing link: the new folder takes its place, or the old link goes', () => {
+    const a = projects.create('A');
+    const gone = join(folder, 'gone');
+    const fresh = join(folder, 'fresh');
+    projects.linkClone(a.id, gone, { url: 'git@x:y/z', defaultBranch: 'main' });
+    projects.addFolder(a.id, folder);
+    const moved = projects.linkClone(
+      a.id,
+      fresh,
+      { url: 'git@x:y/z', defaultBranch: 'trunk' },
+      gone,
+    );
+    expect(moved.folders.map((each) => each.path)).toEqual([fresh, folder]);
+    expect(moved.folders[0]?.cloned?.defaultBranch).toBe('trunk');
+    // Just cloned there: it doesn't wait for the next check to stop saying missing.
+    expect(moved.folders[0]?.missing).toBe(false);
+    // The project links the new folder already: the missing link is dropped.
+    const b = projects.create('B');
+    projects.addFolder(b.id, gone);
+    projects.addFolder(b.id, fresh);
+    const dropped = projects.linkClone(
+      b.id,
+      fresh,
+      { url: 'git@x:y/z', defaultBranch: null },
+      gone,
+    );
+    expect(dropped.folders.map((each) => each.path)).toEqual([fresh]);
+  });
+
   it('renames and changes icons, telling listeners only of real changes', () => {
     const a = projects.create('A');
     const heard: unknown[] = [];

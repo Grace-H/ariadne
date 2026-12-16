@@ -49,6 +49,8 @@ export function projectFeature(
         projects.move(id, index, connection),
       'projects.addFolder': ({ id, path }, connection) =>
         projects.addFolder(id, path, connection),
+      'projects.moveFolder': ({ id, path, to }, connection) =>
+        projects.moveFolder(id, path, to, connection),
       'projects.removeFolder': ({ id, path }, connection) =>
         projects.removeFolder(id, path, connection),
       'projects.delete': async ({ id }, connection) => {

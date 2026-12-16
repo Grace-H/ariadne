@@ -34,6 +34,7 @@ import type { InstructionsUi } from './project-instructions/instructions-ui.ts';
 import type { MemoryUi } from './project-memory/memory-ui.ts';
 import type { SharedFilesUi } from './project-shared-files/shared-ui.ts';
 import type { SharedList } from './project-shared-files/shared-list.ts';
+import type { CloneUi } from './repository-clone/clone-ui.ts';
 import { duePill, statusIcon } from './task-marks/task-marks.ts';
 import { STATUS_LABELS } from './tasks/task-moves.ts';
 import {
@@ -93,6 +94,8 @@ export interface ProjectHomeOptions {
   shared: Pick<SharedFilesUi, 'follower' | 'make' | 'choose'>;
   /** The Shared files section: the folder's files, to handle. */
   sharedList: SharedList;
+  /** Repairs a linked folder that went missing: Find it, Clone again. */
+  clones: Pick<CloneUi, 'again' | 'find'>;
   /** Lists the project's runs and starts new ones. Left out, no runs show. */
   runs?: ProjectHomeRuns;
   /** Left out, the home offers no Improve Ariadne. */
@@ -159,6 +162,7 @@ export function createProjectHome({
   memory,
   shared,
   sharedList,
+  clones,
   runs,
   improve,
   overview,
@@ -399,6 +403,10 @@ export function createProjectHome({
     chooseShared: (p) => {
       shared.choose(p.id).catch(onError);
     },
+    findFolder: (p, path) => {
+      clones.find(p, path).catch(onError);
+    },
+    cloneAgain: (p, folder, opener) => clones.again(p, folder, opener),
     onError,
   });
   root.replaceChildren(

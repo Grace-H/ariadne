@@ -63,6 +63,8 @@ function setup(sharedKnown = true) {
   const remakeShared = vi.fn();
   const editShared = vi.fn();
   const chooseShared = vi.fn();
+  const findFolder = vi.fn();
+  const cloneAgain = vi.fn();
   const strip = createWorkspaceStrip({
     api: { call: host.call } as never,
     instructions: instructions.follower,
@@ -74,6 +76,8 @@ function setup(sharedKnown = true) {
     remakeShared,
     editShared,
     chooseShared,
+    findFolder,
+    cloneAgain,
     repositories: instructions.repositories,
     editFolders,
     linkFolders,
@@ -93,6 +97,8 @@ function setup(sharedKnown = true) {
     strip,
     editFolders,
     linkFolders,
+    findFolder,
+    cloneAgain,
     restore,
     errors,
     texts,
@@ -342,7 +348,7 @@ describe('the Workspace strip', () => {
     );
     expect(editFolders).not.toHaveBeenCalled();
     const choose = strip.element.querySelector<HTMLButtonElement>(
-      '.workspace-ready button[data-focus-key="fix:noFolder::shared"]',
+      '.workspace-ready button[data-focus-key="fix:noFolder::second"]',
     )!;
     expect(choose.textContent).toBe('Choose a shared folder…');
     choose.click();
@@ -473,8 +479,81 @@ describe('the Workspace strip', () => {
     expect(texts('.workspace-ready h3')).toEqual([
       'Ready to work: 1 thing left',
     ]);
-    expect(texts('.workspace-ready-text')).toEqual(['/mnt/art wasn’t found.']);
-    expect(texts('.workspace-ready button')).toEqual(['Change folders…']);
+    expect(texts('.workspace-ready-text')).toEqual([
+      'The folder /mnt/art wasn’t found.',
+    ]);
+    // Linked by hand, so no address to clone it again from.
+    expect(texts('.workspace-ready button')).toEqual(['Find it…']);
+  });
+
+  it('offers Find it and Clone again for a folder that went missing, on the tile and in Ready to work', async () => {
+    const { host, strip, texts, findFolder, cloneAgain } = setup();
+    const cloned = {
+      path: '/mnt/art',
+      missing: true,
+      cloned: { url: 'https://github.com/acme/art', defaultBranch: 'main' },
+    };
+    const linked = {
+      ...project(['/work/game']),
+      folders: [{ path: '/work/game', missing: false }, cloned],
+    };
+    strip.show(linked);
+    host.waiting[0]!.resolve({
+      projectId: ID,
+      git: true,
+      folders: [
+        repository('/work/game'),
+        { state: 'missing', path: '/mnt/art' },
+      ],
+    });
+    await settle();
+    expect(texts('.workspace-line-detail')).toContain('Folder not found');
+    expect(texts('.workspace-repair button')).toEqual([
+      'Find it…',
+      'Clone again…',
+    ]);
+    expect(texts('.workspace-ready button')).toEqual([
+      'Find it…',
+      'Clone again…',
+    ]);
+    const buttons = strip.element.querySelectorAll<HTMLButtonElement>(
+      '.workspace-repair button',
+    );
+    expect(buttons[0]!.getAttribute('aria-label')).toBe('Find art');
+    expect(buttons[1]!.getAttribute('aria-label')).toBe('Clone art again');
+    buttons[0]!.click();
+    expect(findFolder).toHaveBeenCalledWith(linked, '/mnt/art');
+    buttons[1]!.click();
+    expect(cloneAgain).toHaveBeenCalledWith(linked, cloned, buttons[1]);
+  });
+
+  it('looks at the folders again when one is found or cloned again in the same place', async () => {
+    const { host, strip } = setup();
+    const gone = project(['/mnt/art']);
+    gone.folders[0]!.missing = true;
+    strip.show(gone);
+    host.waiting[0]!.resolve({
+      projectId: ID,
+      git: true,
+      folders: [{ state: 'missing', path: '/mnt/art' }],
+    });
+    await settle();
+    expect(host.call).toHaveBeenCalledTimes(1);
+    // The same path, now there: the host says so after the clone.
+    strip.update(project(['/mnt/art']));
+    expect(host.call).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers no repair for a folder gone in an archived project', async () => {
+    const { host, strip, texts } = setup();
+    strip.show(project(['/mnt/art'], NOW));
+    host.waiting[0]!.resolve({
+      projectId: ID,
+      git: true,
+      folders: [{ state: 'missing', path: '/mnt/art' }],
+    });
+    await settle();
+    expect(texts('.workspace-repair button')).toEqual([]);
   });
 
   it('keeps the keyboard in the strip when a fix is done', async () => {

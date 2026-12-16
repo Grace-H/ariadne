@@ -163,7 +163,7 @@ describe('repositoriesTile', () => {
       ['client', 'main', false],
       ['server', 'No branch checked out', false],
       ['notes', 'Folder', false],
-      ['art', 'Not found', true],
+      ['art', 'Folder not found', true],
     ]);
   });
 

@@ -110,6 +110,8 @@ interface Setup {
   cloner: RepositoryCloner;
   told: RepositoryClone[][];
   linked: { path: string; url: string; defaultBranch: string | null }[];
+  /** The missing folder each link took the place of, in order. */
+  replaced: (string | undefined)[];
   code: string;
   project: Project;
   ended: number;
@@ -127,6 +129,7 @@ function setup({ linkFails = false } = {}): Setup {
     cloner: undefined as unknown as RepositoryCloner,
     told: [],
     linked: [],
+    replaced: [],
     code,
     project,
     ended: 0,
@@ -134,9 +137,10 @@ function setup({ linkFails = false } = {}): Setup {
   state.cloner = new RepositoryCloner({
     projects: {
       get: () => project,
-      linkClone: (_id, path, cloned) => {
+      linkClone: (_id, path, cloned, replaces) => {
         if (linkFails) throw new RpcError('bad_request', 'Project not found');
         state.linked.push({ path, ...cloned });
+        state.replaced.push(replaces);
         return project;
       },
     },
@@ -218,6 +222,36 @@ describe('RepositoryCloner', () => {
       expect.arrayContaining(['starting', 'receiving', 'linking']),
     );
     expect(state.ended).toBe(1);
+  });
+
+  it('clones again in place of a folder that went missing, and refuses one that is not linked', async () => {
+    const state = setup();
+    const gone = join(state.code, 'game-old');
+    (state.project as { folders: unknown[] }).folders = [
+      {
+        path: gone,
+        missing: true,
+        cloned: { url: 'https://example.test/team/game.git' },
+      },
+    ];
+    const elsewhere = join(state.code, 'game-new');
+    const started = await state.cloner.start(
+      PROJECT_ID,
+      'https://example.test/team/game.git',
+      elsewhere,
+      gone,
+    );
+    expect(started.replaces).toBe(gone);
+    expect((await ended(state, started.id)).state).toBe('done');
+    expect(state.replaced).toEqual([gone]);
+    await expect(
+      state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/game.git',
+        join(state.code, 'other'),
+        join(state.code, 'never-linked'),
+      ),
+    ).rejects.toThrow('not linked');
   });
 
   itWithStandIn(

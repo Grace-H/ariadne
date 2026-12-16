@@ -114,6 +114,7 @@ main[data-view='projects'] > #empty {
 
 .project-folders li {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   padding: 4px 0;

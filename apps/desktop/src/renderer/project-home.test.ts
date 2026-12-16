@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { fakeClones } from './repository-clone/fake-clones.ts';
 import type { AgentRun, Page, Project, Task } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -149,6 +150,7 @@ function setup(runs?: ProjectHomeRuns, improve?: ProjectHomeImprove) {
     memory: fakeMemory(),
     shared: fakeShared(),
     sharedList: fakeSharedList(),
+    clones: fakeClones(),
     ...(runs ? { runs } : {}),
     ...(improve ? { improve } : {}),
     onError: (error) => errors.push(error),
@@ -419,6 +421,7 @@ describe('project home shared files', () => {
       memory: fakeMemory(),
       shared: fakeShared(),
       sharedList,
+      clones: fakeClones(),
       onError: vi.fn(),
     });
     home.show();
@@ -457,6 +460,7 @@ describe('project home activity', () => {
       memory: fakeMemory(),
       shared: fakeShared(),
       sharedList: fakeSharedList(),
+      clones: fakeClones(),
       activity: api as unknown as NonNullable<ProjectHomeOptions['activity']>,
       onError: vi.fn(),
     });

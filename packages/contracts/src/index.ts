@@ -85,6 +85,10 @@ import {
   RepositoryCloneEvents,
   RepositoryCloneMethods,
 } from './repository-clone.ts';
+import {
+  RepositoryStateEvents,
+  RepositoryStateMethods,
+} from './repository-state.ts';
 import { RunSearchMethods } from './run-filters.ts';
 import { RunActivityEvents, RunActivityMethods } from './run-activity.ts';
 import { RunFolderEvents, RunFolderMethods } from './run-folder.ts';
@@ -197,6 +201,7 @@ export * from './agent-told.ts';
 export * from './repository-instructions.ts';
 export * from './github-repositories.ts';
 export * from './repository-clone.ts';
+export * from './repository-state.ts';
 export * from './run-attention.ts';
 export * from './needs-you.ts';
 export * from './confirmations.ts';
@@ -430,6 +435,7 @@ export const HostEvent = z.discriminatedUnion('event', [
   ...AgentNoteEvents,
   ...RepositoryInstructionsEvents,
   ...RepositoryCloneEvents,
+  ...RepositoryStateEvents,
   ...SampleEvents,
   ...ShortcutEvents,
   ...CommentEvents,
@@ -530,6 +536,7 @@ export const RpcMethods = {
   ...AgentToldMethods,
   ...RepositoryInstructionsMethods,
   ...RepositoryCloneMethods,
+  ...RepositoryStateMethods,
   ...RunSearchMethods,
   ...RunActivityMethods,
   ...RunPlanMethods,

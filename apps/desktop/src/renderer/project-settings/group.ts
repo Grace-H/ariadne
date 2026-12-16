@@ -6,6 +6,7 @@ import type { MemoryFollower } from '../project-memory/follow-memory.ts';
 import type { ShowNotice } from '../notice.ts';
 import type { SharedFilesUi } from '../project-shared-files/shared-ui.ts';
 import type { CloneUi } from '../repository-clone/clone-ui.ts';
+import type { RepositoryStateFollower } from '../repository-state/follow-states.ts';
 import type { SettingEntry } from '../settings/settings-section.ts';
 
 /** The fields of a project `projects.update` changes, less its id. */
@@ -38,6 +39,11 @@ export interface ProjectSettingsContext {
   readonly repositories: Pick<
     RepositoryFollower,
     'get' | 'load' | 'onChange' | 'follow'
+  >;
+  /** Each project's repositories as they are on disk, and **Fetch**. */
+  readonly repositoryStates: Pick<
+    RepositoryStateFollower,
+    'get' | 'load' | 'onChange' | 'fetch' | 'setBranchStart'
   >;
   /**
    * Saves `changes` to project `id`, and shows the host's answer in every

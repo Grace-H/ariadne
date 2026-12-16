@@ -292,6 +292,15 @@ export const ProjectMethods = {
     params: z.object({ id: ProjectId, path: FolderPath }),
     result: Project,
   },
+  /**
+   * Points the link at `path` to the folder `to` instead (a folder that
+   * moved), keeping its place in the list and where it was cloned from.
+   * Both folders are left alone on disk.
+   */
+  'projects.moveFolder': {
+    params: z.object({ id: ProjectId, path: FolderPath, to: FolderPath }),
+    result: Project,
+  },
   /** Unlinks a folder. The folder itself is left alone. */
   'projects.removeFolder': {
     params: z.object({ id: ProjectId, path: FolderPath }),

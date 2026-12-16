@@ -116,9 +116,10 @@ function folderRow(
     row.append(
       el('span', {
         className: 'badge',
-        textContent: 'Not found',
+        textContent: 'Folder not found',
         title: 'This folder is not on this computer right now.',
       }),
+      ...repairButtons(context, project, folder),
     );
   }
   const unlink = button('Unlink', () => {
@@ -144,6 +145,40 @@ function folderRow(
   unlink.dataset['focusKey'] = `unlink:${folder.path}`;
   row.append(unlink);
   return row;
+}
+
+/**
+ * **Clone again…** (a folder Ariadne cloned, so its address is known) and
+ * **Find it…** for a linked folder that is not on this computer: the
+ * first clones it to the same place or another, the second moves the link
+ * to where it is now. Neither is offered for an archived project.
+ */
+function repairButtons(
+  context: ProjectSettingsContext,
+  project: Project,
+  folder: Project['folders'][number],
+): HTMLButtonElement[] {
+  if (project.archivedAt !== null) return [];
+  const find = button(
+    'Find it…',
+    () => {
+      context.clones.find(project, folder.path).catch(context.onError);
+    },
+    { title: 'Pick where the folder is now: the link moves there' },
+  );
+  find.className = 'quiet small';
+  find.setAttribute('aria-label', `Find ${folder.path}`);
+  find.dataset['focusKey'] = `find:${folder.path}`;
+  if (!folder.cloned) return [find];
+  const again = button(
+    'Clone again…',
+    () => context.clones.again(project, folder, again),
+    { title: 'Clone it again from the address it came from' },
+  );
+  again.className = 'quiet small';
+  again.setAttribute('aria-label', `Clone ${folder.path} again`);
+  again.dataset['focusKey'] = `again:${folder.path}`;
+  return [again, find];
 }
 
 /** `Cloned from github.com/acme/game · default branch main`. */

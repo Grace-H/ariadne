@@ -13,6 +13,10 @@ import { RunError } from '../run-error.ts';
 import { checkFolder, type RunShared } from '../folders/folders.ts';
 import type { Sessions } from '../session/session.ts';
 import { gitWork, repositoryFor } from '../git/git-work.ts';
+import {
+  branchStartOf,
+  startPointFor,
+} from '../../repository-state/branch-start.ts';
 
 /** How many queued runs work at once when the user has not said. */
 const DEFAULT_QUEUE_LIMIT = 2;
@@ -193,20 +197,46 @@ export class RunQueue {
       throw new RunError('The folder is no longer in a Git repository');
     const dir = join(worktrees, row.id);
     await mkdir(worktrees, { recursive: true });
+    // From the repository's default branch unless the project says to start
+    // from the checked-out one (Settings › Projects, #1080).
+    const base = await gitWork(() =>
+      startPointFor(
+        row.projectId === null
+          ? 'current'
+          : branchStartOf(this.#db, row.projectId, repository.root),
+        repository,
+        this.#clonedDefault(row.projectId, row.folder),
+      ),
+    );
     await gitWork(() =>
-      addWorktree(repository.root, dir, row.branch!, repository.head),
+      addWorktree(repository.root, dir, row.branch!, base.commit),
     );
     const workdir = repository.prefix ? join(dir, repository.prefix) : dir;
     this.#records.update(row.id, {
       worktree: dir,
       workdir,
-      baseCommit: repository.head,
-      baseBranch: repository.branch,
+      baseCommit: base.commit,
+      baseBranch: base.branch,
     });
     if (!(await folderExists(workdir)))
       throw new RunError(
         `The folder has no files in Git yet, so the run’s copy has no ${repository.prefix} folder. Commit it first, or link the repository’s top folder.`,
       );
+  }
+
+  /** The default branch recorded when the project's folder was cloned. */
+  #clonedDefault(projectId: string | null, folder: string): string | null {
+    if (projectId === null) return null;
+    try {
+      return (
+        this.#projects
+          .get(projectId)
+          .folders.find((each) => each.path === folder)?.cloned
+          ?.defaultBranch ?? null
+      );
+    } catch {
+      return null;
+    }
   }
 
   /** Starts Claude Code for a queued run whose worktree is ready. */

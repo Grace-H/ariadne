@@ -46,10 +46,15 @@ function redrawKeepingFocus(
     : undefined;
   keepingFocus(content, redraw);
   if (!hadFocus || content.contains(document.activeElement)) return;
-  const fixed =
+  const tile =
     key === 'tile:remake-shared'
-      ? content.querySelector<HTMLElement>('[data-focus-key="tile:shared"]')
-      : null;
+      ? 'tile:shared'
+      : /^(tile:(find|again):|fix:folderMissing:)/.test(key ?? '')
+        ? 'tile:repositories'
+        : undefined;
+  const fixed = tile
+    ? content.querySelector<HTMLElement>(`[data-focus-key="${tile}"]`)
+    : null;
   (fixed ?? heading).focus();
 }
 
@@ -101,7 +106,10 @@ export function createWorkspaceStrip({
   const held = holdRedraws(content, () => draw());
 
   const foldersKey = (p: Project) =>
-    JSON.stringify([p.id, p.folders.map((folder) => folder.path)]);
+    JSON.stringify([
+      p.id,
+      p.folders.map((folder) => [folder.path, folder.missing]),
+    ]);
 
   async function load(): Promise<void> {
     const p = project;

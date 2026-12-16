@@ -14,11 +14,15 @@ import type {
   ProjectSettingsGroup,
   ProjectSettingsPart,
 } from './group.ts';
+import { followRepositoryStates } from '../repository-state/follow-states.ts';
 import { PROJECT_SETTINGS_GROUPS } from './groups.ts';
 
 /** What Settings › Projects needs from the window's projects. */
 export interface ProjectSettingsLink {
-  readonly api: Pick<AriadneBridge, 'call' | 'pickFolders' | 'onHostEvent'>;
+  readonly api: Pick<
+    AriadneBridge,
+    'call' | 'pickFolders' | 'onHostEvent' | 'getHostState' | 'onHostState'
+  >;
   /** Each project's instructions and its repositories' own files. */
   readonly instructions: {
     readonly follower: ProjectSettingsContext['instructions'];
@@ -211,6 +215,7 @@ function mountSection(
     shared: link.shared,
     clones: link.clones,
     repositories: link.instructions.repositories,
+    repositoryStates: followRepositoryStates(link.api, link.onError),
     save: (id, changes) =>
       link.api.call('projects.update', { id, ...changes }).then((saved) => {
         link.take(saved);

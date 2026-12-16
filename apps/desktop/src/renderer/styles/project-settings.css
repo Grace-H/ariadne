@@ -58,6 +58,44 @@
   }
 }
 
+/* Repositories: what each is on disk, Fetch, and where new branches start. */
+.repository-states {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repository-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.repository-state-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.repository-state-text {
+  display: flex;
+  flex: 1 1 18em;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.repository-state-text > strong {
+  color: var(--text);
+}
+
 /* Repository instructions: one row per repository, its files under it. */
 .repository-instructions {
   display: flex;

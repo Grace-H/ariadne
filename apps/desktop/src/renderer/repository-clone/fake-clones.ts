@@ -39,5 +39,12 @@ export function fakeClones(): CloneUi & {
     },
     open: (project) => calls.push(`open:${project.id}`),
     fix: (_project, clone) => calls.push(`fix:${clone.id}`),
+    again: (project, folder) =>
+      calls.push(`again:${project.id}:${folder.path}`),
+    find: (project, path) => {
+      calls.push(`find:${project.id}:${path}`);
+      return Promise.resolve();
+    },
+    link: (project) => calls.push(`link:${project.id}`),
   };
 }
