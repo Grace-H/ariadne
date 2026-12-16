@@ -3,7 +3,7 @@ import { openDatabase, startHost, type RunningHost } from '@ariadne/host';
 import { createHostToken, writeConnectionFile } from '@ariadne/host/token';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createServer, type AddressInfo } from 'node:net';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,11 +43,11 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-function makeLauncher(): HostLauncher {
+function makeLauncher(entry = hostEntry): HostLauncher {
   launcher = new HostLauncher({
     hostOutput: 'ignore',
     dataDir: dir,
-    hostEntry,
+    hostEntry: entry,
     nodePath: process.execPath,
     port: 0,
   });
@@ -110,36 +110,20 @@ describe('HostLauncher', { timeout: 30_000 }, () => {
   });
 
   it('starts only one host for concurrent requests', async () => {
-    const l = makeLauncher();
+    const l = makeLauncher(hangingHost);
     const [a, b] = await Promise.all([l.endpoint(), l.endpoint()]);
     expect(a).toEqual(b);
   });
 
   it('stops forking after repeated failed starts and says why', async () => {
-    // Something that is not a host holds the port, so every start fails.
-    const blocker = createServer();
-    await new Promise<void>((resolve) =>
-      blocker.listen(0, '127.0.0.1', resolve),
-    );
-    const port = (blocker.address() as AddressInfo).port;
-    try {
-      launcher = new HostLauncher({
-        hostOutput: 'ignore',
-        dataDir: dir,
-        hostEntry,
-        nodePath: process.execPath,
-        port,
-      });
-      for (let i = 0; i < 3; i++) {
-        await expect(launcher.endpoint()).rejects.toThrow(/exited/);
-      }
-      await expect(launcher.endpoint()).rejects.toThrow(
-        /failed to start 3 times/,
-      );
-      expect(launcher.ownsHost).toBe(false);
-    } finally {
-      await new Promise((resolve) => blocker.close(resolve));
+    // A missing entry exits before ready, without loading the entire host
+    // three times. main.test.ts covers a real host failing on a busy port.
+    const l = makeLauncher(join(dir, 'missing.mjs'));
+    for (let i = 0; i < 3; i++) {
+      await expect(l.endpoint()).rejects.toThrow(/exited/);
     }
+    await expect(l.endpoint()).rejects.toThrow(/failed to start 3 times/);
+    expect(l.ownsHost).toBe(false);
   });
 
   it('returns its running child without checking or forking again', async () => {

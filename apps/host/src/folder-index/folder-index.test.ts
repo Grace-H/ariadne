@@ -276,9 +276,14 @@ describe('FolderIndex', () => {
       await index.settled();
       expect(await found('marigold')).toEqual(['Brief.pdf:1']);
       await index.settled();
-      const [worker] = childrenOf(process.pid).filter((pid) =>
-        readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('entry.ts'),
+      // Some kernels omit /proc/.../children. Ask ps for one snapshot
+      // so short-lived children (including ps itself) can exit safely.
+      const children = execFileSync(
+        'ps',
+        ['-ww', '--ppid', String(process.pid), '-o', 'pid=,args='],
+        { encoding: 'utf8' },
       );
+      const worker = children.match(/^\s*(\d+)\s+.*entry\.ts/m)?.[1];
       if (worker === undefined) throw new Error('No worker process');
       // Field 19 of `stat` is the nice value; every thread has it.
       const nice = (task: string) => {
@@ -292,13 +297,3 @@ describe('FolderIndex', () => {
     },
   );
 });
-
-/** The processes `pid` started, from any of its threads. */
-function childrenOf(pid: number): number[] {
-  return readdirSync(`/proc/${pid}/task`).flatMap((task) =>
-    readFileSync(`/proc/${pid}/task/${task}/children`, 'utf8')
-      .split(' ')
-      .filter(Boolean)
-      .map(Number),
-  );
-}

@@ -2,42 +2,17 @@ import { MATCH_END, MATCH_START } from '@ariadne/contracts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { typicalMs } from '../../../../test-fixtures/timing.ts';
-import { openDatabase, type OpenedDatabase } from '../db/index.ts';
+import { afterEach, describe, expect, it } from 'vitest';
+import { openDatabase } from '../db/index.ts';
 import { migrationsBefore } from '../test-migrations.ts';
 import { ConversationSearch, readable } from './search.ts';
 
-let database: OpenedDatabase;
-let search: ConversationSearch;
-
-beforeEach(() => {
-  database = openDatabase(':memory:');
-  search = new ConversationSearch(database.db);
-});
-afterEach(() => database.close());
-
-/** A conversation as the store keeps one, last active at `at`. */
-function conversation(id: string, title: string, at: string): void {
-  database.db.$client
-    .prepare(
-      `INSERT INTO conversations (id, title, created_at, updated_at)
-       VALUES (?, ?, ?, ?)`,
-    )
-    .run(id, title, at, at);
-}
-
-/** Adds a message to conversation `id`; answers with the message's id. */
-function message(id: string, text: string, { hidden = false } = {}): number {
-  return Number(
-    database.db.$client
-      .prepare(
-        `INSERT INTO conversation_messages (conversation_id, role, text, hidden, at)
-         VALUES (?, 'user', ?, ?, '2026-12-01T00:00:00.000Z')`,
-      )
-      .run(id, text, hidden ? 1 : 0).lastInsertRowid,
-  );
-}
+import {
+  conversation,
+  database,
+  message,
+  search,
+} from './search-test-setup.ts';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -118,32 +93,6 @@ describe('ConversationSearch', () => {
       .prepare('DELETE FROM conversations WHERE id = ?')
       .run(A);
     expect(ids('looms')).toEqual([]);
-  });
-});
-
-describe('ConversationSearch at scale', () => {
-  it('searches 20,000 messages in 2,000 conversations quickly', () => {
-    const sqlite = database.db.$client;
-    const words = ['rope', 'lantern', 'harness', 'bowline', 'camp', 'river'];
-    sqlite.transaction(() => {
-      for (let c = 0; c < 2000; c++) {
-        const id = `00000000-0000-4000-8000-${String(c).padStart(12, '0')}`;
-        conversation(id, `Plan ${String(c)}`, '2026-12-01T10:00:00.000Z');
-        for (let m = 0; m < 10; m++)
-          message(
-            id,
-            `Take the ${words[(c + m) % words.length] ?? ''} along, number ${String(m)}.`,
-          );
-      }
-    })();
-    const slowest = Math.max(
-      ...['rope', 'lantern camp', 'bow', 'plan 19'].map((query) =>
-        typicalMs(() => {
-          expect(search.search({ query, limit: 50 }).length).toBe(50);
-        }),
-      ),
-    );
-    expect(slowest).toBeLessThan(100);
   });
 });
 

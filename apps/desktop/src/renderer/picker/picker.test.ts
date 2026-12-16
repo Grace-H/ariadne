@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { edge, matchTyped, stepFrom, type PickerChoice } from './choices.ts';
-import { typicalMs } from '../../../../../test-fixtures/timing.ts';
 import { placeMenu } from './place.ts';
 import { createPicker, Picker } from './picker.ts';
 
@@ -371,10 +370,10 @@ describe('choices', () => {
 });
 
 describe('picker with a filter', () => {
-  function filtered(choices: PickerChoice[] = FRUIT) {
+  function filtered() {
     const picker = createPicker({
       className: 'field',
-      choices,
+      choices: FRUIT,
       value: 'a',
       label: 'Fruit',
       filterLabel: 'Filter fruit',
@@ -449,21 +448,6 @@ describe('picker with a filter', () => {
     expect(picker.open).toBe(true);
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(picker.open).toBe(false);
-  });
-
-  it('opens a menu of 1,500 faces in good time', () => {
-    const many = Array.from({ length: 1500 }, (_, i) => ({
-      value: `f${i}`,
-      text: `Font ${i}`,
-      fontFamily: `"Font ${i}"`,
-    }));
-    const { picker } = filtered(many);
-    const ms = typicalMs(() => {
-      picker.click();
-      picker.close();
-    });
-    // happy-dom builds the nodes but has no layout, so this guards the DOM work.
-    expect(ms).toBeLessThan(1000);
   });
 
   it('leaves a picker without a filter as it was', () => {

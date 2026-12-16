@@ -22,10 +22,10 @@ A background **host** owns all data, AI calls and agent runs. Every screen is a 
 Node 24 and pnpm 10.
 
 - `pnpm install`
-- `pnpm check` runs typecheck, lint, import rules, dead code (knip), file budgets, pinned actions, format check, tests and the guide build, side by side (the same as CI)
-- `pnpm check:slow` runs the suites that build a big workspace (the host speed check); CI runs it beside `pnpm check` on every pull request
+- `pnpm check` runs typecheck, lint, import rules, dead code (knip), file budgets, pinned actions, format check, tests and the guide build, most side by side (the same as CI). Its tests leave out the process suites (they start real hosts: `host-launcher`, `main`, `folder-index`, `folder-search`) and the timing tests (large-workspace speed, picker and search speed, 10,000-page list), which `pnpm check:slow` runs
+- `pnpm check:slow` runs those process suites, then the suites that build a big workspace or time code (the host speed check); CI runs it beside `pnpm check` on every pull request, so nothing is left unrun, but run it yourself when you change the code they cover
 - `pnpm budgets:update` locks in a file or lint budget you improved (it only ever lowers the numbers)
-- `pnpm test` runs the Vitest suites, all but the slow ones
+- `pnpm test` runs the Vitest suites, all but the slow ones (it includes the process suites, so Windows covers them)
 - `pnpm --filter @ariadne/desktop dev` builds and opens the desktop app, which starts a host if none is running
 - `node scripts/benchmark/run.mjs` (under `xvfb-run`; it builds the app with its bundled host first) times the app in a large workspace against the speed budgets; see Speed in [docs/engineering.md](docs/engineering.md#speed)
 - `pnpm --filter @ariadne/desktop package` builds an installable app for the current OS into `apps/desktop/dist/`

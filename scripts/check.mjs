@@ -1,18 +1,19 @@
-// Runs every check `pnpm check` makes at once, and says how long each took.
-//
-// The checks are independent, and most of them use one core while the tests
-// wait on processes and sockets, so side by side they finish in about the
-// time of the slowest. Each check's output is held and printed whole when it
-// ends, failures last, so lines of different checks never mix.
+// Runs the longest checks first. Each check's output is printed whole when
+// it ends, failures last, so lines of different checks never mix.
 //
 // `--slow` runs the slow test suites instead (`pnpm check:slow`). See
 // docs/engineering.md, "Checks".
 
 import { spawn } from 'node:child_process';
-import { constants, setPriority } from 'node:os';
+import { existsSync, mkdtempDisposableSync, readFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-const BACKGROUND_PRIORITY = constants.priority.PRIORITY_BELOW_NORMAL;
+// (`mkdtempDisposableSync` and `using` need Node 24.4 or later.)
+// A private report for this run: a failed Vitest startup must never print
+// another run's timings, even when two checks overlap.
+using scratch = mkdtempDisposableSync(join(tmpdir(), 'ariadne-check-'));
+const timings = join(scratch.path, 'times');
 
 // The repository's tools first on PATH, also when run as `node scripts/check.mjs`
 // (Windows spells it `Path`).
@@ -21,6 +22,11 @@ const PATH_KEY =
   'PATH';
 const ENV = {
   ...process.env,
+  ARIADNE_TEST_TIMES: timings,
+  // Share compiled modules between workers and the hosts they fork.
+  NODE_COMPILE_CACHE:
+    process.env.NODE_COMPILE_CACHE ??
+    join(import.meta.dirname, '..', 'node_modules', '.cache', 'node'),
   [PATH_KEY]: [
     join(import.meta.dirname, '..', 'node_modules', '.bin'),
     process.env[PATH_KEY],
@@ -33,39 +39,36 @@ const LINT = 'eslint --max-warnings 0';
 const OTHERS =
   '--ignore-pattern "apps/host/**" --ignore-pattern "apps/desktop/**"';
 
-/**
- * `[name, command, background]`. The longest checks (the tests, typecheck
- * and the two big lint runs) set the pace; the short ones run at a lower
- * priority and fill the gaps, so they never hold the long ones back.
- */
 const slow = process.argv.includes('--slow');
 
 /** What `pnpm check` may take on a four-core machine (#871). */
 const BUDGET_SECONDS = 150;
 
 const CHECKS = slow
-  ? [['slow tests', 'vitest run --project=slow', false]]
+  ? [['slow tests', 'vitest run --project=process --project=slow']]
   : [
-      ['tests', 'vitest run --project=!slow', false],
-      ['typecheck', 'pnpm -r --parallel typecheck', false],
-      ['lint (host)', `${LINT} apps/host`, false],
-      ['lint (desktop)', `${LINT} apps/desktop`, false],
-      ['lint (the rest)', `${LINT} . ${OTHERS}`, true],
       [
-        'import rules',
-        'depcruise apps packages scripts --output-type err',
-        true,
+        'tests',
+        'vitest run --project=!slow --project=!process --reporter=default --reporter=./scripts/test-times.mjs',
       ],
-      ['file budgets', 'node scripts/file-budgets.mjs', true],
-      ['dead code', 'knip --no-progress', true],
-      ['migrations', 'node apps/host/src/db/migration-check.ts', true],
-      ['pinned actions', 'node scripts/pinned-actions.mjs', true],
-      ['format', 'prettier --check . --cache --log-level warn', true],
-      ['guide', 'pnpm --filter @ariadne/guide build', true],
+      ['lint (host)', `${LINT} apps/host`],
+      ['lint (desktop)', `${LINT} apps/desktop`],
+      [
+        'typecheck',
+        'pnpm -r --workspace-concurrency=2 --no-bail typecheck --incremental',
+      ],
+      ['guide', 'pnpm --filter @ariadne/guide build'],
+      ['lint (the rest)', `${LINT} . ${OTHERS}`],
+      ['import rules', 'depcruise apps packages scripts --output-type err'],
+      ['file budgets', 'node scripts/file-budgets.mjs'],
+      ['dead code', 'knip --no-progress'],
+      ['migrations', 'node apps/host/src/db/migration-check.ts'],
+      ['pinned actions', 'node scripts/pinned-actions.mjs'],
+      ['format', 'prettier --check . --cache --log-level warn'],
     ];
 
 /** Runs one check, holding its output; answers how it went. */
-function run([name, command, background]) {
+function run([name, command]) {
   const started = Date.now();
   return new Promise((resolve) => {
     // A shell, so `pnpm` and the binaries in node_modules/.bin are found on
@@ -76,14 +79,6 @@ function run([name, command, background]) {
       // Output goes through a pipe: keep colours only for a terminal.
       env: process.stdout.isTTY ? { ...ENV, FORCE_COLOR: '1' } : ENV,
     });
-    if (background && child.pid !== undefined) {
-      // Children it starts from now on inherit this; a race lost costs only speed.
-      try {
-        setPriority(child.pid, BACKGROUND_PRIORITY);
-      } catch {
-        // Not allowed here: run at the normal priority.
-      }
-    }
     const output = [];
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => output.push(chunk));
@@ -106,15 +101,20 @@ function report({ name, ok, seconds, output }) {
 }
 
 const started = Date.now();
-const results = await Promise.all(
-  CHECKS.map((check) =>
-    run(check).then((result) => {
-      // Passing checks say so as they end; failures come last, whole.
-      if (result.ok) report(result);
-      return result;
-    }),
-  ),
-);
+// Starting all twelve at once also started five compilers alongside the
+// Vitest workers. Give the tests and both big lint jobs a head start.
+const results = [];
+async function work() {
+  for (let check; (check = CHECKS.shift());) {
+    const result = await run(check);
+    if (result.ok) report(result);
+    results.push(result);
+  }
+}
+// Never fewer than three at a time: on a two-core runner, one at a time would
+// leave the cores idle while a check waits on a process.
+const slots = Math.min(CHECKS.length, Math.max(3, availableParallelism() - 1));
+await Promise.all(Array.from({ length: slots }, work));
 const failed = results.filter((result) => !result.ok);
 for (const result of failed) report(result);
 
@@ -124,8 +124,13 @@ console.log(
     ? `\n${failed.length} of ${results.length} checks failed (${total} s): ${failed.map((r) => r.name).join(', ')}`
     : `\nAll ${results.length} checks passed (${total} s).`,
 );
-if (!slow && Number(total) > BUDGET_SECONDS)
+if (!slow && Number(total) > BUDGET_SECONDS) {
   console.log(
     `pnpm check should take under ${BUDGET_SECONDS} s; see "Checks" in docs/engineering.md for where the time goes.`,
   );
+  if (existsSync(timings)) {
+    const summary = readFileSync(timings, 'utf8');
+    if (summary) console.log(summary);
+  }
+}
 process.exitCode = failed.length ? 1 : 0;
