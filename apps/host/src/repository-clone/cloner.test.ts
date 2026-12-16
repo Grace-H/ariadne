@@ -16,6 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
@@ -29,6 +30,13 @@ import {
 } from 'vitest';
 import { RpcError } from '../rpc.ts';
 import { RepositoryCloner, type CloneDeps } from './cloner.ts';
+
+// The cloner must keep importing `rm` from `node:fs/promises`; the cleanup
+// ordering test below holds this wrapped `rm`, and would test nothing otherwise.
+vi.mock(import('node:fs/promises'), async (original) => {
+  const fs = await original();
+  return { ...fs, rm: vi.fn(fs.rm) };
+});
 
 const PROJECT_ID = '00000000-0000-4000-8000-00000000c101';
 const IDENTITY: Identity = {
@@ -418,6 +426,59 @@ describe('RepositoryCloner', () => {
     },
   );
 
+  it.each(['failed', 'cancelled'])(
+    'keeps the clone active until cleanup finishes before reporting %s',
+    async (outcome) => {
+      const state = setup();
+      const removing = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const remove = (
+        await vi.importActual<typeof import('node:fs/promises')>(
+          'node:fs/promises',
+        )
+      ).rm;
+      vi.mocked(rm).mockClear();
+      vi.mocked(rm).mockImplementationOnce(async (path, options) => {
+        removing.resolve();
+        await resume.promise;
+        await remove(path, options);
+      });
+
+      const started = await state.cloner.start(
+        PROJECT_ID,
+        'https://example.test/team/secret',
+        join(state.code, 'secret'),
+      );
+      const result =
+        outcome === 'cancelled'
+          ? state.cloner.cancel(started.id)
+          : ended(state, started.id);
+      try {
+        await removing.promise;
+        expect(readdirSync(state.code)).toEqual([
+          expect.stringMatching(/\.ariadne-clone$/),
+        ]);
+        expect(state.cloner.list()).toMatchObject([
+          { state: 'cloning', endedAt: null },
+        ]);
+        expect(state.ended).toBe(0);
+      } finally {
+        resume.resolve();
+      }
+      expect(await result).toMatchObject({
+        state: outcome,
+        endedAt: expect.any(String),
+      });
+      expect(readdirSync(state.code)).toEqual([]);
+      // One removal only (the staging folder): a second would escape the hold.
+      expect(vi.mocked(rm)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(rm)).toHaveBeenCalledWith(
+        expect.stringMatching(/\.ariadne-clone$/),
+        expect.anything(),
+      );
+    },
+  );
+
   it('says plainly when the identity can’t get the repository, and cleans up', async () => {
     const state = setup();
     const folder = join(state.code, 'secret');
@@ -433,7 +494,7 @@ describe('RepositoryCloner', () => {
       message:
         'Work can’t get secret from example.test. The repository may be private or the address wrong, or Work may need to sign in to example.test.',
     });
-    expect(existsSync(folder)).toBe(false);
+    expect(readdirSync(state.code)).toEqual([]);
   });
 
   it('keeps the finished folder when the project went meanwhile', async () => {
