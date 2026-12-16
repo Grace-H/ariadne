@@ -1,6 +1,6 @@
 # Install and update
 
-Ariadne is a desktop app. A new Windows build comes out each night when something changed that day, published on the [Releases page](https://github.com/thomasmuys/ariadne/releases).
+Ariadne is a desktop app. A new Windows build comes out each time a bigger feature is finished, and at least every few days when fixes are waiting, published on the [Releases page](https://github.com/thomasmuys/ariadne/releases).
 
 ## Windows
 
@@ -14,7 +14,7 @@ To have Ariadne start each time you sign in to Windows, ready in the notificatio
 
 ## Updates
 
-A new build comes out once a night, early in the morning (Brussels time), when something changed the day before. Ariadne checks for a newer build every 30 minutes while it runs, and when you come back to its window if the last check was more than 10 minutes ago. When one is available:
+A new build comes out each time a bigger feature is finished, right away for a fix to something that broke, and otherwise every three days when something changed. Ariadne checks for a newer build every 30 minutes while it runs, and when you come back to its window if the last check was more than 10 minutes ago. When one is available:
 
 1. Open **Settings › Ariadne › Updates**.
 2. Check the line under the new build: it says how large the update is (usually a few MB, since only what changed downloads) and whether your drive has room for it. Below it, **New since build N** lists what each build since yours changed.

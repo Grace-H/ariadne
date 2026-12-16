@@ -1,8 +1,8 @@
 name: Guide
-# Publishes the user guide (guide/) to GitHub Pages once a night, after the
-# nightly Windows build (which builds nothing on a night when only docs
-# changed, and then still counts as a success), since the guide's What's new
-# page shows that build's changelog. Run workflow publishes it at once.
+# Publishes the user guide (guide/) to GitHub Pages after each Windows build
+# run (a scheduled run that builds nothing still counts as a success, so the
+# guide's docs-only changes publish daily), since the guide's What's new page
+# shows that build's changelog. Run workflow publishes it at once.
 # Pull requests don't run this: `pnpm check` already builds the guide and
 # fails on a broken link. Actions are pinned to commits.
 on:

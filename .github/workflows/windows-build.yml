@@ -1,9 +1,11 @@
 name: Windows build
 # A Windows build is long and its minutes count double on a private
-# repository, so the installer is built once a night, when main changed since
-# the last published build, and on demand (Actions > Windows build > Run
-# workflow), for example on a branch that changes packaging. Each build's
-# changelog lists every pull request merged since the one before.
+# repository, so the installer is released per epic: the thread that closes
+# an epic, or merges a fix for something Thomas uses daily, starts this
+# workflow (Actions > Windows build > Run workflow, or a workflow_dispatch
+# call). The schedule is the fallback: it builds only when main changed and
+# the last published build is 3 days old, so fixes never sit for long. Each
+# build's changelog lists every pull request merged since the one before.
 on:
   schedule:
     # 03:30 UTC: 04:30 in Brussels in winter, 05:30 in summer.
@@ -17,7 +19,8 @@ concurrency:
 env:
   BUILD: ${{ github.run_number }}
 jobs:
-  # A night with no merges, or only docs and tests, builds nothing.
+  # On the schedule: a build less than 3 days old, or no merges since it but
+  # docs and tests, builds nothing.
   changed:
     name: Main changed since the last build
     runs-on: ubuntu-latest
@@ -35,16 +38,26 @@ jobs:
             echo "build=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A failed lookup builds rather than skipping a night.
-          if ! last=$(gh api "repos/$REPO/releases?per_page=30" \
-            --jq '[.[] | select(.tag_name | startswith("build-"))][0].target_commitish // ""'); then
+          # A failed lookup builds rather than skipping the fallback.
+          if ! found=$(gh api "repos/$REPO/releases?per_page=30" \
+            --jq '[.[] | select(.tag_name | startswith("build-"))][0] | "\(.target_commitish // "") \(.published_at // "")"'); then
             echo "::warning::Could not read the last build; building."
             echo "build=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ -z "$last" ]; then
+          # published_at: a release's created_at is its commit's date.
+          read -r last made <<< "$found"
+          if [ -z "$last" ] || [ -z "$made" ]; then
             echo "No published build yet."
             echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Releases follow epics; the schedule only catches up after 3 days
+          # (a little under 72 hours, so the run at the same hour counts).
+          age=$(( $(date -u +%s) - $(date -u -d "$made" +%s) ))
+          if [ "$age" -lt $(( 70 * 3600 )) ]; then
+            echo "Last build ($last, $made) is $(( age / 3600 )) hours old; the next comes with an epic."
+            echo "build=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Files changed on main since that build; a list GitHub cut short
@@ -68,7 +81,7 @@ jobs:
   # installer: pull requests run them on Linux only (check.yml), so this is
   # where a Windows-only regression in files, paths, Git or processes shows.
   # It turns the run red but doesn't hold back the prerelease: a flaky test
-  # must not cost Thomas a night's build. Read its result each morning.
+  # must not cost Thomas a release. The thread that starts a build reads it.
   tests:
     name: Tests on Windows
     needs: changed

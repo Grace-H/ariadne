@@ -4,7 +4,7 @@ name: Check
 # marked ready (see "CI" in docs/engineering.md). Every job is billed in whole
 # minutes, and on a private repository every minute counts against the plan,
 # so the What's new check, the check and the slow suites share one job. The
-# Windows installer is built once a night (windows-build.yml).
+# Windows installer is built per epic (windows-build.yml).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

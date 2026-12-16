@@ -18,7 +18,7 @@ const previous = releases[0]?.tag_name;
 
 // The first build lists everything since the v2 fresh start.
 const since = previous ?? 'v0-archive';
-// A nightly build covers a day of merges: page through them, since one
+// A build covers an epic's merges, often several days: page through them, since one
 // compare page holds 30 commits by default.
 const commits = [];
 for (let page = 1; ; page++) {

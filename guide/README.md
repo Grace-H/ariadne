@@ -4,6 +4,6 @@ The source of the guide published at <https://thomasmuys.github.io/ariadne/>. It
 
 - `pnpm --filter @ariadne/guide dev` serves it with live reload.
 - `pnpm guide:build` builds it into `.vitepress/dist/` and fails on a link to a missing page or heading. `pnpm check` runs it.
-- `.github/workflows/guide.yml` publishes it once a night, after the nightly Windows build, and on demand (Actions > Guide > Run workflow).
+- `.github/workflows/guide.yml` publishes it after each Windows build run (a release, or the daily check that finds none is due) and on demand (Actions > Guide > Run workflow).
 
 Keep it current: a pull request that changes what a user sees or can set updates the matching page here (see "The user guide stays current" in `AGENTS.md`).
