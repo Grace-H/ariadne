@@ -41,6 +41,7 @@ import { runFeature } from './runs/rpc.ts';
 import { sampleFeature } from './sample/rpc.ts';
 import { scheduleFeature } from './runs/schedule-rpc.ts';
 import { repositoryCloneFeature } from './repository-clone/rpc.ts';
+import { projectContextToolFeature } from './project-context/context-rpc.ts';
 import { repositoryStateFeature } from './repository-state/rpc.ts';
 import { taskTemplateFeature } from './tasks/templates.ts';
 import { savedViewFeature } from './tasks/saved-views.ts';
@@ -69,6 +70,7 @@ export function startFeatures(context: HostContext) {
   const browserHistory = browserHistoryFeature(context, ask);
   const resources = resourcesFeature();
   const sharedFiles = sharedFileFeature(context);
+  const projectContextTool = projectContextToolFeature(context, runs.agentRuns);
   return [
     confirmations,
     settings,
@@ -110,6 +112,7 @@ export function startFeatures(context: HostContext) {
     runCommentFeature(context, runs.agentRuns),
     improveFeature(context, runs.agentRuns),
     agentNoteFeature(context, runs.agentRuns),
+    projectContextTool,
     conversationFeature(context, {
       needsYou: needsYou.agentTools.needsYou,
       projectFiles: projectFiles.agentTools.projectFiles,
@@ -122,6 +125,7 @@ export function startFeatures(context: HostContext) {
       ask,
       resources: resources.agentTools.resources,
       sharedFiles: sharedFiles.agentTools.sharedFiles,
+      projectContext: projectContextTool.agentTools.projectContext,
     }),
     rewriteFeature(context),
     memoryFeature(context),

@@ -104,6 +104,7 @@ export type AgentTools = Pick<
   | 'settings'
   | 'usage'
   | 'memory'
+  | 'projectContext'
   | 'sharedFiles'
 >;
 

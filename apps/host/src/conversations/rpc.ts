@@ -16,6 +16,7 @@ import type { RpcHandlers } from '../rpc.ts';
 import type { ReadResources } from '../resources/rpc.ts';
 import type { UsageReader } from '../usage/mcp.ts';
 import type { SharedFileTools } from '../shared-files/mcp.ts';
+import type { ProjectContextTools } from '../project-context/mcp.ts';
 import type { SharedFiles } from '../shared-files/shared-files.ts';
 import { acpAccess } from '../acp/acp-access.ts';
 import { ANTIGRAVITY_CLI } from '../acp/acp-agents.ts';
@@ -49,6 +50,8 @@ interface ConversationTools {
   resources?: ReadResources;
   /** A project's shared files: the chat's tools, and what undoes their changes. */
   sharedFiles?: SharedFileTools & { files: SharedFiles };
+  /** A project's context, read now: the chat's `project_context`. */
+  projectContext?: ProjectContextTools;
 }
 
 /**

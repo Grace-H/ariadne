@@ -44,16 +44,11 @@ import {
 } from './mcp-page-create.ts';
 import type { TemplateService } from './templates.ts';
 import type { DailyNotes } from './daily.ts';
-import {
-  registerSharedFileTools,
-  type SharedFileTools,
-} from './shared-files/mcp.ts';
+import type { SharedFileTools } from './shared-files/mcp.ts';
 import { registerActivityTools } from './project-activity/mcp.ts';
 import type { ProjectActivity } from './project-activity/store.ts';
-import {
-  registerProjectFileTools,
-  type ProjectTextSearch,
-} from './project-files/mcp.ts';
+import type { ProjectTextSearch } from './project-files/mcp.ts';
+import { registerFolderTools } from './mcp-folders.ts';
 import { registerTaskTools } from './tasks/mcp.ts';
 import type { MailAgent } from './mail/agent.ts';
 import { registerMailTools } from './mail/mcp.ts';
@@ -74,7 +69,9 @@ import { readFrontMatter } from './databases/front-matter.ts';
 import type { Runs } from './runs/tracker.ts';
 import { registerRunTools, type RunFinder } from './runs/mcp.ts';
 import {
+  registerProjectContextTool,
   registerRememberTool,
+  type ProjectContextTools,
   type AgentMemory,
 } from './project-context/mcp.ts';
 import {
@@ -160,6 +157,8 @@ export interface McpOptions extends Pick<WorkspaceTools, 'ask'> {
   usage?: UsageReader;
   /** Projects' memory; agents get `remember` when given. */
   memory?: AgentMemory;
+  /** A project's context, read now; agents and the chat get `project_context` when given. */
+  projectContext?: ProjectContextTools;
   /** Projects' shared folders, which the project tools name when given. */
   sharedFolders?: SharedFolderPaths;
   /** A project's shared files, to list, read and add to. */
@@ -245,6 +244,8 @@ export interface WorkspaceTools extends BrowserTools {
   usage?: UsageReader | undefined;
   /** Projects' memory, for `remember`. Only agents get it: chats suggest. */
   memory?: AgentMemory | undefined;
+  /** A project's context, read now, for `project_context`. */
+  projectContext?: ProjectContextTools | undefined;
   /** Projects' shared folders, which the project tools name. */
   sharedFolders?: SharedFolderPaths | undefined;
   /** A project's shared files, to list, read and add to. */
@@ -280,6 +281,7 @@ export function workspaceServer({
   calendars,
   backlinks,
   memory,
+  projectContext,
   sharedFolders,
   sharedFiles,
   actor = { kind: 'agent', name: null, runId: null },
@@ -540,21 +542,13 @@ export function workspaceServer({
   });
   if (mail) registerMailTools(server, mail, actor);
   registerRememberTool(server, { memory, actor, guard });
+  registerProjectContextTool(server, {
+    context: projectContext,
+    projects,
+    actor,
+  });
   registerWorkTools(server, { ...work, projects, actor });
   return server;
-}
-
-/** Tools for projects' linked folders and shared folders, when given. */
-function registerFolderTools(
-  server: McpServer,
-  {
-    projects,
-    projectFiles,
-    sharedFiles,
-  }: Pick<WorkspaceTools, 'projects' | 'projectFiles' | 'sharedFiles'>,
-): void {
-  if (projectFiles) registerProjectFileTools(server, projects, projectFiles);
-  if (sharedFiles) registerSharedFileTools(server, sharedFiles, projects);
 }
 
 /** Tools for agent runs, what waits on the user and conversations. */

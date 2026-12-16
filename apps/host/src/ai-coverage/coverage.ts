@@ -243,9 +243,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   ),
   'projects.delete': gap('delete a project'),
   'projects.activity': tools('read_project_activity'),
-  'projects.workspace': gap(
-    "see a project's workspace: its folders, repositories and branches (#1085)",
-  ),
+  'projects.workspace': tools('project_context', 'list_projects'),
   // Chats and runs get the instructions in their prompts, and agents read
   // the page with read_page; only the user writes it (`userOnly` in mcp.ts).
   'projects.instructions': plumbing('the Instructions page’s size counter'),
@@ -264,7 +262,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
     'decides which instructions every later chat and run follows',
   ),
   // Cloning works as the project's identity into a folder on the computer;
-  // agents clone with their own tools in their run's folder (#1085).
+  // agents clone with their own tools in their run's folder.
   'repositories.clone': gap('clone a repository into a project'),
   'repositories.cloneTarget': plumbing('the Add repository… dialog’s folder'),
   'repositories.githubList': plumbing(
@@ -273,11 +271,9 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'repositories.cancelClone': plumbing('stops a clone the user started'),
   'repositories.dismissClone': plumbing('clears an ended clone from the list'),
   'repositories.clones': SYNC,
-  // Agents run `git fetch` and `git status` in their own folder; reading a
-  // repository's state through Ariadne comes with #1085.
-  'repositories.state': gap(
-    "see a project's repositories: branch, default branch, behind and ahead, changes (#1085)",
-  ),
+  // Agents run `git fetch` and `git status` in their own folder too;
+  // project_context reads every repository's state in one answer (#1085).
+  'repositories.state': tools('project_context'),
   'repositories.brings': plumbing(
     'the MCP servers, skills and hooks Ready to work lists; agents see them in their own folder',
   ),

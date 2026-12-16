@@ -278,6 +278,8 @@ Once nothing is missing, **Ready to work** stays as a short list of what is in p
 
 When a linked repository has its own instruction files (`CLAUDE.md` or `AGENTS.md`) that you haven't answered for, the strip asks **Follow _its name_'s instructions?** above the tiles, once per repository in each project, with the first lines of its file. **Follow** makes chats in the project follow them; **Don't follow** leaves them out. See [Repository instructions](#repository-instructions).
 
+Agents and the assistant can read all of this, as it is now, with Ariadne's **project_context** tool: the Instructions, both Memory pages, the shared folder, each repository's branch, default branch, how far it is behind or ahead and what isn't committed, and who the project works as. Chats and runs already start with the Instructions and Memory, so an agent uses it to look again after a long run or to check a repository. It only reads: an agent never edits Instructions, and tells you what it would change instead.
+
 ### Instructions
 
 A project's **Instructions** page says how work is done in it: what the project is, how to work, what to avoid. You write it once, and every chat asked in the project and every agent run started in it follows it, whichever tool answers: Claude Code, Codex, Gemini CLI or another agent, on this computer or in the cloud.

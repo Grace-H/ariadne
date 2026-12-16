@@ -264,11 +264,9 @@ export class ProjectMemoryStore {
    * it was told opens.
    */
   #projectPrompt(projectId: string): MemoryPrompt | undefined {
-    const pageId = this.#slot.liveId(projectId);
-    if (pageId === undefined) return undefined;
-    const markdown = this.#markdown(pageId);
-    if (!markdown) return undefined;
-    const { text, chars, cut } = cutChars(markdown, MAX_PROJECT_MEMORY_CHARS);
+    const found = this.projectText(projectId);
+    if (!found) return undefined;
+    const { pageId, text, chars, cut } = found;
     const intro = [
       `This project's Memory page ([${PROJECT_MEMORY_TITLE}](ariadne:page/${pageId})) holds what the user and agents learned about the project. Keep its facts in mind for all work in it, unless the user says otherwise now.`,
       ...(cut ? ['Only its start fits here: read_page reads the rest.'] : []),
@@ -277,6 +275,30 @@ export class ProjectMemoryStore {
       text: `${intro}\n\n<project-memory>\n${inside('project-memory', text)}\n</project-memory>`,
       told: toldOf(this.#pages, pageId, chars, cut),
     };
+  }
+
+  /**
+   * The project's Memory page as Markdown, cut to what a prompt carries, or
+   * undefined when it has nothing on it. Keeps no version: reading is not
+   * telling.
+   */
+  projectText(
+    projectId: string,
+  ): { pageId: string; text: string; chars: number; cut: boolean } | undefined {
+    const pageId = this.#slot.liveId(projectId);
+    if (pageId === undefined) return undefined;
+    const markdown = this.#markdown(pageId);
+    if (!markdown) return undefined;
+    return { pageId, ...cutChars(markdown, MAX_PROJECT_MEMORY_CHARS) };
+  }
+
+  /** The user's own Memory page as Markdown, when a project in `projectId` uses it. */
+  personalText(
+    projectId: string,
+  ): { pageId: string; text: string; cut: boolean } | undefined {
+    if (!this.usesPersonal(projectId)) return undefined;
+    const found = this.#personal.forPrompt();
+    return found && { pageId: found.pageId, text: found.text, cut: found.cut };
   }
 
   /** The user's own Memory page as a section of a prompt, if it has text. */
