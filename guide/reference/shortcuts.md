@@ -177,40 +177,40 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 
 ## Writing in a page
 
-| Keys                                  | What it does                                                 |
-| ------------------------------------- | ------------------------------------------------------------ |
-| `/`                                   | Add a heading, list, table and more                          |
-| `[[`                                  | Link a page or conversation                                  |
-| `[[Title#`, `[[Title^`                | Link a heading, or a line of text, of that page              |
-| `/task`                               | Mention a task (or type its key and a space)                 |
-| `@friday`, then Enter or Tab          | Insert a date chip                                           |
-| `$x^2$`                               | Inline equation, in TeX                                      |
-| `$$` then a space                     | Block equation                                               |
-| Ctrl+B, Ctrl+I, Ctrl+U                | Bold, italic, underline                                      |
-| Ctrl+Shift+S                          | Strikethrough                                                |
-| Ctrl+E                                | Inline code                                                  |
-| Ctrl+Shift+H                          | Highlight                                                    |
-| Ctrl+Shift+K                          | Link the selected text                                       |
-| Alt+F10                               | Move to the toolbar above selected text                      |
-| Ctrl+Alt+0, or Ctrl+Shift+0           | Normal text                                                  |
-| Ctrl+Alt+1 to 6, or Ctrl+Shift+1 to 6 | Heading 1 to 6                                               |
-| Ctrl+Shift+7, 8, 9                    | Numbered, bulleted and to-do list                            |
-| Ctrl+Shift+B                          | Quote                                                        |
-| Ctrl+Alt+C                            | Code block                                                   |
-| Ctrl+Alt+K                            | Copy a link to the heading or line the cursor is in          |
-| Ctrl+Shift+E                          | Inline equation                                              |
-| Tab, Shift+Tab                        | Indent or outdent a list item                                |
-| Shift+Enter or Ctrl+Enter             | Line break within a block                                    |
-| Alt+Shift+↑ ↓                         | Move the block up or down                                    |
-| Alt+Shift+← →                         | Move the block to the next column, or beside the block above |
-| Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y        | Undo, redo                                                   |
-| Ctrl+Shift+J                          | Ask AI to rewrite the selected text                          |
-| Ctrl+Shift+Enter                      | Make a task from the selected text                           |
-| Ctrl+Alt+M                            | Comment on the selected text                                 |
-| Ctrl+click                            | Open a link                                                  |
-| Enter                                 | Open the selected page, task chip, date or equation          |
+| Keys                           | What it does                                                 |
+| ------------------------------ | ------------------------------------------------------------ |
+| `/`                            | Add a heading, list, table and more                          |
+| `[[`                           | Link a page or conversation                                  |
+| `[[Title#`, `[[Title^`         | Link a heading, or a line of text, of that page              |
+| `/task`                        | Mention a task (or type its key and a space)                 |
+| `@friday`, then Enter or Tab   | Insert a date chip                                           |
+| `$x^2$`                        | Inline equation, in TeX                                      |
+| `$$` then a space              | Block equation                                               |
+| Ctrl+B, Ctrl+I, Ctrl+U         | Bold, italic, underline                                      |
+| Ctrl+Shift+S                   | Strikethrough                                                |
+| Ctrl+E                         | Inline code                                                  |
+| Ctrl+Shift+H                   | Highlight                                                    |
+| Ctrl+Shift+K                   | Link the selected text                                       |
+| Alt+F10                        | Move to the toolbar above selected text                      |
+| Ctrl+Alt+0                     | Normal text                                                  |
+| Ctrl+Alt+1 to 6                | Heading 1 to 6                                               |
+| Ctrl+Shift+7, 8, 9             | Numbered, bulleted and to-do list                            |
+| Ctrl+Shift+B                   | Quote                                                        |
+| Ctrl+Alt+C                     | Code block                                                   |
+| Ctrl+Alt+K                     | Copy a link to the heading or line the cursor is in          |
+| Ctrl+Shift+E                   | Inline equation                                              |
+| Tab, Shift+Tab                 | Indent or outdent a list item                                |
+| Shift+Enter or Ctrl+Enter      | Line break within a block                                    |
+| Alt+Shift+↑ ↓                  | Move the block up or down                                    |
+| Alt+Shift+← →                  | Move the block to the next column, or beside the block above |
+| Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, redo                                                   |
+| Ctrl+Shift+J                   | Ask AI to rewrite the selected text                          |
+| Ctrl+Shift+Enter               | Make a task from the selected text                           |
+| Ctrl+Alt+M                     | Comment on the selected text                                 |
+| Ctrl+click                     | Open a link                                                  |
+| Enter                          | Open the selected page, task chip, date or equation          |
 
-On Windows and Linux the heading keys also work with Ctrl+Shift, which suits keyboards like Belgian or French AZERTY where the number row types `&`, `é` and so on. Ctrl+Alt+digit still works there too, but AltGr characters such as `@`, `#`, `|`, `{` and `}` keep typing.
+On keyboards like Belgian or French AZERTY, where the number row types `&`, `é` and so on, Ctrl+Alt+digit still works: it goes by the key's place, not the character. AltGr characters such as `@`, `#`, `|`, `{` and `}` keep typing.
 
 In a table, Tab and Shift+Tab move between cells, and Ctrl+Alt+↓ adds a row. The toolbar above a table shows the keys for its other actions.
 

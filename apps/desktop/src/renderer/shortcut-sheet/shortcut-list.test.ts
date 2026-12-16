@@ -94,13 +94,13 @@ describe('shortcutGroups', () => {
     expect(back(true)).toEqual(['Mod-[']);
   });
 
-  it('gives the heading keys a Ctrl+Shift twin outside macOS, for AZERTY', () => {
+  it('lists one key for the headings, on every system', () => {
     const keys = (mac: boolean) =>
       group(
         shortcutGroups({ commands: [], mac, capture: undefined }),
         'Writing in a page',
       ).find((entry) => entry.what === 'Heading 1 to 6')?.keys;
-    expect(keys(false)).toEqual(['Mod-Alt-1…6', 'Mod-Shift-1…6']);
+    expect(keys(false)).toEqual(['Mod-Alt-1…6']);
     expect(keys(true)).toEqual(['Mod-Alt-1…6']);
   });
 

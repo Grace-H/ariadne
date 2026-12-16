@@ -70,12 +70,24 @@ describe('heading keys on an AZERTY keyboard', () => {
     expect(editor.getHTML()).not.toContain('<h1');
   });
 
-  it('Ctrl+Shift+1 to 6 and 0 work too, where Shift types the digit', () => {
+  it('leaves Ctrl+Shift+0 to 6 alone: there is no second heading key', () => {
+    for (let digit = 0; digit <= 6; digit += 1) {
+      const editor = setup('<p>Plan</p>');
+      const taken = press(editor, {
+        key: String(digit),
+        code: `Digit${digit}`,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(taken).toBe(false);
+      expect(editor.getHTML()).not.toContain('<h');
+    }
+  });
+
+  it('keeps Ctrl+Shift+7 to 9 for the lists', () => {
     const editor = setup('<p>Plan</p>');
-    press(editor, { key: '3', code: 'Digit3', ctrlKey: true, shiftKey: true });
-    expect(editor.getHTML()).toContain('<h3');
-    press(editor, { key: '0', code: 'Digit0', ctrlKey: true, shiftKey: true });
-    expect(editor.getHTML()).not.toContain('<h3');
+    press(editor, { key: '8', code: 'Digit8', ctrlKey: true, shiftKey: true });
+    expect(editor.getHTML()).toContain('<ul');
   });
 
   it('leaves AltGr characters (| @ # { }) to type', () => {
@@ -158,7 +170,8 @@ describe('blockDigitFor', () => {
     expect(
       blockDigitFor(event({ ...base, altKey: true, shiftKey: true })),
     ).toBeUndefined();
-    expect(blockDigitFor(event({ ...base, shiftKey: true }))).toBe(2);
+    expect(blockDigitFor(event({ ...base, shiftKey: true }))).toBeUndefined();
+    expect(blockDigitFor(event(base))).toBeUndefined();
     expect(
       blockDigitFor(event({ code: 'Digit0', ctrlKey: true, altKey: true })),
     ).toBe(0);
