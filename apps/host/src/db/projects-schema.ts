@@ -44,6 +44,8 @@ export const projects = sqliteTable('projects', {
   sidebarTiles: integer('sidebar_tiles', { mode: 'boolean' })
     .notNull()
     .default(false),
+  /** The sidebar's width in pixels (`Project.sidebar.width`); null for the usual one. */
+  sidebarWidth: integer('sidebar_width'),
   /**
    * When it was archived (`Project.archivedAt`): out of the rail, project
    * lists and search, its pages and tasks kept. Null while in use.

@@ -143,13 +143,16 @@ function head(
       words: countWords(summary.waitingTotal),
     });
   const title = el('h2', { className: 'sidebar-heading' }, open);
+  title.dataset['dotAfter'] = '';
   const add = button('', () => actions.startRun(project));
   add.className = 'section-add';
   add.append(icon('plus'));
   add.setAttribute('aria-label', 'New agent run');
   add.title = 'New agent run in this project';
   add.dataset['focusKey'] = 'agents:add';
-  return el('div', { className: 'section-head' }, title, add);
+  const heading = el('div', { className: 'section-head' }, title, add);
+  heading.dataset['working'] = `project:${project.id}`;
+  return heading;
 }
 
 /** The Agents section of `project`. */

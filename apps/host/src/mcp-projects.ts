@@ -10,6 +10,7 @@ import {
   ProjectUpdateNote,
   SidebarViewId,
   MAX_SIDEBAR_VIEWS,
+  SIDEBAR_WIDTH,
   ProjectKind,
   type Project,
 } from '@ariadne/contracts';
@@ -269,11 +270,34 @@ function projectDetails(project: Project): string {
     ? `\n  tool bar: ${project.sidebar.views.join(', ')}`
     : '';
   const tiles = project.sidebar?.tiles ? '\n  tool bar shows words' : '';
+  const width = project.sidebar?.width
+    ? `\n  sidebar width: ${project.sidebar.width}px`
+    : '';
   const parts = project.sidebar?.parts
     ? `\n  sidebar parts: ${project.sidebar.parts.map((part) => `${part.id}${part.hidden ? ' (hidden)' : ''}`).join(', ')}`
     : '';
-  return `${goal}${status}${tile}${description}${bar}${tiles}${parts}${project.pinned ? '\n  pinned' : ''}`;
+  return `${goal}${status}${tile}${description}${bar}${tiles}${width}${parts}${project.pinned ? '\n  pinned' : ''}`;
 }
+
+/** The sidebar settings `update_project` takes: the tool bar, its tiles and the width. */
+const sidebarFields = {
+  sidebar_views: z
+    .array(SidebarViewId)
+    .max(MAX_SIDEBAR_VIEWS)
+    .optional()
+    .describe('The tool bar views in order; an empty list resets it'),
+  sidebar_tiles: z
+    .boolean()
+    .optional()
+    .describe('True shows words under the tool bar icons'),
+  sidebar_width: z
+    .int()
+    .min(SIDEBAR_WIDTH.min)
+    .max(SIDEBAR_WIDTH.max)
+    .nullable()
+    .optional()
+    .describe('The sidebar’s width in pixels; null takes the usual one'),
+};
 
 /** Keep folder access, identities and cloud permissions in the app. */
 function registerProjectWrites(
@@ -321,31 +345,29 @@ function registerProjectWrites(
     {
       title: 'Edit project',
       description:
-        'Rename or change description, goal (Markdown), icon, tile colour or status. Add a note to post a dated update with the supplied or current status. Read updates with read_project_activity. Omitted fields stay as they are. The sidebar tool bar of views (project-home, tasks, today, upcoming, runs, chat, shared-files, memory, instructions) is set with sidebar_views, in order: the first seven sit on the bar, the rest behind ⋯; sidebar_tiles shows words under the icons.',
+        'Rename or change description, goal (Markdown), icon, tile colour or status. Add a note to post a dated update with the supplied or current status. Read updates with read_project_activity. Omitted fields stay as they are. The sidebar tool bar of views (project-home, tasks, today, upcoming, runs, chat, shared-files, memory, instructions) is set with sidebar_views, in order: the first seven sit on the bar, the rest behind ⋯; sidebar_tiles shows words under the icons; sidebar_width sets the sidebar’s width in pixels (200 to 400) while this project is chosen, and null takes the usual width.',
       inputSchema: z.strictObject({
         project: ProjectRef,
         name: ProjectName.optional(),
         goal: ProjectGoal.optional(),
         status: ProjectStatus.optional(),
         note: ProjectUpdateNote.optional(),
-        sidebar_views: z
-          .array(SidebarViewId)
-          .max(MAX_SIDEBAR_VIEWS)
-          .optional()
-          .describe('The tool bar views in order; an empty list resets it'),
-        sidebar_tiles: z
-          .boolean()
-          .optional()
-          .describe('True shows words under the tool bar icons'),
+        ...sidebarFields,
         ...fields,
       }),
     },
-    ({ project, sidebar_views: views, sidebar_tiles: tiles, ...rest }) =>
+    ({
+      project,
+      sidebar_views: views,
+      sidebar_tiles: tiles,
+      sidebar_width: width,
+      ...rest
+    }) =>
       withProject(projects, project, ({ id }) => {
         const changes = {
           ...rest,
-          ...(views !== undefined || tiles !== undefined
-            ? { sidebar: { views, tiles } }
+          ...(views !== undefined || tiles !== undefined || width !== undefined
+            ? { sidebar: { views, tiles, width } }
             : {}),
         };
         if (Object.values(changes).every((value) => value === undefined))

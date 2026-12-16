@@ -1,6 +1,7 @@
 import type { Project } from '@ariadne/contracts';
 import { button, el } from '../../dom.ts';
 import { createPartControls } from './sidebar-parts.ts';
+import { sidebarWidthSetting } from './sidebar-width.ts';
 import type { ProjectSettingsGroup } from '../group.ts';
 
 /**
@@ -19,6 +20,12 @@ export const sidebarGroup: ProjectSettingsGroup = {
       help: 'Shows the sidebar’s views as tiles with their names, instead of icons alone.',
       keywords: ['tool bar', 'toolbar', 'tiles', 'labels', 'icons', 'views'],
       anchor: 'project-settings-sidebar',
+    },
+    {
+      label: 'Width of the sidebar',
+      help: 'Sets how wide the sidebar is while this project is chosen, between 200 and 400 pixels. Dragging its edge does the same.',
+      keywords: ['resize', 'wider', 'narrower', 'size', 'pixels', 'edge'],
+      anchor: 'project-settings-sidebar-width',
     },
     {
       label: 'Parts of the sidebar',
@@ -119,6 +126,7 @@ export const sidebarGroup: ProjectSettingsGroup = {
             'The row of icons under the project’s name opens its views. Drag an icon to move it, or press Alt and an arrow key on it; the first seven stay on the bar and the rest wait behind ⋯.',
         }),
         tiles(project),
+        sidebarWidthSetting(context, project),
         parts(project),
         add(project),
         fromKind(project),

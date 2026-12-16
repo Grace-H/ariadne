@@ -29,7 +29,8 @@ function setup() {
     <button id="open-today"><span class="nav-label">Today</span></button></div>
     <div id="tool-more" hidden></div><p id="tool-bar-status"></p>
     <aside id="sidebar"><div id="sidebar-parts"><div data-part="favourites"></div><div data-part="pages"></div></div>
-    <div id="sidebar-edit" hidden></div><details id="trash"></details></aside>`;
+    <div id="sidebar-edit" hidden></div><details id="trash"></details>
+    <div id="sidebar-resizer"></div></aside>`;
   const answers: ((project: Project) => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const calls: unknown[] = [];

@@ -156,8 +156,8 @@
           <nav id="shortcuts" aria-label="Favourites" hidden></nav>
         </div>
         <div class="sidebar-part" data-part="pages">
-          <div class="section-head" id="pages-head">
-            <h2 class="sidebar-heading" id="pages-heading">
+          <div class="section-head" id="pages-head" data-working="pages:*">
+            <h2 class="sidebar-heading" id="pages-heading" data-dot-after>
               <button
                 id="pages-fold"
                 class="section-fold"
@@ -185,6 +185,15 @@
         <details id="trash"></details>
       </div>
       <p id="notice" role="status" hidden></p>
+      <div
+        id="sidebar-resizer"
+        class="sidebar-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Sidebar width"
+        title="Drag to resize the sidebar. Double-click to reset."
+        tabindex="0"
+      ></div>
     </aside>
     <main>
       <p id="empty" hidden>No pages yet. Choose “New page” to start.</p>

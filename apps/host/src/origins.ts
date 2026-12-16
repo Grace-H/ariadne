@@ -19,6 +19,17 @@ export class ActorOrigin {
   }
 }
 
+/**
+ * The origin of an agent's edit to a page: a run's own change names the run
+ * (the sidebar shows where it works, #1223), another agent's is a plain
+ * agent change. Both can be undone in an open editor.
+ */
+export function agentEditOrigin(actor: TaskActor): unknown {
+  return actor.kind === 'agent' && actor.runId
+    ? new ActorOrigin(actor)
+    : AGENT_ORIGIN;
+}
+
 /** The user, acting through something other than their window (an undo). */
 export const USER_ORIGIN = new ActorOrigin({ kind: 'user' });
 

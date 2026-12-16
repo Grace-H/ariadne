@@ -21,6 +21,7 @@ import { mcpToken } from './mcp-token.ts';
 import { DailyNotes } from './daily.ts';
 import { TemplateService } from './templates.ts';
 import { PageStore } from './pages.ts';
+import { AgentKeys } from './agent-keys.ts';
 import { Runs } from './runs/tracker.ts';
 import { pageText } from './search.ts';
 import { TaskStore } from './tasks/store.ts';
@@ -181,6 +182,28 @@ describe('MCP server', () => {
     );
     // The app hears about it as an agent's change.
     expect(origins).toEqual([AGENT_ORIGIN]);
+  });
+
+  it("names the run in a page change an agent's run makes", async () => {
+    await mcp.close();
+    const keys = new AgentKeys();
+    mcp = await startMcp({ pages, tasks, token: TOKEN, port: 0, keys });
+    keys.serving(mcp.url);
+    const runId = '00000000-0000-4000-8000-0000000000b1';
+    const endpoint = keys.issue({
+      actor: { kind: 'agent', name: 'Claude Code', runId },
+    })!;
+    const page = pages.create(null, 'Rules');
+    const origins: unknown[] = [];
+    pages.onChange((change) => {
+      if (change.kind === 'update') origins.push(change.origin);
+    });
+    await connect(endpoint.token);
+    await call('append_to_page', { id: page.id, markdown: 'One rule.' });
+    expect(origins).toHaveLength(1);
+    expect(origins[0]).toBeInstanceOf(ActorOrigin);
+    expect((origins[0] as ActorOrigin).actor).toMatchObject({ runId });
+    expect(isAutomated(origins[0])).toBe(true);
   });
 
   it('lets an agent add a task list for a label by name, and read it back', async () => {

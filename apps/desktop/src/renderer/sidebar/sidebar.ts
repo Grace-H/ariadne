@@ -15,6 +15,7 @@ import { mountAskBox } from './ask-box.ts';
 import { createSidebarEdit } from './edit-mode.ts';
 import { createSidebarHead } from './head.ts';
 import { createSidebarParts } from './parts.ts';
+import { addResetCommand, createSidebarResize } from './resize.ts';
 import type { PartActions } from './part-views.ts';
 import { createToolBar } from './tool-bar.ts';
 import type { OwnViewId } from './tool-bar-views.ts';
@@ -172,6 +173,13 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
 
   const askBox = mountAskBox(shell, options.ask);
 
+  const resize = createSidebarResize({
+    handle: $('#sidebar-resizer'),
+    sidebar: $('#sidebar'),
+    project: () => anyProject(shell, shell.selectedProject),
+    save: (project, width) => save(project, { width }),
+  });
+
   shell.commands.add({
     id: 'sidebar.edit',
     title: 'Edit sidebar',
@@ -203,8 +211,11 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     },
   });
 
+  addResetCommand(shell, resize);
+
   const sidebar: Sidebar = {
     render() {
+      resize.render();
       head.render();
       toolBar.render();
       parts.render();

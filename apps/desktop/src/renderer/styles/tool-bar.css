@@ -20,7 +20,9 @@
   flex: 1 1 0;
   justify-content: center;
   width: auto;
-  min-width: var(--control-height-sm);
+  /* Narrow enough for the sidebar at its narrowest (200 px, #1225): eight
+     buttons share the row, so the ⋯ never leaves it. */
+  min-width: 20px;
   max-width: 40px;
   min-height: var(--control-height);
   padding: 0;

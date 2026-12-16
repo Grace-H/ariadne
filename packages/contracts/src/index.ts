@@ -86,6 +86,7 @@ import {
   RepositoryCloneMethods,
 } from './repository-clone.ts';
 import { RunSearchMethods } from './run-filters.ts';
+import { RunActivityEvents, RunActivityMethods } from './run-activity.ts';
 import { RunFolderEvents, RunFolderMethods } from './run-folder.ts';
 import { RunPlanMethods } from './run-plan.ts';
 import { TaskTemplateEvents, TaskTemplateMethods } from './task-templates.ts';
@@ -200,6 +201,7 @@ export * from './run-attention.ts';
 export * from './needs-you.ts';
 export * from './confirmations.ts';
 export * from './run-filters.ts';
+export * from './run-activity.ts';
 export * from './run-plan.ts';
 export * from './run-comments.ts';
 export * from './run-folder.ts';
@@ -433,6 +435,7 @@ export const HostEvent = z.discriminatedUnion('event', [
   ...CommentEvents,
   ReviewCommandEvent,
   ...RunEvents,
+  ...RunActivityEvents,
   ...NeedsYouEvents,
   ...ConfirmationEvents,
   ...RunCommentEvents,
@@ -528,6 +531,7 @@ export const RpcMethods = {
   ...RepositoryInstructionsMethods,
   ...RepositoryCloneMethods,
   ...RunSearchMethods,
+  ...RunActivityMethods,
   ...RunPlanMethods,
   ...RunCommentMethods,
   ...RunFolderMethods,

@@ -48,6 +48,8 @@ export interface ProjectFields {
         views?: string[] | undefined;
         tiles?: boolean | undefined;
         parts?: SidebarPart[] | undefined;
+        /** Pixels; null takes the usual width. */
+        width?: number | null | undefined;
       }
     | undefined;
   /** True archives it, false restores it. */
@@ -112,6 +114,8 @@ function changedSidebar(
   }
   if (sidebar.tiles !== undefined && sidebar.tiles !== before.sidebarTiles)
     set.sidebarTiles = sidebar.tiles;
+  if (sidebar.width !== undefined && sidebar.width !== before.sidebarWidth)
+    set.sidebarWidth = sidebar.width;
   if (sidebar.parts !== undefined) {
     // Each id once and each built-in part once, as they are read back.
     const parts = JSON.stringify(readSidebarParts(sidebar.parts));
@@ -146,7 +150,12 @@ export function sidebarOf(row: ProjectRow): SidebarSettings {
     row.sidebarParts === null
       ? [...DEFAULT_SIDEBAR_PARTS]
       : readSidebarParts(parseJson(row.sidebarParts));
-  return { views, tiles: row.sidebarTiles, parts };
+  return {
+    views,
+    tiles: row.sidebarTiles,
+    parts,
+    ...(row.sidebarWidth === null ? {} : { width: row.sidebarWidth }),
+  };
 }
 
 /** The archive column `archived` changes: archived now, or back in use. */

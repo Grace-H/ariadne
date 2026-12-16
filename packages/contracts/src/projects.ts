@@ -71,6 +71,9 @@ export type ProjectFolder = z.infer<typeof ProjectFolder>;
 /** Slots on the sidebar's tool bar; the views after them wait behind ⋯. */
 export const SIDEBAR_BAR_SLOTS = 7;
 
+/** The narrowest, widest and usual width of the sidebar in pixels (#1225). */
+export const SIDEBAR_WIDTH = { min: 200, max: 400, usual: 240 } as const;
+
 /** Most views a project's sidebar order can list. */
 export const MAX_SIDEBAR_VIEWS = 40;
 
@@ -82,7 +85,9 @@ export const SidebarViewId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
  * tool bar's views, the first `SIDEBAR_BAR_SLOTS` on the bar and the rest
  * behind ⋯; views it leaves out follow in their usual order, and ids a
  * later version drops are skipped. `tiles` shows words under the icons, as
- * wrapping tiles.
+ * wrapping tiles. `width` is how wide the sidebar is while the project is
+ * chosen, between `SIDEBAR_WIDTH.min` and `.max`; left out, it has the usual
+ * width, and null in a change takes the project back to it (#1225).
  */
 export const SidebarSettings = z.object({
   views: z.array(SidebarViewId).max(MAX_SIDEBAR_VIEWS),
@@ -92,6 +97,12 @@ export const SidebarSettings = z.object({
    * (#1218). Left out, it has Favourites and Pages (`sidebarParts`).
    */
   parts: z.array(SidebarPart).max(MAX_SIDEBAR_PARTS).optional(),
+  width: z
+    .int()
+    .min(SIDEBAR_WIDTH.min)
+    .max(SIDEBAR_WIDTH.max)
+    .nullable()
+    .optional(),
 });
 export type SidebarSettings = z.infer<typeof SidebarSettings>;
 

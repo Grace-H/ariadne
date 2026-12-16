@@ -3,6 +3,8 @@ import { iconButton, type IconName } from '../../icons.ts';
 import { pageGlyph } from '../../page-icons/page-glyph.ts';
 import { rowCount } from '../../databases/rows.ts';
 import type { Shell } from '../../shell.ts';
+import { runActivityOf } from '../../run-activity/feed.ts';
+import { syncWorkingOn } from '../../run-activity/sync.ts';
 import { activityTime } from '../../task-activity/activity-text.ts';
 import type { TreeRow } from '../tree.ts';
 
@@ -46,6 +48,7 @@ export function renderTreeRow(
   const row = el('div', { className: 'row', draggable: true });
   row.classList.toggle('selected', selected);
   const label = titleLabel(node.page);
+  label.dataset['dotAfter'] = '';
   const daily = shell.dailyNotes.some((note) => note.pageId === id);
   const menu = rowButton('more', 'Page actions', () => on.menu(id, menu));
   menu.setAttribute('aria-haspopup', 'menu');
@@ -60,6 +63,13 @@ export function renderTreeRow(
   row.addEventListener('click', (event) => {
     if ((event.target as HTMLElement).closest('button')) return;
     on.open(id);
+  });
+  // An amber dot when an agent works in the page, or in a subpage it hides.
+  row.dataset['working'] =
+    node.hasChildren && !node.expanded ? `branch:${id}` : `page:${id}`;
+  syncWorkingOn(row, {
+    activity: runActivityOf(shell.api).list(),
+    pagesById: shell.pagesById,
   });
   item.addEventListener('focus', () => on.focus(id));
   item.addEventListener('keydown', (event) => {

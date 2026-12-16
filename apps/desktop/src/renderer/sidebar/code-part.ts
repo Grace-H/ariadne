@@ -110,6 +110,8 @@ export function drawCode(
     className: 'sidebar-heading',
     textContent: 'Code',
   });
+  // An agent working in the project edits its folders: a dot says so.
+  heading.dataset['working'] = `project:${project.id}`;
   const list = el('div', { className: 'part-rows' }, ...rows);
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', 'Code');

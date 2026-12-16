@@ -12,8 +12,12 @@ import {
   type TileChoice,
 } from './rail-moves.ts';
 import { paintTile, railSections } from './tile-look.ts';
+import type { RunActivityFeed } from '../run-activity/feed.ts';
+import { followWorkingTiles } from './working-marks.ts';
 
 export interface ProjectRailOptions {
+  /** Where agents work now: a project's tile shows a dot while one works in it. */
+  activity: RunActivityFeed;
   /** The rail's lists of pinned and other projects. */
   pinnedList: HTMLUListElement;
   pinnedDivider: HTMLElement;
@@ -126,6 +130,30 @@ function keyTarget(key: string, at: number, count: number): number | undefined {
   return to[key];
 }
 
+/** What a tile's menu or keys do to its project. */
+function actOnTile(
+  options: ProjectRailOptions,
+  project: Project,
+  action: TileAction,
+): void {
+  switch (action) {
+    case 'pin':
+    case 'unpin':
+      return options.pin(project, action === 'pin');
+    case 'up':
+    case 'down': {
+      const step = action === 'up' ? -1 : 1;
+      const index = stepIndex(options.projects(), project, step);
+      if (index !== undefined) options.move(project, index);
+      return;
+    }
+    case 'edit':
+      return options.edit(project);
+    case 'archive':
+      return options.archive(project);
+  }
+}
+
 /**
  * The project half of the rail (docs/design.md, Project rail): All
  * projects, then a tile per project, pinned ones first in their own list.
@@ -172,22 +200,7 @@ export function createProjectRail(options: ProjectRailOptions): ProjectRail {
   });
 
   function act(project: Project, action: TileAction): void {
-    switch (action) {
-      case 'pin':
-      case 'unpin':
-        return options.pin(project, action === 'pin');
-      case 'up':
-      case 'down': {
-        const step = action === 'up' ? -1 : 1;
-        const index = stepIndex(options.projects(), project, step);
-        if (index !== undefined) options.move(project, index);
-        return;
-      }
-      case 'edit':
-        return options.edit(project);
-      case 'archive':
-        return options.archive(project);
-    }
+    actOnTile(options, project, action);
   }
 
   function render(): void {
@@ -234,7 +247,10 @@ export function createProjectRail(options: ProjectRailOptions): ProjectRail {
     const stop = tileFor(selected) ?? all[0];
     for (const each of all) each.tabIndex = each === stop ? 0 : -1;
     if (focused) focusTile(tileFor(focused.dataset.id) ?? stop);
+    markWorking();
   }
+
+  const markWorking = followWorkingTiles(options.activity, tiles);
 
   function focusTile(target: HTMLButtonElement | undefined): void {
     if (!target) return;

@@ -111,6 +111,22 @@ Below the row of views, the sidebar is built from **parts**, and each project ha
 
 A new project gets the parts of the kind you picked: **Software** has Agents, Code, Favourites and Pages; **Game** and **Research** have Agents, Favourites and Pages; **Board game** has Favourites and Pages; **Writing** has Pages above Favourites; **Empty** has only Pages. Projects made before this keep Favourites and Pages. Under **All projects** the sidebar shows those two.
 
+### See where agents are working
+
+![The sidebar with amber dots on Agents, Code, Pages, a page being edited and the project's tile](/shots/sidebar-working.png)
+
+A small **amber dot** shows where an agent is working right now. It sits after the name of a page in the page tree, on a pinned page or database, on the **Agents**, **Code** and **Pages** headings of the sidebar, and at the bottom-left corner of the project's tile in the rail. Point at a dot to see which agent and run: _Claude Code is working here: Write the rules_, or the names of up to three runs when several are at work. Screen readers say the same words.
+
+- The dot on a page shows while an agent changes that page through Ariadne. A page folded away inside another shows the dot on the page that holds it, so open it to find where.
+- An agent that edits files in the project's folders, outside Ariadne, shows its dot on the project's tile and on **Code** and **Agents**, not on a page.
+- The dot goes away when the run stops or is stopped. It is not the same as the bright dot on a tile that means something **waits on you**, which sits on the tile's top-right corner: a project with one agent working and another waiting shows both, each with its own words.
+
+### Resize the sidebar
+
+Drag the sidebar's right edge to make it wider or narrower, between 200 and 400 pixels. Double-click the edge to put it back to the usual width. The edge also takes the keyboard: Tab to it (it is named **Sidebar width**), then press ← or → to move it 10 pixels (hold Shift for 50), Home or End for the narrowest or widest, and Enter for the usual width. In a narrow window the sidebar never takes more than 45% of it.
+
+Each project keeps its own width, and **All projects** keeps one too, on this computer. Another window on the same project follows when you change it. You can also type a width under **Width of the sidebar** in [Settings › Projects › Sidebar](/settings/general#projects), or press Ctrl+K and type `reset sidebar width`.
+
 ### Ask about the project
 
 At the foot of the sidebar, the box **Ask about …** (with the project's name) puts a question to the [assistant](/use/assistant) with that project's instructions and memory as context. Type the question and press **Enter**: the assistant opens beside your page, or in its own view when no page is open, and answers. A page you have open is not sent along; use **Ctrl+J** for that. The box has no key of its own, but Ctrl+K and `ask about this project` puts the cursor in it. Each project keeps what you typed until you send it, even after you quit. Under **All projects** the box asks about all of them.

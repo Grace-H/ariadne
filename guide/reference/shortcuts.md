@@ -64,6 +64,17 @@ On the row of icons under the project's name, or in its **⋯** menu (Cmd for Ct
 | Enter or Space | Open the view                                     |
 | Esc            | Close the **⋯** menu and go back to it            |
 
+## Sidebar width
+
+On the sidebar's right edge (**Sidebar width**, reached with Tab):
+
+| Keys      | What it does                                      |
+| --------- | ------------------------------------------------- |
+| ← →       | Make the sidebar 10 pixels narrower or wider      |
+| Shift+← → | The same, 50 pixels at a time                     |
+| Home, End | The narrowest (200) or widest (400) width         |
+| Enter     | Back to the usual width (a double-click does too) |
+
 ## Edit sidebar
 
 With **Edit sidebar** open (press the project's name, then **Edit sidebar**, or Ctrl+K and `edit sidebar`):

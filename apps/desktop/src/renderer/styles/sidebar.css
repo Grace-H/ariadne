@@ -5,9 +5,54 @@
  * place or the pointer is on them. */
 
 #sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+/* The sidebar's right edge, which resizes it (#1225): a wide grip over the
+   gap to the view, with a thin line that shows on hover, on focus and
+   while dragging. */
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 5;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease);
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after,
+body.sidebar-resizing .sidebar-resizer::after {
+  opacity: 1;
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+/* While dragging, the pointer stays a resize cursor over everything and
+   the page under it does not select text. */
+body.sidebar-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 /* Hidden sidebar (sidebar-toggle.ts): the rail stays and the view takes the
@@ -565,4 +610,28 @@ button.star[aria-pressed='true'] {
 
 button.star[hidden] {
   display: none;
+}
+
+/* An agent is working here (#1223): a small amber dot after a row's or
+   heading's name. Its tooltip names the run. */
+.working-dot {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--status-doing);
+}
+
+/* In a heading that has no room beside its name (Code), the dot goes to the
+   right, where the other headings' dots are. */
+.sidebar-heading:has(> .working-dot) {
+  display: flex;
+  align-items: center;
+}
+
+.sidebar-heading > .working-dot {
+  margin-left: auto;
 }

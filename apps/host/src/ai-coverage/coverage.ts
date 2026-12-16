@@ -343,6 +343,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'runs.list': tools('find_runs'),
   'runs.attention': SYNC,
   'runs.summary': SYNC,
+  'runs.activity': SYNC,
   'runs.get': gap('read a run’s messages and changes'),
   'runs.models': SYNC,
   'runs.folderMissing': SYNC,

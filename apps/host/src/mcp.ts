@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 import { z } from 'zod';
 import type { Settings } from './settings/store.ts';
 import type { AgentKeys } from './agent-keys.ts';
-import { ActorOrigin, AGENT_ORIGIN } from './origins.ts';
+import { ActorOrigin, AGENT_ORIGIN, agentEditOrigin } from './origins.ts';
 import { fromMarkdown, MarkdownError } from './markdown/parse.ts';
 import { registerArtifactTools } from './artifacts/mcp.ts';
 import type { Backlinks } from './backlinks/backlinks.ts';
@@ -306,7 +306,7 @@ export function workspaceServer({
   // Marked as an agent's change: open editors can undo it.
   const change = (id: string, edit: (doc: Y.Doc) => void) => {
     refuseUserOnly(id);
-    editPage(pages, id, edit, AGENT_ORIGIN);
+    editPage(pages, id, edit, agentEditOrigin(actor));
   };
 
   /** Refuses a change to a page only the user changes. */

@@ -293,6 +293,7 @@ export const RENDERER_METHODS = [
   'runs.list',
   'runs.search',
   'runs.summary',
+  'runs.activity',
   'runs.attention',
   'needsYou.count',
   'needsYou.markRead',

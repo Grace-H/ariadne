@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `sidebar_width` integer;

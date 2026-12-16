@@ -194,6 +194,23 @@ describe('ProjectStore', () => {
     expect(projects.list().find((p) => p.id === id)?.sidebar?.tiles).toBe(true);
   });
 
+  it('keeps each project’s sidebar width apart from the rest, and takes it back to the usual', () => {
+    const { id } = projects.create('Garden');
+    const other = projects.create('Mill').id;
+    expect(projects.get(id).sidebar?.width).toBeUndefined();
+    projects.update(id, { sidebar: { width: 320 } });
+    expect(projects.get(id).sidebar).toEqual({
+      ...DEFAULT_SIDEBAR,
+      width: 320,
+    });
+    expect(projects.get(other).sidebar?.width).toBeUndefined();
+    // Other settings leave it be.
+    projects.update(id, { sidebar: { tiles: true } });
+    expect(projects.get(id).sidebar?.width).toBe(320);
+    projects.update(id, { sidebar: { width: null } });
+    expect(projects.get(id).sidebar?.width).toBeUndefined();
+  });
+
   it('starts a new project from its kind and keeps the parts apart from the rest', () => {
     const { id } = projects.add({ name: 'Hollow', kind: 'software' });
     expect(sidebarParts(projects.get(id)).map((part) => part.type)).toEqual([

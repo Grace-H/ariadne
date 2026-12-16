@@ -164,6 +164,8 @@ function setup() {
         hostEvents.push(listener);
         return () => {};
       },
+      onHostState: () => () => {},
+      getHostState: () => new Promise(() => {}),
     },
     commands: createCommandRegistry(() => {}),
     connected: true,

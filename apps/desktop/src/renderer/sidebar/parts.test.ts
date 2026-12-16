@@ -218,6 +218,48 @@ describe('the sidebar parts', () => {
     expect(root.querySelector('.part-emoji')?.textContent).toBe('📖');
   });
 
+  it('puts an amber dot on the parts an agent works in, in place and with its words', () => {
+    const parts: SidebarPart[] = [
+      ...partsForKind('software'),
+      { id: 'page-rules', type: 'page', hidden: false, pageId: PAGE_ID },
+    ];
+    const { root, shell, sidebar, heard } = setup(parts);
+    shell.pagesById.set(PAGE_ID, page('Rulebook'));
+    sidebar.render();
+    const code = root.querySelector('[data-part="code"] h2')!;
+    const agents = root.querySelector('[data-part="agents"] .section-head')!;
+    const pinned = root.querySelector('[data-part-id="page-rules"] button')!;
+    expect(root.querySelector('.working-dot')).toBeNull();
+
+    const activity = [
+      {
+        runId: '00000000-0000-4000-8000-0000000000b1',
+        title: 'Write the rules',
+        harness: 'claude',
+        projectId: 'orchid',
+        pageIds: [PAGE_ID],
+      },
+    ];
+    for (const send of heard)
+      send({ event: 'runs.activity', data: { activity } } as never);
+    const words = 'Claude Code is working in this project: Write the rules';
+    expect(code.querySelector('.working-dot')?.getAttribute('title')).toBe(
+      words,
+    );
+    expect(
+      agents.querySelector('.working-dot')?.previousElementSibling?.tagName,
+    ).toBe('H2');
+    expect(pinned.querySelector('.working-dot')?.getAttribute('title')).toBe(
+      'Claude Code is working here: Write the rules',
+    );
+    // Nothing was drawn again for it.
+    expect(root.querySelector('[data-part="code"] h2')).toBe(code);
+
+    for (const send of heard)
+      send({ event: 'runs.activity', data: { activity: [] } } as never);
+    expect(root.querySelector('.working-dot')).toBeNull();
+  });
+
   it('draws a link and opens it, and a saved task view once the views load', async () => {
     const parts: SidebarPart[] = [
       { id: 'pages', type: 'pages', hidden: false },

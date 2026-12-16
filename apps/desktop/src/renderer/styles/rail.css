@@ -363,3 +363,18 @@ button.app-status-usage {
   width: var(--text-sm);
   height: var(--text-sm);
 }
+
+/* An agent works in the project (#1223): an amber dot on the tile's
+   bottom-left corner, apart from the Needs you dot on its top-right. It
+   sits beside the tile, with its own tooltip and name. */
+.rail-list > li {
+  position: relative;
+}
+
+.rail-list > li > .working-dot {
+  position: absolute;
+  top: calc(var(--rail-tile) - 10px);
+  left: calc(50% - var(--rail-tile) / 2 - 2px);
+  margin: 0;
+  box-shadow: 0 0 0 2px var(--chrome);
+}

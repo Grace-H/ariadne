@@ -427,6 +427,38 @@ describe('Settings › Projects', () => {
     ).toBe('true');
   });
 
+  it('sets the sidebar’s width within 200 and 400 pixels, and takes it back to the usual', async () => {
+    const t = setup([testProject('Game')]);
+    t.part.show?.();
+    const width = () =>
+      t.q<HTMLInputElement>('#project-settings-sidebar-width');
+    expect(width().value).toBe('240');
+    expect(
+      t
+        .q('[data-focus-key="sidebar:width-reset"]')
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    width().value = '320';
+    width().dispatchEvent(new Event('change', { bubbles: true }));
+    await t.settle();
+    expect(t.calls('projects.update').at(-1)).toMatchObject({
+      sidebar: { width: 320 },
+    });
+    expect(t.host.all()[0]!.sidebar?.width).toBe(320);
+    // A width out of range is refused and the field shows the saved one.
+    width().value = '90';
+    width().dispatchEvent(new Event('change', { bubbles: true }));
+    await t.settle();
+    expect(width().value).toBe('320');
+    expect(t.calls('projects.update')).toHaveLength(1);
+    t.q('[data-focus-key="sidebar:width-reset"]').click();
+    await t.settle();
+    expect(t.calls('projects.update').at(-1)).toMatchObject({
+      sidebar: { width: null },
+    });
+    expect(width().value).toBe('240');
+  });
+
   it('moves a part down, takes it out and puts it back from Add to sidebar, with Undo', async () => {
     const t = setup([testProject('Game')]);
     t.part.show?.();

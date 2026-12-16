@@ -236,6 +236,7 @@ export class ProjectStore {
         sidebarViews: '[]',
         sidebarParts: startingParts(kind),
         sidebarTiles: false,
+        sidebarWidth: null,
         archivedAt: null,
         createdAt: now(),
         updatedAt: now(),

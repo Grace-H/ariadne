@@ -178,6 +178,21 @@ describe('MCP project tools', () => {
     expect(heard.slice(1)).not.toContain(AGENT_ORIGIN);
   });
 
+  it('sets a project’s sidebar width, refuses one out of range and resets it with null', async () => {
+    const garden = projects.create('Garden');
+    await call('update_project', { project: garden.id, sidebar_width: 320 });
+    expect(projects.get(garden.id).sidebar?.width).toBe(320);
+    expect((await call('list_projects')).text).toContain(
+      'sidebar width: 320px',
+    );
+    expect(
+      (await call('update_project', { project: garden.id, sidebar_width: 90 }))
+        .isError,
+    ).toBe(true);
+    await call('update_project', { project: garden.id, sidebar_width: null });
+    expect(projects.get(garden.id).sidebar?.width).toBeUndefined();
+  });
+
   it('refuses invalid details, access to disk and changes to permissions', async () => {
     for (const fields of [
       { name: ' ' },

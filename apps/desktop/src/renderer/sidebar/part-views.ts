@@ -71,6 +71,8 @@ function pinnedPage(part: SidebarPart, { page, actions }: PartContext) {
     found.title.trim() || 'Untitled',
     () => actions.openPage(found.id),
   );
+  // A dot says an agent is working in the page.
+  item.dataset['working'] = `page:${found.id}`;
   // The page's own emoji, when it has one, takes the place of the line icon.
   if (found.icon) {
     item

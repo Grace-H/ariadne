@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Project } from '@ariadne/contracts';
+import type { Project, RunActivity } from '@ariadne/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createProjectRail } from './project-rail.ts';
 
@@ -34,7 +34,16 @@ function setup(projects: Project[], selected?: string) {
   const move = vi.fn();
   const edit = vi.fn();
   const archive = vi.fn();
+  let working: readonly RunActivity[] = [];
+  const heard = new Set<() => void>();
   const rail = createProjectRail({
+    activity: {
+      list: () => working,
+      onChange: (listener) => {
+        heard.add(listener);
+        return () => heard.delete(listener);
+      },
+    },
     pinnedList: $('pinned'),
     pinnedDivider: $('divider'),
     list: $('list'),
@@ -63,7 +72,24 @@ function setup(projects: Project[], selected?: string) {
         ...init,
       }),
     );
-  return { $, rail, state, select, pin, move, edit, archive, names, tile, key };
+  const setWorking = (next: readonly RunActivity[]) => {
+    working = next;
+    for (const listener of heard) listener();
+  };
+  return {
+    $,
+    rail,
+    state,
+    select,
+    pin,
+    move,
+    edit,
+    archive,
+    names,
+    tile,
+    key,
+    setWorking,
+  };
 }
 
 describe('project rail', () => {
@@ -93,6 +119,52 @@ describe('project rail', () => {
     t.rail.setWaiting({});
     expect(t.tile('Weave').querySelector('.rail-tile-dot')).toBeNull();
     expect(t.tile('Weave').getAttribute('aria-label')).toBe('Weave');
+  });
+
+  it('marks a project with an amber dot while an agent works in it, apart from the waiting dot', () => {
+    const t = setup(projects);
+    const run = (projectId: string, title: string): RunActivity => ({
+      runId: `00000000-0000-4000-8000-00000000000${title.length}`,
+      title,
+      harness: 'claude',
+      projectId,
+      pageIds: [],
+    });
+    const weave = t.tile('Weave');
+    t.rail.setWaiting({ Weave: 1 });
+    t.setWorking([run('Weave', 'Fix saves'), run('Loom', 'Write rules')]);
+    // In place, on the tile's row, not in the tile that holds the waiting dot.
+    expect(t.tile('Weave')).toBe(weave);
+    const mark = weave.closest('li')!.querySelector('.working-dot')!;
+    expect(mark.getAttribute('aria-label')).toBe(
+      'Claude Code is working in this project: Fix saves',
+    );
+    expect(mark.parentElement).toBe(weave.closest('li'));
+    expect(weave.querySelector('.rail-tile-dot')).not.toBeNull();
+    expect(weave.querySelector('.working-dot')).toBeNull();
+    expect(
+      t
+        .tile('Loom')
+        .closest('li')!
+        .querySelector('.working-dot')
+        ?.getAttribute('aria-label'),
+    ).toBe('Claude Code is working in this project: Write rules');
+    expect(
+      t.tile('Spindle').closest('li')!.querySelector('.working-dot'),
+    ).toBeNull();
+
+    // A project with one agent working and another waiting shows both; a
+    // redraw of the tiles keeps the mark.
+    t.state.projects = [...projects, project('Mill', 3)];
+    t.rail.render();
+    expect(
+      t.tile('Weave').closest('li')!.querySelector('.working-dot'),
+    ).not.toBeNull();
+
+    t.setWorking([]);
+    expect(
+      t.tile('Weave').closest('li')!.querySelector('.working-dot'),
+    ).toBeNull();
   });
 
   it('lists pinned projects first, each named and showing its icon or letter', () => {

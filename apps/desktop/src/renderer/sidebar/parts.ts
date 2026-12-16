@@ -19,6 +19,8 @@ import type { AriadneBridge } from '../../ipc.ts';
 import type { Shell } from '../shell.ts';
 import { partKey } from './part-key.ts';
 import { drawPart, type PartActions } from './part-views.ts';
+import { runActivityOf } from '../run-activity/feed.ts';
+import { syncWorking } from '../run-activity/sync.ts';
 import { createAgentsWatch } from './agents-watch.ts';
 import { createWorkspaceWatch } from './workspace-watch.ts';
 
@@ -162,6 +164,20 @@ export function createSidebarParts({
     return element;
   }
 
+  /** Puts the amber dots where agents work, in place (#1223). */
+  const activity = runActivityOf(api);
+  function showWorking(project: Project | undefined): void {
+    const heading = root.querySelector<HTMLElement>('#pages-head');
+    if (heading) heading.dataset['working'] = `pages:${project?.id ?? '*'}`;
+    syncWorking(root, {
+      activity: activity.list(),
+      pagesById: shell.pagesById,
+    });
+  }
+  activity.onChange(() =>
+    showWorking(anyProject(shell, shell.selectedProject)),
+  );
+
   // A count that arrives under the pointer waits for the click to land.
   const press = holdWhilePressed(root, () => render());
 
@@ -189,6 +205,7 @@ export function createSidebarParts({
         drawn.delete(id);
       }
     place(root, wanted, own);
+    showWorking(project);
     // Counting runs and reading branches go on only while their part shows.
     const shows = (type: string) => parts.some((part) => part.type === type);
     agents.watch(shows('agents') ? project : undefined);
