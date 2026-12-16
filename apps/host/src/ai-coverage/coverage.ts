@@ -494,7 +494,11 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'calendars.remove': SETTING,
   'calendars.refresh': SYNC,
   'calendars.search': tools('search_events'),
-  'calendars.events': tools('list_upcoming', 'list_calendar_events'),
+  'calendars.events': tools(
+    'list_upcoming',
+    'list_calendar_events',
+    'calendar_agenda',
+  ),
   'calendars.event': tools('read_calendar_event'),
   'calendars.meetingNote': gap('open or create an event’s meeting note'),
   'calendars.alertSetting': tools('get_meeting_alert'),

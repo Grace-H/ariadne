@@ -1,5 +1,7 @@
 import {
+  addDays,
   CalendarMethods,
+  localDay,
   daySpan,
   MAX_NARROWED_HITS,
   MAX_EVENT_DAYS,
@@ -24,6 +26,7 @@ export interface CalendarTools {
   ) => RpcResult<'calendars.setAlertSetting'>;
 }
 
+const AGENDA_LIMIT = 200;
 const PAGE_SIZE = 20;
 const PREVIEW = 500;
 const WARNING =
@@ -56,12 +59,67 @@ function eventData(
   };
 }
 
+// Use each endpoint's own offset, even when a meeting crosses a clock change.
+function localTimestamp(instant: string): string {
+  const date = new Date(instant);
+  const offset = -date.getTimezoneOffset();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hours = pad(Math.floor(Math.abs(offset) / 60));
+  const minutes = pad(Math.abs(offset) % 60);
+  const clock = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map(pad)
+    .join(':');
+  return `${localDay(date)}T${clock}${offset < 0 ? '-' : '+'}${hours}:${minutes}`;
+}
+
+function registerAgenda(server: McpServer, store: CalendarStore): void {
+  server.registerTool(
+    'calendar_agenda',
+    {
+      title: 'Read the agenda in local time',
+      description: `List up to ${AGENDA_LIMIT} events on shown calendars in local time. Optional YYYY-MM-DD dates are inclusive, at most ${MAX_EVENT_DAYS} days apart. From defaults to today and to defaults to seven days after from. All-day ends are exclusive. Each event has calendar_id and event_id for read_calendar_event, which gives the description, organizer and attendees; this tool is a summary. If truncated, narrow the dates or page through list_calendar_events. ${WARNING}`,
+      inputSchema: {
+        from: range.shape.from.optional(),
+        to: range.shape.to.optional(),
+      },
+      annotations: readOnly,
+    },
+    async ({ from = localDay(), to = addDays(from, 7) }) => {
+      const parsed = range.safeParse({ from, to });
+      if (!parsed.success) return failure(parsed.error.issues[0]!.message);
+      const rows = await store.agenda(from, to, 0, AGENDA_LIMIT + 1);
+      const events = rows.slice(0, AGENDA_LIMIT).map((event) => ({
+        calendar_id: event.calendarId,
+        event_id: event.id,
+        title: event.title,
+        start: event.allDay ? event.start : localTimestamp(event.start),
+        end: event.allDay ? event.end : localTimestamp(event.end),
+        all_day: event.allDay,
+        location: event.location,
+        calendar: event.calendar,
+        call_url: event.callUrl,
+      }));
+      return text(
+        JSON.stringify({
+          warning: WARNING,
+          from,
+          to,
+          time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          events,
+          truncated: rows.length > AGENDA_LIMIT,
+        }),
+      );
+    },
+  );
+}
+
 export function registerCalendarTools(
   server: McpServer,
   tools: CalendarTools | undefined,
 ): void {
   if (!tools) return;
   const { store } = tools;
+  registerAgenda(server, store);
   server.registerTool(
     'list_calendar_events',
     {

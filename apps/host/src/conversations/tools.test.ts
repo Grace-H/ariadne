@@ -5,6 +5,7 @@ describe('the chat’s tools', () => {
   it('can read the agenda and meeting alert and uses change_setting for undoable changes', () => {
     const gate = new ToolGate();
     for (const name of [
+      'calendar_agenda',
       'list_calendar_events',
       'read_calendar_event',
       'get_settings',

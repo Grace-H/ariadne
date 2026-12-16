@@ -49,6 +49,7 @@ export const TOOLS = {
     'list_upcoming',
     'search_events',
     'needs_you',
+    'calendar_agenda',
     'list_calendar_events',
     'read_calendar_event',
     'get_settings',
@@ -279,6 +280,7 @@ const quote = (value: string | undefined) =>
 const STEPS: Record<string, string | undefined> = {
   app_resource_use: 'Checking memory and CPU use',
   list_pages: 'Listing pages',
+  calendar_agenda: 'Reading the agenda',
   list_calendar_events: 'Reading the agenda',
   read_calendar_event: 'Reading an event',
   get_meeting_alert: 'Checking meeting notifications',

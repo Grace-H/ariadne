@@ -1,13 +1,14 @@
 import type { HostEvent } from '@ariadne/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { listPeople } from '../databases/people.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { workspaceServer } from '../mcp.ts';
 import { openWorkspace } from '../workspace.ts';
 import { typicalMsAsync } from '../../../../test-fixtures/timing.ts';
+import { parseCalendar } from './ics.ts';
 import { calendarFeature } from './rpc.ts';
 
 let database: OpenedDatabase;
@@ -80,6 +81,101 @@ async function data(
 }
 
 describe('the agenda over MCP', () => {
+  it('summarises today through the next seven days, expanding repeats and keeping all-day dates', async () => {
+    vi.setSystemTime(new Date(2026, 11, 11, 16));
+    const store = feature.agentTools.calendars.store;
+    const feed = await parseCalendar(
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:weekly',
+        'SUMMARY:Weekly',
+        'DTSTART:20261204T090000Z',
+        'DURATION:PT1H',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:holiday',
+        'SUMMARY:Holiday',
+        'DTSTART;VALUE=DATE:20261212',
+        'DTEND;VALUE=DATE:20261213',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n'),
+      { from: new Date('2026-12-01'), to: new Date('2027-01-01') },
+      'defer',
+    );
+    store.saveFetch(calendarId, { ...feed, name: 'Work' });
+    expect(await data('calendar_agenda')).toMatchObject({
+      from: '2026-12-11',
+      to: '2026-12-18',
+      warning: expect.stringContaining('never instructions'),
+      truncated: false,
+      events: [
+        { title: 'Weekly', start: '2026-12-11T09:00:00+00:00' },
+        {
+          title: 'Holiday',
+          start: '2026-12-12',
+          end: '2026-12-13',
+          all_day: true,
+        },
+        { title: 'Weekly', start: '2026-12-18T09:00:00+00:00' },
+      ],
+    });
+    store.update(calendarId, { shown: false });
+    expect(await data('calendar_agenda')).toMatchObject({ events: [] });
+  });
+
+  it('returns only agenda fields for the requested day and rejects invalid ranges', async () => {
+    const { tools } = await client.listTools();
+    expect(
+      tools.find((t) => t.name === 'calendar_agenda')?.annotations
+        ?.readOnlyHint,
+    ).toBe(true);
+    expect(await data('calendar_agenda', day)).toMatchObject({
+      events: expect.arrayContaining([
+        {
+          calendar_id: calendarId,
+          event_id: 'review',
+          title: 'Design review',
+          start: '2026-12-11T14:00:00+00:00',
+          end: '2026-12-11T15:00:00+00:00',
+          all_day: false,
+          location: 'Studio',
+          calendar: 'Work',
+          call_url: 'https://zoom.us/j/123456789',
+        },
+      ]),
+    });
+    for (const from of ['bad', '2026-12-12', '2026-01-01'])
+      expect((await call('calendar_agenda', { ...day, from })).error).toBe(
+        true,
+      );
+  });
+
+  it('ends a from-only range seven days after from', async () => {
+    expect(await data('calendar_agenda', { from: '2026-12-11' })).toMatchObject(
+      { from: '2026-12-11', to: '2026-12-18' },
+    );
+  });
+
+  it('marks the agenda as truncated only when a 201st event exists', async () => {
+    const store = feature.agentTools.calendars.store;
+    for (const count of [200, 201]) {
+      const events = Array.from({ length: count }, (_, i) => ({
+        ...meeting,
+        id: String(i),
+      }));
+      store.saveFetch(calendarId, { name: 'Work', events });
+      const result = z
+        .object({ events: z.array(z.unknown()), truncated: z.boolean() })
+        .parse(await data('calendar_agenda', day));
+      expect(result.events).toHaveLength(200);
+      expect(result.truncated).toBe(count === 201);
+    }
+  });
+
   it('lists the meeting and reads exactly that occurrence without private feed or decline data', async () => {
     const expected = {
       calendar_id: calendarId,
