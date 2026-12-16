@@ -99,6 +99,8 @@ export function setup({
   events = [] as RunEvent[],
   files = [] as RunFile[],
   remembered = RUN,
+  identityId = null as string | null,
+  cloudReady = false,
   listed = true,
   improve = undefined as (() => void) | undefined,
   /** More runs the host lists, such as the other run of a pair. */
@@ -153,6 +155,15 @@ export function setup({
         }
         case 'connections.status':
           return state.statuses;
+        case 'runs.cloudReadiness':
+          return cloudReady
+            ? {
+                state: 'ready',
+                repository: 'ada/game',
+                branch: 'main',
+                unpushed: 0,
+              }
+            : { state: 'unavailable', reason: 'No remote' };
         case 'runs.folderMissing':
           return state.missing;
         case 'runs.findFolder':
@@ -290,7 +301,7 @@ export function setup({
     root,
     api: api as never,
     projects: () => [
-      defaults ? { ...project, runDefaults: defaults } : project,
+      { ...project, identityId, runDefaults: defaults ?? project.runDefaults },
     ],
     selectedProject: () => PROJECT,
     editProjects: vi.fn(),

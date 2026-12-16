@@ -1,3 +1,4 @@
+import { antigravityAccount } from './antigravity-account.ts';
 import {
   IdentityHarness,
   IdentityConnectionsPatch,
@@ -76,7 +77,7 @@ export const identitiesSection: SettingsSection = {
   label: 'Identities',
   group: 'AI',
   description:
-    'Who Ariadne works as in a project: each identity signs in with its own connection of each tool, and its runs commit, push and open pull requests as its Git author and GitHub account, and their agents browse in its browser profile. Projects pick one in their settings; the default covers the rest, Mail included.',
+    'Who Ariadne works as in a project: each identity picks connections for tools that support separate sign-ins, and its runs commit, push and open pull requests as its Git author and GitHub account, and their agents browse in its browser profile. Projects pick one in their settings; the default covers the rest, Mail included.',
   keywords: [
     'accounts',
     'work',
@@ -158,6 +159,7 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
   /** The browser profiles, for where each identity's agents browse. */
   let profiles: BrowserProfiles | undefined;
   const rows: RowContext = {
+    openSettings: context.open,
     api: context.api,
     send,
     fail,
@@ -297,6 +299,7 @@ function currentPick(id: string, harness: IdentityHarness): string {
 
 /** What a row needs from its section. */
 interface RowContext {
+  openSettings: SettingsContext['open'];
   api: SettingsContext['api'];
   send: (call: () => Promise<IdentitySetup>) => Promise<unknown>;
   fail: (error: unknown) => void;
@@ -315,6 +318,10 @@ function row(
 ): HTMLElement {
   const { api, send, fail, projects } = rows;
   const isDefault = identity.id === setup.defaultId;
+  // Built once per row: a change of default redraws every row, so the note
+  // never goes stale (render() replaces the rows, it does not patch them).
+  const account = antigravityAccount(rows.openSettings, 'settings');
+  account.show(identity.id);
   const name = el('input', {
     type: 'text',
     className: 'field identity-name',
@@ -387,6 +394,7 @@ function row(
     { className: 'identity' },
     head,
     el('div', { className: 'identity-connections' }, ...pickers),
+    account.element,
     limitsField(identity, rows),
     el('p', { className: 'identity-group', textContent: 'Git and GitHub' }),
     gitFields(identity, rows, rows.gitHubSignIn(identity.id)),

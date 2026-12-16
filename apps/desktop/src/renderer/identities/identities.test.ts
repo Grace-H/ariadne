@@ -230,7 +230,9 @@ describe('Settings › Identities', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const hostEvents = new Set<(event: HostEvent) => void>();
+    const opened: string[] = [];
     const context = {
+      open: (target: string) => opened.push(target),
       api: {
         call: (method: string, params?: unknown) => {
           calls.push({ method, params });
@@ -266,8 +268,29 @@ describe('Settings › Identities', () => {
     const emit = (event: HostEvent) => {
       for (const listener of hostEvents) listener(event);
     };
-    return { root, calls, emit };
+    return { root, calls, emit, opened };
   }
+
+  it('links only the non-default identity to Gemini for a separate Google account', () => {
+    const { root, opened } = mount();
+    const notices = () =>
+      [...root.querySelectorAll<HTMLElement>('.antigravity-account')].map(
+        (n) => n.hidden,
+      );
+    expect(notices()).toEqual([true, false]);
+    // It says what really works: Gemini CLI on its own connection, or `agy`.
+    const words = root.querySelector('.antigravity-account:not([hidden])')!;
+    expect(words.textContent).toContain('Gemini CLI on its own connection');
+    expect(words.textContent).toContain('agy');
+    root
+      .querySelector<HTMLButtonElement>(
+        '.antigravity-account:not([hidden]) button',
+      )!
+      .click();
+    expect(opened).toEqual(['assistant#connection-gemini']);
+    useIdentitySetup({ ...SETUP, defaultId: WORK });
+    expect(notices()).toEqual([false, true]);
+  });
 
   it('lists each identity with its connections, and marks the default', () => {
     const { root } = mount();

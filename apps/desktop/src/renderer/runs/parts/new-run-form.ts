@@ -14,7 +14,12 @@ import { createPicker } from '../../picker/picker.ts';
 import { createRunPictures } from './run-pictures.ts';
 import { createAgentChoice } from './agent-choice.ts';
 import { createAgentSignIn } from './agent-sign-in.ts';
-import { connectionIn } from '../../identities/identity-setup.ts';
+import { antigravityAccount } from '../../identities/antigravity-account.ts';
+import {
+  connectionIn,
+  identityOf,
+  onIdentities,
+} from '../../identities/identity-setup.ts';
 import { createAlsoChoice } from './also-choice.ts';
 import { createCloudChoice } from './cloud-choice.ts';
 import { createFormDefaults } from './form-defaults.ts';
@@ -369,14 +374,13 @@ function layout(
     choices: labelled(RunPermissionMode.options, PERMISSION_MODE_LABEL),
     value: 'acceptEdits',
   });
-  const agent = createAgentChoice(context, choice);
+  const { agent, also, cloud, askCloud, account } = agentFields(
+    context,
+    choice,
+    links.openSettings,
+  );
   const defaults = createFormDefaults(context, { choice, agent, modeSelect });
   const signIn = agentSignIn(context, choice, agent, links.openSettings);
-  const also = createAlsoChoice(context, choice);
-  const cloud = createCloudChoice(context);
-  const askCloud = () =>
-    cloud.update(agent.harness, choice.projectId, choice.folder);
-  for (const part of [agent, choice]) part.onChange(askCloud);
   const promptInput = el('textarea', {
     className: 'field new-run-prompt',
     rows: 6,
@@ -447,6 +451,7 @@ function layout(
       field('Agent', agent.harnessSelect),
       agentModel,
     ),
+    account.element,
     cloud.element,
     also.element,
     permissions,
@@ -475,6 +480,35 @@ function layout(
     queueHint,
     prompts,
   };
+}
+
+function agentFields(
+  context: RunsContext,
+  choice: ReturnType<typeof createProjectChoice>,
+  openSettings: NewRunFormOptions['openSettings'],
+) {
+  const project = () =>
+    context.projects().find((p) => p.id === choice.projectId);
+  const agent = createAgentChoice(context, choice);
+  const also = createAlsoChoice(context, choice);
+  const cloud = createCloudChoice(context);
+  const askCloud = () =>
+    cloud.update(agent.harness, choice.projectId, choice.folder);
+  for (const part of [agent, choice]) part.onChange(askCloud);
+
+  const account = antigravityAccount(openSettings, 'form');
+  function showAccount() {
+    const shared =
+      agent.harness === 'antigravity' ||
+      (cloud.where === 'computer' && also.agent?.harness === 'antigravity');
+    account.show(shared ? identityOf(project())?.id : undefined);
+  }
+  // The Where choice refreshes on every change of agent or project.
+  cloud.onChange(showAccount);
+  also.onChange(showAccount);
+  // The form is made once per runs view, which lives as long as the window.
+  onIdentities(showAccount);
+  return { agent, also, cloud, askCloud, account };
 }
 
 /** The warning for the chosen agent, which follows the agent and the project. */

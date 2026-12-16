@@ -96,7 +96,9 @@ An identity is who Ariadne works as: one connection each for Claude Code, Codex,
 2. Under its name, pick the connection it signs in with for **Claude Code**, **Codex**, **Gemini CLI** and **Copilot CLI**. All identities share Antigravity CLI and the local model server.
 3. In the project's settings ([Settings › General › Projects](/settings/general#projects)), pick it under **Identity**; see [Projects](/start/projects#choose-who-a-project-works-as).
 
-![Work Copilot selected for Work in Settings › Identities, with its GitHub login below](/shots/identities.png)
+**Antigravity CLI** signs in as this computer's Google account for every identity, so choosing Work leaves that sign-in unchanged and Work gets no Antigravity account of its own. To work as another Google account, run **Gemini CLI** on its own connection: [add a Gemini CLI connection](#more-than-one-account-of-a-tool), pick it for Work and choose **Gemini CLI** for the run. To change the Antigravity account itself, sign in again with `agy` in a terminal, which changes it for every identity.
+
+![Work Copilot selected for Work in Settings › Identities, with its GitHub login below and the shared Antigravity account note](/shots/identities.png)
 
 Agent runs and assistant replies in a project use its identity's connections. [Mail](/use/mail), the daily note and anything outside a project use the **Default** identity. **Make default** picks another one; type in a name and press Enter or click away to rename it.
 

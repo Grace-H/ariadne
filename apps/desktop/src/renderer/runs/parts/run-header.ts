@@ -17,7 +17,11 @@ import { button, el } from '../../dom.ts';
 import { runProblemKind } from './run-sign-in.ts';
 import { createContinueHere } from './continue-here.ts';
 import { cloudAgent } from '../state/cloud-text.ts';
-import { hasIdentities } from '../../identities/identity-setup.ts';
+import { antigravityAccount } from '../../identities/antigravity-account.ts';
+import {
+  hasIdentities,
+  onIdentities,
+} from '../../identities/identity-setup.ts';
 import { createRunLimitLine } from '../../usage/run-limit-line.ts';
 import { createRunTold, type RunTold, type RunToldLinks } from './run-told.ts';
 import { createUsageLine } from '../../usage/usage-line.ts';
@@ -70,7 +74,7 @@ export function createRunHeader({
   const status = el('span', { className: 'run-status' });
   status.setAttribute('role', 'status');
   const folder = el('p', { className: 'run-folder' });
-  const { identity, git } = identityLines(context);
+  const who = createRunIdentity(openSettings);
   // The tokens it took, by type, as each turn ends.
   const usage = createUsageLine({
     api: context.api,
@@ -113,8 +117,7 @@ export function createRunHeader({
       title,
       folder,
       folderNotice,
-      identity,
-      git,
+      ...who.lines,
       usage.element,
       limit.element,
       ...(told ? [told.notice] : []),
@@ -144,7 +147,7 @@ export function createRunHeader({
       openCloud.hidden = cloudUrl === '' || !openUrl;
       openCloud.textContent = cloudAgent(run).open;
       continueHere.render(run);
-      showWho(run, identity, git);
+      who.show(run);
       signInTarget = connectionSettings(run.connection);
       // A sign-in problem the run's own line already offers a button for.
       signIn.hidden =
@@ -164,10 +167,12 @@ export function createRunHeader({
       renderStop(stop, run);
     },
     loading() {
+      who.show(undefined);
       title.textContent = 'Loading…';
       status.textContent = '';
     },
     failed() {
+      who.show(undefined);
       title.textContent = 'This run could not be loaded.';
     },
     told,
@@ -230,30 +235,34 @@ function createStop(
   return stop;
 }
 
-function identityLines(context: RunsContext) {
-  // The account check may finish after the run opens. The header lives as
-  // long as the runs view, which is made once per window, so this listener
-  // is never left behind.
-  const identity = el('p', { className: 'run-folder run-identity' });
-  identity.hidden = true;
-  // The Git author and GitHub account, where its identity sets them.
-  const git = el('p', { className: 'run-folder run-git' });
-  git.hidden = true;
-  onConnectionChecks(() => {
-    const run = context.selected && context.list.get(context.selected);
-    if (run && run.harness === 'copilot') showWho(run, identity, git);
+function createRunIdentity(openSettings: RunHeaderOptions['openSettings']) {
+  const identity = el('p', {
+    className: 'run-folder run-identity',
+    hidden: true,
   });
-  return { identity, git };
-}
+  const git = el('p', { className: 'run-folder run-git', hidden: true });
+  const account = antigravityAccount(
+    (target) => openSettings?.(target),
+    'header',
+  );
+  let current: AgentRun | undefined;
 
-/** Who the run works as, once there are identities, and its Git author. */
-function showWho(run: AgentRun, identity: HTMLElement, git: HTMLElement): void {
-  const who = identityLine(run, statusOf(run.connection)?.account);
-  identity.hidden = !who || !hasIdentities();
-  identity.textContent = who ?? '';
-  const gitWho = gitLine(run);
-  git.hidden = !gitWho;
-  git.textContent = gitWho ?? '';
+  function show(run: AgentRun | undefined) {
+    current = run;
+    const who = run && identityLine(run, statusOf(run.connection)?.account);
+    identity.hidden = !who || !hasIdentities();
+    identity.textContent = who ?? '';
+    account.show(run?.harness === 'antigravity' ? run.identity?.id : undefined);
+    const gitWho = run && gitLine(run);
+    git.hidden = !gitWho;
+    git.textContent = gitWho ?? '';
+  }
+  // The account check may finish after the run opens. The header lives as
+  // long as the runs view, which is made once per window, so these
+  // listeners are never left behind.
+  onIdentities(() => show(current));
+  onConnectionChecks(() => show(current));
+  return { lines: [identity, account.element, git], show };
 }
 
 /** The task the run is for, named when the window knows it. */

@@ -190,11 +190,21 @@
   bottom: -2px;
 }
 
-/* The GitHub login under an identity's Copilot CLI picker. */
+/* Notes under an identity's pickers: the Copilot login, the Antigravity account. */
+.antigravity-account,
 .identity-copilot-account {
   margin: 0;
   color: var(--text-2);
   font-size: var(--text-sm);
+}
+
+.antigravity-account button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
 }
 
 .identity-copilot-account.identity-warn {
