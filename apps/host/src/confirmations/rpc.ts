@@ -22,6 +22,7 @@ export function confirmationsFeature({
   );
   return {
     confirmations,
+    agentTools: { ask: confirmations.ask },
     handlers: {
       'confirmations.list': () => ({ confirmations: confirmations.list() }),
       'confirmations.answer': ({ id, allow }) => ({

@@ -10,6 +10,7 @@ import {
   ProjectUpdateNote,
   SidebarViewId,
   MAX_SIDEBAR_VIEWS,
+  ProjectKind,
   type Project,
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -26,6 +27,8 @@ import {
 } from './projects.ts';
 import type { TaskStore } from './tasks/store.ts';
 import { failure, text, type ToolResult } from './mcp-answer.ts';
+import { registerSidebarTools } from './mcp-sidebar.ts';
+import type { Ask } from './confirmations/confirmations.ts';
 
 /** How an agent names a project in the page and task tools. */
 export const ProjectRef = z
@@ -91,23 +94,25 @@ export function findProject(
 /** Where each project's shared folder is (`SharedFolders.pathOf`). */
 export type SharedFolderPaths = Pick<SharedFolders, 'pathOf'>;
 
+/** What the project tools work with. */
+export interface ProjectToolsEnv {
+  projects: ProjectStore;
+  origin: unknown;
+  pages: Pick<PageStore, 'list'>;
+  tasks: Pick<TaskStore, 'list' | 'views'>;
+  sharedFolders?: SharedFolderPaths | undefined;
+  /** Asks the user in the app before a change to their sidebar. */
+  ask?: Ask | undefined;
+  /** Who is asking, in words, for that question. */
+  asker?: string;
+}
+
 /** The project tools available to agents and the assistant. */
 export function registerProjectTools(
   server: McpServer,
-  {
-    projects,
-    pages,
-    tasks,
-    sharedFolders,
-    origin,
-  }: {
-    projects: ProjectStore;
-    origin: unknown;
-    pages: Pick<PageStore, 'list'>;
-    tasks: Pick<TaskStore, 'list'>;
-    sharedFolders?: SharedFolderPaths | undefined;
-  },
+  env: ProjectToolsEnv,
 ): void {
+  const { projects, pages, tasks, sharedFolders, origin } = env;
   /** Pages and open tasks per project id, counted in one pass each. */
   const counts = () => {
     const pageCounts = new Map<string, number>();
@@ -212,6 +217,12 @@ export function registerProjectTools(
   );
   registerProjectWrites(server, projects, origin);
   registerArchiveTool(server, projects);
+  registerSidebarTools(server, {
+    ...env,
+    asker: env.asker ?? 'An agent',
+    savedViews: tasks.views,
+    find: (ref) => findProject(projects, ref),
+  });
 }
 
 /** Lets agents archive a finished project and restore it. */
@@ -258,7 +269,10 @@ function projectDetails(project: Project): string {
     ? `\n  tool bar: ${project.sidebar.views.join(', ')}`
     : '';
   const tiles = project.sidebar?.tiles ? '\n  tool bar shows words' : '';
-  return `${goal}${status}${tile}${description}${bar}${tiles}${project.pinned ? '\n  pinned' : ''}`;
+  const parts = project.sidebar?.parts
+    ? `\n  sidebar parts: ${project.sidebar.parts.map((part) => `${part.id}${part.hidden ? ' (hidden)' : ''}`).join(', ')}`
+    : '';
+  return `${goal}${status}${tile}${description}${bar}${tiles}${parts}${project.pinned ? '\n  pinned' : ''}`;
 }
 
 /** Keep folder access, identities and cloud permissions in the app. */
@@ -284,12 +298,16 @@ function registerProjectWrites(
     {
       title: 'Create project',
       description:
-        'Create a project without linked folders. Pass the returned id as project to create_page and create_task to put work in it. Only the user can link a folder in Ariadne.',
-      inputSchema: z.strictObject({ name: ProjectName, ...fields }),
+        'Create a project without linked folders. Pass the returned id as project to create_page and create_task to put work in it. Only the user can link a folder in Ariadne. A kind (software, game, board-game, writing, research, empty) picks its first sidebar parts; without one it has Favourites and Pages.',
+      inputSchema: z.strictObject({
+        name: ProjectName,
+        kind: ProjectKind.optional(),
+        ...fields,
+      }),
     },
-    ({ name, icon, color, description }) => {
+    ({ name, icon, color, description, kind }) => {
       const project = projects.add(
-        { name, icon, color, description },
+        { name, icon, color, description, kind },
         AGENT_ORIGIN,
       );
       return text(

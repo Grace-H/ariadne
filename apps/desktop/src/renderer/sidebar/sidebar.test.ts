@@ -27,7 +27,8 @@ function setup() {
     <div id="project-menu"></div><button id="open-search"></button><button id="new-page"></button>
     <div id="tool-bar"><button id="open-tasks"><span class="nav-label">Tasks</span></button>
     <button id="open-today"><span class="nav-label">Today</span></button></div>
-    <div id="tool-more" hidden></div><p id="tool-bar-status"></p>`;
+    <div id="tool-more" hidden></div><p id="tool-bar-status"></p>
+    <div id="sidebar-parts"><div data-part="favourites"></div><div data-part="pages"></div></div>`;
   const answers: ((project: Project) => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const calls: unknown[] = [];
@@ -43,11 +44,13 @@ function setup() {
       taken.push(...next);
     },
     archivedProjects: [],
+    pagesById: new Map(),
     selectedProject: 'orchid',
     connected: true,
     commands: createCommandRegistry(() => {}),
     run: vi.fn((work: Promise<unknown>) => void work.catch(() => {})),
     api: {
+      onHostEvent: vi.fn(),
       call: vi.fn((method: string, params: unknown) => {
         calls.push([method, params]);
         return new Promise<Project>((resolve, reject) => {
@@ -63,6 +66,7 @@ function setup() {
     openSettings: vi.fn(),
     setArchived: vi.fn(),
     drop: vi.fn(),
+    showSavedView: vi.fn(),
     take: vi.fn((project: Project) => {
       taken.push(project);
       shell.projects = [project];

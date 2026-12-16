@@ -52,14 +52,14 @@ import { createDeleteUndo } from './parts/task-delete-undo.ts';
 import { latestAnswer } from '../latest-answer.ts';
 import type { TasksViewOptions } from './parts/tasks-view-options.ts';
 
-export type { TasksViewOptions } from './parts/tasks-view-options.ts';
-
 export interface TasksView {
   /**
    * Loads the tasks and shows task `taskId` if given (its title focused for
    * `title`, as for a new task, its comment box for `comment`), else the list.
    */
   show(taskId?: string, focus?: TaskFocus): Promise<void>;
+  /** Shows a saved task view, once the views are loaded. */
+  showSavedView(id: string): Promise<void>;
   /** The task open in the view, if any. */
   readonly openId: string | undefined;
   /** Ctrl+T: the selected, focused or open tasks go into Today, or out. */
@@ -352,11 +352,9 @@ export function createTasksView({
     Object.assign(context, listed);
     context.labelsLoaded = true;
     context.tasksLoaded = true;
-    for (const id of context.typing.keys()) {
-      if (!context.tasks.some((task) => task.id === id)) {
+    for (const id of context.typing.keys())
+      if (!context.tasks.some((task) => task.id === id))
         context.typing.delete(id);
-      }
-    }
     render();
   }
 
@@ -534,6 +532,11 @@ export function createTasksView({
         await detail.open(taskId, focus);
       } else if (context.openId) detail.close();
       else add.focus();
+    },
+    async showSavedView(id) {
+      await loadViews();
+      savedViews.show(id);
+      render();
     },
     hide() {
       root.hidden = true;

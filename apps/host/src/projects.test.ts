@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DEFAULT_SIDEBAR, sidebarParts } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { PageStore } from './pages.ts';
@@ -169,24 +170,85 @@ describe('ProjectStore', () => {
 
   it('keeps the sidebar tool bar order and tiles, each on its own', () => {
     const { id } = projects.create('Garden');
-    expect(projects.get(id).sidebar).toEqual({ views: [], tiles: false });
+    expect(projects.get(id).sidebar).toEqual(DEFAULT_SIDEBAR);
     const before = projects.get(id).updatedAt;
 
     projects.update(id, { sidebar: { views: ['tasks', 'overview', 'tasks'] } });
     expect(projects.get(id).sidebar).toEqual({
+      ...DEFAULT_SIDEBAR,
       views: ['tasks', 'overview'],
-      tiles: false,
     });
     // Tiles alone leave the order as it was, and the order alone leaves tiles.
     projects.update(id, { sidebar: { tiles: true } });
     expect(projects.get(id).sidebar).toEqual({
+      ...DEFAULT_SIDEBAR,
       views: ['tasks', 'overview'],
       tiles: true,
     });
     projects.update(id, { sidebar: { views: [] } });
-    expect(projects.get(id).sidebar).toEqual({ views: [], tiles: true });
+    expect(projects.get(id).sidebar).toEqual({
+      ...DEFAULT_SIDEBAR,
+      tiles: true,
+    });
     expect(projects.get(id).updatedAt >= before).toBe(true);
     expect(projects.list().find((p) => p.id === id)?.sidebar?.tiles).toBe(true);
+  });
+
+  it('starts a new project from its kind and keeps the parts apart from the rest', () => {
+    const { id } = projects.add({ name: 'Hollow', kind: 'software' });
+    expect(sidebarParts(projects.get(id)).map((part) => part.type)).toEqual([
+      'agents',
+      'code',
+      'favourites',
+      'pages',
+    ]);
+    // A project made with no kind has what every project had.
+    const plain = projects.create('Plain');
+    expect(sidebarParts(projects.get(plain.id))).toEqual(DEFAULT_SIDEBAR.parts);
+    // Hiding a part keeps its place, and the tool bar stays as it is.
+    projects.update(id, { sidebar: { views: ['tasks'] } });
+    const parts = sidebarParts(projects.get(id));
+    projects.update(id, {
+      sidebar: {
+        parts: parts.map((p) => ({ ...p, hidden: p.type === 'code' })),
+      },
+    });
+    const saved = projects.get(id).sidebar!;
+    const savedParts = [...sidebarParts(projects.get(id))];
+    expect(saved.views).toEqual(['tasks']);
+    expect(savedParts.map((p) => [p.type, p.hidden])).toEqual([
+      ['agents', false],
+      ['code', true],
+      ['favourites', false],
+      ['pages', false],
+    ]);
+    // A repeated part is kept once.
+    projects.update(id, {
+      sidebar: { parts: [...savedParts, savedParts[0]!] },
+    });
+    expect(sidebarParts(projects.get(id))).toHaveLength(4);
+  });
+
+  it('reads parts a later version wrote one by one', () => {
+    const { id } = projects.create('Later');
+    database.db.$client
+      .prepare('UPDATE projects SET sidebar_parts = ? WHERE id = ?')
+      .run(
+        JSON.stringify([
+          { id: 'pages', type: 'pages', hidden: false },
+          { id: 'hologram', type: 'hologram', hidden: false },
+          { id: 'agents', type: 'agents', hidden: true },
+        ]),
+        id,
+      );
+    expect(sidebarParts(projects.get(id)).map((part) => part.id)).toEqual([
+      'pages',
+      'agents',
+    ]);
+    database.db.$client
+      .prepare('UPDATE projects SET sidebar_parts = ? WHERE id = ?')
+      .run('not json', id);
+    expect(sidebarParts(projects.get(id))).toEqual([]);
   });
 
   it('reads a tile colour it does not know as the one from the name', () => {

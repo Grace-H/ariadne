@@ -41,8 +41,8 @@ export function projectFeature(
   return {
     handlers: {
       'projects.list': () => projects.list(),
-      'projects.create': ({ name, icon, folders }, connection) =>
-        projects.create(name, icon, folders, connection),
+      'projects.create': ({ name, icon, folders, kind }, connection) =>
+        projects.add({ name, icon, folders, kind }, connection),
       'projects.update': ({ id, ...fields }, connection) =>
         projects.update(id, fields, connection),
       'projects.move': ({ id, index }, connection) =>

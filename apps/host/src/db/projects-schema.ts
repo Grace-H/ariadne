@@ -35,6 +35,11 @@ export const projects = sqliteTable('projects', {
     .default(false),
   /** The tool bar's view order as a JSON array (`Project.sidebar.views`). */
   sidebarViews: text('sidebar_views').notNull().default('[]'),
+  /**
+   * The sidebar's parts as a JSON array (`Project.sidebar.parts`); null for a
+   * project that never chose any, which has Favourites and Pages.
+   */
+  sidebarParts: text('sidebar_parts'),
   /** Words under the tool bar's icons (`Project.sidebar.tiles`). */
   sidebarTiles: integer('sidebar_tiles', { mode: 'boolean' })
     .notNull()

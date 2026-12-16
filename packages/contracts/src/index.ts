@@ -176,6 +176,7 @@ export * from './search.ts';
 export * from './search-scope.ts';
 export * from './project-activity.ts';
 export * from './projects.ts';
+export * from './sidebar-parts.ts';
 export * from './project-workspace.ts';
 export * from './project-instructions.ts';
 export * from './project-memory.ts';

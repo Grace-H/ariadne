@@ -7,7 +7,9 @@ A project groups pages, tasks, saved task views and agent runs around one goal, 
 ## Create a project
 
 1. Choose **+** (Create or edit projects) at the end of the project rail. Projects lists every project with how many folders it links, **Open** and **Settings**.
-2. Type a name, such as "Ember Run", and press Enter.
+2. Type a name, such as "Ember Run".
+3. Pick what it is under the name: **Software**, **Game**, **Board game**, **Writing**, **Research** or **Empty**. The line next to it says which parts of the [sidebar](#choose-the-parts-of-a-project-s-sidebar) it starts with. **Software** is picked to begin with.
+4. Press Enter, or **Create project**.
 
 You can also [ask the assistant](/use/assistant#set-up-a-project) to set up a project with pages and tasks, rename it, change its description or tile, or move it in the list.
 
@@ -93,6 +95,25 @@ Each project keeps its own order, and every open window shows a change at once.
 - To see **words under the icons**, as tiles that wrap, or to put the order back, press the project's name, then **Edit sidebar**, or press Ctrl+K and type `edit sidebar`. This opens [Settings › General › Projects › Sidebar](/settings/general#projects).
 
 Under **All projects** the bar shows the views that don't belong to one project: Tasks, Today, Upcoming, Agent runs and the Assistant.
+
+## Choose the parts of a project's sidebar
+
+![A software project's sidebar with its Agents, Code and Pages parts](/shots/sidebar-parts.png)
+
+Below the row of views, the sidebar is built from **parts**, and each project has its own. A software project wants its agents and its code, a board game its rulebook and cards, a book only its pages. The parts are:
+
+- **Agents**: opens the project's Agent runs.
+- **Code**: the folders and repositories the project links; press one to open the project's folder settings.
+- **Favourites** and **Pages**: the starred pages and the page tree, as before.
+- A **page** or **database** of the project that is pinned as a part, such as a Rulebook, with its icon and name.
+- A **saved task view**, which opens Tasks on that view.
+- A **link**, which opens a web address in the Browser.
+
+A new project gets the parts of the kind you picked: **Software** has Agents, Code, Favourites and Pages; **Game** and **Research** have Agents, Favourites and Pages; **Board game** has Favourites and Pages; **Writing** has Pages above Favourites; **Empty** has only Pages. Projects made before this keep Favourites and Pages. Under **All projects** the sidebar shows those two.
+
+To change them, press the project's name, then **Edit sidebar** (or press Ctrl+K and type `edit sidebar`). Under **Parts of the sidebar** in [Settings › General › Projects › Sidebar](/settings/general#projects), untick a part to hide it; it keeps its place, so ticking it again puts it back where it was. **Start the sidebar again from a kind** replaces the parts with a kind's, and the notice has **Undo**. The assistant and agents can read and change the parts too; each change waits for your **Change** in a question in the app (see [Assistant](/use/assistant)).
+
+A pinned page or view that was deleted still shows as a quiet row saying so. Start the sidebar again from a kind to clear it.
 
 ## Project home
 

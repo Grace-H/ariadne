@@ -1,4 +1,9 @@
-import type { Project, SidebarSettings } from '@ariadne/contracts';
+import {
+  partsForKind,
+  type Project,
+  type ProjectKind,
+  type SidebarSettings,
+} from '@ariadne/contracts';
 
 /** For tests: a project with defaults, numbered so each id differs. */
 let made = 0;
@@ -46,6 +51,7 @@ export function fakeProjectsHost(initial: Project[] = []) {
     id: string;
     path: string;
     archived?: boolean;
+    kind?: ProjectKind;
   };
   function answer(method: string, params?: unknown): unknown {
     // The model lists the AI model field offers.
@@ -76,7 +82,13 @@ export function fakeProjectsHost(initial: Project[] = []) {
     const p = params as Params;
     switch (method) {
       case 'projects.create': {
-        const created = testProject(p.name!);
+        const made = testProject(p.name!);
+        const created = p.kind
+          ? {
+              ...made,
+              sidebar: { views: [], tiles: false, parts: partsForKind(p.kind) },
+            }
+          : made;
         projects.push(created);
         return created;
       }

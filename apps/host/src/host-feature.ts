@@ -86,6 +86,7 @@ export type AgentTools = Pick<
   McpOptions,
   | 'browser'
   | 'browserSites'
+  | 'ask'
   | 'artifacts'
   | 'mailSubject'
   | 'mail'

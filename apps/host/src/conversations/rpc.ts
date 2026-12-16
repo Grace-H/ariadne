@@ -25,6 +25,7 @@ import { Conversations, type ConversationChange } from './conversations.ts';
 import { saveAnswer, type SaveAnswerStores } from './save-answer.ts';
 import { AssistantPromptStore } from './assistant-prompts.ts';
 import { ConversationSearch } from './search.ts';
+import type { Ask } from '../confirmations/confirmations.ts';
 import { ConversationStore } from './store.ts';
 
 type ConversationMethod = Extract<
@@ -36,6 +37,8 @@ type ConversationMethod = Extract<
 interface ConversationTools {
   settings?: Settings;
   browserSites?: BrowserSites;
+  /** Asks the user in the app, for what only their click may change. */
+  ask?: Ask;
   needsYou?: NeedsYou['waiting'];
   projectFiles?: ProjectTextSearch;
   mail?: MailAgent;

@@ -67,6 +67,7 @@ import type { PageStore } from './pages.ts';
 import type { ProjectStore } from './projects.ts';
 import type { MeaningSearch } from './semantic.ts';
 import { registerMeaningTool } from './mcp-meaning.ts';
+import type { Ask } from './confirmations/confirmations.ts';
 import type { Databases } from './databases/databases.ts';
 import { registerDatabaseTools } from './databases/mcp.ts';
 import { readFrontMatter } from './databases/front-matter.ts';
@@ -99,7 +100,7 @@ export const DEFAULT_MCP_PORT = 47701;
 /** An item's current title by its id, or undefined once it is gone. */
 type TitleLookup = (id: string) => string | undefined;
 
-export interface McpOptions {
+export interface McpOptions extends Pick<WorkspaceTools, 'ask'> {
   settings?: Settings | undefined;
   pages: PageStore;
   templates?: TemplateService;
@@ -207,6 +208,7 @@ export interface WorkspaceTools extends BrowserTools {
   semantic?: MeaningSearch | undefined;
   comments?: CommentStore | undefined;
   projects?: ProjectStore | undefined;
+  ask?: Ask | undefined;
   /** Sees every call, such as to record what it changed. */
   around?: ToolHook | undefined;
   /** A conversation's current title, for links to it in pages. */
@@ -327,9 +329,8 @@ export function workspaceServer({
           error instanceof EditError ||
           error instanceof MarkdownError ||
           isBadRequest(error)
-        ) {
+        )
           return failure((error as Error).message);
-        }
         throw error;
       }
     };
@@ -519,7 +520,7 @@ export function workspaceServer({
   });
   registerCalendarTools(server, calendars);
   if (comments) registerCommentTools(server, comments, pages);
-  const projectEnv = { pages, tasks, sharedFolders, origin };
+  const projectEnv = { pages, tasks, sharedFolders, origin, ask: work.ask };
   if (projects) registerProjectTools(server, { projects, ...projectEnv });
   if (activity) registerActivityTools(server, activity, projects);
   registerFolderTools(server, { projects, projectFiles, sharedFiles });

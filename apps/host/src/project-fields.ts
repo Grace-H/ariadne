@@ -2,6 +2,11 @@ import {
   AiChoice,
   LabelColor,
   SidebarViewId,
+  DEFAULT_SIDEBAR_PARTS,
+  partsForKind,
+  readSidebarParts,
+  type ProjectKind,
+  type SidebarPart,
   type ProjectStatus,
   type ProjectFolder,
   type SidebarSettings,
@@ -39,10 +44,30 @@ export interface ProjectFields {
   codexCloudRuns?: boolean | undefined;
   /** The tool bar's order and tiles; what is left out stays. */
   sidebar?:
-    { views?: string[] | undefined; tiles?: boolean | undefined } | undefined;
+    | {
+        views?: string[] | undefined;
+        tiles?: boolean | undefined;
+        parts?: SidebarPart[] | undefined;
+      }
+    | undefined;
   /** True archives it, false restores it. */
   archived?: boolean | undefined;
 }
+
+/** What a new project is made from. */
+export interface NewProject extends Pick<
+  ProjectFields,
+  'icon' | 'description' | 'color'
+> {
+  name: string;
+  folders?: readonly string[];
+  /** What it starts from: sets its first sidebar parts. */
+  kind?: ProjectKind | undefined;
+}
+
+/** The stored parts a new project of `kind` starts with; null for the usual. */
+export const startingParts = (kind: ProjectKind | undefined) =>
+  kind ? JSON.stringify(partsForKind(kind)) : null;
 
 /** The columns `fields` change, compared with the stored `before`. */
 export function changedFields(
@@ -87,7 +112,20 @@ function changedSidebar(
   }
   if (sidebar.tiles !== undefined && sidebar.tiles !== before.sidebarTiles)
     set.sidebarTiles = sidebar.tiles;
+  if (sidebar.parts !== undefined) {
+    // Each id once and each built-in part once, as they are read back.
+    const parts = JSON.stringify(readSidebarParts(sidebar.parts));
+    if (parts !== (before.sidebarParts ?? undefined)) set.sidebarParts = parts;
+  }
   return set;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return [];
+  }
 }
 
 /** A project's stored sidebar; ids a later version wrote badly are skipped. */
@@ -104,7 +142,11 @@ export function sidebarOf(row: ProjectRow): SidebarSettings {
           typeof id === 'string' && SidebarViewId.safeParse(id).success,
       )
     : [];
-  return { views, tiles: row.sidebarTiles };
+  const parts =
+    row.sidebarParts === null
+      ? [...DEFAULT_SIDEBAR_PARTS]
+      : readSidebarParts(parseJson(row.sidebarParts));
+  return { views, tiles: row.sidebarTiles, parts };
 }
 
 /** The archive column `archived` changes: archived now, or back in use. */

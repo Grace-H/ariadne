@@ -117,6 +117,7 @@ export function startFeatures(context: HostContext) {
       settings: settings.agentTools.settings,
       usage: usage.agentTools.usage,
       browserSites: browserHistory.agentTools.browserSites,
+      ask,
       resources: resources.agentTools.resources,
       sharedFiles: sharedFiles.agentTools.sharedFiles,
     }),

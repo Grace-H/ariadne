@@ -1,5 +1,6 @@
 import type { Project } from '@ariadne/contracts';
 import { button, el } from '../../dom.ts';
+import { createPartControls } from './sidebar-parts.ts';
 import type { ProjectSettingsGroup } from '../group.ts';
 
 /**
@@ -17,6 +18,18 @@ export const sidebarGroup: ProjectSettingsGroup = {
       help: 'Shows the sidebar’s views as tiles with their names, instead of icons alone.',
       keywords: ['tool bar', 'toolbar', 'tiles', 'labels', 'icons', 'views'],
       anchor: 'project-settings-sidebar',
+    },
+    {
+      label: 'Parts of the sidebar',
+      help: 'Shows or hides the sections below the icons: Agents, Code, Favourites, Pages and the pages, views and links pinned there.',
+      keywords: ['parts', 'sections', 'agents', 'code', 'favourites', 'pages'],
+      anchor: 'project-settings-sidebar-parts',
+    },
+    {
+      label: 'Start the sidebar again from a kind',
+      help: 'Sets the sidebar’s parts to what a new Software, Game, Board game, Writing, Research or Empty project starts with.',
+      keywords: ['kind', 'software', 'game', 'writing', 'research', 'template'],
+      anchor: 'project-settings-sidebar-kind',
     },
     {
       label: 'Reset the order of the views',
@@ -80,6 +93,8 @@ export const sidebarGroup: ProjectSettingsGroup = {
       return element;
     }
 
+    const { parts, fromKind } = createPartControls(context);
+
     return {
       draw: (project) => [
         el('p', {
@@ -88,6 +103,8 @@ export const sidebarGroup: ProjectSettingsGroup = {
             'The row of icons under the project’s name opens its views. Drag an icon to move it, or press Alt and an arrow key on it; the first seven stay on the bar and the rest wait behind ⋯.',
         }),
         tiles(project),
+        parts(project),
+        fromKind(project),
         el('div', { className: 'settings-actions' }, reset(project)),
       ],
     };

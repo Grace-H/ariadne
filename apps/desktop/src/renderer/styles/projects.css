@@ -34,12 +34,26 @@ main[data-view='projects'] > #empty {
 
 .new-project {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 16px 0 24px;
 }
 
 .new-project input {
   flex: 1;
+  min-width: 12em;
+}
+
+/* The kind of project, under the name: its field and what it sets up. */
+.kind-field {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 12px;
+}
+
+.kind-field .hint {
+  margin: 0;
 }
 
 .project-list {

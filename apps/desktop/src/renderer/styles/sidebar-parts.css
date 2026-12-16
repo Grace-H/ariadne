@@ -1,0 +1,37 @@
+/* The sidebar's parts (sidebar/parts.ts): sections the chosen project turns
+ * on, in its order. Favourites and Pages are the window's own sections, so
+ * their wrappers only group them and add no box of their own. */
+
+.sidebar-part {
+  display: contents;
+}
+
+.sidebar-part[hidden] {
+  display: none;
+}
+
+/* A part that is a heading and rows (Agents, Code), or one row. */
+.part-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.part-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.part-row .part-emoji {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  line-height: 1;
+}
+
+/* A page, view or folder that is gone: still a row, so it can be found and
+   removed in Settings, but quiet. */
+.part-row[data-gone='true'] {
+  font-style: italic;
+  opacity: 0.7;
+}

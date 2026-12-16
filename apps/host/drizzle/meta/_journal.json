@@ -981,6 +981,13 @@
       "when": 1797384047389,
       "tag": "0139_project_sidebar",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "6",
+      "when": 1797388964047,
+      "tag": "0140_project_sidebar_parts",
+      "breakpoints": true
     }
   ]
 }

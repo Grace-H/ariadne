@@ -288,6 +288,7 @@ export function createSidebarProjects(
     setArchived: (project, archived) => run(setArchived(project, archived)),
     take: takeProject,
     drop: () => projectLists.drop(),
+    showSavedView: (id) => run(tasksView.showSavedView(id)),
   });
   followNeedsYouCount(api, ({ byProject }) => rail.setWaiting(byProject));
   createConfirmations(api);
@@ -567,10 +568,9 @@ export function createSidebarProjects(
     renderHomeButton();
   }
 
-  homeButton.addEventListener('click', () => {
-    if (projectHome.visible) shell.showPages();
-    else showHome();
-  });
+  homeButton.addEventListener('click', () =>
+    projectHome.visible ? shell.showPages() : showHome(),
+  );
 
   return {
     loadProjects,

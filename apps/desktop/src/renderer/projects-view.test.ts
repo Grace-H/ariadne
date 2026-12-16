@@ -74,6 +74,24 @@ describe('projects view', () => {
     expect(input.value).toBe('');
   });
 
+  it('creates a project from the kind chosen, Software to begin with', async () => {
+    const { root, view, settle, host } = setup();
+    view.show();
+    root.querySelector<HTMLInputElement>('.new-project input')!.value =
+      'Hollow';
+    root.querySelector('form')!.requestSubmit();
+    await settle();
+    expect(host.all()[0]?.sidebar?.parts?.map((p) => p.type)).toEqual([
+      'agents',
+      'code',
+      'favourites',
+      'pages',
+    ]);
+    expect(root.querySelector('.kind-field')?.textContent).toContain(
+      'Software',
+    );
+  });
+
   it('gives the typed name back when the host refuses it', async () => {
     const { root, view, settle, errors, offline } = setup();
     offline.value = true;

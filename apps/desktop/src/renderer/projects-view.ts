@@ -3,6 +3,7 @@ import type { AriadneBridge } from '../ipc.ts';
 import { button, el, keepingFocus } from './dom.ts';
 import { createEmptyState } from './empty-state.ts';
 import { paintTile } from './rail/tile-look.ts';
+import { createKindPicker } from './sidebar/kind-picker.ts';
 import { createViewHead } from './view-head.ts';
 import { createArchivedList } from './projects-archived.ts';
 
@@ -77,6 +78,8 @@ export function createProjectsView({
     maxLength: 100,
   });
   nameInput.setAttribute('aria-label', 'New project name');
+  // What it starts from picks the first parts of its sidebar.
+  const kindPicker = createKindPicker({ label: 'New project kind' });
   const form = el(
     'form',
     { className: 'new-project' },
@@ -86,6 +89,7 @@ export function createProjectsView({
       className: 'primary',
       textContent: 'Create project',
     }),
+    kindPicker.element,
   );
   const list = el('ul', { className: 'project-list' });
   list.setAttribute('aria-label', 'Projects');
@@ -120,7 +124,7 @@ export function createProjectsView({
     if (!name) return;
     nameInput.value = '';
     run(
-      api.call('projects.create', { name }).then(
+      api.call('projects.create', { name, kind: kindPicker.kind() }).then(
         (project) => {
           onProject(project);
           announcer.textContent = `Created ${project.name}. Its settings are next to it.`;

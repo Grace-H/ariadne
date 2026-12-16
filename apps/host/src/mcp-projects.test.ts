@@ -3,6 +3,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DEFAULT_SIDEBAR } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { startMcp, type RunningMcp } from './mcp.ts';
@@ -162,6 +163,7 @@ describe('MCP project tools', () => {
       sidebar_tiles: true,
     });
     expect(projects.get(garden!.id).sidebar).toEqual({
+      ...DEFAULT_SIDEBAR,
       views: ['runs', 'tasks'],
       tiles: true,
     });

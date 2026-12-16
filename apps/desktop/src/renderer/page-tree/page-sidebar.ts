@@ -139,6 +139,8 @@ export function createPageSidebar(
     trash.render();
     shell.renderPageProject();
     shell.renderHome();
+    // The sidebar's parts that point at pages show the current titles.
+    ctx.tree.dispatchEvent(new Event('tree-drawn', { bubbles: true }));
   }
 
   const newPage = createNewPageControls(shell, actions);

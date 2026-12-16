@@ -3,10 +3,15 @@
  * views, with how a change to the bar's order is saved. The window calls
  * `render` whenever the projects or the one chosen change.
  */
-import type { Project, SidebarSettings } from '@ariadne/contracts';
+import {
+  DEFAULT_SIDEBAR,
+  type Project,
+  type SidebarSettings,
+} from '@ariadne/contracts';
 import { anyProject } from '../archived-projects.ts';
 import { $, type Shell } from '../shell.ts';
 import { createSidebarHead } from './head.ts';
+import { createSidebarParts } from './parts.ts';
 import { createToolBar } from './tool-bar.ts';
 import type { OwnViewId } from './tool-bar-views.ts';
 
@@ -14,12 +19,14 @@ export interface SidebarOptions {
   /** Chooses a project, or all of them when undefined. */
   switchProject(id: string | undefined): void;
   /** Opens Settings › Projects on `project`, at its name or Sidebar group. */
-  openSettings(project: Project, field: 'name' | 'sidebar'): void;
+  openSettings(project: Project, field: 'name' | 'sidebar' | 'folders'): void;
   setArchived(project: Project, archived: boolean): void;
   /** Shows a project as the host (or this window's own change) has it. */
   take(project: Project): void;
   /** Forgets answers still on their way about the project list. */
   drop(): void;
+  /** Shows the saved task view `id` in the Tasks view. */
+  showSavedView(id: string): void;
 }
 
 export interface Sidebar {
@@ -60,7 +67,7 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     const latest = anyProject(shell, project.id) ?? project;
     showSidebar({
       ...latest,
-      sidebar: { views: [], tiles: false, ...latest.sidebar, ...changes },
+      sidebar: { ...DEFAULT_SIDEBAR, ...latest.sidebar, ...changes },
     });
     saving += 1;
     shell.run(
@@ -94,6 +101,24 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     openOwn: (id) => shell.commands.run(OWN_COMMANDS[id]),
   });
 
+  const parts = createSidebarParts({
+    shell,
+    api: shell.api,
+    root: $('#sidebar-parts'),
+    actions: {
+      openRuns: () => document.getElementById('open-runs')?.click(),
+      openPage: (id) => shell.leaveForPage(id),
+      openSavedView: (id) => {
+        shell.showTasks();
+        options.showSavedView(id);
+      },
+      openLink: (url) => shell.run(shell.api.openWebLink(url)),
+      openFolders: (project) => options.openSettings(project, 'folders'),
+    },
+  });
+  // The page tree drew again: a pinned page may have a new title.
+  $('#sidebar-parts').addEventListener('tree-drawn', () => parts.render());
+
   shell.commands.add({
     id: 'sidebar.edit',
     title: 'Edit sidebar',
@@ -122,6 +147,7 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     render() {
       head.render();
       toolBar.render();
+      parts.render();
     },
   };
   return sidebar;

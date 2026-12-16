@@ -18,6 +18,8 @@ import {
   sidebarOf,
   clonedOf,
   colorOf,
+  startingParts,
+  type NewProject,
   type ProjectFields,
 } from './project-fields.ts';
 import { projectInUse } from './project-in-use.ts';
@@ -195,19 +197,14 @@ export class ProjectStore {
     return this.add({ name, icon, folders }, origin);
   }
 
-  add(
-    fields: Pick<ProjectFields, 'icon' | 'description' | 'color'> & {
-      name: string;
-      folders?: readonly string[];
-    },
-    origin?: unknown,
-  ): Project {
+  add(fields: NewProject, origin?: unknown): Project {
     const {
       name,
       icon = '',
       description = '',
       color = null,
       folders = [],
+      kind,
     } = fields;
     const paths = [...new Set(folders.map(normalizeFolder))];
     if (paths.length > MAX_PROJECT_FOLDERS) {
@@ -237,6 +234,7 @@ export class ProjectStore {
         cloudRuns: false,
         codexCloudRuns: false,
         sidebarViews: '[]',
+        sidebarParts: startingParts(kind),
         sidebarTiles: false,
         archivedAt: null,
         createdAt: now(),

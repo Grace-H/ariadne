@@ -27,7 +27,8 @@ import {
   taskRow,
 } from './fields-test-fake.ts';
 import { planMoveWithSubtasks } from './task-moves.ts';
-import { createTasksView, type TasksViewOptions } from './tasks-view.ts';
+import { createTasksView } from './tasks-view.ts';
+import type { TasksViewOptions } from './parts/tasks-view-options.ts';
 
 let next = 1;
 export function task(

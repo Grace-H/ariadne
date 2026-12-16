@@ -56,6 +56,7 @@ export const TOOLS = {
     'list_comments',
     'list_projects',
     'read_project_activity',
+    'read_project_sidebar',
     'find_project',
     'search_project_files',
     'list_shared_files',
@@ -81,8 +82,11 @@ export const TOOLS = {
     'usage_summary',
     'usage_limits',
   ],
-  /** Saves nothing: the user chooses under the reply (see `memory-tool.ts`). */
-  suggest: [SUGGEST_MEMORY],
+  /**
+   * Change nothing by themselves: the user chooses, under the reply for a
+   * memory, in a question in the app for the sidebar's parts.
+   */
+  suggest: [SUGGEST_MEMORY, 'change_project_sidebar'],
   write: {
     change_setting: 'setting',
     remove_bookmark: 'site',

@@ -225,7 +225,12 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   // Projects
   'projects.list': tools('list_projects', 'find_project'),
   'projects.create': tools('create_project'),
-  'projects.update': tools('update_project', 'archive_project'),
+  'projects.update': tools(
+    'update_project',
+    'archive_project',
+    'read_project_sidebar',
+    'change_project_sidebar',
+  ),
   'projects.move': tools('move_project'),
   'projects.addFolder': userOnly('grants access to a folder on disk'),
   'projects.removeFolder': SETTING,

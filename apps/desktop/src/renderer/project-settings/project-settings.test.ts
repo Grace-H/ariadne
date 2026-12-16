@@ -427,6 +427,48 @@ describe('Settings › Projects', () => {
     ).toBe('true');
   });
 
+  it('hides and shows the sidebar’s parts, and starts them again from a kind with Undo', async () => {
+    const t = setup([testProject('Game')]);
+    t.part.show?.();
+    const favourites = t.q<HTMLInputElement>(
+      '[data-focus-key="sidebar:part:favourites"]',
+    );
+    expect(favourites.checked).toBe(true);
+    favourites.click();
+    await t.settle();
+    const sent = t.calls('projects.update').at(-1) as {
+      sidebar: { parts: { id: string; hidden: boolean }[] };
+    };
+    // Every part is sent, in its place, with only the one flag changed.
+    expect(sent.sidebar.parts.map((p) => [p.id, p.hidden])).toEqual([
+      ['favourites', true],
+      ['pages', false],
+    ]);
+    expect(
+      t.q<HTMLInputElement>('[data-focus-key="sidebar:part:favourites"]')
+        .checked,
+    ).toBe(false);
+
+    t.q('[data-focus-key="sidebar:kind"]').click();
+    await t.settle();
+    // The kind picker starts on Software.
+    expect(t.host.all()[0]!.sidebar?.parts?.map((p) => p.type)).toEqual([
+      'agents',
+      'code',
+      'favourites',
+      'pages',
+    ]);
+    expect(t.notices.at(-1)?.text).toContain('Software');
+    t.notices.at(-1)!.action!.run();
+    await t.settle();
+    expect(
+      t.host.all()[0]!.sidebar?.parts?.map((p) => [p.id, p.hidden]),
+    ).toEqual([
+      ['favourites', true],
+      ['pages', false],
+    ]);
+  });
+
   it('ticks which sources a cloud agent is told, once cloud runs are on', async () => {
     const game = { ...testProject('Game'), cloudRuns: true };
     const t = setup([game]);

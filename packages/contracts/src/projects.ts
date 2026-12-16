@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { AiChoice } from './models.ts';
 import { LabelColor } from './colors.ts';
 import { IdentityId } from './identities.ts';
+import {
+  DEFAULT_SIDEBAR_PARTS,
+  MAX_SIDEBAR_PARTS,
+  ProjectKind,
+  SidebarPart,
+} from './sidebar-parts.ts';
 
 export const ProjectId = z.uuid();
 export type ProjectId = z.infer<typeof ProjectId>;
@@ -81,11 +87,27 @@ export const SidebarViewId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 export const SidebarSettings = z.object({
   views: z.array(SidebarViewId).max(MAX_SIDEBAR_VIEWS),
   tiles: z.boolean(),
+  /**
+   * The parts below the tool bar, in order, each with its hidden flag
+   * (#1218). Left out, it has Favourites and Pages (`sidebarParts`).
+   */
+  parts: z.array(SidebarPart).max(MAX_SIDEBAR_PARTS).optional(),
 });
 export type SidebarSettings = z.infer<typeof SidebarSettings>;
 
 /** The sidebar of a project that never set it up. */
-export const DEFAULT_SIDEBAR: SidebarSettings = { views: [], tiles: false };
+export const DEFAULT_SIDEBAR: SidebarSettings = {
+  views: [],
+  tiles: false,
+  parts: [...DEFAULT_SIDEBAR_PARTS],
+};
+
+/** A project's sidebar parts in order, Favourites and Pages if it has none set. */
+export function sidebarParts(project: {
+  sidebar?: SidebarSettings | undefined;
+}): readonly SidebarPart[] {
+  return project.sidebar?.parts ?? DEFAULT_SIDEBAR_PARTS;
+}
 
 /** A game or product: a name, an icon and the folders its work lives in. */
 export const Project = z.object({
@@ -208,6 +230,8 @@ export const ProjectMethods = {
       name: ProjectName,
       icon: ProjectIcon.default(''),
       folders: z.array(FolderPath).max(MAX_PROJECT_FOLDERS).default([]),
+      /** What it starts from: sets its first sidebar parts (#1218). */
+      kind: ProjectKind.optional(),
     }),
     result: Project,
   },

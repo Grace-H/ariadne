@@ -151,30 +151,34 @@
         ></div>
         <p id="tool-bar-status" class="visually-hidden" role="status"></p>
       </div>
-      <div class="sidebar-lists">
-        <nav id="shortcuts" aria-label="Favourites" hidden></nav>
-        <div class="section-head" id="pages-head">
-          <h2 class="sidebar-heading" id="pages-heading">
-            <button
-              id="pages-fold"
-              class="section-fold"
-              type="button"
-              aria-expanded="true"
-              aria-controls="page-tree"
-            >
-              Pages
-            </button>
-          </h2>
-          <button
-            id="pages-add"
-            class="section-add"
-            type="button"
-            aria-label="New page"
-            title="New page"
-            disabled
-          ></button>
+      <div class="sidebar-lists" id="sidebar-parts">
+        <div class="sidebar-part" data-part="favourites">
+          <nav id="shortcuts" aria-label="Favourites" hidden></nav>
         </div>
-        <ul id="page-tree" role="tree" aria-labelledby="pages-heading"></ul>
+        <div class="sidebar-part" data-part="pages">
+          <div class="section-head" id="pages-head">
+            <h2 class="sidebar-heading" id="pages-heading">
+              <button
+                id="pages-fold"
+                class="section-fold"
+                type="button"
+                aria-expanded="true"
+                aria-controls="page-tree"
+              >
+                Pages
+              </button>
+            </h2>
+            <button
+              id="pages-add"
+              class="section-add"
+              type="button"
+              aria-label="New page"
+              title="New page"
+              disabled
+            ></button>
+          </div>
+          <ul id="page-tree" role="tree" aria-labelledby="pages-heading"></ul>
+        </div>
       </div>
       <div class="sidebar-foot">
         <details id="trash"></details>
