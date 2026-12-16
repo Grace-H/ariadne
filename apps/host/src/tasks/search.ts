@@ -6,6 +6,7 @@ import {
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { matchQuery, stateText } from '../search.ts';
+import { withPlaces } from '../search-places.ts';
 import { noTerms } from '../search-terms/query-terms.ts';
 import { scopeTerms, type SearchScope } from '../search-scope.ts';
 import {
@@ -92,6 +93,10 @@ export class TaskSearch {
    * reads the descriptions changed last into the index.
    */
   search(input: string, scope: SearchScope): TaskSearchHit[] {
+    return withPlaces(this.#db, 'tasks', this.#search(input, scope));
+  }
+
+  #search(input: string, scope: SearchScope): TaskSearchHit[] {
     const { limit } = scope;
     const sqlite = this.#db.$client;
     const terms = scopeTerms(scope, {

@@ -11,6 +11,7 @@ import {
   press,
   setUp,
 } from './search-palette-test-setup.ts';
+import { requestSearch } from './search-request.ts';
 import type { RecentItem } from '@ariadne/contracts';
 
 beforeEach(() => vi.useFakeTimers());
@@ -373,6 +374,38 @@ describe('search palette', () => {
     ]);
   });
 
+  it('shows places before snippets in Ctrl+K and a requested search', async () => {
+    const t = setUp();
+    const place = 'Game › ' + 'Long name '.repeat(20) + 'Design';
+    const page = { id: 'p1', title: 'Notes', snippet: 'detail', place };
+    t.answers['pages.search'] = [page];
+    t.answers['tasks.search'] = [
+      { id: 't1', title: 'Notes', key: 'T-1', place: 'Game' },
+    ];
+    t.answers['conversations.search'] = [
+      { id: 'c1', title: 'Notes', place: 'Work', messageId: null },
+    ];
+    t.answers['search.meaning'] = {
+      state: 'ready',
+      hits: [{ ...page, kind: 'page', id: 'p2', place: 'Game › Art' }],
+    };
+    await t.type('notes');
+    const places = () =>
+      [...document.querySelectorAll('.hit-place')].map(
+        (line) => line.textContent,
+      );
+    expect(places()).toEqual(['Game', place, 'Work', 'Game › Art']);
+    const line = document.querySelector<HTMLElement>(
+      '[data-kind=page] .hit-place',
+    )!;
+    expect(line.title).toBe(place);
+    expect(line.nextElementSibling?.textContent).toBe('detail');
+    t.palette.hide();
+    requestSearch({ kind: 'page' }, 'notes');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(places()).toEqual([place, 'Game › Art']);
+  });
+
   it('finds mail, marked Mail, after pages and opens it in Mail', async () => {
     const t = setUp();
     t.answers['mail.search'] = [
@@ -393,7 +426,7 @@ describe('search palette', () => {
       query: 'ann',
       limit: 5,
     });
-    expect(t.rows()).toEqual(['Annual plan', 'LunchMailAnn Lee']);
+    expect(t.rows()).toEqual(['Annual plan', 'LunchMailInboxAnn Lee']);
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     t.enter();
     await vi.runAllTimersAsync();

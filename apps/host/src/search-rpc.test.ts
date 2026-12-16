@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
 import { PageStore } from './pages.ts';
 import { ProjectStore } from './projects.ts';
+import { meaningPlaces } from './search-places.ts';
 import { meaningFilter } from './search-scope.ts';
 import { TaskStore } from './tasks/store.ts';
 
@@ -54,4 +55,31 @@ describe('meaningFilter', () => {
     expect(late('page', loose.id)).toBe(false);
     expect(late('task', task.id)).toBe(false);
   });
+});
+
+it('distinguishes identical titles and follows parent renames for word and meaning hits', () => {
+  const game = new ProjectStore(database.db, pages, tasks).create('Game');
+  const parent = pages.create(null, 'Design', undefined, game.id);
+  const child = pages.create(parent.id, 'Notes');
+  pages.create(null, 'Notes');
+  const task = tasks.add('Notes', { projectId: game.id });
+  expect(
+    pages
+      .search('Notes')
+      .map((hit) => hit.place)
+      .sort(),
+  ).toEqual(['Game › Design', 'No project']);
+  expect(tasks.search(task.key, { limit: 1 })[0]?.place).toBe('Game');
+  pages.rename(parent.id, 'Levels');
+  expect(
+    pages.search('', { projectId: game.id }).find((hit) => hit.id === child.id)
+      ?.place,
+  ).toBe('Game › Levels');
+  const match = { title: 'Notes', snippet: '', score: 1 };
+  expect(
+    meaningPlaces(database.db, [
+      { ...match, kind: 'task', key: task.key, id: task.id },
+      { ...match, kind: 'page', id: child.id },
+    ]).map((hit) => hit.place),
+  ).toEqual(['Game', 'Game › Levels']);
 });

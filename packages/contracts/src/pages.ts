@@ -68,6 +68,7 @@ export const YjsState = z.string().regex(BASE64);
 
 /** One page found by a search. */
 export const PageSearchHit = z.object({
+  place: z.string().max(420).optional(),
   id: PageId,
   title: PageTitle,
   /**

@@ -47,6 +47,7 @@ describe('the list of conversations', () => {
 const hit = (at: number, snippet = ''): ConversationSearchHit => ({
   id: conversation(at).id,
   title: `Conversation ${at}`,
+  place: 'No project',
   snippet,
   messageId: snippet ? at * 10 : null,
   projectId: null,
@@ -104,6 +105,7 @@ describe('searching conversations', () => {
     });
     expect(t.text()).toBe('1 conversation found');
     const [row] = t.found();
+    expect(row!.children[1]?.textContent).toBe('No project');
     expect(row!.querySelector('mark')!.textContent).toBe('bowline');
     expect(row!.textContent).toContain('a bowline knot');
     // The whole list hides while the search shows.

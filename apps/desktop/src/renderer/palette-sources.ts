@@ -32,6 +32,7 @@ export const CHAT_TAG = 'Chat';
 /** A chat conversation as a palette row. */
 const chatHit = (hit: ConversationSearchHit): PaletteHit => ({
   kind: 'chat',
+  place: hit.place,
   id: hit.id,
   title: hit.title,
   snippet: hit.snippet,

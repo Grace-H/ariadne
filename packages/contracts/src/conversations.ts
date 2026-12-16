@@ -313,6 +313,7 @@ export type ConversationMessage = z.infer<typeof ConversationMessage>;
 
 /** A conversation a search found, with a piece of its text around the match. */
 export const ConversationSearchHit = z.object({
+  place: z.string().max(420).optional(),
   id: ConversationId,
   title: z.string(),
   /**

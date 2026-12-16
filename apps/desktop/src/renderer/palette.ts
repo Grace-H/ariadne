@@ -50,6 +50,7 @@ export interface PaletteHit {
   title: string;
   /** The title with its matched words marked by the host, when any matched. */
   titleMatch?: string;
+  place?: string | undefined;
   /** Matched text with markers from the host, for pages. */
   snippet: string;
   /** The task's key, such as `T-3`. */
@@ -100,29 +101,18 @@ export const MAIL_TAG = 'Mail';
 /** Most messages the palette lists for one search. */
 export const MAX_MAIL_HITS = 5;
 
-/** Longest folder name a mail row's tag shows. */
-const MAX_TAG_FOLDER = 30;
-
-/**
- * A message as a palette row: its subject, sender and match, tagged with
- * its folder when it is not in the inbox.
- */
-export const mailHit = (hit: MailSearchHit): PaletteHit => {
-  const place =
-    hit.place && hit.place.length > MAX_TAG_FOLDER
-      ? `${hit.place.slice(0, MAX_TAG_FOLDER - 1)}…`
-      : hit.place;
-  return {
-    kind: 'mail',
-    id: String(hit.id),
-    title: subjectLine(hit.subject),
-    snippet: hit.snippet,
-    tag: place ? `${MAIL_TAG} · ${place}` : MAIL_TAG,
-  };
-};
+export const mailHit = (hit: MailSearchHit): PaletteHit => ({
+  kind: 'mail',
+  id: String(hit.id),
+  title: subjectLine(hit.subject),
+  snippet: hit.snippet,
+  place: hit.place ?? 'Inbox',
+  tag: MAIL_TAG,
+});
 
 export const pageHit = (hit: PageSearchHit): PaletteHit => ({
   kind: 'page',
+  place: hit.place,
   id: hit.id,
   title: hit.title,
   snippet: hit.snippet,
@@ -133,6 +123,7 @@ export const pageHit = (hit: PageSearchHit): PaletteHit => ({
 
 const taskHit = (task: TaskSearchHit): PaletteHit => ({
   kind: 'task',
+  place: task.place,
   id: task.id,
   title: task.title,
   ...(task.titleMatch ? { titleMatch: task.titleMatch } : {}),
@@ -168,6 +159,7 @@ export function withMeaningHits(
     .filter((hit) => !listed.has(`${hit.kind}:${hit.id}`))
     .map((hit) => ({
       kind: hit.kind,
+      place: hit.place,
       id: hit.id,
       title: hit.title,
       snippet: hit.snippet,

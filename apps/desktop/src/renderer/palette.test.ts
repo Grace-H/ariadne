@@ -29,12 +29,12 @@ describe('mailHit', () => {
     snippet: 'Ann',
   };
 
-  it('tags mail outside the inbox with its folder, cut short', () => {
-    expect(mailHit({ ...hit, place: null }).tag).toBe('Mail');
-    expect(mailHit({ ...hit, place: 'Archive' }).tag).toBe('Mail · Archive');
-    expect(mailHit({ ...hit, place: 'x'.repeat(50) }).tag).toBe(
-      `Mail · ${'x'.repeat(29)}…`,
+  it('keeps the full folder for the second line, including Inbox', () => {
+    expect(mailHit({ ...hit, place: null, folder: 'inbox' }).place).toBe(
+      'Inbox',
     );
+    const place = 'x'.repeat(100);
+    expect(mailHit({ ...hit, place })).toMatchObject({ tag: 'Mail', place });
   });
 });
 

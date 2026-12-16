@@ -1,6 +1,6 @@
 import type { ConversationSearchHit, Project } from '@ariadne/contracts';
 import { button, el } from '../../dom.ts';
-import { snippetParts } from '../../palette-rows.ts';
+import { placeLine, snippetParts } from '../../palette-rows.ts';
 import { runTime } from '../../runs/run-time.ts';
 import { projectLabel } from '../../archived-projects.ts';
 import type { SearchState } from './list-search.ts';
@@ -47,8 +47,9 @@ function hitRow(
     'button',
     { type: 'button', className: 'chat-item' },
     el('span', { className: 'chat-item-title', textContent: hit.title }),
+    placeLine(project ? projectLabel(project) : (hit.place ?? 'No project')),
     ...(hit.snippet ? [snippetLine(hit.snippet)] : []),
-    rowMeta(project, runTime(hit.updatedAt)),
+    rowMeta(undefined, runTime(hit.updatedAt)),
   );
   row.dataset['conversationId'] = hit.id;
   row.dataset['focusKey'] = `found-${hit.id}`;

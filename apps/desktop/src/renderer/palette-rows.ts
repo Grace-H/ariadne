@@ -67,6 +67,21 @@ function onPrimaryPress(target: HTMLElement, act: () => void): void {
   });
 }
 
+const graphemes = new Intl.Segmenter();
+
+/** Let CSS clip the middle without measuring every row on each keystroke. */
+export function placeLine(place: string): HTMLElement {
+  const middle =
+    graphemes.segment(place).containing(Math.floor(place.length / 2))?.index ??
+    0;
+  return el(
+    'span',
+    { className: 'hit-place', title: place },
+    el('span', { textContent: place.slice(0, middle) }),
+    el('span', {}, el('span', { textContent: place.slice(middle) })),
+  );
+}
+
 /** One result row, the `index`th; pressing it chooses that hit. */
 function hitItem(
   hit: PaletteHit,
@@ -115,6 +130,7 @@ function hitItem(
     tag.textContent = 'Related';
     item.append(tag);
   }
+  if (hit.place) item.append(placeLine(hit.place));
   if (hit.snippet) {
     const snippet = document.createElement('span');
     snippet.className = 'hit-snippet';

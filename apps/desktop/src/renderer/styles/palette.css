@@ -132,6 +132,25 @@ button.palette-suggestion[data-widen] > .icon-glyph {
   font-weight: 600;
 }
 
+.hit-place {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.hit-place > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hit-place > span:last-child {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .hit-snippet {
   color: var(--text-2);
   font-size: var(--text-sm);
@@ -165,13 +184,19 @@ button.palette-suggestion[data-widen] > .icon-glyph {
 
 /* A task in the Ctrl+K results shows its key before its title. */
 #palette-results li[data-kind='task'] {
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
+}
+
+#palette-results li[data-kind='task'] :is(.hit-place, .hit-snippet) {
+  grid-column: 2;
 }
 
 /* Found by meaning (the typed words may not be in it), an open tab, a site,
    a message or a line inside a file: a tag on the right says so. */
+#palette-results li[data-kind='page']:has(.hit-related),
 #palette-results li[data-related='true'],
 #palette-results li[data-kind='tab'],
 #palette-results li[data-kind='site'],

@@ -6,6 +6,7 @@ import {
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { matchExcluded, matchWords } from '../search.ts';
+import { withPlaces } from '../search-places.ts';
 import { noTerms, queryTerms } from '../search-terms/query-terms.ts';
 import { scopeTerms } from '../search-scope.ts';
 
@@ -82,7 +83,11 @@ export class ConversationSearch {
    * a word of their title or messages, title matches first, then the most
    * recently active. With no words, the most recently active.
    */
-  search({ query: input, limit, ...scope }: ConversationQuery) {
+  search(asked: ConversationQuery) {
+    return withPlaces(this.#db, 'conversations', this.#search(asked));
+  }
+
+  #search({ query: input, limit, ...scope }: ConversationQuery) {
     const sqlite = this.#db.$client;
     // Without a project every conversation is searched, archived projects' too.
     const inScope = scopeTerms(

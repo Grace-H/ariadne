@@ -174,8 +174,8 @@ describe('PageStore.search', () => {
     setChanged(first.id, '2026-12-01T09:00:00.000Z');
     setChanged(second.id, '2026-12-02T09:00:00.000Z');
     expect(store.search('')).toEqual([
-      { id: second.id, title: 'Second', snippet: '' },
-      { id: first.id, title: 'First', snippet: '' },
+      { id: second.id, title: 'Second', place: 'No project', snippet: '' },
+      { id: first.id, title: 'First', place: 'No project', snippet: '' },
     ]);
     expect(store.search('"*')).toEqual([]);
   });

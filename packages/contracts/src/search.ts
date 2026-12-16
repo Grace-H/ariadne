@@ -9,6 +9,7 @@ import { Task, TaskId, TaskKey, TaskTitle } from './tasks.ts';
 export const MeaningHit = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('page'),
+    place: z.string().max(420).optional(),
     id: PageId,
     title: PageTitle,
     /** The passage that matched best, as plain text. */
@@ -18,6 +19,7 @@ export const MeaningHit = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('task'),
+    place: z.string().max(420).optional(),
     id: TaskId,
     key: TaskKey,
     title: TaskTitle,
@@ -53,6 +55,7 @@ export const TaskSearchHit = Task.pick({
   title: true,
   status: true,
 }).extend({
+  place: z.string().max(420).optional(),
   /**
    * The title with its matched words between MATCH_START and MATCH_END;
    * left out when no word of the title matched.

@@ -10,6 +10,7 @@ import {
 import * as Y from 'yjs';
 import { rowSearchTexts } from './databases/row-text.ts';
 import type { WorkspaceDb } from './db/index.ts';
+import { withPlaces } from './search-places.ts';
 import { scopeTerms, type SearchScope } from './search-scope.ts';
 import {
   nearLimit,
@@ -220,6 +221,10 @@ export class PageSearch {
    * recently changed pages in scope.
    */
   search(input: string, scope: SearchScope): PageSearchHit[] {
+    return withPlaces(this.#db, 'pages', this.#search(input, scope));
+  }
+
+  #search(input: string, scope: SearchScope): PageSearchHit[] {
     // Pages in the trash are not found: both queries read `live_pages`.
     if (noTerms(input)) {
       const inScope = this.#inScope(scope);

@@ -23,6 +23,22 @@ const ids = (query: string, span: object = {}) =>
   search.search({ query, limit: 10, ...span }).map((hit) => hit.id);
 
 describe('ConversationSearch', () => {
+  it('names the project for title, message and latest hits', () => {
+    conversation(A, 'Cave', '2026-12-01T10:00:00.000Z');
+    message(A, 'Bring rope');
+    const sql = database.db.$client;
+    sql
+      .prepare(
+        "INSERT INTO projects (id, name, position, created_at, updated_at) VALUES (?, 'Game', 0, datetime('now'), datetime('now'))",
+      )
+      .run(B);
+    sql
+      .prepare('UPDATE conversations SET project_id = ? WHERE id = ?')
+      .run(B, A);
+    for (const query of ['Cave', 'rope', ''])
+      expect(search.search({ query, limit: 1 })[0]?.place).toBe('Game');
+  });
+
   it('finds a conversation by words across its messages, title matches first', () => {
     conversation(A, 'Cave level ideas', '2026-12-01T10:00:00.000Z');
     conversation(B, 'Shopping', '2026-12-05T10:00:00.000Z');
