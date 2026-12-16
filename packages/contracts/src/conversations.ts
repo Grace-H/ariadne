@@ -203,6 +203,10 @@ export const ReplyChangeKind = z.enum([
   'property-changed',
   /** Undo puts the property back with its values. */
   'property-deleted',
+  'view-added',
+  'view-changed',
+  'view-deleted',
+  'database-reordered',
   /** Undo deletes the file the reply wrote, unless it changed since. */
   'shared-file-added',
   /** Undo deletes the folder the reply made, while it is empty. */

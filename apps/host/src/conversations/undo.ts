@@ -18,11 +18,8 @@ import type { TaskStore } from '../tasks/store.ts';
 import { restoreTasks } from '../tasks/task-undo.ts';
 import { isPageUndo, undoPage } from './page-changes.ts';
 import { htmlHash, type Undo } from './changes.ts';
-import {
-  isDatabaseUndo,
-  undoDatabase,
-  type DatabaseUndo,
-} from './database-changes.ts';
+import { undoDatabase } from './database-changes.ts';
+import { isDatabaseUndo, type DatabaseUndo } from './database-undo.ts';
 import type { Databases } from '../databases/databases.ts';
 import {
   isSharedFileUndo,

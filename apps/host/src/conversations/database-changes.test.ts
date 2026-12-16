@@ -1,3 +1,4 @@
+import { MAX_DATABASE_VIEWS } from '@ariadne/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,9 +7,10 @@ import { CommentStore } from '../comments.ts';
 import { Databases } from '../databases/databases.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { workspaceServer } from '../mcp.ts';
+import { AGENT_ORIGIN } from '../origins.ts';
 import { PageStore } from '../pages.ts';
 import { TaskStore } from '../tasks/store.ts';
-import { recordChanges, type NewChange } from './changes.ts';
+import { recordChanges, Undo, type NewChange } from './changes.ts';
 import { offered, ToolGate } from './tools.ts';
 import { undoChange } from './undo.ts';
 
@@ -68,11 +70,18 @@ const valueOf = (row: string) =>
 
 describe('the assistant’s database changes', () => {
   it('may read databases and change rows and properties', () => {
-    const gate = new ToolGate(undefined);
     for (const name of [
       'list_databases',
       'get_database',
       'query_database',
+      'update_view',
+      'move_view',
+      'delete_view',
+      'duplicate_view',
+      'duplicate_rows',
+      'duplicate_property',
+      'move_property',
+      'create_view',
       'add_rows',
       'update_rows',
       'add_property',
@@ -86,8 +95,194 @@ describe('the assistant’s database changes', () => {
       'export_csv',
     ]) {
       expect(offered(name)).toBe(true);
-      expect(gate.refusal(name, {})).toBeUndefined();
+      expect(new ToolGate().refusal(name, {})).toBeUndefined();
     }
+  });
+
+  it('applies the page write restrictions to the named database', () => {
+    const gate = new ToolGate([recipes]);
+    expect(
+      gate.refusal('delete_view', { database_id: recipes, view: 'Table' }),
+    ).toContain('Memory');
+  });
+
+  it('changes only the requested view settings, broadcasts them and protects later edits', async () => {
+    const vegan = databases.rows.addProperty(recipes, {
+      name: 'Vegan',
+      type: 'checkbox',
+    });
+    const original = databases.views.list(recipes)[0]!;
+    const before = databases.views.update(original.id, {
+      settings: { ...original.settings, wrap: true },
+    });
+    const events: string[] = [];
+    databases.onViewsChange(({ views }) => events.push(views[0]!.name));
+    const target = { database_id: recipes, view: original.id };
+    await call('update_view', {
+      ...target,
+      name: 'Quick',
+      layout: 'board',
+      group_by: 'Vegan',
+      hide: ['ID'],
+      filter: {
+        join: 'and',
+        items: [{ property: 'Minutes', operator: 'less_than', value: 30 }],
+      },
+      sorts: [{ property: 'Minutes', direction: 'descending' }],
+    });
+    const changed = databases.views.list(recipes)[0]!;
+    expect(changed.settings).toMatchObject({
+      layout: 'board',
+      groupBy: vegan.id,
+      wrap: true,
+      hidden: [databases.propertiesOf(recipes)[1]!.id],
+      filter: { items: [{ property: minutes()?.id, value: 30 }] },
+      sorts: [{ property: minutes()?.id, direction: 'descending' }],
+    });
+    const undo = Undo.parse(JSON.parse(JSON.stringify(recorded.at(-1)?.undo)));
+    void undoChange(stores, { targetId: recipes, undo });
+    expect(databases.views.list(recipes)).toEqual([before]);
+    expect(events).toEqual(['Quick', 'Table']);
+    await call('update_view', { ...target, name: 'Changed' });
+    databases.views.update(original.id, { name: 'Later' });
+    expect(undoLast).toThrow(/changed since/);
+    expect(databases.views.list(recipes)[0]?.name).toBe('Later');
+  });
+
+  it('keeps omitted settings and clears only those explicitly reset', async () => {
+    databases.rows.addProperty(recipes, { name: 'Vegan', type: 'checkbox' });
+    const target = { database_id: recipes, view: 'Table' };
+    await call('update_view', {
+      ...target,
+      layout: 'list',
+      group_by: 'Vegan',
+      hide: ['Minutes'],
+      filter: {
+        join: 'and',
+        items: [{ property: 'Vegan', operator: 'is', value: true }],
+      },
+      sorts: [{ property: 'Minutes' }],
+    });
+    const settings = () => databases.views.list(recipes)[0]!.settings;
+    const saved = settings();
+    expect(saved.sorts).toHaveLength(1);
+    await call('update_view', { ...target, name: 'Recipes' });
+    expect(settings()).toEqual(saved);
+    await call('update_view', {
+      ...target,
+      view: 'Recipes',
+      group_by: null,
+      filter: { join: 'and', items: [] },
+      hide: [],
+      sorts: [],
+    });
+    expect(settings()).toEqual({
+      ...saved,
+      groupBy: null,
+      filter: { join: 'and', items: [] },
+      hidden: [],
+      sorts: [],
+    });
+  });
+
+  it('copies, moves and restores tabs with their ids and settings and refuses the last deletion', async () => {
+    const target = { database_id: recipes, view: 'Table' };
+    const list = () => databases.views.list(recipes);
+    await call('delete_view', target);
+    expect(recorded).toEqual([]);
+    await call('create_view', {
+      database_id: recipes,
+      name: 'Cards',
+      layout: 'gallery',
+      hide: ['ID'],
+    });
+    const initial = list();
+    expect(initial).toHaveLength(2);
+    await call('duplicate_view', { ...target, view: 'Cards' });
+    expect(list()[2]?.settings).toEqual(initial[1]?.settings);
+    undoLast();
+    expect(list()).toEqual(initial);
+    const moved = await call('move_view', { ...target, to: 1 });
+    expect(JSON.stringify(moved)).toMatch(
+      /Moved Table to index 1\. Views now: Cards, Table/,
+    );
+    expect(list()).toEqual([...initial].reverse());
+    databases.views.move(initial[1]!.id, 1);
+    expect(undoLast).toThrow(/reordered since/);
+    databases.views.move(initial[1]!.id, 0);
+    undoLast();
+    expect(list()).toEqual(initial);
+    await call('delete_view', { ...target, view: 'Cards' });
+    expect(list()).toEqual([initial[0]]);
+    undoLast();
+    expect(list()).toEqual(initial);
+    await call('delete_view', { ...target, view: 'Cards' });
+    while (list().length < MAX_DATABASE_VIEWS)
+      databases.views.create(recipes, { name: `Extra ${list().length}` });
+    expect(undoLast).toThrow(/Delete one first/);
+    expect(list()).toHaveLength(MAX_DATABASE_VIEWS);
+  });
+
+  it('refuses ambiguous names and invalid groups without changing the saved view', async () => {
+    databases.views.create(recipes, { name: 'Table' });
+    const before = databases.views.list(recipes);
+    const target = { database_id: recipes, view: 'table' };
+    await call('delete_view', target);
+    await call('update_view', {
+      ...target,
+      view: before[0]!.id,
+      name: 'Bad',
+      group_by: 'Minutes',
+    });
+    expect(databases.views.list(recipes)).toEqual(before);
+    expect(recorded).toEqual([]);
+  });
+
+  it('copies only rows in this database and takes back only the copies', async () => {
+    await call('add_rows', {
+      database_id: recipes,
+      rows: [{ title: 'Soup', properties: { Minutes: 45 } }, { title: 'Tea' }],
+    });
+    const soup = idOf('Soup');
+    const tea = idOf('Tea');
+    const copy = (ids: string[]) =>
+      call('duplicate_rows', { database_id: recipes, ids });
+    await copy([soup, pages.create(null, 'Other').id]);
+    expect(databases.table(recipes).rows).toHaveLength(2);
+    await copy([soup, tea]);
+    const rows = databases.table(recipes).rows;
+    expect(rows).toHaveLength(4);
+    expect(valueOf(rows[1]!.id)).toBe(45);
+    undoLast();
+    expect(databases.table(recipes).rows.map((r) => r.id)).toEqual([soup, tea]);
+  });
+
+  it('moves and copies properties live, keeping later edits to copied values', async () => {
+    await call('add_rows', {
+      database_id: recipes,
+      rows: [{ title: 'Soup', properties: { Minutes: 45 } }],
+    });
+    const events: string[] = [];
+    databases.onChange(({ databaseId, rows, origin }) => {
+      if (rows === null && origin === AGENT_ORIGIN) events.push(databaseId);
+    });
+    const properties = () => databases.propertiesOf(recipes);
+    const initial = properties();
+    const target = { database_id: recipes, property: 'Minutes' };
+    await call('move_property', { ...target, to: 1 });
+    expect(properties()).toEqual([...initial].reverse());
+    undoLast();
+    await call('duplicate_property', target);
+    const soup = idOf('Soup');
+    expect(databases.rows.row(soup)?.values[properties()[1]!.id]).toBe(45);
+    undoLast();
+    expect(properties()).toEqual(initial);
+    expect(events).toEqual([recipes, recipes, recipes, recipes]);
+    await call('duplicate_property', target);
+    const id = properties()[1]!.id;
+    databases.rows.setValue(soup, id, 55);
+    expect(() => undoLast()).toThrow(/changed since/);
+    expect(databases.rows.row(soup)?.values[id]).toBe(55);
   });
 
   it('takes back rows it added', async () => {

@@ -25,11 +25,8 @@ import type { Settings } from '../settings/store.ts';
 import type { ProjectStore } from '../projects.ts';
 import type { TaskStore } from '../tasks/store.ts';
 import { TaskDiff, taskDiffs, type TrackedFields } from '../tasks/task-undo.ts';
-import {
-  DATABASE_UNDO,
-  DATABASE_WATCHERS,
-  watchRows,
-} from './database-changes.ts';
+import { DATABASE_UNDO } from './database-undo.ts';
+import { DATABASE_WATCHERS, watchRows } from './database-changes.ts';
 import { SettingUndo, watchSetting } from './setting-changes.ts';
 import { PROJECT_UNDO, PROJECT_WATCHERS } from './project-changes.ts';
 import { MAIL_WATCHERS } from './mail-changes.ts';

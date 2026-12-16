@@ -1,15 +1,20 @@
 import {
-  PageId,
-  Property,
-  PropertyId,
-  PropertySnapshot,
-  PropertyValue,
+  type Property,
+  type PropertySnapshot,
+  type PropertyValue,
   isSetByAriadne,
   rollupSetUp,
   type ConversationRef,
 } from '@ariadne/contracts';
-import { z } from 'zod';
+import { createHash } from 'node:crypto';
+import {
+  order,
+  undoLayout,
+  type DatabaseUndo,
+  type RowDiff,
+} from './database-undo.ts';
 import type { Databases } from '../databases/databases.ts';
+import { findView } from '../databases/view-tools.ts';
 import { findProperty } from '../databases/row-input.ts';
 import { AGENT_ORIGIN } from '../origins.ts';
 import type { PageStore } from '../pages.ts';
@@ -22,63 +27,6 @@ import { field } from './tools.ts';
  * Like page and task changes, undo puts back only what still holds what the
  * reply left: a value someone changed again since stays as they left it.
  */
-
-/** One row's values and title before the reply and after it. */
-const RowDiff = z.object({
-  id: PageId,
-  title: z.object({ before: z.string(), after: z.string() }).optional(),
-  values: z.array(
-    z.object({
-      property: PropertyId,
-      before: PropertyValue.nullable(),
-      after: PropertyValue.nullable(),
-    }),
-  ),
-});
-type RowDiff = z.infer<typeof RowDiff>;
-
-export const DATABASE_UNDO = [
-  /**
-   * Pages a reply added (rows, row templates, a database's copy); undo
-   * moves them to the trash.
-   */
-  z.object({ kind: z.literal('rows-added'), ids: z.array(PageId) }),
-  /** The template new rows start from, before and after; null for none. */
-  z.object({
-    kind: z.literal('default-template-set'),
-    databaseId: PageId,
-    before: PageId.nullable(),
-    after: PageId.nullable(),
-  }),
-  z.object({ kind: z.literal('rows-updated'), rows: z.array(RowDiff) }),
-  z.object({ kind: z.literal('property-added'), propertyId: PropertyId }),
-  /**
-   * A property renamed or given a format (its shape before), or retyped
-   * (`snapshot` holds its values before too).
-   */
-  z.object({
-    kind: z.literal('property-changed'),
-    property: Property,
-    renamed: z.string(),
-    snapshot: PropertySnapshot.nullable(),
-    /** The values a retype left; undo keeps rows written to since. */
-    left: z.array(z.object({ rowId: PageId, value: PropertyValue })).optional(),
-    /** The property as the reply left it; undo leaves a later change alone. */
-    after: Property.optional(),
-  }),
-  z.object({ kind: z.literal('property-deleted'), snapshot: PropertySnapshot }),
-] as const;
-
-export type DatabaseUndo = z.infer<(typeof DATABASE_UNDO)[number]>;
-
-const KINDS = new Set<string>(
-  DATABASE_UNDO.map((undo) => undo.shape.kind.value),
-);
-
-/** Whether `undo` takes back a change to a database. */
-export const isDatabaseUndo = <U extends { kind: string }>(
-  undo: U | DatabaseUndo,
-): undo is DatabaseUndo => KINDS.has(undo.kind);
 
 interface Stores {
   pages: PageStore;
@@ -239,6 +187,115 @@ function madeDatabase(
   };
 }
 
+// Copies start with values. Keep a digest so Undo can recognise later edits
+// without writing a second copy of the entire column into the conversation.
+function fingerprint({ property, values }: PropertySnapshot) {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([property, isSetByAriadne(property.type) ? [] : values]),
+    )
+    .digest('hex');
+}
+const watchPropertyAdded: Watcher = ({ pages, databases }, args) => {
+  const databaseId = field(args, 'database_id') ?? '';
+  const ids = () => {
+    try {
+      return databases?.propertiesOf(databaseId) ?? [];
+    } catch {
+      // Not a database: the call fails and adds nothing.
+      return [];
+    }
+  };
+  const copy = field(args, 'property') !== undefined;
+  const before = new Set(ids().map((p) => p.id));
+  return () => {
+    const added = ids().find((p) => !before.has(p.id));
+    return (
+      added && {
+        ref: ref(pages, databaseId),
+        summary: `Added the property ${added.name} to`,
+        undo: {
+          kind: 'property-added',
+          propertyId: added.id,
+          ...(copy && databases
+            ? { copied: fingerprint(databases.properties.snapshot(added.id)) }
+            : {}),
+        },
+      }
+    );
+  };
+};
+
+const watchView: Watcher = ({ pages, databases }, args) => {
+  if (!databases) return () => undefined;
+  const id = field(args, 'database_id') ?? '';
+  const before = tryOr(() => databases.views.list(id));
+  if (!before) return () => undefined;
+  const name = field(args, 'view');
+  const target = name && tryOr(() => findView(databases, id, name));
+  return () => {
+    const after = databases.views.list(id);
+    const view = after.find((v) => !before.some((old) => old.id === v.id));
+    if (view)
+      return {
+        ref: ref(pages, id),
+        summary: `Added view ${view.name} to`,
+        undo: { kind: 'view-added', view },
+      };
+    if (!target) return undefined;
+    const now = after.find((v) => v.id === target.id);
+    if (!now)
+      return {
+        ref: ref(pages, id),
+        summary: `Deleted view ${target.name} from`,
+        undo: {
+          kind: 'view-deleted',
+          snapshot: {
+            view: target,
+            position: before.findIndex((v) => v.id === target.id),
+          },
+        },
+      };
+    if (same(target, now)) return undefined;
+    return {
+      ref: ref(pages, id),
+      summary: `Changed view ${target.name} of`,
+      undo: { kind: 'view-changed', before: target, after: now },
+    };
+  };
+};
+
+function watchMove(item: 'view' | 'property'): Watcher {
+  return ({ pages, databases }, args) => {
+    if (!databases) return () => undefined;
+    const databaseId = field(args, 'database_id') ?? '';
+    const name = field(args, item) ?? '';
+    const target = tryOr(() =>
+      item === 'view'
+        ? findView(databases, databaseId, name)
+        : findProperty(databases.propertiesOf(databaseId), name),
+    );
+    if (!target) return () => undefined;
+    const from = order(databases, databaseId, item).indexOf(target.id);
+    return () => {
+      const after = order(databases, databaseId, item);
+      if (after.indexOf(target.id) === from) return undefined;
+      return {
+        ref: ref(pages, databaseId),
+        summary: `Moved ${item} ${target.name} in`,
+        undo: {
+          kind: 'database-reordered',
+          databaseId,
+          item,
+          id: target.id,
+          from,
+          after,
+        },
+      };
+    };
+  };
+}
+
 export const DATABASE_WATCHERS: Record<string, Watcher | undefined> = {
   add_rows: added((count) => `Added ${plural(count, 'row')} to`),
   add_row_from_template: added((count) => `Added ${plural(count, 'row')} to`),
@@ -250,28 +307,15 @@ export const DATABASE_WATCHERS: Record<string, Watcher | undefined> = {
   ),
   import_csv: madeDatabase(() => 'Imported a CSV as'),
   update_rows: (stores, args) => watchRows(stores, rowIds(args)),
-  add_property: ({ pages, databases }, args) => {
-    const databaseId = field(args, 'database_id') ?? '';
-    const ids = () => {
-      try {
-        return databases?.table(databaseId).properties ?? [];
-      } catch {
-        // Not a database: the call fails and adds nothing.
-        return [];
-      }
-    };
-    const before = new Set(ids().map((p) => p.id));
-    return () => {
-      const added = ids().find((p) => !before.has(p.id));
-      return (
-        added && {
-          ref: ref(pages, databaseId),
-          summary: `Added the property ${added.name} to`,
-          undo: { kind: 'property-added', propertyId: added.id },
-        }
-      );
-    };
-  },
+  add_property: watchPropertyAdded,
+  duplicate_property: watchPropertyAdded,
+  duplicate_rows: added((count) => `Duplicated ${plural(count, 'row')} in`),
+  create_view: watchView,
+  duplicate_view: watchView,
+  update_view: watchView,
+  delete_view: watchView,
+  move_view: watchMove('view'),
+  move_property: watchMove('property'),
   change_property: ({ pages, databases }, args) => {
     const property = databases && namedProperty(databases, args);
     if (!databases || !property) return () => undefined;
@@ -381,21 +425,8 @@ export function undoDatabase(
       tryOr(() => templates.setDefault(undo.databaseId, undo.before));
       return;
     }
-    case 'property-added': {
-      const snapshot = tryOr(() =>
-        databases.properties.snapshot(undo.propertyId),
-      );
-      if (!snapshot) return;
-      // Someone filled it in since: deleting it would lose their values.
-      if (snapshot.values.length > 0) {
-        throw new RpcError(
-          'bad_request',
-          `${snapshot.property.name} has values now. Delete it yourself if you want it gone`,
-        );
-      }
-      databases.properties.delete(undo.propertyId, AGENT_ORIGIN);
-      return;
-    }
+    case 'property-added':
+      return undoAddedProperty(databases, undo);
     case 'property-changed':
       undoPropertyChange(databases, undo);
       return;
@@ -405,7 +436,29 @@ export function undoDatabase(
         return;
       databases.properties.restore(undo.snapshot, AGENT_ORIGIN);
       return;
+    default:
+      return undoLayout(databases, undo);
   }
+}
+
+function undoAddedProperty(
+  databases: Databases,
+  undo: Extract<DatabaseUndo, { kind: 'property-added' }>,
+): void {
+  const snapshot = tryOr(() => databases.properties.snapshot(undo.propertyId));
+  if (!snapshot) return;
+  // Someone filled it in since: deleting it would lose their values.
+  if (
+    undo.copied
+      ? fingerprint(snapshot) !== undo.copied
+      : snapshot.values.length > 0
+  ) {
+    throw new RpcError(
+      'bad_request',
+      `${snapshot.property.name} ${undo.copied ? 'has changed since it was copied' : 'has values now'}. Delete it yourself if you want it gone`,
+    );
+  }
+  databases.properties.delete(undo.propertyId, AGENT_ORIGIN);
 }
 
 /** `read()`, or undefined when what it reads is gone. */

@@ -14,17 +14,18 @@ import { ProjectRef } from '../mcp-projects.ts';
 import { AGENT_ORIGIN } from '../origins.ts';
 import type { PageStore } from '../pages.ts';
 import type { Databases, NewRow } from './databases.ts';
+import { findProperty, type InputValue } from './row-input.ts';
 import { readFrontMatter } from './front-matter.ts';
 import { registerPeopleTool, searchWords } from './link-tools.ts';
 import { QueryShape, totalsText, type QueryInput } from './query-input.ts';
-import type { InputValue } from './row-input.ts';
+
 import { describe } from './property-words.ts';
 import {
   addProperty,
   changeProperty,
   deleteProperty,
 } from './property-tools.ts';
-import { createViewTool, queryFor, viewLine } from './view-tools.ts';
+import { registerViewTools, queryFor, viewLine } from './view-tools.ts';
 import { registerTemplateTools, templateLines } from './template-tools.ts';
 import { registerCsvTools } from './csv/csv-tools.ts';
 import { Values, VALUES_HELP } from './tool-values.ts';
@@ -140,7 +141,8 @@ export function registerDatabaseTools(
     addProperty,
     changeProperty,
     deleteProperty,
-    createViewTool,
+    registerViewTools,
+    registerCopyAndMoveTools,
   ]) {
     register(server, context);
   }
@@ -366,5 +368,65 @@ function updateRows(
         );
       },
     ),
+  );
+}
+
+function registerCopyAndMoveTools(
+  server: McpServer,
+  { databases, guard }: DatabaseToolsOptions,
+): void {
+  const target = z.object({
+    database_id: PageId,
+    property: z.string().min(1).max(100),
+  });
+  const move = target.extend({ to: z.number().int().min(0) });
+  const find = (input: z.infer<typeof target>) =>
+    findProperty(databases.propertiesOf(input.database_id), input.property);
+  server.registerTool(
+    'move_property',
+    {
+      title: 'Move property',
+      description:
+        'Move a property by name or id to index to (0 is first) in the database, independent of custom column orders in views. Returns the new order.',
+      inputSchema: move.shape,
+    },
+    guard((input: z.infer<typeof move>) => {
+      const id = find(input).id;
+      const list = databases.properties.move(id, input.to, AGENT_ORIGIN);
+      const at = list.findIndex((p) => p.id === id);
+      const clamped =
+        input.to > at ? ` (index ${input.to} is past the end)` : '';
+      return text(
+        `Moved ${list[at]?.name ?? 'the property'} to index ${at}${clamped}. Properties now: ${list.map((p) => p.name).join(', ')}.`,
+      );
+    }),
+  );
+  server.registerTool(
+    'duplicate_property',
+    {
+      title: 'Duplicate property',
+      description:
+        'Copy a property by name or id, including its values, after the original. A two-way relation becomes one-way.',
+      inputSchema: target.shape,
+    },
+    guard((input: z.infer<typeof target>) => {
+      const copy = databases.properties.duplicate(find(input).id, AGENT_ORIGIN);
+      return text(`Created property “${copy.name}” (id: ${copy.id}).`);
+    }),
+  );
+  server.registerTool(
+    'duplicate_rows',
+    {
+      title: 'Duplicate rows',
+      description:
+        'Copy up to 50 database rows with their content and values after the originals. Give row ids from query_database. Returns the new ids in input order.',
+      inputSchema: { database_id: PageId, ids: z.array(PageId).min(1).max(50) },
+    },
+    guard(({ database_id, ids }: { database_id: string; ids: string[] }) => {
+      const copies = databases.duplicateRows(database_id, ids, AGENT_ORIGIN);
+      return text(
+        `Duplicated ${copies.length} ${copies.length === 1 ? 'row' : 'rows'}. New ids: ${copies.join(', ')}.`,
+      );
+    }),
   );
 }

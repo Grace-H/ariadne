@@ -104,6 +104,14 @@ export const TOOLS = {
     append_to_page: 'page',
     replace_in_page: 'page',
     rename_page: 'page',
+    update_view: 'page',
+    move_view: 'page',
+    delete_view: 'page',
+    duplicate_view: 'page',
+    duplicate_rows: 'page',
+    duplicate_property: 'page',
+    move_property: 'page',
+    create_view: 'page',
     add_rows: 'page',
     add_row_from_template: 'page',
     create_template: 'page',
@@ -241,7 +249,7 @@ export class ToolGate {
  * on the Memory page.
  */
 const pageOf = (kind: WriteKind, input: unknown): string | undefined => {
-  if (kind === 'page') return field(input, 'id');
+  if (kind === 'page') return field(input, 'id') ?? field(input, 'database_id');
   if (kind === 'comment') return field(input, 'page_id');
   return undefined;
 };
@@ -340,6 +348,14 @@ const STEPS: Record<string, string | undefined> = {
   list_databases: 'Listing databases',
   get_database: 'Reading a database',
   query_database: 'Reading a database',
+  update_view: 'Changing a view',
+  move_view: 'Moving a view',
+  delete_view: 'Deleting a view',
+  duplicate_view: 'Duplicating a view',
+  duplicate_rows: 'Duplicating rows',
+  duplicate_property: 'Duplicating a property',
+  move_property: 'Moving a property',
+  create_view: 'Creating a view',
   add_rows: 'Adding rows',
   add_row_from_template: 'Adding a row from a template',
   set_default_template: 'Choosing the default template',
