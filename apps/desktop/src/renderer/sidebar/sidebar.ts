@@ -1,0 +1,128 @@
+/**
+ * The sidebar's top (#1217): the project head and the tool bar of its
+ * views, with how a change to the bar's order is saved. The window calls
+ * `render` whenever the projects or the one chosen change.
+ */
+import type { Project, SidebarSettings } from '@ariadne/contracts';
+import { anyProject } from '../archived-projects.ts';
+import { $, type Shell } from '../shell.ts';
+import { createSidebarHead } from './head.ts';
+import { createToolBar } from './tool-bar.ts';
+import type { OwnViewId } from './tool-bar-views.ts';
+
+export interface SidebarOptions {
+  /** Chooses a project, or all of them when undefined. */
+  switchProject(id: string | undefined): void;
+  /** Opens Settings › Projects on `project`, at its name or Sidebar group. */
+  openSettings(project: Project, field: 'name' | 'sidebar'): void;
+  setArchived(project: Project, archived: boolean): void;
+  /** Shows a project as the host (or this window's own change) has it. */
+  take(project: Project): void;
+  /** Forgets answers still on their way about the project list. */
+  drop(): void;
+}
+
+export interface Sidebar {
+  render(): void;
+}
+
+/** The Ctrl+K command that opens each view that is a part of the project. */
+const OWN_COMMANDS: Record<OwnViewId, string> = {
+  'shared-files': 'projects.sharedFiles',
+  memory: 'projects.memory',
+  instructions: 'projects.instructions',
+};
+
+export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
+  const head = createSidebarHead({ shell, ...options });
+  /** Saves not answered yet: only the last answer is shown. */
+  let saving = 0;
+
+  /**
+   * Shows a project whose sidebar changed: only the sidebar draws again,
+   * not the page tree or the open view.
+   */
+  function showSidebar(project: Project): void {
+    const put = (list: Project[]) =>
+      list.map((p) => (p.id === project.id ? project : p));
+    if (shell.projects.some((p) => p.id === project.id)) {
+      options.drop();
+      shell.projects = put(shell.projects);
+    } else if (shell.archivedProjects.some((p) => p.id === project.id)) {
+      options.drop();
+      shell.archivedProjects = put(shell.archivedProjects);
+    } else return options.take(project);
+    sidebar.render();
+  }
+
+  /** Saves part of a project's sidebar, which shows at once. */
+  function save(project: Project, changes: Partial<SidebarSettings>): void {
+    const latest = anyProject(shell, project.id) ?? project;
+    showSidebar({
+      ...latest,
+      sidebar: { views: [], tiles: false, ...latest.sidebar, ...changes },
+    });
+    saving += 1;
+    shell.run(
+      shell.api
+        .call('projects.update', { id: project.id, sidebar: changes })
+        .then(
+          (saved) => {
+            // An older answer would put back what a newer save already moved.
+            if (--saving === 0) showSidebar(saved);
+          },
+          (error: unknown) => {
+            saving -= 1;
+            // The order goes back to what it was, unless another save is
+            // still out; the rest of the project stays as it is now.
+            if (saving === 0) {
+              const now = anyProject(shell, project.id) ?? latest;
+              showSidebar({ ...now, sidebar: latest.sidebar });
+            }
+            throw error;
+          },
+        ),
+    );
+  }
+
+  const toolBar = createToolBar({
+    root: $('#tool-bar'),
+    menu: $('#tool-more'),
+    status: $('#tool-bar-status'),
+    project: () => anyProject(shell, shell.selectedProject),
+    saveOrder: (project, views) => save(project, { views }),
+    openOwn: (id) => shell.commands.run(OWN_COMMANDS[id]),
+  });
+
+  shell.commands.add({
+    id: 'sidebar.edit',
+    title: 'Edit sidebar',
+    keywords: ['tool bar', 'toolbar', 'icons', 'views', 'reorder', 'tiles'],
+    enabled: () =>
+      shell.connected && anyProject(shell, shell.selectedProject) !== undefined,
+    run: () => {
+      const project = anyProject(shell, shell.selectedProject);
+      if (project) options.openSettings(project, 'sidebar');
+    },
+  });
+
+  shell.commands.add({
+    id: 'sidebar.tiles',
+    title: 'Show or hide words under the sidebar icons',
+    keywords: ['tool bar', 'toolbar', 'tiles', 'labels', 'icons'],
+    enabled: () =>
+      shell.connected && anyProject(shell, shell.selectedProject) !== undefined,
+    run: () => {
+      const project = anyProject(shell, shell.selectedProject);
+      if (project) save(project, { tiles: !(project.sidebar?.tiles ?? false) });
+    },
+  });
+
+  const sidebar: Sidebar = {
+    render() {
+      head.render();
+      toolBar.render();
+    },
+  };
+  return sidebar;
+}

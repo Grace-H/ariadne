@@ -63,15 +63,13 @@ The narrow **project rail** on the far left has:
 
 The sidebar next to it has:
 
-- the chosen project's name at the top, or **All projects**;
-- **New page**, with **▾** for templates;
-- **Search** (Ctrl+K), **Assistant** (Ctrl+J), **Today** (Ctrl+D), **Upcoming**, **Tasks** and **Agent runs**, each with its icon;
-- **Project home**, and **Favourites** once you star something;
-- your **Pages** and the **Trash**.
+- the chosen project's tile and name at the top, or **All projects**. The name opens the project's menu: **Switch project**, **Project settings**, **Edit sidebar** and **Archive project**. **Search** (Ctrl+K) and **New page** (Ctrl+N, with **▾** for templates) are icons beside it;
+- under it, one row of icons for the project's views: **Project home**, **Tasks**, **Today** (Ctrl+D), **Upcoming**, **Agent runs**, the **Assistant** (Ctrl+J), **Shared files**, **Memory** and **Instructions**. Point at an icon to see its name and key. Seven fit on the row; **⋯** opens the rest as a menu with names. See [Arrange the sidebar's views](/start/projects#arrange-the-sidebar-s-views);
+- **Favourites** once you star something, then your **Pages** and the **Trash**.
 
 The rail is the app and the sidebar is the project you work in. What you opened lately is under [Jump back in](/use/home#jump-back-in) on Home and at the top of Ctrl+K.
 
-The title bar, rail and sidebar share one quiet background, and what you are working on sits on a raised panel beside them. The sidebar's entries stay a little dimmed until you point at one, and the place you are in shows bright and highlighted. Point at an entry, or move to it with Tab, to see its key at its right end; the key is also in the tooltip.
+The title bar, rail and sidebar share one quiet background, and what you are working on sits on a raised panel beside them. The sidebar's entries stay a little dimmed until you point at one, and the place you are in shows bright and highlighted. The key of a view is in its icon's tooltip.
 
 Press **Ctrl+\\** (or **Hide sidebar** in the title bar) to hide the sidebar and keep only the rail, and **Ctrl+/** to see every keyboard shortcut.
 

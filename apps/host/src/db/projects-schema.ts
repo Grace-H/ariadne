@@ -33,6 +33,12 @@ export const projects = sqliteTable('projects', {
   codexCloudRuns: integer('codex_cloud_runs', { mode: 'boolean' })
     .notNull()
     .default(false),
+  /** The tool bar's view order as a JSON array (`Project.sidebar.views`). */
+  sidebarViews: text('sidebar_views').notNull().default('[]'),
+  /** Words under the tool bar's icons (`Project.sidebar.tiles`). */
+  sidebarTiles: integer('sidebar_tiles', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   /**
    * When it was archived (`Project.archivedAt`): out of the rail, project
    * lists and search, its pages and tasks kept. Null while in use.

@@ -1,8 +1,10 @@
 import {
   AiChoice,
   LabelColor,
+  SidebarViewId,
   type ProjectStatus,
   type ProjectFolder,
+  type SidebarSettings,
 } from '@ariadne/contracts';
 import type { projectFolders, projects } from './db/schema.ts';
 
@@ -35,6 +37,9 @@ export interface ProjectFields {
   cloudRuns?: boolean | undefined;
   /** Whether its Codex runs may go to the cloud. */
   codexCloudRuns?: boolean | undefined;
+  /** The tool bar's order and tiles; what is left out stays. */
+  sidebar?:
+    { views?: string[] | undefined; tiles?: boolean | undefined } | undefined;
   /** True archives it, false restores it. */
   archived?: boolean | undefined;
 }
@@ -62,9 +67,44 @@ export function changedFields(
     set.identityId = fields.identityId;
   return {
     ...set,
+    ...changedSidebar(before, fields.sidebar),
     ...changedAi(before, fields.ai),
     ...changedArchive(before, fields.archived),
   };
+}
+
+/** The tool bar columns `sidebar` changes; what it leaves out stays. */
+function changedSidebar(
+  before: ProjectRow,
+  sidebar: ProjectFields['sidebar'],
+): Partial<ProjectRow> {
+  if (!sidebar) return {};
+  const set: Partial<ProjectRow> = {};
+  if (sidebar.views !== undefined) {
+    // Each id once, in the order given.
+    const views = JSON.stringify([...new Set(sidebar.views)]);
+    if (views !== before.sidebarViews) set.sidebarViews = views;
+  }
+  if (sidebar.tiles !== undefined && sidebar.tiles !== before.sidebarTiles)
+    set.sidebarTiles = sidebar.tiles;
+  return set;
+}
+
+/** A project's stored sidebar; ids a later version wrote badly are skipped. */
+export function sidebarOf(row: ProjectRow): SidebarSettings {
+  let stored: unknown;
+  try {
+    stored = JSON.parse(row.sidebarViews);
+  } catch {
+    stored = [];
+  }
+  const views = Array.isArray(stored)
+    ? stored.filter(
+        (id): id is string =>
+          typeof id === 'string' && SidebarViewId.safeParse(id).success,
+      )
+    : [];
+  return { views, tiles: row.sidebarTiles };
 }
 
 /** The archive column `archived` changes: archived now, or back in use. */

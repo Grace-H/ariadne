@@ -167,6 +167,28 @@ describe('ProjectStore', () => {
     expect(projects.get(id)).toMatchObject({ color: null, pinned: false });
   });
 
+  it('keeps the sidebar tool bar order and tiles, each on its own', () => {
+    const { id } = projects.create('Garden');
+    expect(projects.get(id).sidebar).toEqual({ views: [], tiles: false });
+    const before = projects.get(id).updatedAt;
+
+    projects.update(id, { sidebar: { views: ['tasks', 'overview', 'tasks'] } });
+    expect(projects.get(id).sidebar).toEqual({
+      views: ['tasks', 'overview'],
+      tiles: false,
+    });
+    // Tiles alone leave the order as it was, and the order alone leaves tiles.
+    projects.update(id, { sidebar: { tiles: true } });
+    expect(projects.get(id).sidebar).toEqual({
+      views: ['tasks', 'overview'],
+      tiles: true,
+    });
+    projects.update(id, { sidebar: { views: [] } });
+    expect(projects.get(id).sidebar).toEqual({ views: [], tiles: true });
+    expect(projects.get(id).updatedAt >= before).toBe(true);
+    expect(projects.list().find((p) => p.id === id)?.sidebar?.tiles).toBe(true);
+  });
+
   it('reads a tile colour it does not know as the one from the name', () => {
     const { id } = projects.create('Game');
     database.db.$client

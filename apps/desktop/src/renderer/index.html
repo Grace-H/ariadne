@@ -66,10 +66,31 @@
       ></div>
     </nav>
     <aside id="sidebar">
-      <header>
-        <h2 id="sidebar-project" class="sidebar-project">All projects</h2>
+      <header class="sidebar-head">
+        <h2 class="sidebar-project">
+          <button
+            id="project-menu-button"
+            class="sidebar-project-button"
+            type="button"
+          >
+            <span id="sidebar-tile" class="sidebar-tile"></span>
+            <span id="sidebar-project" class="sidebar-project-name"
+              >All projects</span
+            >
+          </button>
+        </h2>
+        <div id="project-menu" class="menu" aria-label="Project" hidden></div>
+        <button
+          id="open-search"
+          class="icon square"
+          type="button"
+          title="Search pages, tasks and commands (Ctrl K)"
+          disabled
+        ></button>
         <div class="new-page">
-          <button id="new-page" type="button" disabled>New page</button>
+          <button id="new-page" class="icon square" type="button" disabled>
+            New page
+          </button>
           <button
             id="new-from-template"
             type="button"
@@ -85,46 +106,52 @@
           ></div>
         </div>
       </header>
-      <nav class="sidebar-nav" aria-label="Main">
-        <button
-          id="open-search"
-          class="nav-row"
-          type="button"
-          title="Search pages, tasks and commands (Ctrl K)"
-          disabled
+      <div class="tool-bar-frame">
+        <div
+          id="tool-bar"
+          class="tool-bar"
+          role="toolbar"
+          aria-label="Project views"
         >
-          <span>Search</span><kbd>Ctrl K</kbd>
-        </button>
-        <button
-          id="open-today"
-          class="nav-row"
-          type="button"
-          title="Open today's daily note (Ctrl D)"
-          disabled
-        >
-          <span>Today</span><kbd>Ctrl D</kbd>
-        </button>
-        <button
-          id="open-tasks"
-          class="nav-row"
-          type="button"
-          aria-pressed="false"
-          disabled
-        >
-          Tasks
-        </button>
-      </nav>
-      <div class="sidebar-lists">
-        <button
-          id="open-project-home"
-          class="nav-row"
-          type="button"
-          aria-pressed="false"
-          title="This project's pages, open tasks and folders"
+          <button
+            id="open-today"
+            class="nav-row"
+            type="button"
+            title="Open today's daily note (Ctrl D)"
+            disabled
+          >
+            <span>Today</span><kbd>Ctrl D</kbd>
+          </button>
+          <button
+            id="open-tasks"
+            class="nav-row"
+            type="button"
+            aria-pressed="false"
+            disabled
+          >
+            Tasks
+          </button>
+          <button
+            id="open-project-home"
+            class="nav-row"
+            type="button"
+            aria-pressed="false"
+            title="This project's pages, open tasks and folders"
+            hidden
+          >
+            Project home
+          </button>
+        </div>
+        <div
+          id="tool-more"
+          class="tool-more"
+          role="group"
+          aria-label="More views"
           hidden
-        >
-          Project home
-        </button>
+        ></div>
+        <p id="tool-bar-status" class="visually-hidden" role="status"></p>
+      </div>
+      <div class="sidebar-lists">
         <nav id="shortcuts" aria-label="Favourites" hidden></nav>
         <div class="section-head" id="pages-head">
           <h2 class="sidebar-heading" id="pages-heading">

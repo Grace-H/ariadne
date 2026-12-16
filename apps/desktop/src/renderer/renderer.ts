@@ -489,7 +489,7 @@ const appHistory = createAppHistory({ shell, main: mainArea, projects });
 
 const views = createMainViews({
   main: mainArea,
-  nav: $('.sidebar-nav'),
+  nav: $('#tool-bar'),
   showPages: () => showPages(),
   beforeShow: () => commentsPanel.hide(),
   connected: () => shell.connected,

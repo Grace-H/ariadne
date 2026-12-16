@@ -10,28 +10,6 @@
   min-height: 0;
 }
 
-/* The chosen project's name, then New page on its own row. */
-#sidebar header {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-2);
-}
-
-/* The project the rail has chosen: it scopes everything below it. */
-.sidebar-project {
-  margin: 0;
-  padding: 0 var(--space-2);
-  min-height: var(--control-height);
-  display: flex;
-  align-items: center;
-  font-size: var(--text-base);
-  font-weight: 600;
-  overflow-wrap: break-word;
-  min-width: 0;
-}
-
 /* Hidden sidebar (sidebar-toggle.ts): the rail stays and the view takes the
    sidebar's place. Notices still show, over the view. */
 body.sidebar-collapsed {
@@ -53,14 +31,8 @@ body.sidebar-collapsed #notice {
 }
 
 /* Navigation rows: flat, an icon before the words, muted until hovered or
-   current; the current place is bright on the selected background. */
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 0 var(--space-2) var(--space-2);
-}
-
+   current; the current place is bright on the selected background. The
+   tool bar (tool-bar.css) draws the project's views as icons. */
 button.nav-row {
   display: flex;
   align-items: center;
@@ -156,17 +128,11 @@ button.nav-row[hidden] {
   overflow-y: auto;
 }
 
-/* New page, with a menu of templates beside it. */
+/* New page, with a menu of templates beside it (the sidebar head). */
 .new-page {
   position: relative;
   display: flex;
-  flex-basis: 100%;
-}
-
-.new-page #new-page {
-  flex: 1;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  align-items: center;
 }
 
 /* The open page waits while a new page is on its way (pending-page.ts). */
@@ -182,11 +148,16 @@ button.nav-row[hidden] {
   /* A click target of at least 24 px each way, even in a narrow sidebar. */
   min-width: var(--control-height-sm);
   min-height: var(--control-height-sm);
-  padding: 0 4px;
-  border-left: none;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  margin-left: -4px;
+  padding: 0 2px;
+  border-color: transparent;
+  background: transparent;
   color: var(--text-2);
+}
+
+#new-from-template:hover:not(:disabled) {
+  background: var(--hover-strong);
+  color: var(--text);
 }
 
 #new-from-template > .icon-glyph {

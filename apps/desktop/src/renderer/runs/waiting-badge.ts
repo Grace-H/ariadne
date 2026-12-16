@@ -38,7 +38,7 @@ export function createWaitingBadge({
   shownRun,
   projectName,
 }: WaitingBadgeOptions): WaitingBadge {
-  const badge = createCountBadge(row, 'row');
+  const badge = createCountBadge(row, 'corner');
   /** The run last marked read, so each opening asks the host once. */
   let read: string | undefined;
 

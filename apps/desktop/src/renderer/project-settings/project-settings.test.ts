@@ -145,6 +145,7 @@ describe('Settings › Projects', () => {
     expect(t.q<HTMLInputElement>('#project-settings-name').value).toBe('Site');
     expect(headings(t.root)).toEqual([
       'Name and tile',
+      'Sidebar',
       'Folders',
       'Task statuses',
       'Repository instructions',
@@ -392,6 +393,38 @@ describe('Settings › Projects', () => {
       { id: game.id, codexCloudRuns: true },
     ]);
     expect(t.host.all()[0]!.codexCloudRuns).toBe(true);
+  });
+
+  it('shows words under the sidebar icons, and puts the order back', async () => {
+    const game = {
+      ...testProject('Game'),
+      sidebar: { views: ['runs', 'tasks'], tiles: false },
+    };
+    const t = setup([game]);
+    t.part.show?.();
+    const tiles = t.q<HTMLInputElement>('#project-settings-sidebar-tiles');
+    expect(tiles.checked).toBe(false);
+    tiles.click();
+    await t.settle();
+    // Only the tiles change: the order the user made stays.
+    expect(t.calls('projects.update')).toEqual([
+      { id: game.id, sidebar: { tiles: true } },
+    ]);
+    expect(t.host.all()[0]!.sidebar).toEqual({
+      views: ['runs', 'tasks'],
+      tiles: true,
+    });
+    expect(
+      t.q<HTMLInputElement>('#project-settings-sidebar-tiles').checked,
+    ).toBe(true);
+    t.q('#project-settings-sidebar-reset').click();
+    await t.settle();
+    expect(t.host.all()[0]!.sidebar).toEqual({ views: [], tiles: true });
+    expect(t.notices.at(-1)?.text).toContain('usual order');
+    // Nothing left to put back, and the keyboard stays on the button.
+    expect(
+      t.q('#project-settings-sidebar-reset').getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('ticks which sources a cloud agent is told, once cloud runs are on', async () => {

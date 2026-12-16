@@ -156,9 +156,23 @@ describe('MCP project tools', () => {
       icon: '',
       color: null,
     });
+    await call('update_project', {
+      project: garden!.id,
+      sidebar_views: ['runs', 'tasks'],
+      sidebar_tiles: true,
+    });
+    expect(projects.get(garden!.id).sidebar).toEqual({
+      views: ['runs', 'tasks'],
+      tiles: true,
+    });
+    expect((await call('list_projects')).text).toContain(
+      'tool bar: runs, tasks',
+    );
+    await call('update_project', { project: garden!.id, sidebar_views: [] });
+    expect(projects.get(garden!.id).sidebar?.views).toEqual([]);
     // Creating is the outside agent's; every edit has the caller's one origin.
     expect(heard[0]).toBe(AGENT_ORIGIN);
-    expect(heard.slice(1)).toHaveLength(2);
+    expect(heard.slice(1)).toHaveLength(4);
     expect(heard.slice(1)).not.toContain(AGENT_ORIGIN);
   });
 

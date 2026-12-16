@@ -1,0 +1,91 @@
+/* The sidebar's head (sidebar/head.ts): the chosen project's tile and name,
+ * which open its menu, then Search and New page as icons. The project scopes
+ * everything below it. */
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2) var(--space-2) var(--space-2);
+}
+
+.sidebar-project {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+button.sidebar-project-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 2px var(--space-2) 2px 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.sidebar-project-button:hover:not(:disabled),
+button.sidebar-project-button[aria-expanded='true'] {
+  background: var(--hover-strong);
+}
+
+/* The project's tile as the rail draws it, small: its icon or first letter
+   on its colour (`data-color`); All projects gets the grid on a quiet tile. */
+.sidebar-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius);
+  background: var(--color-bg, var(--selected));
+  color: var(--color-fg, var(--text-2));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.sidebar-tile .rail-tile-icon {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.sidebar-tile > .icon-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+/* A long name wraps between words rather than being cut. */
+.sidebar-project-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+#project-menu {
+  min-width: 200px;
+}
+
+.sidebar-head #open-search,
+.sidebar-head #new-page {
+  flex: none;
+}
+
+/* The project chosen now carries a check at the end. */
+#project-menu .menu-item[aria-checked='true'] {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+#project-menu .menu-item[aria-checked='true']::after {
+  content: '✓';
+  color: var(--text-2);
+}

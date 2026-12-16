@@ -6,7 +6,7 @@ describe('drawNavRows', () => {
   it("puts an icon before each row's words and keeps its key", () => {
     document.body.innerHTML = `
       <nav>
-        <button id="open-search" class="nav-row"><span>Search</span><kbd>Ctrl K</kbd></button>
+        <button id="open-project-home" class="nav-row"><span>Project home</span><kbd>Ctrl H</kbd></button>
         <button id="open-today" class="nav-row"><span>Today</span><kbd>Ctrl D</kbd><span class="nav-badge">3</span></button>
         <button id="open-tasks" class="nav-row">
           Tasks
@@ -14,13 +14,13 @@ describe('drawNavRows', () => {
       </nav>`;
     drawNavRows(document);
     drawNavRows(document);
-    const search = document.querySelector('#open-search')!;
-    expect(search.querySelectorAll('.icon-glyph')).toHaveLength(1);
-    expect(search.querySelector('.icon-glyph')?.getAttribute('data-icon')).toBe(
-      'search',
+    const home = document.querySelector('#open-project-home')!;
+    expect(home.querySelectorAll('.icon-glyph')).toHaveLength(1);
+    expect(home.querySelector('.icon-glyph')?.getAttribute('data-icon')).toBe(
+      'home',
     );
-    expect(search.querySelector('.nav-label')?.textContent).toBe('Search');
-    expect(search.querySelector('kbd')?.textContent).toBe('Ctrl K');
+    expect(home.querySelector('.nav-label')?.textContent).toBe('Project home');
+    expect(home.querySelector('kbd')?.textContent).toBe('Ctrl H');
     // A count another module put in the row first stays, after the key.
     const today = document.querySelector('#open-today')!;
     expect(

@@ -36,9 +36,8 @@ export function createTodayRow(
   row: HTMLElement,
   options: TodayRowOptions,
 ): TodayRow {
-  // After the key, which is faded until hovered, so the count sits at the
-  // row's end like the other rows' counts.
-  const badge = createCountBadge(row, 'row');
+  // On the icon's corner in the tool bar, at the row's end in its menu.
+  const badge = createCountBadge(row, 'corner');
 
   const carriesTask = (event: DragEvent) =>
     event.dataTransfer?.types.includes(TASK_DRAG_TYPE) ?? false;

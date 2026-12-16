@@ -29,7 +29,6 @@ export function fillNavRow(
  * view adds name theirs in their `MainViewSpec`.
  */
 const HTML_ROWS: Readonly<Record<string, IconName>> = {
-  'open-search': 'search',
   'open-today': 'today',
   'open-tasks': 'tasks',
   'open-project-home': 'home',

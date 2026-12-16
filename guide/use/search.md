@@ -1,6 +1,6 @@
 # Search and commands
 
-Press **Ctrl+K**, or choose **Search** in the sidebar, from anywhere in Ariadne, including over a web page.
+Press **Ctrl+K**, or choose the **Search** icon at the top of the sidebar, from anywhere in Ariadne, including over a web page.
 
 ## Before you type
 

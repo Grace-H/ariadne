@@ -41,6 +41,7 @@ import { createProjectRail } from './rail/project-rail.ts';
 import { createConfirmations } from './confirmations/confirm-dialog.ts';
 import { followNeedsYouCount } from './needs-you/count.ts';
 import { saveFromRail, type RailSaveOptions } from './rail/rail-save.ts';
+import { createSidebar } from './sidebar/sidebar.ts';
 import { linkFolders } from './project-files/link-folders.ts';
 import { latestAnswer } from './latest-answer.ts';
 import {
@@ -124,7 +125,6 @@ export function createSidebarProjects(
 ): SidebarProjects {
   const { api, run } = shell;
   const mainArea = $('main');
-  const sidebarProject = $('#sidebar-project');
   const projectsButton = $<HTMLButtonElement>('#open-projects');
   setIcon(projectsButton, 'plus', 'Create or edit projects');
   const homeButton = $<HTMLButtonElement>('#open-project-home');
@@ -207,13 +207,10 @@ export function createSidebarProjects(
     if (tasksView.visible) void tasksView.refresh().catch(shell.showError);
   }
 
-  /** The rail's tiles and the chosen project's name atop the sidebar. */
+  /** The rail's tiles and the sidebar's head and tool bar. */
   function renderChosen(): void {
-    const project = anyProject(shell, shell.selectedProject);
-    sidebarProject.textContent = project
-      ? projectLabel(project)
-      : 'All projects';
     rail.render();
+    sidebar.render();
     renderHomeButton();
   }
 
@@ -284,6 +281,13 @@ export function createSidebarProjects(
       ),
     edit: (project) => projectSettings.open(project.id, 'name'),
     archive: (project) => run(setArchived(project, true)),
+  });
+  const sidebar = createSidebar(shell, {
+    switchProject: (id) => run(selectProject(id)),
+    openSettings: (project, field) => projectSettings.open(project.id, field),
+    setArchived: (project, archived) => run(setArchived(project, archived)),
+    take: takeProject,
+    drop: () => projectLists.drop(),
   });
   followNeedsYouCount(api, ({ byProject }) => rail.setWaiting(byProject));
   createConfirmations(api);
@@ -544,19 +548,15 @@ export function createSidebarProjects(
     showHome();
   }
 
-  /** Home opens for a chosen project, and can always be closed once open. */
-  function homeEnabled(): boolean {
-    return (
-      (shell.connected && shell.selectedProject !== undefined) ||
-      document.querySelector('#project-home')?.hasAttribute('hidden') === false
-    );
-  }
-
-  /** Home shows only for a chosen project, or while its view is open. */
+  /**
+   * Home opens for a chosen project and can always be closed once open; the
+   * tool bar shows its button for a chosen project or while it is open.
+   */
   function renderHomeButton(): void {
-    homeButton.hidden =
-      shell.selectedProject === undefined && !projectHome.visible;
-    homeButton.disabled = !homeEnabled();
+    homeButton.disabled = !(
+      (shell.connected && shell.selectedProject !== undefined) ||
+      projectHome.visible
+    );
   }
 
   function hideHome(): void {

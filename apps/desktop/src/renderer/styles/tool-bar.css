@@ -1,0 +1,148 @@
+/* The sidebar's tool bar (sidebar/tool-bar.ts): the project's views as one
+ * row of icon buttons, seven slots, then ⋯ with the rest as a menu with
+ * names. A setting shows the words under the icons, as wrapping tiles.
+ * The buttons are the views' own `.nav-row`s, so they keep their pressed
+ * state, counts and tooltips; this sheet only draws them as icons. */
+
+.tool-bar-frame {
+  position: relative;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.tool-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tool-bar > button.nav-row {
+  position: relative;
+  flex: 1 1 0;
+  justify-content: center;
+  width: auto;
+  min-width: var(--control-height-sm);
+  max-width: 40px;
+  min-height: var(--control-height);
+  padding: 0;
+}
+
+.tool-bar > button.nav-row > .icon-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+/* The name and key are for screen readers and the tooltip, not the bar. */
+.tool-bar:not([data-tiles='true']) > button.nav-row > .nav-label,
+.tool-bar:not([data-tiles='true']) > button.nav-row > kbd {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button.tool-more-button[data-current='true'],
+button.tool-more-button[aria-expanded='true'] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+/* Words under the icons: tiles that wrap, as many to a row as fit. */
+.tool-bar[data-tiles='true'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 2px;
+}
+
+.tool-bar[data-tiles='true'] > button.nav-row {
+  flex-direction: column;
+  gap: 2px;
+  max-width: none;
+  min-height: 48px;
+  padding: var(--space-1);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.tool-bar[data-tiles='true'] > button.nav-row > .nav-label {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  line-height: 1.2;
+}
+
+.tool-bar[data-tiles='true'] > button.nav-row > kbd {
+  display: none;
+}
+
+/* Counts sit on the icon's corner, a little out so the icon still reads. */
+.tool-bar > button.nav-row > .count-corner {
+  top: -3px;
+  right: -3px;
+}
+
+/* The views behind ⋯: a menu with names, under the bar. */
+.tool-more {
+  position: absolute;
+  top: calc(100% - var(--space-1));
+  right: var(--space-2);
+  left: var(--space-2);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-2);
+}
+
+.tool-more[hidden] {
+  display: none;
+}
+
+.tool-more > button.nav-row {
+  position: relative;
+}
+
+.tool-more > button.nav-row > .count-corner {
+  position: static;
+}
+
+/* A view being dragged, and where it will land. */
+.tool-dragging {
+  opacity: 0.4;
+}
+
+.tool-bar > [data-drop='before'] {
+  box-shadow: -2px 0 0 var(--accent);
+}
+
+.tool-bar > [data-drop='after'] {
+  box-shadow: 2px 0 0 var(--accent);
+}
+
+.tool-more > [data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.tool-more > [data-drop='after'] {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.tool-bar[data-drop='end'] {
+  box-shadow: 2px 0 0 var(--accent);
+}
+
+.tool-more[data-drop='end'] {
+  box-shadow:
+    var(--elevation-2),
+    inset 0 -2px 0 var(--accent);
+}
+
+.tool-more-button[data-drop='end'] {
+  background: var(--selected);
+  box-shadow: 0 0 0 1px var(--accent);
+}

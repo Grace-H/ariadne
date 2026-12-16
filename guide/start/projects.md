@@ -60,7 +60,7 @@ When you link a folder whose repository is on GitHub under an account or organis
 
 ## Switch projects
 
-Click a project's tile in the rail; hover it to see its name. With a project chosen, its name shows at the top of the sidebar, the sidebar shows only its pages, Tasks only its tasks, and new pages and tasks join it. **All projects** (the grid above your project tiles) shows everything. Ariadne reopens on the project you used last.
+Click a project's tile in the rail; hover it to see its name. You can also click the project's name at the top of the sidebar and pick one under **Switch project**. With a project chosen, its tile and name show at the top of the sidebar, the sidebar shows only its pages, Tasks only its tasks, and new pages and tasks join it. **All projects** (the grid above your project tiles) shows everything. Ariadne reopens on the project you used last.
 
 When you have more projects than fit, only the list of projects scrolls; Home and Settings stay where they are.
 
@@ -80,9 +80,23 @@ An archived project leaves the rail, the project menus, **All projects**, Home, 
 
 To read it, open Projects (**+**) and find it under **Archived projects**: **Open** shows its pages and tasks, with _(archived)_ after its name at the top of the sidebar. **Restore** puts it back in the rail where it was, and **Delete project** (press it twice) deletes it; its pages and tasks stay, in no project. Deleting removes the project’s [run working copies](/settings/ai#working-copies), including uncommitted changes in them. Your linked folders and Git branches stay. Its settings can still be changed: pick it in [Settings › General › Projects](/settings/general#projects), where **Restore project** brings it back too. **Restore project** followed by its name in Ctrl+K works too.
 
+## Arrange the sidebar's views
+
+With a project chosen, a row of icons under its name opens its views: **Project home**, **Tasks**, **Today**, **Upcoming**, **Agent runs**, the **Assistant**, **Shared files**, **Memory** and **Instructions**. The bar holds seven; the others wait behind **⋯**, which opens them as a menu with names. A bright number on an icon means something there waits on you (an agent asking a question), and **⋯** shows one too when what waits is behind it.
+
+![The sidebar's row of views, with the ⋯ menu open](/shots/sidebar-tool-bar.png)
+
+Each project keeps its own order, and every open window shows a change at once.
+
+- **Drag** an icon to a new place on the bar. Drop it on **⋯** to put it behind the bar, or hold it over **⋯** until the menu opens and drop it there. Drag an icon out of the menu onto the bar to bring it up; the one that was last on the bar takes its place in the menu.
+- **With the keyboard**, Tab to the bar and use ← →, Home and End to move along it (↓ opens **⋯**). Press **Alt+←** or **Alt+→** on an icon to move it, or **Alt+↑** and **Alt+↓** in the **⋯** menu. Ariadne says where it went.
+- To see **words under the icons**, as tiles that wrap, or to put the order back, press the project's name, then **Edit sidebar**, or press Ctrl+K and type `edit sidebar`. This opens [Settings › General › Projects › Sidebar](/settings/general#projects).
+
+Under **All projects** the bar shows the views that don't belong to one project: Tasks, Today, Upcoming, Agent runs and the Assistant.
+
 ## Project home
 
-With a project chosen, **Project home** in the sidebar shows what agents work with in the project, how the project is going, what happened lately, its pages, open tasks, agent runs and the files in its linked folders.
+With a project chosen, **Project home** (the house icon in the sidebar's row of views) shows what agents work with in the project, how the project is going, what happened lately, its pages, open tasks, agent runs and the files in its linked folders.
 
 ![A project's home with its description, goal, latest update and Workspace tiles](/shots/project-home.png)
 

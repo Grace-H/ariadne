@@ -52,6 +52,18 @@ These are the menu's **Edit**, **View** and **Window** keys. They work anywhere 
 | Alt+↑, Alt+↓          | Move the project up or down in its section         |
 | Menu key or Shift+F10 | Open the project's menu (pin, move, archive, edit) |
 
+## Sidebar views
+
+On the row of icons under the project's name, or in its **⋯** menu (Cmd for Ctrl on macOS):
+
+| Keys           | What it does                                      |
+| -------------- | ------------------------------------------------- |
+| ← →, Home, End | Move along the bar; ↓ on **⋯** opens its menu     |
+| ↑ ↓, Home, End | Move through the **⋯** menu                       |
+| Alt+← →        | Move the view along the bar (Alt+↑ ↓ in the menu) |
+| Enter or Space | Open the view                                     |
+| Esc            | Close the **⋯** menu and go back to it            |
+
 ## Project files
 
 | Keys                  | What it does                                                                                            |

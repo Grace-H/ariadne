@@ -1,6 +1,6 @@
 # Upcoming
 
-**Upcoming** in the sidebar, under Today, shows what is coming at a glance: each of the next seven days with its meetings and the tasks due that day, then the tasks due later, a week at a time. It shows the project chosen in the sidebar, or every project under **All projects**, where each task also names its project.
+**Upcoming** in the sidebar's row of views, beside Today, shows what is coming at a glance: each of the next seven days with its meetings and the tasks due that day, then the tasks due later, a week at a time. It shows the project chosen in the sidebar, or every project under **All projects**, where each task also names its project.
 
 ![Upcoming with a plus beside each day and a menu on each task](/shots/upcoming.png)
 

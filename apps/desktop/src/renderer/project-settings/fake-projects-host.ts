@@ -1,4 +1,4 @@
-import type { Project } from '@ariadne/contracts';
+import type { Project, SidebarSettings } from '@ariadne/contracts';
 
 /** For tests: a project with defaults, numbered so each id differs. */
 let made = 0;
@@ -41,7 +41,8 @@ export function fakeProjectsHost(initial: Project[] = []) {
     if (!changed) throw new Error('No such project');
     return changed;
   };
-  type Params = Partial<Project> & {
+  type Params = Omit<Partial<Project>, 'sidebar'> & {
+    sidebar?: Partial<SidebarSettings>;
     id: string;
     path: string;
     archived?: boolean;
@@ -80,10 +81,21 @@ export function fakeProjectsHost(initial: Project[] = []) {
         return created;
       }
       case 'projects.update': {
-        const { id, archived, ...fields } = p;
+        const { id, archived, sidebar, ...fields } = p;
         return change(id, (x) => ({
           ...x,
           ...fields,
+          // A partial sidebar changes only the fields it names.
+          ...(sidebar === undefined
+            ? {}
+            : {
+                sidebar: {
+                  views: [],
+                  tiles: false,
+                  ...x.sidebar,
+                  ...sidebar,
+                },
+              }),
           ...(archived === undefined
             ? {}
             : { archivedAt: archived ? '2026-12-11T10:00:00.000Z' : null }),

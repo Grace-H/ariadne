@@ -4,7 +4,7 @@
 
 ## Counts in the sidebar and the rail
 
-Ariadne draws every count the same way. A **bright pill** means something waits on you: a question to answer, work to review, a failed run. The inbox button in the rail and the **Agent runs** row in the sidebar show one. A **quiet grey number** only counts open items, such as the tasks left in **Today** or the unread messages on **Mail**, and asks nothing of you. A count at zero shows nothing. Rest the pointer on a count or its button to see where it comes from, such as how many things wait in each project, and screen readers read the count in words.
+Ariadne draws every count the same way. A **bright pill** means something waits on you: a question to answer, work to review, a failed run. The inbox button in the rail and the **Agent runs** icon in the sidebar show one. A **quiet grey number** only counts open items, such as the tasks left in **Today** or the unread messages on **Mail**, and asks nothing of you. A count at zero shows nothing. Rest the pointer on a count or its button to see where it comes from, such as how many things wait in each project, and screen readers read the count in words.
 
 Each project's tile in the rail shows a small dot while something in that project waits on you. Point at the tile to see how many; screen readers say it with the project's name.
 

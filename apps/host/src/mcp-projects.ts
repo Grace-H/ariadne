@@ -8,6 +8,8 @@ import {
   ProjectGoal,
   ProjectStatus,
   ProjectUpdateNote,
+  SidebarViewId,
+  MAX_SIDEBAR_VIEWS,
   type Project,
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -252,7 +254,11 @@ function projectDetails(project: Project): string {
     : '';
   const goal = project.goal ? '\n  goal: ' + project.goal : '';
   const status = project.status ? '\n  status: ' + project.status : '';
-  return `${goal}${status}${tile}${description}${project.pinned ? '\n  pinned' : ''}`;
+  const bar = project.sidebar?.views.length
+    ? `\n  tool bar: ${project.sidebar.views.join(', ')}`
+    : '';
+  const tiles = project.sidebar?.tiles ? '\n  tool bar shows words' : '';
+  return `${goal}${status}${tile}${description}${bar}${tiles}${project.pinned ? '\n  pinned' : ''}`;
 }
 
 /** Keep folder access, identities and cloud permissions in the app. */
@@ -297,21 +303,36 @@ function registerProjectWrites(
     {
       title: 'Edit project',
       description:
-        'Rename or change description, goal (Markdown), icon, tile colour or status. Add a note to post a dated update with the supplied or current status. Read updates with read_project_activity. Omitted fields stay as they are.',
+        'Rename or change description, goal (Markdown), icon, tile colour or status. Add a note to post a dated update with the supplied or current status. Read updates with read_project_activity. Omitted fields stay as they are. The sidebar tool bar of views (project-home, tasks, today, upcoming, runs, chat, shared-files, memory, instructions) is set with sidebar_views, in order: the first seven sit on the bar, the rest behind ⋯; sidebar_tiles shows words under the icons.',
       inputSchema: z.strictObject({
         project: ProjectRef,
         name: ProjectName.optional(),
         goal: ProjectGoal.optional(),
         status: ProjectStatus.optional(),
         note: ProjectUpdateNote.optional(),
+        sidebar_views: z
+          .array(SidebarViewId)
+          .max(MAX_SIDEBAR_VIEWS)
+          .optional()
+          .describe('The tool bar views in order; an empty list resets it'),
+        sidebar_tiles: z
+          .boolean()
+          .optional()
+          .describe('True shows words under the tool bar icons'),
         ...fields,
       }),
     },
-    ({ project, ...changes }) =>
+    ({ project, sidebar_views: views, sidebar_tiles: tiles, ...rest }) =>
       withProject(projects, project, ({ id }) => {
+        const changes = {
+          ...rest,
+          ...(views !== undefined || tiles !== undefined
+            ? { sidebar: { views, tiles } }
+            : {}),
+        };
         if (Object.values(changes).every((value) => value === undefined))
           return failure(
-            'Give a name, description, icon or colour to change, or a goal, status or note.',
+            'Give a name, description, icon or colour to change, or a goal, status, note or sidebar setting.',
           );
         // One origin for the whole call, so every change has one author.
         const saved = projects.update(id, changes, origin);

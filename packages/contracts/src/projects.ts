@@ -62,6 +62,31 @@ export const ProjectFolder = z.object({
 });
 export type ProjectFolder = z.infer<typeof ProjectFolder>;
 
+/** Slots on the sidebar's tool bar; the views after them wait behind ⋯. */
+export const SIDEBAR_BAR_SLOTS = 7;
+
+/** Most views a project's sidebar order can list. */
+export const MAX_SIDEBAR_VIEWS = 40;
+
+/** A view of the tool bar by id, such as `tasks` or `runs`. */
+export const SidebarViewId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
+
+/**
+ * How a project's sidebar is set up (#1217). `views` is the order of the
+ * tool bar's views, the first `SIDEBAR_BAR_SLOTS` on the bar and the rest
+ * behind ⋯; views it leaves out follow in their usual order, and ids a
+ * later version drops are skipped. `tiles` shows words under the icons, as
+ * wrapping tiles.
+ */
+export const SidebarSettings = z.object({
+  views: z.array(SidebarViewId).max(MAX_SIDEBAR_VIEWS),
+  tiles: z.boolean(),
+});
+export type SidebarSettings = z.infer<typeof SidebarSettings>;
+
+/** The sidebar of a project that never set it up. */
+export const DEFAULT_SIDEBAR: SidebarSettings = { views: [], tiles: false };
+
 /** A game or product: a name, an icon and the folders its work lives in. */
 export const Project = z.object({
   id: ProjectId,
@@ -106,6 +131,8 @@ export const Project = z.object({
   cloudRuns: z.boolean(),
   /** The same leave for its Codex runs, whose work goes to OpenAI. */
   codexCloudRuns: z.boolean(),
+  /** Its sidebar's tool bar; left out reads as `DEFAULT_SIDEBAR`. */
+  sidebar: SidebarSettings.optional(),
   /**
    * When it was archived: an archived project leaves the rail, the project
    * lists, Home and search, keeps its pages and tasks and its place in the
@@ -206,6 +233,8 @@ export const ProjectMethods = {
       identityId: IdentityId.nullable().optional(),
       cloudRuns: z.boolean().optional(),
       codexCloudRuns: z.boolean().optional(),
+      /** The tool bar's order and tiles; what is left out stays. */
+      sidebar: SidebarSettings.partial().optional(),
       /** True archives it, false restores it to where it was. */
       archived: z.boolean().optional(),
     }),
