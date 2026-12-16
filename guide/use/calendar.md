@@ -10,7 +10,7 @@ Pick **Day**, **Week** or **Month** above the calendar. Ariadne opens on the one
 
 - **Day** and **Week** show the hours of the day on a grid. Each meeting sits at its time in its calendar's colour, with its time and place when there is room. Meetings at the same time sit side by side.
 - The **All day** row at the top holds all-day events, events of a day or longer (as one bar over their days) and the tasks due that day.
-- Today's date is marked, and a red line shows the time now. A day or week opens scrolled to now, or to the morning on other days.
+- Today's date is marked, and a red line shows the time now. A day or week first opens scrolled to now, or to the morning on other days. If you leave Calendar and come back to the same day or week, it keeps your scroll position.
 - **Month** shows every week of the month. A busy day shows its first few meetings and tasks and **+2 more**; press it, or a day's date, to see that day on its own. In a week, press a day's name for the same.
 
 If your calendars could not be loaded, press **Try again** to reload the dates on screen. You can also move to another day, week or month.

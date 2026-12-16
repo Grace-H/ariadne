@@ -7,7 +7,7 @@ import {
 } from '../calendars/calendar-layer.ts';
 import type { EventRef } from '../calendars/event-details.ts';
 import { localDay } from '../daily-note.ts';
-import { el, keepingFocus } from '../dom.ts';
+import { el } from '../dom.ts';
 import { createEmptyState } from '../empty-state.ts';
 import type { MainAreaView } from '../main-view.ts';
 import type { ShowNotice } from '../notice.ts';
@@ -120,7 +120,7 @@ export function createCalendarView(options: CalendarViewOptions): CalendarView {
   const frame = createFrame(root, head.element, layer);
   const opener = createEventOpener(layer, frame.title, options.showNotice);
   const timeView = createTimeView();
-  const monthView = createMonthView();
+  const drawGrid = createGridDrawer(frame.body, timeView);
 
   const drag = createTaskDrag(root, () => {
     for (const target of root.querySelectorAll('.drop-target')) {
@@ -139,6 +139,11 @@ export function createCalendarView(options: CalendarViewOptions): CalendarView {
 
   function render(): void {
     if (!visible || drag.id || guard.held()) return;
+    drawKeepingFocus(root, place.range, draw);
+    opener.drawn();
+  }
+
+  function draw(): void {
     const { range, anchor } = place;
     drawnToday = today();
     const days = rangeDays(anchor, range);
@@ -162,18 +167,8 @@ export function createCalendarView(options: CalendarViewOptions): CalendarView {
     };
     head.render(rangeTitle(anchor, range), range);
     frame.showState(layer);
-    drawKeepingFocus(root, range, () => {
-      const drawn = range === 'month' ? monthView : timeView;
-      // Moved out and back, the grid would lose its scroll.
-      if (frame.body.firstElementChild !== drawn.element) {
-        frame.body.replaceChildren(drawn.element);
-        timeView.forgetScroll();
-      }
-      if (range === 'month') monthView.draw(shown, anchor);
-      else timeView.draw(shown);
-    });
+    drawGrid(shown, range, anchor);
     if (range !== 'month') placeNow(timeView, place, nowMinutes(), drawnToday);
-    opener.drawn();
   }
 
   listenForCalendarKeys(root, place);
@@ -191,9 +186,10 @@ export function createCalendarView(options: CalendarViewOptions): CalendarView {
     show() {
       visible = true;
       root.hidden = false;
-      timeView.forgetScroll();
+      // A new day opens scrolled to now again, not where yesterday was left.
+      if (drawnToday !== '' && today() !== drawnToday) timeView.forgetScroll();
       render();
-      frame.title.focus();
+      if (!root.contains(document.activeElement)) frame.title.focus();
       clearInterval(timer);
       timer = setInterval(tick, TICK_MS);
     },
@@ -211,6 +207,66 @@ export function createCalendarView(options: CalendarViewOptions): CalendarView {
     showToday: () => place.act('today'),
     openEvent: (event) => opener.open(event, (day) => place.go(day)),
   };
+}
+
+function createGridDrawer(body: HTMLElement, timeView: TimeView) {
+  const monthView = createMonthView();
+  let drawnGrid = '';
+  return (shown: DaysShown, range: CalendarRange, anchor: string) => {
+    const grid = gridKey(shown);
+    if (grid === drawnGrid) return;
+    const drawn = range === 'month' ? monthView : timeView;
+    // Hiding keeps the grid mounted. Only detaching it loses its scroll.
+    if (body.firstElementChild !== drawn.element) {
+      body.replaceChildren(drawn.element);
+      timeView.forgetScroll();
+    }
+    if (range === 'month') monthView.draw(shown, anchor);
+    else timeView.draw(shown);
+    drawnGrid = grid;
+  };
+}
+
+/**
+ * Only the last grid is retained. Compare the ordered items after filtering
+ * and applying pending moves. Sync metadata and event details can change
+ * independently of the buttons, which open the latest data by id.
+ *
+ * If a chip or cell comes to show something more (a declined or cancelled
+ * style, a recurrence icon), add that field here, or the grid goes stale.
+ * It runs on each render of the visible view: keep it to the shown items.
+ */
+function gridKey({ days, scope, events, tasks }: DaysShown): string {
+  return JSON.stringify([
+    scope.today,
+    days.map((day) => [
+      day,
+      events
+        .get(day)
+        ?.map(({ event, calendar, time }) => [
+          event.calendarId,
+          event.id,
+          event.title,
+          event.location,
+          event.start,
+          event.end,
+          event.allDay,
+          time,
+          calendar.name,
+          calendar.color,
+        ]),
+      // A chip's move handler also captures the saved date for Undo.
+      tasks
+        .get(day)
+        ?.map((task) => [
+          task.id,
+          task.key,
+          task.title,
+          task.status,
+          task.dueDate,
+        ]),
+    ]),
+  ]);
 }
 
 /**
@@ -361,11 +417,18 @@ function drawKeepingFocus(
   range: CalendarRange,
   draw: () => void,
 ): void {
-  const hadFocus = root.contains(document.activeElement);
-  keepingFocus(root, draw);
-  if (hadFocus && !root.contains(document.activeElement)) {
-    root
-      .querySelector<HTMLElement>(`[data-focus-key="calendar:${range}"]`)
-      ?.focus();
-  }
+  const active = document.activeElement;
+  const hadFocus = active instanceof HTMLElement && root.contains(active);
+  const key = hadFocus ? active.dataset.focusKey : undefined;
+  draw();
+  if (!hadFocus || root.contains(document.activeElement)) return;
+  const replacement =
+    key === undefined
+      ? null
+      : root.querySelector<HTMLElement>(
+          `[data-focus-key="${CSS.escape(key)}"]`,
+        );
+  const fallback = () =>
+    root.querySelector<HTMLElement>(`[data-focus-key="calendar:${range}"]`);
+  (replacement ?? fallback())?.focus({ preventScroll: true });
 }

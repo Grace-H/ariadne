@@ -475,6 +475,65 @@ describe('the Calendar view', () => {
     expect(t.tasks()[0]?.dueDate).toBe('2026-12-17');
   });
 
+  it.each(['week', 'day'] as const)(
+    'keeps the populated %s until visible items change',
+    async (range) => {
+      const meeting = event('Standup', at(10, 9), at(10, 10));
+      const events = [meeting];
+      const calendars = [work];
+      const invoice = due('Invoice', TODAY);
+      const t = setup({ events, calendars, tasks: [invoice] });
+      t.view.showRange(range);
+      t.view.show();
+      const body = t.root.querySelector<HTMLElement>('.time-body')!;
+      const scroll = body.parentElement!;
+      const draws = vi.spyOn(body, 'replaceChildren');
+      await flush();
+      const button = body.querySelector<HTMLElement>('.time-event-open')!;
+      scroll.scrollTop = 320;
+      for (let i = 0; i < 3; i++) {
+        t.view.hide();
+        events[0] = { ...meeting };
+        calendars[0] = { ...work, failures: i };
+        t.setTasks([{ ...invoice }, due('Later', '2027-01-01')]);
+        t.view.show();
+        expect(body.contains(button)).toBe(true);
+        button.focus();
+        await flush();
+        expect(document.activeElement).toBe(button);
+        expect(scroll.scrollTop).toBe(320);
+      }
+      expect(draws).toHaveBeenCalledTimes(1);
+
+      t.view.hide();
+      events[0] = { ...meeting, title: 'Planning' };
+      t.view.show();
+      button.focus();
+      await flush();
+      expect(draws).toHaveBeenCalledTimes(2);
+      expect(document.activeElement).toBe(
+        body.querySelector('.time-event-open'),
+      );
+      expect(document.activeElement?.textContent).toContain('Planning');
+      expect(scroll.scrollTop).toBe(320);
+
+      t.view.hide();
+      calendars[0] = { ...work, shown: false };
+      t.view.show();
+      const toggle = t.root.querySelector<HTMLInputElement>(
+        '.calendar-toggle input',
+      )!;
+      toggle.focus();
+      await flush();
+      expect(draws).toHaveBeenCalledTimes(3);
+      expect(body.querySelector('.time-event-open')).toBeNull();
+      expect(document.activeElement).toBe(
+        t.root.querySelector('.calendar-toggle input'),
+      );
+      expect(scroll.scrollTop).toBe(320);
+    },
+  );
+
   it('opens scrolled to now, and again after a month', async () => {
     const height = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -503,6 +562,39 @@ describe('the Calendar view', () => {
       // Another week opens on the morning: 8:00.
       t.press('ArrowRight');
       expect(grid().scrollTop).toBe(700);
+    } finally {
+      if (height) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollHeight', height);
+      } else {
+        delete (HTMLElement.prototype as { scrollHeight?: number })
+          .scrollHeight;
+      }
+    }
+  });
+
+  it('opens scrolled to now again when the day changed while hidden', async () => {
+    const height = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollHeight',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get: () => 2400,
+    });
+    try {
+      const clock = { now: NOW };
+      const t = setup({ clock });
+      t.view.show();
+      await flush();
+      const grid = () => t.root.querySelector<HTMLElement>('.time-scroll')!;
+      grid().scrollTop = 300;
+      t.view.hide();
+      t.view.show();
+      expect(grid().scrollTop).toBe(300);
+      t.view.hide();
+      clock.now = new Date(2026, 11, 11, 10, 30);
+      t.view.show();
+      expect(grid().scrollTop).toBe(950);
     } finally {
       if (height) {
         Object.defineProperty(HTMLElement.prototype, 'scrollHeight', height);
