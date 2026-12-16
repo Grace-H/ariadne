@@ -201,15 +201,15 @@ When a project has a linked Git folder, commits whose message mentions a task's 
 
 ## Activity
 
-![Activity set to Everyone, showing changes by Codex, the assistant and you](/shots/task-activity.png)
+![Activity menu showing the agent connections and changes by Codex, the assistant and you](/shots/task-activity.png)
 
 At the bottom of an open task, **Activity** lists what happened to it, newest first: when it was made, renamed or moved, and each change to its priority, due date, project, sprint, milestone, labels, type, parent, blocking links, repeat and properties, with who did it and when. **You** are you, **The assistant** is the chat, and an agent run shows its agent's name, such as **Claude Code**; click the name to open the run. Hover a time to see the exact date.
 
-Choose **Everyone** beside **Activity** to filter changes and comments by **You**, **Assistant** or **Agents**. With the keyboard, focus the filter, press Enter, use the arrow keys and press Enter again. Each window remembers your choice as you switch tasks. If none of the entries loaded so far match, older ones load by themselves until one does. Choose **Everyone** again to see the full list.
+Choose **Everyone** beside **Activity** to filter changes and comments by **You**, **Assistant**, **Agents** or one named agent connection. **Agents** includes changes with no recorded name. With the keyboard, focus the filter, press Enter, use the arrow keys and press Enter again. Each window remembers your choice as you switch tasks. If none of the entries loaded so far match, older ones load by themselves until one does. Choose **Everyone** again to see the full list, or press **Clear filter** when nothing matches.
 
 One action makes one entry, however many fields it changed: a change to several tasks at once, an undo, a restore from the trash and a repeating task's next copy each add one line per task. When you finish a repeating task, its activity names the next copy, and the copy's names the task it repeats. Changes from your other windows, the assistant and agents show up while the task is open. The latest 50 entries load first; scroll down, or press **Show older activity**, for the rest.
 
-Agents and the assistant can read a task's activity too, with the `read_task_activity` tool. Tasks keep their activity from this version on; older changes aren't listed.
+Agents and the assistant can read a task's activity too, with the `read_task_activity` tool. Its optional `actor` argument accepts `user`, `assistant`, `agent` for all agents, or a connection name prefixed with `agent:`, such as `agent:Codex`. Keep the same filter when asking for older entries. Tasks keep their activity from this version on; older changes aren't listed.
 
 ### Comments
 

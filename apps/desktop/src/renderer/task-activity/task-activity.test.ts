@@ -266,6 +266,7 @@ function fakeHost(log: TaskActivityEntry[]) {
           )
           .sort((a, b) => b.id - a.id);
         return Promise.resolve({
+          agentNames: ['Codex', 'Claude Code'],
           entries: older.slice(0, 2),
           more: older.length > 2,
         });
@@ -434,14 +435,49 @@ describe('createTaskActivity', () => {
     pick('Home');
     expect(t.lines()).toHaveLength(4);
     pick('End');
+    expect(filter.textContent).toBe('Codex');
+    expect(t.bodies()).toEqual(['Ready']);
+    log.push(entry({ actor: { ...agent, name: 'Claude Code' } }));
+    t.host.changed();
+    await t.flush();
+    expect(t.lines()).toHaveLength(2);
+    pick('ArrowUp');
+    expect(t.lines()).toEqual([expect.stringMatching(/^Claude Code /)]);
+    pick('ArrowUp');
+    expect(t.lines()).toHaveLength(3);
+    pick('End');
     await t.activity.show(undefined);
     await t.activity.show(OTHER);
-    expect(filter.textContent).toBe('Agents');
+    expect(filter.textContent).toBe('Codex');
     expect(t.lines()).toEqual([]);
-    expect(t.status()).toContain('Choose Everyone');
+    expect(t.status()).toBe('No matching activity.');
+    t.button('Clear filter')!.click();
+    expect(document.activeElement).toBe(filter);
+    expect(filter.textContent).toBe('Everyone');
+    expect(t.lines()).toHaveLength(1);
+    pick('End');
     const otherWindow = setup(log);
     await otherWindow.activity.show(OTHER);
     expect(otherWindow.lines()).toHaveLength(1);
+  });
+
+  it('leaves an open filter menu alone when the host reports a change', async () => {
+    const t = setup([entry(), commented('Ready', { kind: 'assistant' })]);
+    await t.activity.show(TASK);
+    const filter =
+      t.activity.element.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    filter.focus();
+    for (const key of ['Enter', 'ArrowDown', 'ArrowDown'])
+      filter.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true }),
+      );
+    const active = () => filter.getAttribute('aria-activedescendant');
+    const before = active();
+    expect(before).toBeTruthy();
+    t.host.changed();
+    await t.flush();
+    expect(active()).toBe(before);
+    expect(document.getElementById(before!)).not.toBeNull();
   });
 
   it('keeps an unfinished edit when the filter temporarily hides it', async () => {

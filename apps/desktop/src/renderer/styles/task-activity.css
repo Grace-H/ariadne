@@ -93,7 +93,11 @@ button.task-activity-actor:hover {
   overflow-wrap: anywhere;
 }
 
-.task-activity .task-activity-status {
+.task-activity-feedback:has(:not([hidden])) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   margin: var(--space-2) 0 0;
 }
 

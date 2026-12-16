@@ -73,6 +73,23 @@ function placeItems(list: HTMLElement, items: readonly HTMLElement[]): void {
   });
 }
 
+const actorChoices = [
+  { value: 'everyone', text: 'Everyone' },
+  { value: 'user', text: 'You' },
+  { value: 'assistant', text: 'Assistant' },
+  { value: 'agent', text: 'Agents' },
+];
+
+function matches(entry: TaskActivityEntry, value: string): boolean {
+  const { actor } = entry;
+  return (
+    actor.kind === value ||
+    (actor.kind === 'agent' &&
+      actor.name !== null &&
+      value === `agent:${actor.name}`)
+  );
+}
+
 /** The section's elements, empty and hidden until a task shows. */
 function sectionParts(
   composer: HTMLElement,
@@ -85,12 +102,7 @@ function sectionParts(
   const filter = createPicker({
     className: 'quiet small',
     label: 'Filter activity by who made the change',
-    choices: [
-      { value: 'everyone', text: 'Everyone' },
-      { value: 'user', text: 'You' },
-      { value: 'assistant', text: 'Assistant' },
-      { value: 'agent', text: 'Agents' },
-    ],
+    choices: actorChoices,
     value: 'everyone',
   });
   const header = el(
@@ -100,7 +112,7 @@ function sectionParts(
     filter,
   );
   const list = el('ol', { className: 'task-activity-list', tabIndex: -1 });
-  const status = el('p', { className: 'hint task-activity-status' });
+  const status = el('span', { className: 'hint task-activity-status' });
   status.setAttribute('role', 'status');
   const retry = button('Try again', press.retry, { className: 'quiet small' });
   retry.dataset.focusKey = 'activity:retry';
@@ -110,11 +122,58 @@ function sectionParts(
   });
   older.dataset.focusKey = 'activity:older';
   older.hidden = true;
-  element.append(header, composer, list, status, retry, older);
-  return { element, filter, list, status, retry, older };
+  const clear = button(
+    'Clear filter',
+    () => {
+      filter.value = 'everyone';
+      filter.focus();
+      filter.dispatchEvent(new Event('change'));
+    },
+    { className: 'quiet small' },
+  );
+  clear.hidden = true;
+  const feedback = el(
+    'div',
+    { className: 'task-activity-feedback' },
+    status,
+    clear,
+    retry,
+  );
+  element.append(header, composer, list, feedback, older);
+  return { element, filter, list, status, clear, retry, older };
 }
 
 type Parts = ReturnType<typeof sectionParts>;
+
+function updateChoices(
+  filter: Parts['filter'],
+  names: string[],
+  entries: TaskActivityEntry[],
+): void {
+  const agents = new Set(names);
+  for (const { actor } of entries)
+    if (actor.kind === 'agent' && actor.name) agents.add(actor.name);
+  // Keep the window's choice even on a task without that agent.
+  if (filter.value.startsWith('agent:')) agents.add(filter.value.slice(6));
+  const choices = [
+    ...actorChoices,
+    ...[...agents]
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({
+        value: `agent:${name}`,
+        text: name,
+        group: 'Agent connections',
+      })),
+  ];
+  // Never rebuild the list under a menu being used, or for the same list.
+  const key = JSON.stringify(choices);
+  if (filter.open || offered.get(filter) === key) return;
+  offered.set(filter, key);
+  filter.setChoices(choices);
+}
+
+/** The choices each picker was last given. */
+const offered = new WeakMap<object, string>();
 
 /** What the section shows of the open task. */
 interface Shown {
@@ -155,7 +214,7 @@ function whenSeen(element: HTMLElement, seen: () => void): void {
 
 /** Draws the entries and the line under them, keeping focus where it was. */
 function drawActivity(
-  { element, filter, list, status, retry, older }: Parts,
+  { element, filter, list, status, clear, retry, older }: Parts,
   state: ActivityState,
 ): void {
   // A redraw must not drop focus from a run link, Show older or Try again.
@@ -164,7 +223,7 @@ function drawActivity(
   const { failed } = state;
   const filtered = filter.value !== 'everyone';
   const entries = filtered
-    ? state.entries.filter((entry) => entry.actor.kind === filter.value)
+    ? state.entries.filter((entry) => matches(entry, filter.value))
     : state.entries;
   placeItems(
     list,
@@ -188,6 +247,7 @@ function drawActivity(
     empty: entries.length === 0,
   });
   status.hidden = status.textContent === '';
+  clear.hidden = !canClear(state, filtered, list.hidden);
   const again =
     focused &&
     element.querySelector<HTMLElement>(
@@ -197,6 +257,23 @@ function drawActivity(
   // Show older or Try again went once its work was done: the list takes over.
   else if (active && element.contains(active) && active.hidden)
     (list.hidden ? filter : list).focus();
+}
+
+/** Page until a filter finds a match or exhausts the task's history. */
+function needsOlder(shown: Shown, { filter, list }: Parts): boolean {
+  return (
+    filter.value !== 'everyone' &&
+    list.hidden &&
+    shown.loaded &&
+    shown.more &&
+    !shown.failed &&
+    !shown.olderFailed &&
+    !shown.loadingOlder
+  );
+}
+
+function canClear(state: Shown, filtered: boolean, empty: boolean): boolean {
+  return filtered && state.loaded && empty && !state.more && !state.failed;
 }
 
 /** What the line under the list says, if anything. */
@@ -213,7 +290,7 @@ function statusText(state: {
   if (state.loaded && state.empty && state.filtered)
     return state.more
       ? 'No matches in the activity loaded so far.'
-      : 'No matching activity. Choose Everyone to see all activity.';
+      : 'No matching activity.';
   if (state.loaded && state.empty)
     return 'Nothing has happened to this task since Ariadne began keeping its activity.';
   return '';
@@ -253,6 +330,7 @@ export function createTaskActivity({
 
   let taskId: string | undefined;
   let shown = nothingShown();
+  let names: string[] = [];
   /** Loads of the latest entries; a change of task drops them. */
   const latest = latestAnswer();
   /** Loads of older entries; a change of task drops them. */
@@ -263,19 +341,7 @@ export function createTaskActivity({
 
   const draw = () => {
     drawActivity(parts, { ...shown, openRun, comments, now: now() });
-    // A filter with no match among the loaded entries keeps paging in older
-    // ones until one matches or none are left, so it is never a dead end.
-    const { filter } = parts;
-    if (
-      filter.value !== 'everyone' &&
-      shown.loaded &&
-      shown.more &&
-      !shown.failed &&
-      !shown.olderFailed &&
-      !shown.loadingOlder &&
-      !shown.entries.some((entry) => entry.actor.kind === filter.value)
-    )
-      void load('older');
+    if (needsOlder(shown, parts)) void load('older');
   };
 
   parts.filter.addEventListener('change', draw);
@@ -297,6 +363,7 @@ export function createTaskActivity({
         });
         if (asked.stale()) return;
         shown.entries = [...shown.entries, ...page.entries];
+        updateChoices(parts.filter, names, shown.entries);
         shown.more = page.more;
         shown.olderFailed = false;
       } catch (error) {
@@ -321,6 +388,8 @@ export function createTaskActivity({
       if (asked.stale()) return;
       // Older entries already shown stay; the latest ones replace theirs.
       const merged = withLatest(shown, page);
+      names = page.agentNames ?? [];
+      updateChoices(parts.filter, names, merged.entries);
       shown = { ...shown, ...merged, failed: false, loaded: true };
     } catch (error) {
       if (asked.stale()) return;
@@ -333,7 +402,9 @@ export function createTaskActivity({
   /** Tasks linked to the open one, whose changes may change its activity. */
   let linked = new Set<string>();
   api.onHostEvent((event: HostEvent) => {
-    if (event.event !== 'tasks.changed' || !taskId) return;
+    if (!taskId) return;
+    if (event.event === 'connections.changed') return void load('latest');
+    if (event.event !== 'tasks.changed') return;
     const touched = touches(event.data, taskId, linked);
     linked = touched.linked;
     if (touched.reload) void load('latest');
@@ -344,6 +415,7 @@ export function createTaskActivity({
     async show(id, key) {
       if (id === taskId) return load('latest');
       linked = new Set(id ? related(id) : []);
+      parts.filter.close();
       latest.drop();
       olderLoads.drop();
       taskId = id;

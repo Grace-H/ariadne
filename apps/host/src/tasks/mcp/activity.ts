@@ -13,6 +13,18 @@ import { text, type ToolResult } from './text.ts';
 /** What `read_task_activity` takes. */
 export const ActivityInput = {
   task: TaskRef,
+  actor: z
+    .union([
+      z.enum(['user', 'assistant', 'agent']),
+      z
+        .string()
+        .max(100)
+        .regex(/^agent:.+$/),
+    ])
+    .optional()
+    .describe(
+      'Only changes and comments by "user", "assistant", "agent" (all agents) or "agent:<connection name>" (such as "agent:Codex"). Omit for everyone.',
+    ),
   limit: z
     .number()
     .int()
@@ -60,19 +72,22 @@ function entryLine(
 /** A task's activity, newest first, for agents and the assistant. */
 export function readActivity(
   tasks: TaskStore,
-  { task: ref, limit = 20, before }: ActivityArgs,
+  { task: ref, limit = 20, before, actor }: ActivityArgs,
 ): ToolResult {
   const task = tasks.find(ref);
   const read = commentReader(tasks);
   const { entries, more } = tasks.activity.list(task.id, {
     limit,
+    ...(actor === undefined ? {} : { actor }),
     ...(before === undefined ? {} : { before }),
   });
   if (entries.length === 0)
     return text(
-      before === undefined
-        ? `${task.key} has no activity yet.`
-        : `${task.key} has no older activity.`,
+      actor !== undefined
+        ? `${task.key} has no matching activity. Omit actor to see everyone.`
+        : before === undefined
+          ? `${task.key} has no activity yet.`
+          : `${task.key} has no older activity.`,
     );
   const last = entries.at(-1);
   const older =

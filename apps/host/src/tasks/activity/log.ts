@@ -1,5 +1,7 @@
 import {
   ACTIVITY_PAGE,
+  CONNECTION_DEFAULT_NAMES,
+  RunHarness,
   ActivityTaskRef,
   TaskActivityChange,
   TaskActor,
@@ -7,10 +9,13 @@ import {
   type TaskActivityKind,
   type TaskComment,
 } from '@ariadne/contracts';
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { WorkspaceDb } from '../../db/index.ts';
 import { taskActivity, taskPlans } from '../../db/task-activity-schema.ts';
+import { ConnectionNameStore } from '../../ai/connections.ts';
+import { aiConnections } from '../../db/connections-schema.ts';
+import { agentRuns } from '../../db/schema.ts';
 import { commentsOf } from './comment-rows.ts';
 import { actorOf } from '../../origins.ts';
 import { now, type Tx } from '../store/rows.ts';
@@ -68,6 +73,30 @@ function readEntry(
       ...(comment ? { comment } : {}),
     },
   ];
+}
+
+const actorKind = sql<string>`json_extract(${taskActivity.actor}, '$.kind')`;
+
+/** Activity records the tool name. Prefer the connection behind that edit
+ * when known, falling back to the recorded name for historical entries. */
+function activityActors(db: WorkspaceDb) {
+  const names = new ConnectionNameStore(db).names();
+  const agentName = sql<string | null>`coalesce(
+    ${aiConnections.name},
+    case when ${agentRuns.connection} is null then
+      json_extract(${JSON.stringify(names)}, '$.' || ${agentRuns.harness}) end,
+    json_extract(${taskActivity.actor}, '$.name'))`;
+  const choices = () => {
+    const defaults = RunHarness.options.map(
+      (id) => names[id] ?? CONNECTION_DEFAULT_NAMES[id],
+    );
+    const added = db
+      .select({ name: aiConnections.name })
+      .from(aiConnections)
+      .all();
+    return [...new Set([...defaults, ...added.map((row) => row.name)])];
+  };
+  return { agentName, choices };
 }
 
 /** Tasks as they were before a change, for `TaskActivityLog.record`. */
@@ -270,14 +299,34 @@ export class TaskActivityLog {
    */
   list(
     taskId: string,
-    { before, limit = ACTIVITY_PAGE }: { before?: number; limit?: number } = {},
-  ): { entries: TaskActivityEntry[]; more: boolean } {
+    {
+      before,
+      limit = ACTIVITY_PAGE,
+      actor,
+    }: {
+      before?: number;
+      limit?: number;
+      actor?: string;
+    } = {},
+  ) {
+    const { agentName, choices } = activityActors(this.#db);
+    const match = actor?.startsWith('agent:')
+      ? and(eq(actorKind, 'agent'), eq(agentName, actor.slice(6)))
+      : actor
+        ? eq(actorKind, actor)
+        : undefined;
     const rows = this.#db
-      .select()
+      .select({ entry: taskActivity, agentName })
       .from(taskActivity)
+      .leftJoin(
+        agentRuns,
+        eq(agentRuns.id, sql`json_extract(${taskActivity.actor}, '$.runId')`),
+      )
+      .leftJoin(aiConnections, eq(aiConnections.id, agentRuns.connection))
       .where(
         and(
           eq(taskActivity.taskId, taskId),
+          match,
           before === undefined ? undefined : lt(taskActivity.id, before),
         ),
       )
@@ -285,9 +334,21 @@ export class TaskActivityLog {
       .limit(limit + 1)
       .all();
     const shown = rows.slice(0, limit);
-    const comments = commentsOf(this.#db, shown);
-    const entries = shown.flatMap((row) => readEntry(row, comments));
-    return { entries, more: rows.length > limit };
+    const comments = commentsOf(
+      this.#db,
+      shown.map((row) => row.entry),
+    );
+    const entries = shown.flatMap(({ entry, agentName }) => {
+      const result = readEntry(entry, comments);
+      const actor = result[0]?.actor;
+      if (actor?.kind === 'agent' && agentName) actor.name = agentName;
+      return result;
+    });
+    return {
+      entries,
+      more: rows.length > limit,
+      ...(before === undefined ? { agentNames: choices() } : {}),
+    };
   }
 
   /** Entry `id`, if it is there and can be read. */

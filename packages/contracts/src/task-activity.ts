@@ -150,6 +150,8 @@ export const TaskActivityMethods = {
     }),
     result: z.object({
       entries: z.array(TaskActivityEntry),
+      /** Available agent connections, sent with the latest page. */
+      agentNames: z.array(z.string().max(200)).max(200).optional(),
       /** Whether older entries are left to load. */
       more: z.boolean(),
     }),

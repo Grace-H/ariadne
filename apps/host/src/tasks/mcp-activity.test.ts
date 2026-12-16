@@ -1,8 +1,11 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aiConnections } from '../db/connections-schema.ts';
+import { agentRuns } from '../db/schema.ts';
 import { openDatabase, type OpenedDatabase } from '../db/index.ts';
 import { workspaceServer } from '../mcp.ts';
+import { ActorOrigin } from '../origins.ts';
 import { PageStore } from '../pages.ts';
 import { TaskStore } from './store.ts';
 
@@ -57,6 +60,135 @@ describe('read_task_activity', () => {
       ].join('\n'),
     );
     expect(tasks.activity.list(task.id).entries).toHaveLength(2);
+  });
+
+  it('filters before paging and distinguishes named agents from unnamed ones', async () => {
+    const task = tasks.create('Busy');
+    const rename = (title: string, name: string | null) =>
+      tasks.rename(
+        task.id,
+        title,
+        new ActorOrigin({ kind: 'agent', name, runId: null }),
+      );
+    rename('A', 'Codex');
+    rename('B', 'Claude Code');
+    rename('C', 'Codex');
+    rename('D', null);
+    await call('update_task', { task: task.key, status: 'doing' });
+    const read = (actor: string, before?: number) =>
+      call('read_task_activity', { task: task.key, actor, limit: 1, before });
+    expect(await read('user')).toContain('#1 ');
+    expect(await read('assistant')).toContain('#6 ');
+    expect(await read('agent')).toContain('#5 ');
+    expect(await read('agent:Codex')).toContain('pass before: 4');
+    const last = await read('agent:Codex', 4);
+    expect(last).toContain('#2 ');
+    expect(last).not.toContain('Older entries');
+    expect(await read('agent:Missing')).toContain('no matching activity');
+  });
+
+  it('uses the connection name for an edit recorded under the tool name', async () => {
+    const task = tasks.create('Draft');
+    const runId = '11111111-1111-4111-8111-111111111111';
+    const connection = 'codex-12345678';
+    const at = new Date().toISOString();
+    database.db
+      .insert(aiConnections)
+      .values({
+        id: connection,
+        harness: 'codex',
+        name: 'Work account',
+        createdAt: at,
+      })
+      .run();
+    database.db
+      .insert(agentRuns)
+      .values({
+        id: runId,
+        connection,
+        harness: 'codex',
+        title: 'Edit',
+        folder: '/test',
+        status: 'done',
+        permissionMode: 'plan',
+        createdAt: at,
+        updatedAt: at,
+      })
+      .run();
+    tasks.rename(
+      task.id,
+      'Ready',
+      new ActorOrigin({ kind: 'agent', name: 'Codex', runId }),
+    );
+    const page = tasks.activity.list(task.id);
+    expect(page.agentNames).toEqual(
+      expect.arrayContaining(['Codex', 'Work account']),
+    );
+    expect(page.entries[0]?.actor).toMatchObject({
+      name: 'Work account',
+      runId,
+    });
+    expect(
+      await call('read_task_activity', {
+        task: task.key,
+        actor: 'agent:Work account',
+      }),
+    ).toContain('Work account renamed');
+    expect(
+      await call('read_task_activity', {
+        task: task.key,
+        actor: 'agent:Codex',
+      }),
+    ).toContain('no matching activity');
+  });
+
+  it('follows a renamed connection and groups connections sharing a name', async () => {
+    const task = tasks.create('Draft');
+    const at = new Date().toISOString();
+    const run = (n: number, connection: string) => {
+      const runId = `2222222${n}-2222-4222-8222-222222222222`;
+      database.db
+        .insert(aiConnections)
+        .values({
+          id: connection,
+          harness: 'codex',
+          name: 'Old',
+          createdAt: at,
+        })
+        .run();
+      database.db
+        .insert(agentRuns)
+        .values({
+          id: runId,
+          connection,
+          harness: 'codex',
+          title: 'Edit',
+          folder: '/test',
+          status: 'done',
+          permissionMode: 'plan',
+          createdAt: at,
+          updatedAt: at,
+        })
+        .run();
+      tasks.rename(
+        task.id,
+        `Title ${n}`,
+        new ActorOrigin({ kind: 'agent', name: 'Codex', runId }),
+      );
+    };
+    run(1, 'codex-aaaaaaaa');
+    run(2, 'codex-bbbbbbbb');
+    // Both connections are renamed after their edits were recorded.
+    database.db.update(aiConnections).set({ name: 'Shared' }).run();
+    const text = await call('read_task_activity', {
+      task: task.key,
+      actor: 'agent:Shared',
+    });
+    expect(text).toContain('Title 1');
+    expect(text).toContain('Title 2');
+    expect(
+      await call('read_task_activity', { task: task.key, actor: 'agent:Old' }),
+    ).toContain('no matching activity');
   });
 
   it('says where to read further back', async () => {
