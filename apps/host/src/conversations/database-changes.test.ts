@@ -340,6 +340,18 @@ describe('the assistant’s database changes', () => {
     expect(databases.table(recipes).rows.map((r) => r.title)).toEqual(['Soup']);
   });
 
+  it('warns before importing a wide CSV and waits for confirmation', async () => {
+    const args = { title: 'Wide', csv: 'Title' + ',field'.repeat(140) };
+    const answer = await call('import_csv', args);
+    expect(JSON.stringify(answer)).toContain(
+      'This file has 140 columns after the title. The first 100 become properties. 40 are left out.',
+    );
+    expect(idOf('Wide')).toBe('');
+    expect(recorded).toHaveLength(0);
+    await call('import_csv', { ...args, allow_column_loss: true });
+    expect(databases.table(idOf('Wide')).properties).toHaveLength(100);
+  });
+
   it('imports a CSV as a database, reads it back, and takes it back', async () => {
     const answer = await call('import_csv', {
       title: 'Teas',

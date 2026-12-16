@@ -45,7 +45,10 @@ export class CsvImportDialog {
     tabIndex: -1,
   });
   #name = el('input', { className: 'field', type: 'text', id: 'csv-name' });
-  #summary = el('p', { className: 'csv-import-summary' });
+  #summary = el('p', {
+    className: 'csv-import-summary',
+    id: 'csv-import-summary',
+  });
   #columns = el('div', { className: 'csv-import-columns', role: 'list' });
   #problem = el('p', { className: 'csv-import-problem', role: 'alert' });
   #import = button('Import', () => this.#submit(), { className: 'primary' });
@@ -55,6 +58,7 @@ export class CsvImportDialog {
   #opener: HTMLElement | null = null;
 
   constructor() {
+    this.#name.setAttribute('aria-describedby', this.#summary.id);
     this.#name.maxLength = 500;
     this.#name.setAttribute('aria-label', 'Database name');
     this.#name.addEventListener('keydown', (event) => {
@@ -109,7 +113,8 @@ export class CsvImportDialog {
       (rest.length > 0 ? '; choose a type for each other column.' : '.') +
       (preview.leftOut > 0
         ? ` ${plural(preview.leftOut, 'row')} past ${plural(preview.rows, 'row')} are left out.`
-        : '');
+        : '') +
+      (preview.columnWarning ? ` ${preview.columnWarning}` : '');
     this.#pickers = rest.map((column) =>
       createPicker({
         className: 'field small',

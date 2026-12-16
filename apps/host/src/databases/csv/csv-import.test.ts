@@ -96,9 +96,31 @@ describe('guessing a column’s type', () => {
     expect(guessType(['one thing', 'another thing'])).toBe('text');
     expect(guessType(['', ' '])).toBe('text');
   });
+
+  it('lets the first escaped cell decide between select and multi-select', () => {
+    expect(guessType(['"a, b"', 'x', 'x', 'x'])).toBe('select');
+    expect(guessType(['["a, b","c"]', 'x', 'x', 'x'])).toBe('multiSelect');
+    expect(guessType(['x', '"a, b"', '["c, d"]'])).toBe('select');
+  });
 });
 
 describe('importing a CSV', () => {
+  it('counts columns in the widest record, including trailing empty fields', () => {
+    const full = 'Title' + ',x'.repeat(100);
+    expect(databases.previewCsv(full).columnWarning).toBeUndefined();
+    const wide = databases.previewCsv(
+      full + '\n"one, title"' + ','.repeat(101),
+    );
+    expect(wide.columns).toHaveLength(101);
+    expect(wide.columnWarning).toBe(
+      'This file has 101 columns after the title. The first 100 become properties. 1 is left out.',
+    );
+  });
+
+  it('gives a file with only a blank header one title column', () => {
+    expect(databases.previewCsv(' \n').columns).toHaveLength(1);
+  });
+
   it('previews its columns with guessed types and a few values', () => {
     const preview = databases.previewCsv(BOOKS);
     expect(preview.rows).toBe(4);
@@ -228,6 +250,46 @@ describe('importing a CSV', () => {
 });
 
 describe('exporting CSV', () => {
+  it('keeps commas and quotes in option names across an export and import', () => {
+    const id = import_('Title').database.id;
+    const shelf = 'Arts, "rare"';
+    const tags = ['plain', 'Paris, France', '"first"'];
+    databases.rows.addProperty(id, {
+      name: 'Shelf',
+      type: 'select',
+      choices: [shelf],
+    });
+    databases.rows.addProperty(id, {
+      name: 'Tags',
+      type: 'multiSelect',
+      choices: tags,
+    });
+    databases.addRows(
+      id,
+      [
+        { title: 'Book', values: { Shelf: shelf, Tags: tags }, blocks: [] },
+        {
+          title: 'Map',
+          values: { Shelf: shelf, Tags: [tags[1]!] },
+          blocks: [],
+        },
+      ],
+      undefined,
+    );
+    const { text } = databases.exportCsv({ databaseId: id });
+    const again = import_(text);
+    const { properties, rows } = databases.table(again.database.id);
+    expect(properties.map((p) => p.type)).toEqual(['select', 'multiSelect']);
+    expect(
+      properties.map((p) => p.options.choices?.map((c) => c.name)),
+    ).toEqual([[shelf], tags]);
+    const multi = properties[1]!;
+    expect(rows[1]!.values[multi.id]).toEqual([multi.options.choices![1]!.id]);
+    expect(databases.exportCsv({ databaseId: again.database.id }).text).toBe(
+      text,
+    );
+  });
+
   it('keeps an empty title in a title-only database', () => {
     const made = import_(toCsv([['Title'], ['Book A'], [''], ['Book C']]));
     expect(databases.table(made.database.id).rows).toHaveLength(3);

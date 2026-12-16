@@ -1,4 +1,5 @@
 import {
+  MAX_DATABASE_PROPERTIES,
   MAX_PROPERTY_CHOICES,
   type CsvColumn,
   type CsvImported,
@@ -45,11 +46,7 @@ function columnNames(header: readonly string[], width: number): string[] {
 
 /** The table's columns, at least one, each named and its type guessed. */
 function columnsOf(table: CsvTable): CsvColumn[] {
-  const width = Math.max(
-    1,
-    table.header.length,
-    ...table.rows.map((row) => row.length),
-  );
+  const width = Math.max(1, Math.min(table.width, MAX_DATABASE_PROPERTIES + 1));
   return columnNames(table.header, width).map((name, at) => {
     const cells = table.rows.map((row) => row[at] ?? '');
     return {
@@ -73,8 +70,14 @@ function tableOf(text: string): CsvTable {
 /** What CSV `text` holds, before the import. */
 export function previewCsv(text: string): CsvPreview {
   const table = tableOf(text);
+  const properties = table.width - 1;
+  const omitted = properties - MAX_DATABASE_PROPERTIES;
   return {
     columns: columnsOf(table),
+    columnWarning:
+      omitted > 0
+        ? `This file has ${properties} columns after the title. The first ${MAX_DATABASE_PROPERTIES} become properties. ${omitted} ${omitted === 1 ? 'is' : 'are'} left out.`
+        : undefined,
     rows: table.rows.length,
     leftOut: table.leftOut,
   };

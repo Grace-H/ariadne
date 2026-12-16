@@ -10,6 +10,7 @@ describe('reading CSV', () => {
       '﻿Name,Notes\r\n"Dune","A ""classic"", long"\r\nEmma,"two\nlines"\r\n\r\n',
     );
     expect(table).toEqual({
+      width: 2,
       header: ['Name', 'Notes'],
       rows: [
         ['Dune', 'A "classic", long'],
@@ -34,7 +35,12 @@ describe('reading CSV', () => {
 
   it('keeps empty fields, and ends an unclosed quote at the end', () => {
     expect(parseCsv('a,b,c\n,,\n"open').rows).toEqual([['', '', ''], ['open']]);
-    expect(parseCsv('')).toEqual({ header: [], rows: [], leftOut: 0 });
+    expect(parseCsv('')).toEqual({
+      width: 0,
+      header: [],
+      rows: [],
+      leftOut: 0,
+    });
   });
 
   it('caps cells, columns and rows', () => {
@@ -42,8 +48,9 @@ describe('reading CSV', () => {
     expect(parseCsv(wide).header).toHaveLength(101);
     const long = parseCsv(`a\n${'x'.repeat(MAX_CSV_CELL + 50)}`);
     expect(long.rows[0]?.[0]).toHaveLength(MAX_CSV_CELL);
-    const many = parseCsv(`a\n${'1\n'.repeat(MAX_CSV_ROWS + 3)}`);
+    const many = parseCsv(`a\n${'1\n'.repeat(MAX_CSV_ROWS + 2)}a,b`);
     expect(many.rows).toHaveLength(MAX_CSV_ROWS);
+    expect(many.width).toBe(1);
     expect(many.leftOut).toBe(3);
   });
 });

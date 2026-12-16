@@ -55,6 +55,8 @@ export type CsvColumn = z.infer<typeof CsvColumn>;
 /** What a CSV file holds, read before the import. */
 export const CsvPreview = z.object({
   columns: z.array(CsvColumn),
+  /** Shown before importing a file wider than a database. */
+  columnWarning: z.string().optional(),
   /** How many rows it will add. */
   rows: z.number().int().min(0),
   /** How many rows past `MAX_CSV_ROWS` it leaves out. */

@@ -41,9 +41,10 @@ function importCsvTool(server: McpServer, ctx: CsvToolContext) {
     'import_csv',
     {
       title: 'Import CSV',
-      description: `Make a new database from CSV text: the first line names the columns, the first column becomes the rows' titles and every other column a property. Each column's type is guessed from its values (${CsvType.options.join(', ')}); give types to choose them, one per column after the first, null to leave one out. A value that doesn't fit its type is left empty. At most ${MAX_TOOL_CSV.toLocaleString('en-US')} characters. Returns the new database's id.`,
+      description: `Make a new database from CSV text: the first line names the columns, the first column becomes the rows' titles and every other column a property. Each column's type is guessed from its values (${CsvType.options.join(', ')}); give types to choose them, one per column after the first, null to leave one out. A value that doesn't fit its type is left empty. At most ${MAX_TOOL_CSV.toLocaleString('en-US')} characters. If columns exceed the limit, ask the user before retrying with allow_column_loss. Returns the new database's id.`,
       inputSchema: {
         title: z.string().max(500),
+        allow_column_loss: z.boolean().optional(),
         csv: z.string().max(MAX_TOOL_CSV),
         parent_id: PageId.optional(),
         project: ProjectRef.optional(),
@@ -54,11 +55,17 @@ function importCsvTool(server: McpServer, ctx: CsvToolContext) {
       (args: {
         title: string;
         csv: string;
+        allow_column_loss?: boolean | undefined;
         parent_id?: string | undefined;
         project?: string | undefined;
         types?: (CsvType | null)[] | undefined;
       }) => {
         const preview = ctx.databases.previewCsv(args.csv);
+        if (preview.columnWarning && !args.allow_column_loss) {
+          return text(
+            `${preview.columnWarning} Nothing was imported. Ask the user before retrying with allow_column_loss set to true.`,
+          );
+        }
         const types =
           args.types ?? preview.columns.slice(1).map((column) => column.type);
         const made = ctx.databases.importCsv(

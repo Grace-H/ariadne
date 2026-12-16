@@ -63,6 +63,18 @@ describe('the Import CSV dialog', () => {
     expect(lines).toEqual(['PagesNumber412 · 474', 'ShelfSelectEmpty']);
   });
 
+  it('shows the column warning before Import', () => {
+    const t = setup();
+    const warning =
+      'This file has 140 columns after the title. The first 100 become properties. 40 are left out.';
+    t.dialog.open(
+      'wide',
+      { ...PREVIEW, columnWarning: warning },
+      async () => {},
+    );
+    expect(t.find('.csv-import-summary').textContent).toContain(warning);
+  });
+
   it('imports with the types chosen, busy until it is done', async () => {
     const t = setup();
     t.find<HTMLInputElement>('#csv-name').value = ' My books ';

@@ -18,6 +18,8 @@ const DELIMITERS = [',', ';', '\t'] as const;
 
 /** What a CSV file holds: its header, its rows, and how many it left out. */
 export interface CsvTable {
+  /** Widest retained record, including fields past the storage limit. */
+  width: number;
   header: string[];
   rows: string[][];
   /** Rows past `MAX_CSV_ROWS`, counted but not kept. */
@@ -50,6 +52,8 @@ export function parseCsv(text: string): CsvTable {
   const body = text.startsWith('﻿') ? text.slice(1) : text;
   const delimiter = delimiterOf(body);
   const lines: string[][] = [];
+  let width = 0;
+  let fields = 0;
   let leftOut = 0;
   let line: string[] = [];
   let field = '';
@@ -59,6 +63,7 @@ export function parseCsv(text: string): CsvTable {
   /** Whether the field has begun: a quote or a character. */
   let fieldStarted = false;
   const endField = () => {
+    fields++;
     if (line.length < MAX_COLUMNS) line.push(unguarded(field));
     field = '';
     fieldStarted = false;
@@ -66,8 +71,11 @@ export function parseCsv(text: string): CsvTable {
   const endLine = () => {
     if (started || line.length > 0) {
       endField();
-      if (lines.length <= MAX_CSV_ROWS) lines.push(line);
-      else leftOut++;
+      if (lines.length <= MAX_CSV_ROWS) {
+        width = Math.max(width, fields);
+        lines.push(line);
+      } else leftOut++;
+      fields = 0;
     }
     line = [];
     started = false;
@@ -102,7 +110,7 @@ export function parseCsv(text: string): CsvTable {
   }
   endLine();
   const [header = [], ...rows] = lines;
-  return { header, rows, leftOut };
+  return { width, header, rows, leftOut };
 }
 
 /** Characters a spreadsheet reads as the start of a formula. */

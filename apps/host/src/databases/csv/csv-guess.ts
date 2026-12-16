@@ -6,6 +6,7 @@ import {
 } from '@ariadne/contracts';
 import type { InputValue } from '../row-input.ts';
 import { inputValue, tickFrom } from '../row-input.ts';
+import { escapedOptions } from './csv-options.ts';
 
 /*
  * What type a CSV column's values suggest (#914), and each value as the
@@ -55,8 +56,12 @@ export function cellInput(type: CsvType, cell: string): InputValue | undefined {
   const words = cell.trim();
   if (words === '') return null;
   if (type === 'checkbox') return tickFrom(words);
-  if (type === 'select') return choiceName(words);
-  if (type === 'multiSelect') return [...namesIn(words).map(choiceName)];
+  if (type === 'select' || type === 'multiSelect') {
+    const escaped = escapedOptions(words);
+    if (type === 'select')
+      return choiceName(typeof escaped === 'string' ? escaped : words);
+    return (Array.isArray(escaped) ? escaped : namesIn(words)).map(choiceName);
+  }
   // A plain number as written: 1.234 is one point two three four, not
   // the 1234 a European grouping would read.
   if (type === 'number' && PLAIN_NUMBER.test(words)) return Number(words);
@@ -105,13 +110,14 @@ export function guessType(column: readonly string[]): CsvType {
   }
   // A URL property takes any words (it adds https://): only links count.
   if (cells.every((cell) => LINK.test(cell.trim()))) return 'url';
-  // Options when the same few words come back; more than one per row
-  // when they come with commas between.
-  if (
-    cells.some((cell) => cell.includes(',')) &&
-    fitsAll('multiSelect', cells)
-  ) {
-    return repeats(cells, true) ? 'multiSelect' : 'text';
+  for (const cell of cells) {
+    const escaped = escapedOptions(cell);
+    if (escaped !== undefined)
+      return Array.isArray(escaped) ? 'multiSelect' : 'select';
   }
-  return fitsAll('select', cells) && repeats(cells, false) ? 'select' : 'text';
+  // Ordinary lists use commas. Either option type accepts any words,
+  // so only repetition distinguishes these columns from free text.
+  const multiple = cells.some((cell) => cell.includes(','));
+  if (!repeats(cells, multiple)) return 'text';
+  return multiple ? 'multiSelect' : 'select';
 }

@@ -8,6 +8,7 @@ import {
 import { queryRows, shownProperties, today, valueOf } from '@ariadne/database';
 import { PageError } from '../../page-rows.ts';
 import type { Databases } from '../databases.ts';
+import { optionText } from './csv-options.ts';
 import { toCsv } from './csv-text.ts';
 
 /*
@@ -28,6 +29,9 @@ function cellText(
   // A number as stored, not as formatted, so it reads back the same.
   if (property.type === 'number' && typeof value === 'number') {
     return String(value);
+  }
+  if (property.type === 'select' || property.type === 'multiSelect') {
+    return optionText(property, value);
   }
   return propertyValueText(property, value, words);
 }
