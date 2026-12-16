@@ -1,8 +1,32 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runSetupCommand } from './run-command.ts';
+
+/** A command that starts a daemon working in `folder`, prints its pid and ends. */
+function daemonCommand(folder: string): string {
+  const where = JSON.stringify(folder.replaceAll('\\', '/'));
+  return `node -e "const d=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit',cwd:${where.replaceAll('"', '\\"')}});d.unref();console.log('up '+d.pid)"`;
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Stops the daemon a test started, in case the product did not. */
+function stopDaemon(output: string): void {
+  try {
+    process.kill(Number(output.split(' ')[1]));
+  } catch {
+    // Already stopped.
+  }
+}
 
 describe('runSetupCommand', () => {
   let folder: string;
@@ -22,17 +46,22 @@ describe('runSetupCommand', () => {
   });
 
   // The daemon lives 8 s, holding the output pipes; a wait for it would
-  // pass the 5 s test limit. It runs in the temp folder, since Windows
-  // can't remove a folder a running program is in, and stops at the end.
+  // pass the 5 s test limit.
   it('does not wait for a daemon the command left running', async () => {
-    const result = await runSetupCommand(
-      `node -e "const d=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit',detached:true,cwd:require('os').tmpdir()});d.unref();console.log('up '+d.pid)"`,
-      folder,
-    );
-    const [said, pid] = result.output.split(' ');
-    process.kill(Number(pid));
+    const result = await runSetupCommand(daemonCommand(folder), folder);
+    stopDaemon(result.output);
     expect(result).toMatchObject({ ok: true, stopped: null });
-    expect(said).toBe('up');
+    expect(result.output.startsWith('up ')).toBe(true);
+  });
+
+  // Windows can't remove a folder a running program is in (#1691).
+  it('stops what the command left running, so its folder can be removed', async () => {
+    const result = await runSetupCommand(daemonCommand(folder), folder);
+    const pid = Number(result.output.split(' ')[1]);
+    expect(result.ok).toBe(true);
+    await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 4000 });
+    await rm(folder, { recursive: true });
+    await expect(stat(folder)).rejects.toThrow();
   });
 
   it('fails with the output, errors included, when the command exits with an error', async () => {
