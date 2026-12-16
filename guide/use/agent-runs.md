@@ -26,7 +26,7 @@ If the agent you pick is installed but not signed in, the new run form says so u
 
 ## Start a run
 
-1. Choose **Agent runs** in the sidebar, then **New run**. A project needs a linked folder, or a [shared folder](/start/projects#shared-files) when it links none; the same goes for schedules and for agents searching its files. If you start a run from a project that has neither, the form keeps that project and says why, and never switches to another.
+1. Choose **Agent runs** in the sidebar, then **New run**, or press **+** on the Agents part of the project's sidebar. A project needs a linked folder, or a [shared folder](/start/projects#shared-files) when it links none; the same goes for schedules and for agents searching its files. If you start a run from a project that has neither, the form keeps that project and says why, and never switches to another.
 2. Type what to do, pick the agent and a permission mode:
    - **Ask before any change**
    - **Edit files, ask before commands**

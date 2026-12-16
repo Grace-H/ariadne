@@ -6,6 +6,7 @@ import { findProgram } from '../git.ts';
 import type { Ask } from '../confirmations/confirmations.ts';
 import { makePlanTasks } from './plan-tasks.ts';
 import { RunSearch } from './records/search.ts';
+import { summarizeRuns } from './records/summary.ts';
 import { AgentRuns } from './runs.ts';
 
 type RunMethod = Extract<RpcMethodName, `runs.${string}`>;
@@ -104,6 +105,8 @@ export function runFeature(
         return data;
       },
       'runs.search': (params) => search.search(params),
+      'runs.summary': ({ projectId }) =>
+        summarizeRuns(db, (id) => agentRuns.get(id).pending, projectId),
       'runs.makeTasks': (params, connection) => ({
         tasks: makePlanTasks(
           { db, runs: agentRuns, tasks: workspace.tasks },
@@ -131,7 +134,7 @@ export function runFeature(
 
 /**
  * `runs.watch` keeps state on the connection, `runs.search` reads the
- * index and `runs.makeTasks` makes tasks, so `runFeature` answers them.
+ * index, `runs.summary` counts runs and `runs.makeTasks` makes tasks, so `runFeature` answers them.
  * `runs.attention` follows Needs you, which answers it.
  */
 type RunStoreMethod = Exclude<
@@ -139,6 +142,7 @@ type RunStoreMethod = Exclude<
   | 'runs.setCopyDays'
   | 'runs.watch'
   | 'runs.search'
+  | 'runs.summary'
   | 'runs.makeTasks'
   | 'runs.attention'
 >;

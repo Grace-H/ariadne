@@ -14,10 +14,12 @@ import {
 } from '@ariadne/contracts';
 import { anyProject } from '../archived-projects.ts';
 import { latestAnswer } from '../latest-answer.ts';
+import { holdWhilePressed } from '../press-guard.ts';
 import type { AriadneBridge } from '../../ipc.ts';
 import type { Shell } from '../shell.ts';
 import { partKey } from './part-key.ts';
 import { drawPart, type PartActions } from './part-views.ts';
+import { createAgentsWatch } from './agents-watch.ts';
 import { createWorkspaceWatch } from './workspace-watch.ts';
 
 export interface SidebarPartsOptions {
@@ -25,7 +27,10 @@ export interface SidebarPartsOptions {
     Shell,
     'projects' | 'archivedProjects' | 'selectedProject' | 'pagesById' | 'run'
   >;
-  api: Pick<AriadneBridge, 'call' | 'onHostEvent'>;
+  api: Pick<
+    AriadneBridge,
+    'call' | 'onHostEvent' | 'onHostState' | 'getHostState'
+  >;
   /** The element that holds the sections. */
   root: HTMLElement;
   actions: PartActions;
@@ -53,6 +58,23 @@ function refocus(element: HTMLElement, key: string | undefined): void {
   (same ?? element.querySelector('button'))?.focus();
 }
 
+/** Puts `wanted` in order, moving sections only when the order changed. */
+function place(
+  root: HTMLElement,
+  wanted: readonly HTMLElement[],
+  own: ReadonlyMap<string, HTMLElement>,
+): void {
+  const current = [...root.children].filter((child) =>
+    wanted.includes(child as HTMLElement),
+  );
+  const same =
+    current.length === wanted.length &&
+    current.every((child, index) => child === wanted[index]);
+  if (same) return;
+  const hiddenOwn = [...own.values()].filter((element) => element.hidden);
+  root.append(...wanted, ...hiddenOwn);
+}
+
 export function createSidebarParts({
   shell,
   api,
@@ -72,6 +94,7 @@ export function createSidebarParts({
   let savedViews: readonly SavedView[] | undefined;
   const loads = latestAnswer();
   const workspace = createWorkspaceWatch(api, () => render());
+  const agents = createAgentsWatch(api, () => render());
   /** Whether the saved views were asked for already. */
   let requested = false;
 
@@ -101,6 +124,7 @@ export function createSidebarParts({
       page: (id) => shell.pagesById.get(id),
       savedViews,
       code: workspace.state(project),
+      agents: agents.state(project),
     });
   }
 
@@ -117,6 +141,7 @@ export function createSidebarParts({
       page: (id) => shell.pagesById.get(id),
       savedViews: () => savedViews,
       code: workspace.state(project),
+      agents: agents.state(project),
       actions,
     });
     if (!element) {
@@ -137,20 +162,11 @@ export function createSidebarParts({
     return element;
   }
 
-  /** Puts `wanted` in order, moving sections only when the order changed. */
-  function place(wanted: readonly HTMLElement[]): void {
-    const current = [...root.children].filter((child) =>
-      wanted.includes(child as HTMLElement),
-    );
-    const same =
-      current.length === wanted.length &&
-      current.every((child, index) => child === wanted[index]);
-    if (same) return;
-    const hiddenOwn = [...own.values()].filter((element) => element.hidden);
-    root.append(...wanted, ...hiddenOwn);
-  }
+  // A count that arrives under the pointer waits for the click to land.
+  const press = holdWhilePressed(root, () => render());
 
   function render(): void {
+    if (press.held()) return;
     const project = anyProject(shell, shell.selectedProject);
     const parts = shownParts(project);
     const wanted: HTMLElement[] = [];
@@ -172,13 +188,11 @@ export function createSidebarParts({
         entry.element.remove();
         drawn.delete(id);
       }
-    place(wanted);
-    // The Code part reads the folders' branches, so look only while it shows.
-    workspace.watch(
-      project && parts.some((part) => part.type === 'code')
-        ? project
-        : undefined,
-    );
+    place(root, wanted, own);
+    // Counting runs and reading branches go on only while their part shows.
+    const shows = (type: string) => parts.some((part) => part.type === type);
+    agents.watch(shows('agents') ? project : undefined);
+    workspace.watch(shows('code') ? project : undefined);
   }
 
   return { render };

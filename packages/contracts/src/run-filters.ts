@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ConnectionId } from './connection-ids.ts';
+import { ConnectionId, RunHarness } from './connection-ids.ts';
 import { ProjectId } from './projects.ts';
 import { toReview } from './needs-you.ts';
 import { RunId, RunReview, RunStatus, type AgentRun } from './runs.ts';
@@ -101,6 +101,40 @@ export const RunSearchHit = z.object({
 });
 export type RunSearchHit = z.infer<typeof RunSearchHit>;
 
+/** Most runs the sidebar's Agents part names as waiting on the user. */
+export const MAX_SIDEBAR_WAITING = 5;
+
+/** What a run waits on the user for: an answer to a tool request, or a review. */
+export const RunAsk = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('permission'), tool: z.string() }),
+  z.object({ kind: z.literal('review') }),
+]);
+export type RunAsk = z.infer<typeof RunAsk>;
+
+/**
+ * The runs of a project (or of all) in a few numbers, for the sidebar's
+ * Agents part: the runs that wait on the user by name, then one count per
+ * state that the runs list filters by. Its size never grows with the runs.
+ */
+export const RunSummary = z.object({
+  /** The runs that wait on the user, the longest waiting first. */
+  waiting: z
+    .array(
+      z.object({
+        id: RunId,
+        title: z.string(),
+        harness: RunHarness,
+        ask: RunAsk,
+      }),
+    )
+    .max(MAX_SIDEBAR_WAITING),
+  /** How many runs wait on the user: those listed and the rest. */
+  waitingTotal: z.number().int().nonnegative(),
+  /** How many runs are in each state the runs list filters by. */
+  counts: z.record(RunState, z.number().int().nonnegative()),
+});
+export type RunSummary = z.infer<typeof RunSummary>;
+
 export const RunSearchMethods = {
   /**
    * Runs whose title, prompts, replies and the agent's messages hold every
@@ -115,5 +149,14 @@ export const RunSearchMethods = {
       limit: z.number().int().min(1).max(MAX_RUN_SEARCH_HITS).default(5),
     }),
     result: z.array(RunSearchHit),
+  },
+  /**
+   * The runs of `projectId`, or of every project, in the numbers of
+   * `RunSummary`. Only the first `MAX_SIDEBAR_WAITING` waiting runs are
+   * read, so it is as quick with thousands of runs.
+   */
+  'runs.summary': {
+    params: z.object({ projectId: ProjectId.optional() }).default({}),
+    result: RunSummary,
   },
 } as const;

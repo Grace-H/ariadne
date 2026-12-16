@@ -1,4 +1,4 @@
-import { runPasses, type AgentRun } from '@ariadne/contracts';
+import { runPasses, type AgentRun, type RunState } from '@ariadne/contracts';
 import { outsideArchived } from '../../archived-projects.ts';
 import { el } from '../../dom.ts';
 import { createEmptyState } from '../../empty-state.ts';
@@ -33,6 +33,8 @@ export interface RunListFiltering {
   /** Says how many runs the filters and words let through. */
   describe(runs: FilteredRuns): void;
   focus(): void;
+  /** Lists only the runs in `state`: its filter on, every other off. */
+  showOnly(state: RunState): void;
   /** Clears the filters and words, and says whether any were set. */
   clearAll(): boolean;
   /** A run changed: while words are typed, they are searched again. */
@@ -135,6 +137,7 @@ export function createRunListFiltering(
     },
     describe,
     focus: () => bar.focus(),
+    showOnly: (state) => bar.only({ state }),
     clearAll() {
       const set =
         bar.query.words.trim() !== '' ||

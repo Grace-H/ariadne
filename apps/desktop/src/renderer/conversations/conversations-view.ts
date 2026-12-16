@@ -7,6 +7,7 @@ import type { AriadneBridge } from '../../ipc.ts';
 import type { ListingTool } from './parts/composer.ts';
 import type { ModelSource } from './parts/offered-models.ts';
 import type { ConversationStar } from './parts/conversation-head.ts';
+import { askable } from './ask-guard.ts';
 import { createChatLayout } from './parts/layout.ts';
 import { createConversationPane, type LastAnswer } from './parts/pane.ts';
 import type { LinkTarget } from './state/markdown.ts';
@@ -82,6 +83,8 @@ export interface ConversationsView {
   startNew(draft: string): void;
   /** Puts `draft` in the question box, unless something is typed there. */
   carryDraft(draft: string): void;
+  /** Asks `text` in a new conversation, once the view shows; false when a question being edited or sent comes first. */
+  ask(text: string): boolean;
   /** The chosen project or the projects changed: redraws the list and header. */
   projectsChanged(): void;
 }
@@ -181,6 +184,13 @@ export function createConversationsView({
       pane.startNew();
       pane.composer.input.value = draft;
       pane.composer.input.focus();
+    },
+    ask(text) {
+      if (!askable(pane.composer, showNotice)) return false;
+      pane.startNew();
+      pane.composer.input.value = text;
+      pane.composer.element.requestSubmit();
+      return true;
     },
     carryDraft(draft) {
       const { input } = pane.composer;

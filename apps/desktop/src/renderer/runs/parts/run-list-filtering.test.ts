@@ -181,6 +181,32 @@ describe('the run list’s filters', () => {
     expect(t.chips()).toEqual(['Past 7 days']);
   });
 
+  it('lists only the runs in one state when the sidebar asks, dropping other filters and words', async () => {
+    const t = setup([
+      run(1, { connection: 'codex', harness: 'codex' }),
+      run(2, { status: 'failed' }),
+      run(3, { status: 'failed', connection: 'codex', harness: 'codex' }),
+    ]);
+    t.pick('Filter by agent', 'codex');
+    await t.type('gravity');
+    t.pane.filtering.showOnly('failed');
+    await vi.runAllTimersAsync();
+    expect(t.titles()).toEqual(['Run 2', 'Run 3']);
+    expect(t.chips()).toEqual(['Failed']);
+    expect(t.root.querySelector<HTMLInputElement>('.runs-find')!.value).toBe(
+      '',
+    );
+    // Kept for the next launch, like a filter the user picked.
+    expect(JSON.parse(localStorage.getItem(RUN_FILTERS_KEY)!)).toMatchObject({
+      state: 'failed',
+      agent: 'any',
+      words: '',
+    });
+    t.pane.filtering.showOnly('working');
+    expect(t.titles()).toEqual([]);
+    expect(t.chips()).toEqual(['Working']);
+  });
+
   it('finds runs by the words the host matched, and searches again as runs change', async () => {
     const t = setup([run(1), run(2), run(3)]);
     t.found.hits = [run(2).id];

@@ -790,6 +790,22 @@ describe('runs view', () => {
     expect(localStorage.getItem(RUN_KEY)).toBe(RUN);
   });
 
+  it('lists the runs in one state when asked, leaving the open run', async () => {
+    const t = setup({ remembered: RUN });
+    await t.view.show({ state: 'failed' });
+    await flush();
+    const chips = [...t.root.querySelectorAll('.filter-chip')].map(
+      (chip) => chip.textContent,
+    );
+    expect(chips).toEqual(['Failed']);
+    expect(
+      JSON.parse(localStorage.getItem('ariadne:run-filters')!),
+    ).toMatchObject({ state: 'failed' });
+    // The view is in front, on its list: no run opened by itself.
+    expect(t.view.visible).toBe(true);
+    expect(t.view.shownRun).toBeUndefined();
+  });
+
   it('queues a run and stays on the form for the next one', async () => {
     const t = setup({ remembered: '' });
     await t.view.show();

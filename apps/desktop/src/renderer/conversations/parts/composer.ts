@@ -54,7 +54,7 @@ export type ListingTool = (typeof LISTING_TOOLS)[number];
 
 export interface Composer {
   readonly intro: HTMLElement;
-  readonly element: HTMLElement;
+  readonly element: HTMLFormElement;
   readonly input: HTMLTextAreaElement;
   choices(): readonly PickerChoice[];
   closeMenu(): void;
@@ -76,6 +76,8 @@ export interface Composer {
   edit(question: ConversationMessage): void;
   /** The question being edited, if any. */
   readonly editing: number | undefined;
+  /** A question is on its way to the host. */
+  readonly sending: boolean;
   /** Stops editing, putting back what was in the box. */
   cancelEdit(): void;
   attachWeb(page: WebAttachment): void;
@@ -287,16 +289,14 @@ export function createComposer({
     attachments: attach.attachments,
     changed: editChanged,
   });
-  const element = form;
   layOut(form, { edit, attach, input, modelSelect, button, note });
-  let answering = false;
-  let sending = false;
+  let [answering, sending] = [false, false];
   let shown: Parameters<Composer['render']>[0] = {
     answering: false,
     connected: false,
   };
   // A press that began on Stop must not end on Send when the reply ends.
-  const guard = holdWhilePressed(element, () => draw());
+  const guard = holdWhilePressed(form, () => draw());
 
   function draw(): void {
     if (guard.held()) return;
@@ -336,7 +336,7 @@ export function createComposer({
     }
   }
 
-  element.addEventListener('submit', (event) => {
+  form.addEventListener('submit', (event) => {
     event.preventDefault();
     void submit();
   });
@@ -352,7 +352,7 @@ export function createComposer({
   });
 
   return {
-    element,
+    element: form,
     intro: intro.element,
     input,
     render(state) {
@@ -363,6 +363,9 @@ export function createComposer({
     edit: (question) => edit.start(question),
     get editing() {
       return edit.editing;
+    },
+    get sending() {
+      return sending;
     },
     attachWeb: attach.attachments.addItem,
     cancelEdit: () => edit.cancel(),

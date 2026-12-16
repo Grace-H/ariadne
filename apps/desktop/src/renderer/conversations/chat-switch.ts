@@ -153,6 +153,11 @@ export function createChatSwitch(options: ChatSwitchOptions): {
   /** Ctrl+J: the side panel beside a page, the view elsewhere. */
   toggle(): void;
   askAboutWebPage(page: WebAttachment): void;
+  /**
+   * Asks `text` about the chosen project in a new conversation: in the panel
+   * beside a page, in the view elsewhere. False when it can't be asked now.
+   */
+  ask(text: string): boolean;
   /** Loads conversation titles again on each new connection. */
   setConnected(connected: boolean): void;
   /** The chosen project, or its model, changed. */
@@ -268,6 +273,34 @@ export function createChatSwitch(options: ChatSwitchOptions): {
       loadModels();
       panel.askAboutWebPage(page);
     },
+    ask: askAbout(options, { chatSwitch, view, panel }, loadModels),
+  };
+}
+
+/**
+ * The Ask box's question: in the panel beside a page, in the view elsewhere,
+ * as a new conversation of the chosen project.
+ */
+function askAbout(
+  options: Pick<ChatSwitchOptions, 'connected' | 'pageInFront'>,
+  {
+    chatSwitch,
+    view,
+    panel,
+  }: {
+    chatSwitch: { show(): void };
+    view: Pick<ConversationsView, 'visible' | 'ask'>;
+    panel: Pick<AssistantPanel, 'visible' | 'ask'>;
+  },
+  loadModels: () => void,
+): (text: string) => boolean {
+  return (text) => {
+    if (!options.connected()) return false;
+    loadModels();
+    if (!view.visible && (panel.visible || options.pageInFront()))
+      return panel.ask(text);
+    chatSwitch.show();
+    return view.ask(text);
   };
 }
 

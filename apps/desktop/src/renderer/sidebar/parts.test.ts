@@ -3,6 +3,7 @@ import {
   partsForKind,
   type Page,
   type Project,
+  type RunSummary,
   type SavedView,
   type SidebarPart,
 } from '@ariadne/contracts';
@@ -56,14 +57,39 @@ function setup(parts: readonly SidebarPart[] | undefined) {
       },
     ],
   };
+  const summary: RunSummary = {
+    waiting: [],
+    waitingTotal: 0,
+    counts: {
+      working: 0,
+      waiting: 0,
+      review: 0,
+      queued: 0,
+      done: 0,
+      failed: 0,
+    },
+  };
+  const heard: ((event: { event: string }) => void)[] = [];
+  const answer = (method: string) =>
+    method === 'projects.workspace'
+      ? workspace
+      : method === 'runs.summary'
+        ? summary
+        : views;
   const api = {
-    call: vi.fn((method: string) =>
-      Promise.resolve(method === 'projects.workspace' ? workspace : views),
-    ),
-    onHostEvent: vi.fn(),
+    call: vi.fn((method: string) => Promise.resolve(answer(method))),
+    onHostEvent: vi.fn((listener: (event: { event: string }) => void) => {
+      heard.push(listener);
+    }),
+    onHostState: vi.fn(),
+    getHostState: vi.fn(() => new Promise(() => {})),
   };
   const actions = {
     openRuns: vi.fn(),
+    openRunsIn: vi.fn(),
+    openRun: vi.fn(),
+    startRun: vi.fn(),
+    openNeedsYou: vi.fn(),
     openPage: vi.fn(),
     openSavedView: vi.fn(),
     openLink: vi.fn(),
@@ -82,7 +108,7 @@ function setup(parts: readonly SidebarPart[] | undefined) {
     [...root.children]
       .filter((child) => !(child as HTMLElement).hidden)
       .map((child) => (child as HTMLElement).dataset['part'] ?? 'unknown');
-  return { root, shell, sidebar, actions, order, api, views };
+  return { root, shell, sidebar, actions, order, api, views, summary, heard };
 }
 
 describe('the sidebar parts', () => {
@@ -234,5 +260,94 @@ describe('the sidebar parts', () => {
     shell.pagesById.set(PAGE_ID, page('Rulebook 2'));
     sidebar.render();
     expect(document.activeElement?.textContent).toBe('Rulebook 2');
+  });
+});
+
+describe('the Agents part in the sidebar', () => {
+  const waitingSummary: RunSummary = {
+    waiting: [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        title: 'Fix the build',
+        harness: 'claude',
+        ask: { kind: 'permission', tool: 'Bash' },
+      },
+    ],
+    waitingTotal: 1,
+    counts: {
+      working: 2,
+      waiting: 1,
+      review: 0,
+      queued: 0,
+      done: 9,
+      failed: 0,
+    },
+  };
+
+  it('asks the host for the project’s runs and draws what it counted', async () => {
+    const { root, api, summary } = setup(partsForKind('software'));
+    Object.assign(summary, waitingSummary);
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-part="agents"]')?.textContent).toContain(
+        'Fix the build',
+      ),
+    );
+    expect(api.call).toHaveBeenCalledWith('runs.summary', {
+      projectId: 'orchid',
+    });
+    expect(
+      root.querySelector('[data-part="agents"] .part-rows')?.textContent,
+    ).toContain('Working');
+  });
+
+  it('asks again, once, after a burst of run changes, and not for a project without the part', async () => {
+    const { root, api, heard, summary, shell, sidebar } = setup(
+      partsForKind('software'),
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-part="agents"]')).not.toBeNull(),
+    );
+    const asked = () =>
+      api.call.mock.calls.filter(([method]) => method === 'runs.summary')
+        .length;
+    const before = asked();
+    Object.assign(summary, waitingSummary);
+    for (const listener of heard) {
+      listener({ event: 'runs.changed' });
+      listener({ event: 'runs.changed' });
+      listener({ event: 'needsYou.changed' });
+    }
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-part="agents"]')?.textContent).toContain(
+        'Fix the build',
+      ),
+    );
+    expect(asked()).toBe(before + 1);
+    // A writing project has no Agents part: nothing is asked for it.
+    shell.projects = [project(partsForKind('writing'))];
+    sidebar.render();
+    for (const listener of heard) listener({ event: 'runs.changed' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(asked()).toBe(before + 1);
+  });
+
+  it('keeps the keyboard on the row it was on when the counts change', async () => {
+    const { root, heard, summary } = setup(partsForKind('software'));
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-part="agents"]')).not.toBeNull(),
+    );
+    root
+      .querySelector<HTMLButtonElement>('[data-focus-key="agents:failed"]')!
+      .focus();
+    Object.assign(summary, waitingSummary);
+    for (const listener of heard) listener({ event: 'runs.changed' });
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-part="agents"]')?.textContent).toContain(
+        'Fix the build',
+      ),
+    );
+    expect((document.activeElement as HTMLElement).dataset['focusKey']).toBe(
+      'agents:failed',
+    );
   });
 });

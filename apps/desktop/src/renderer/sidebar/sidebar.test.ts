@@ -29,7 +29,7 @@ function setup() {
     <button id="open-today"><span class="nav-label">Today</span></button></div>
     <div id="tool-more" hidden></div><p id="tool-bar-status"></p>
     <aside id="sidebar"><div id="sidebar-parts"><div data-part="favourites"></div><div data-part="pages"></div></div>
-    <div id="sidebar-edit" hidden></div></aside>`;
+    <div id="sidebar-edit" hidden></div><details id="trash"></details></aside>`;
   const answers: ((project: Project) => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const calls: unknown[] = [];
@@ -55,6 +55,8 @@ function setup() {
     run: vi.fn((work: Promise<unknown>) => void work.catch(() => {})),
     api: {
       onHostEvent: vi.fn(),
+      onHostState: vi.fn(),
+      getHostState: vi.fn(() => new Promise(() => {})),
       call: vi.fn((method: string, params: unknown) => {
         calls.push([method, params]);
         return new Promise<Project>((resolve, reject) => {
@@ -71,6 +73,8 @@ function setup() {
     setArchived: vi.fn(),
     drop: vi.fn(),
     showSavedView: vi.fn(),
+    runs: { start: vi.fn(), open: vi.fn(), showState: vi.fn() },
+    ask: vi.fn(() => true),
     take: vi.fn((project: Project) => {
       taken.push(project);
       shell.projects = [project];

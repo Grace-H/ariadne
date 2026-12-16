@@ -4,6 +4,7 @@
  * the user is on.
  */
 import type { Page, Project, SavedView, SidebarPart } from '@ariadne/contracts';
+import { agentsKey, type AgentsState } from './agents-part.ts';
 import type { CodeState } from './code-part.ts';
 
 export interface PartKeyContext {
@@ -12,6 +13,7 @@ export interface PartKeyContext {
   /** The saved task views, or undefined while they load. */
   savedViews: readonly SavedView[] | undefined;
   code: CodeState;
+  agents: AgentsState;
 }
 
 export function partKey(part: SidebarPart, context: PartKeyContext): string {
@@ -31,6 +33,8 @@ export function partKey(part: SidebarPart, context: PartKeyContext): string {
       const folders = project.folders.map((f) => `${f.path}|${f.missing}`);
       return `${folders.join('\n')}\n${found}`;
     }
+    case 'agents':
+      return agentsKey(context.agents);
     case 'page':
     case 'database':
       return `${part.type}|${pin(part.pageId)}`;

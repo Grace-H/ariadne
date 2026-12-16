@@ -1,3 +1,4 @@
+import { askable } from './ask-guard.ts';
 import {
   MAX_SELECTION_CHARS,
   PROMPT_CURSOR,
@@ -80,6 +81,11 @@ export interface AssistantPanel {
   hide(): void;
   toggle(): void;
   askAboutWebPage(page: WebAttachment): void;
+  /**
+   * Asks `text` in a new conversation, without the open page. False when it
+   * waits: a question being edited must be finished first.
+   */
+  ask(text: string): boolean;
   setConnected(connected: boolean): void;
   catchUp(): Promise<void>;
   /** Who answers in conversations that have not asked anyone yet. */
@@ -158,14 +164,10 @@ export function createAssistantPanel(
   // The page in front changes while the panel stays open.
   root.addEventListener('focusin', () => about.render());
   root.addEventListener('pointerenter', () => about.render());
-  root.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
-      return;
-    event.preventDefault();
-    if (listOpen) {
-      showList(false);
-      listButton.focus();
-    } else hide();
+  closeOnEscape(root, {
+    listOpen: () => listOpen,
+    closeList: () => (showList(false), listButton.focus()),
+    hide,
   });
 
   let returnFocus: HTMLElement | undefined;
@@ -223,6 +225,8 @@ export function createAssistantPanel(
       pane.composer.attachWeb(page);
       focusQuestion();
     },
+    ask: (text) =>
+      askOutside(text, { pane, about, show, showList }, options.showNotice),
     toggle: () => (root.hidden ? show() : hide()),
     setConnected: (connected) => pane.setConnected(connected),
     catchUp: () => pane.catchUp(),
@@ -231,6 +235,51 @@ export function createAssistantPanel(
     setLocalModels: (models) => pane.composer.setLocalModels(models),
     setToolModels: (...args) => pane.composer.setToolModels(...args),
   };
+}
+
+/** Escape closes the conversation list, then the panel. */
+function closeOnEscape(
+  root: HTMLElement,
+  actions: { listOpen(): boolean; closeList(): void; hide(): void },
+): void {
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
+      return;
+    event.preventDefault();
+    if (actions.listOpen()) actions.closeList();
+    else actions.hide();
+  });
+}
+
+/**
+ * Asks `text` in a new conversation, for a question from outside the panel
+ * (the sidebar's Ask box): the open page stays out of it, and a question
+ * being edited is finished first.
+ */
+function askOutside(
+  text: string,
+  {
+    pane,
+    about,
+    show,
+    showList,
+  }: {
+    pane: ConversationPane;
+    about: { skipOnce(): void; clearOnce(): void };
+    show(): void;
+    showList(open: boolean): void;
+  },
+  showNotice: AssistantPanelOptions['showNotice'],
+): boolean {
+  if (!askable(pane.composer, showNotice)) return false;
+  show();
+  showList(false);
+  pane.startNew();
+  about.skipOnce();
+  pane.composer.input.value = text;
+  pane.composer.element.requestSubmit();
+  about.clearOnce();
+  return true;
 }
 
 function focusedControl(): HTMLElement | undefined {
@@ -255,6 +304,7 @@ function listToggle(toggle: () => void): HTMLButtonElement {
  */
 function createPageToggle(page: () => OpenPage | undefined) {
   let includeNext = false;
+  let skipNext = false;
   const checkbox = el('input', { type: 'checkbox', checked: true });
   const name = el('span', { className: 'assistant-page-title' });
   const element = el(
@@ -278,6 +328,11 @@ function createPageToggle(page: () => OpenPage | undefined) {
     },
     clearOnce: () => {
       includeNext = false;
+      skipNext = false;
+    },
+    /** The next question leaves the page out, whatever the box says. */
+    skipOnce: () => {
+      skipNext = true;
     },
     /** The page to send with a question, after saving its edits. */
     async ask(
@@ -286,7 +341,7 @@ function createPageToggle(page: () => OpenPage | undefined) {
       render();
       // The page as asked about, even if another opens during the save.
       const open = page();
-      const include = includeNext || checkbox.checked;
+      const include = !skipNext && (includeNext || checkbox.checked);
       includeNext = false;
       if (!include || !open) return undefined;
       // A failed save still asks, about the text the host has.

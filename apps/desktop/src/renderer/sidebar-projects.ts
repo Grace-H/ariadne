@@ -41,7 +41,8 @@ import { createProjectRail } from './rail/project-rail.ts';
 import { createConfirmations } from './confirmations/confirm-dialog.ts';
 import { followNeedsYouCount } from './needs-you/count.ts';
 import { saveFromRail, type RailSaveOptions } from './rail/rail-save.ts';
-import { createSidebar } from './sidebar/sidebar.ts';
+import { createSidebar, type SidebarOptions } from './sidebar/sidebar.ts';
+import { followProjectsChanged } from './projects-changed.ts';
 import { linkFolders } from './project-files/link-folders.ts';
 import { latestAnswer } from './latest-answer.ts';
 import {
@@ -62,7 +63,10 @@ export interface SidebarProjectsOptions {
   /** Projects were changed in another window or by an agent, and loaded. */
   changedElsewhere(): void;
   /** Agent runs on the project home. */
-  runs: Omit<ProjectHomeRuns, 'api'>;
+  runs: Omit<ProjectHomeRuns, 'api'> &
+    Pick<SidebarOptions['runs'], 'showState'>;
+  /** Asks the assistant a question about the chosen project (the Ask box). */
+  ask: SidebarOptions['ask'];
   /** Improve Ariadne on the Ariadne project's home. */
   improve: ProjectHomeImprove;
   /** Opens Settings on a section, as `section#anchor`. */
@@ -118,6 +122,7 @@ export function createSidebarProjects(
     switched,
     changedElsewhere,
     runs,
+    ask,
     improve,
     openSettings,
     rewrite,
@@ -289,6 +294,8 @@ export function createSidebarProjects(
     take: takeProject,
     drop: () => projectLists.drop(),
     showSavedView: (id) => run(tasksView.showSavedView(id)),
+    runs,
+    ask,
   });
   followNeedsYouCount(api, ({ byProject }) => rail.setWaiting(byProject));
   createConfirmations(api);
@@ -357,30 +364,10 @@ export function createSidebarProjects(
     await shell.openFirstShown();
   }
 
-  // Changes from other windows and agents, a burst loaded once. This
-  // window lives as long as the app, so the listener is never removed.
-  let changedTimer: ReturnType<typeof setTimeout> | undefined;
-  api.onHostEvent((event) => {
-    if (event.event !== 'projects.changed') return;
-    clearTimeout(changedTimer);
-    changedTimer = setTimeout(() => {
-      if (!shell.connected) return;
-      const chosen = shell.selectedProject;
-      const inUse = shell.projects.some((p) => p.id === chosen);
-      run(
-        loadProjects().then(async () => {
-          // Archived elsewhere: leave it, as the window that archived it does.
-          if (
-            chosen !== undefined &&
-            inUse &&
-            shell.selectedProject === chosen &&
-            shell.archivedProjects.some((p) => p.id === chosen)
-          )
-            await leaveProject(chosen);
-          changedElsewhere();
-        }),
-      );
-    }, 100);
+  followProjectsChanged(shell, {
+    load: loadProjects,
+    leave: leaveProject,
+    changed: changedElsewhere,
   });
 
   /** Project `id` was deleted: its pages and tasks are now in no project. */

@@ -272,3 +272,36 @@
 .edit-part > .icon-glyph {
   flex: none;
 }
+
+/* The Agents part (sidebar/agents-part.ts): a waiting agent is two lines, its
+   name and what it asks, each cut short, so a long name never wraps and the
+   section stays as tall with 3 agents as with 300. A count sits in a row as
+   tall as one without. */
+.agent-row {
+  min-height: 36px;
+}
+
+.agent-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.agent-text > .nav-label,
+.agent-text > .part-note {
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-text > .nav-label {
+  flex: none;
+  color: var(--text);
+}
+
+.part-agents .count {
+  line-height: 16px;
+}

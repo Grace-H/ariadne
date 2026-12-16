@@ -12,6 +12,7 @@ import { createPicker, type Picker } from '../../picker/picker.ts';
 import { createTaskFilterMenu } from '../../tasks/task-filter-menu.ts';
 import {
   inUse,
+  NO_RUN_FILTERS,
   readRunQuery,
   RUN_STATE_LABELS,
   RUN_WHEN_LABELS,
@@ -31,6 +32,8 @@ export interface RunFilterBar {
   render(): void;
   /** Puts the keyboard in the search box, its words selected. */
   focus(): void;
+  /** Turns every filter off but `filters`, and empties the search box. */
+  only(filters: Partial<RunListFilters>): void;
   /** Turns every filter off and empties the search box. */
   clear(): void;
 }
@@ -122,6 +125,11 @@ export function createRunFilterBar({
     filterMenu.render(inUse(filters, selectedProject()));
   }
 
+  function only(filters: Partial<RunListFilters>): void {
+    search.value = '';
+    save({ words: '', filters: { ...NO_RUN_FILTERS, ...filters } });
+  }
+
   render();
   return {
     element,
@@ -133,13 +141,8 @@ export function createRunFilterBar({
       search.focus();
       search.select();
     },
-    clear() {
-      search.value = '';
-      save({
-        words: '',
-        filters: { project: 'any', agent: 'any', state: 'any', when: 'any' },
-      });
-    },
+    only,
+    clear: () => only({}),
   };
 }
 

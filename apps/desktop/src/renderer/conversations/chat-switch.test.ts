@@ -113,6 +113,8 @@ function setUp() {
   return { state, chat, panelRoot, viewRoot, showView, call, commands, emit };
 }
 
+const later = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 afterEach(() => {
   resetConnectionChecks();
   resetConnectionNames();
@@ -164,6 +166,36 @@ describe('the assistant switch', () => {
     chat.toggle();
     expect(panelRoot.hidden).toBe(true);
     expect(showView).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the Ask box’s question in the panel beside a page, and in the view elsewhere', async () => {
+    const { state, chat, panelRoot, viewRoot, showView, call } = setUp();
+    const sends = () =>
+      call.mock.calls.filter(([method]) => method === 'conversations.send');
+    state.page = { id: 'p1', title: 'Level design' };
+    expect(chat.ask('What is left?')).toBe(true);
+    expect(panelRoot.hidden).toBe(false);
+    expect(showView).not.toHaveBeenCalled();
+    await later();
+    expect(sends()).toHaveLength(1);
+    // The chosen project's conversation, and not the page beside it.
+    expect(sends()[0]![1]).toMatchObject({
+      text: 'What is left?',
+      projectId: 'site',
+    });
+    expect(sends()[0]![1]).not.toHaveProperty('page');
+    panelRoot.hidden = true;
+
+    state.page = undefined;
+    expect(chat.ask('And the rest?')).toBe(true);
+    expect(showView).toHaveBeenCalledTimes(1);
+    await later();
+    expect(sends()).toHaveLength(2);
+    expect(sends()[1]![1]).toMatchObject({
+      text: 'And the rest?',
+      projectId: 'site',
+    });
+    expect(viewRoot.querySelector('.chat-input')).not.toBeNull();
   });
 
   it('checks every connection as it opens, so the model picker can mark them', () => {

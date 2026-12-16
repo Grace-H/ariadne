@@ -718,6 +718,14 @@ describe('host', () => {
     expect(
       await request(starter, '4', 'runs.list', { projectId }),
     ).toMatchObject({ result: [{ id: runId }] });
+    // The sidebar's Agents part counts the project's one run, as it stands.
+    const summary = (
+      (await request(starter, '4b', 'runs.summary', { projectId })) as {
+        result: { waiting: unknown[]; counts: Record<string, number> };
+      }
+    ).result;
+    expect(summary.waiting).toEqual([]);
+    expect(Object.values(summary.counts).reduce((a, b) => a + b, 0)).toBe(1);
     expect(
       await request(starter, '5', 'runs.start', {
         projectId,

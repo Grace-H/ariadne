@@ -8,6 +8,7 @@ If Ariadne feels slow, ask “What’s using memory and CPU right now?” The as
 
 - Press **Ctrl+J** on a page to open the assistant beside it. It says **Include the page "…"**, so you can ask about that page or what you selected.
 - Choose **Assistant** in the sidebar, or **Full screen** in the panel, for the full view with your conversations. Ctrl+J takes you back.
+- Type a question in **Ask about …** at the foot of the sidebar and press **Enter**: it opens the assistant on that question, with the project's instructions and memory (see [Ask about the project](/start/projects#ask-about-the-project)).
 - To rewrite a passage right where it is, select it and press **Ctrl+Shift+J** instead: see [Rewrite with Ask AI](/use/pages#rewrite-with-ask-ai).
 
 In a new conversation, choose a connection to set who answers. Use **Model** below the box to pick a specific model. Choose an example question to put it in the box, edit it and press **Enter** to send. If you already started typing, the example goes on a new line.

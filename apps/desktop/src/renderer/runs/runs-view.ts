@@ -1,4 +1,9 @@
-import { RunId, type AgentRun, type Project } from '@ariadne/contracts';
+import {
+  RunId,
+  type AgentRun,
+  type Project,
+  type RunState,
+} from '@ariadne/contracts';
 import type { RunsApi, RunsContext } from './parts/context.ts';
 import { button, el } from '../dom.ts';
 import type { ShowNotice } from '../notice.ts';
@@ -67,7 +72,11 @@ export interface RunsViewOptions {
 }
 
 /** What the view opens on: a run, or the new run form filled in. */
-export type RunsTarget = { run: string } | { start: NewRunDraft };
+export type RunsTarget =
+  | { run: string }
+  | { start: NewRunDraft }
+  /** The list of the runs in one state (the sidebar's Working row). */
+  | { state: RunState };
 
 export interface RunsView {
   /** Shows the view: on `target` when given, else where the user left it. */
@@ -403,6 +412,9 @@ export function createRunsView(options: RunsViewOptions): RunsView {
       if (target && 'start' in target) {
         choose(undefined);
         form.fill(target.start);
+      } else if (target && 'state' in target) {
+        choose(undefined);
+        runList.filtering.showOnly(target.state);
       } else if (target && RunId.safeParse(target.run).success) {
         choose(target.run);
       }

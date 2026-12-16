@@ -194,6 +194,19 @@ describe('the assistant panel', () => {
     );
   });
 
+  it('asks a question from outside in a new conversation, without the open page', async () => {
+    const t = setUp({ stored: [conversation()] });
+    t.before.focus();
+    expect(t.panel.ask('What is left to do?')).toBe(true);
+    expect(t.panel.visible).toBe(true);
+    await flush();
+    expect(t.sent()).toHaveLength(1);
+    expect(t.sent()[0]![1]).toMatchObject({ text: 'What is left to do?' });
+    expect(t.sent()[0]![1]).not.toHaveProperty('page');
+    expect(t.sent()[0]![1]).not.toMatchObject({ id: ID });
+    expect(t.saved).not.toHaveBeenCalled();
+  });
+
   it('offers code and tool controls beside a page', async () => {
     const t = setUp();
     t.panel.show();

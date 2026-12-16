@@ -102,7 +102,7 @@ Under **All projects** the bar shows the views that don't belong to one project:
 
 Below the row of views, the sidebar is built from **parts**, and each project has its own. A software project wants its agents and its code, a board game its rulebook and cards, a book only its pages. The parts are:
 
-- **Agents**: opens the project's Agent runs.
+- **Agents**: the agents of the project that wait on you, by name with what they ask (up to five, and **N more waiting** opens [Needs you](/use/needs-you) for the rest), then one row each for **Working**, **Failed** and **Idle** with how many runs are in that state. A bright number on the heading counts the agents waiting on you. Press a waiting agent to open its run, a count to open [Agent runs](/use/agent-runs) showing only that state, or **+** to start a run in the project. The part keeps its size whether the project has three runs or three hundred.
 - **Code**: the folders and repositories the project links, each with the branch checked out there. Press one to show it in your file manager, or the copy button that appears beside it to copy its path. A folder that can't be found says so, and pressing it opens the project's folder settings. Pull requests and issues will join this part later.
 - **Favourites** and **Pages**: the starred pages and the page tree, as before.
 - A **page** or **database** of the project that is pinned as a part, such as a Rulebook, with its icon and name.
@@ -110,6 +110,10 @@ Below the row of views, the sidebar is built from **parts**, and each project ha
 - A **link**, which opens a web address in the Browser.
 
 A new project gets the parts of the kind you picked: **Software** has Agents, Code, Favourites and Pages; **Game** and **Research** have Agents, Favourites and Pages; **Board game** has Favourites and Pages; **Writing** has Pages above Favourites; **Empty** has only Pages. Projects made before this keep Favourites and Pages. Under **All projects** the sidebar shows those two.
+
+### Ask about the project
+
+At the foot of the sidebar, the box **Ask about …** (with the project's name) puts a question to the [assistant](/use/assistant) with that project's instructions and memory as context. Type the question and press **Enter**: the assistant opens beside your page, or in its own view when no page is open, and answers. A page you have open is not sent along; use **Ctrl+J** for that. The box has no key of its own, but Ctrl+K and `ask about this project` puts the cursor in it. Each project keeps what you typed until you send it, even after you quit. Under **All projects** the box asks about all of them.
 
 ### Edit the sidebar
 

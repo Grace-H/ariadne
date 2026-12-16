@@ -8,11 +8,15 @@ import type { Page, Project, SavedView, SidebarPart } from '@ariadne/contracts';
 import { el } from '../dom.ts';
 import type { IconName } from '../icons.ts';
 import { fillNavRow } from '../nav-row.ts';
+import {
+  drawAgents,
+  type AgentActions,
+  type AgentsState,
+} from './agents-part.ts';
 import { drawCode, type CodeActions, type CodeState } from './code-part.ts';
 
 /** What the window lets a part do when it is pressed. */
-export interface PartActions extends CodeActions {
-  openRuns(): void;
+export interface PartActions extends CodeActions, AgentActions {
   openPage(id: string): void;
   openSavedView(id: string): void;
   openLink(url: string): void;
@@ -26,6 +30,8 @@ export interface PartContext {
   savedViews(): readonly SavedView[] | undefined;
   /** What the host found in the project's folders, for the Code part. */
   code: CodeState;
+  /** What the host counted in the project's runs, for the Agents part. */
+  agents: AgentsState;
   actions: PartActions;
 }
 
@@ -42,21 +48,6 @@ function row(
   if (gone) item.dataset['gone'] = 'true';
   item.addEventListener('click', open);
   return item;
-}
-
-function section(heading: string, ...rows: HTMLElement[]): HTMLElement {
-  const title = el('h2', {
-    className: 'sidebar-heading',
-    textContent: heading,
-  });
-  const list = el('div', { className: 'part-rows' }, ...rows);
-  list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', heading);
-  return el('div', { className: 'part-section' }, title, list);
-}
-
-function agents({ actions }: PartContext): HTMLElement {
-  return section('Agents', row('agents', 'Agent runs', actions.openRuns));
 }
 
 /** A page or database pinned as a part. */
@@ -119,7 +110,7 @@ export function drawPart(
 ): HTMLElement | undefined {
   switch (part.type) {
     case 'agents':
-      return agents(context);
+      return drawAgents(context.project, context.agents, context.actions);
     case 'code':
       return drawCode(context.project, context.code, context.actions);
     case 'database':

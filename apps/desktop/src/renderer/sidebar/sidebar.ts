@@ -6,16 +6,27 @@
 import {
   DEFAULT_SIDEBAR,
   type Project,
+  type RunState,
   type SidebarSettings,
 } from '@ariadne/contracts';
 import { anyProject } from '../archived-projects.ts';
 import { $, type Shell } from '../shell.ts';
+import { mountAskBox } from './ask-box.ts';
 import { createSidebarEdit } from './edit-mode.ts';
 import { createSidebarHead } from './head.ts';
 import { createSidebarParts } from './parts.ts';
 import type { PartActions } from './part-views.ts';
 import { createToolBar } from './tool-bar.ts';
 import type { OwnViewId } from './tool-bar-views.ts';
+
+/** What the Agents part does in the runs view. */
+interface SidebarRuns {
+  /** Opens the form for a new run in project `projectId`. */
+  start(projectId: string): void;
+  open(id: string): void;
+  /** Shows Agent runs with only the runs in `state` listed. */
+  showState(state: RunState): void;
+}
 
 export interface SidebarOptions {
   /** Chooses a project, or all of them when undefined. */
@@ -29,6 +40,12 @@ export interface SidebarOptions {
   drop(): void;
   /** Shows the saved task view `id` in the Tasks view. */
   showSavedView(id: string): void;
+  runs: SidebarRuns;
+  /**
+   * Asks the assistant `text` about the chosen project, in its panel or its
+   * view. False when it can't be asked now, such as with no host.
+   */
+  ask(text: string): boolean;
 }
 
 export interface Sidebar {
@@ -45,10 +62,14 @@ const OWN_COMMANDS: Record<OwnViewId, string> = {
 /** What pressing a row of a part does in this window. */
 function partActions(
   shell: Shell,
-  options: Pick<SidebarOptions, 'openSettings' | 'showSavedView'>,
+  options: Pick<SidebarOptions, 'openSettings' | 'showSavedView' | 'runs'>,
 ): PartActions {
   return {
     openRuns: () => document.getElementById('open-runs')?.click(),
+    openRunsIn: (state) => options.runs.showState(state),
+    openRun: (id) => options.runs.open(id),
+    startRun: (project) => options.runs.start(project.id),
+    openNeedsYou: () => void shell.commands.run('view.needs-you'),
     openPage: (id) => shell.leaveForPage(id),
     openSavedView: (id) => {
       shell.showTasks();
@@ -149,6 +170,8 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     },
   });
 
+  const askBox = mountAskBox(shell, options.ask);
+
   shell.commands.add({
     id: 'sidebar.edit',
     title: 'Edit sidebar',
@@ -185,6 +208,7 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
       head.render();
       toolBar.render();
       parts.render();
+      askBox.render();
       edit.render();
     },
   };
