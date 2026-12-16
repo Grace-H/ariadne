@@ -77,6 +77,12 @@ export function cloneProblem(
   return { kind, message: messageFor(kind, output, context) };
 }
 
+/** A clone Ariadne stopped in the middle (#1202): quit, a crash or an update. */
+export const interruptedProblem = (name: string): CloneProblem => ({
+  kind: 'interrupted',
+  message: `Ariadne stopped while ${name} was cloning, and what it had written was removed. Clone it again to start over.`,
+});
+
 function messageFor(
   kind: CloneProblemKind,
   output: string,
@@ -97,6 +103,8 @@ function messageFor(
       return 'Git is not installed on this computer. Install Git, then try again.';
     case 'project':
       return 'The project was deleted while the repository was cloning.';
+    case 'interrupted':
+      return interruptedProblem(name).message;
     case 'failed':
       return `The clone failed: ${lastFatal(output)}`;
   }

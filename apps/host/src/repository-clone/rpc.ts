@@ -1,6 +1,7 @@
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { identityGit } from '../identities/identity-git-env.ts';
 import { listGitHubRepositories } from './github-list.ts';
+import { CloneLedger } from './ledger.ts';
 import { RepositoryCloner, type CloneDeps } from './cloner.ts';
 import { setUpClone } from '../repository-setup/after-clone.ts';
 import { SetupRuns } from '../repository-setup/setup-runs.ts';
@@ -41,6 +42,7 @@ export function repositoryCloneFeature(
     projects,
     identities,
     gitEnvOf,
+    ledger: new CloneLedger(db),
     changed: (data) =>
       clients.broadcast({ type: 'event', event: 'repositories.clones', data }),
     begin: () => tracker.begin(),
@@ -60,6 +62,8 @@ export function repositoryCloneFeature(
         signal,
       ),
   });
+  // Clones a stop cut short are cleaned up, and say so.
+  cloner.recover().catch(() => {});
   return {
     handlers: {
       'repositories.cloneTarget': ({ projectId, name, parent }) =>

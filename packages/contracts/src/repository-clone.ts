@@ -156,6 +156,8 @@ export type ClonePhase = z.infer<typeof ClonePhase>;
  * - `disk-full`: **Pick another folder** on another disk.
  * - `no-git`: Git is not installed.
  * - `project`: the project was deleted or archived meanwhile.
+ * - `interrupted`: Ariadne stopped (quit, crash, update) while it cloned;
+ *   what it wrote was removed: **Clone again**.
  * - `failed`: anything else, with Git's own words.
  */
 export const CloneProblemKind = z.enum([
@@ -166,6 +168,7 @@ export const CloneProblemKind = z.enum([
   'disk-full',
   'no-git',
   'project',
+  'interrupted',
   'failed',
 ]);
 export type CloneProblemKind = z.infer<typeof CloneProblemKind>;

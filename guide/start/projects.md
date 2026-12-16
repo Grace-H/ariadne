@@ -52,7 +52,7 @@ If it fails, nothing is left behind, and Ariadne says why in plain words with th
 
 If the project is deleted while its repository clones, the finished folder is kept and Ariadne says where it is, so you can link it to another project.
 
-A clone that failed stays under **Folders** with its fix and **Dismiss** until you deal with it. A repository that uses Git LFS when Git LFS isn't installed is cloned anyway, with a note that its large files are placeholders until you install Git LFS. Ariadne only takes https and SSH addresses, and asks you to leave a password or token out of the address: sign the identity in instead.
+A clone that failed stays under **Folders** with its fix and **Dismiss** until you deal with it. An update to a new build waits for a clone under way, as it waits for agent runs. If Ariadne stops anyway while a repository clones (you quit, it crashed, or the computer lost power), the next start removes the hidden folder the clone was writing into, and the clone shows under **Folders** as _Ariadne stopped while game was cloning, and what it had written was removed_, with **Clone again** and **Dismiss**. **Clone again** opens the clone dialog with the same address and folder; the notice stays, even across more restarts, until you dismiss it. Nothing is left half linked: a clone that had already moved into its folder when Ariadne stopped is linked to the project at the next start. A repository that uses Git LFS when Git LFS isn't installed is cloned anyway, with a note that its large files are placeholders until you install Git LFS. Ariadne only takes https and SSH addresses, and asks you to leave a password or token out of the address: sign the identity in instead.
 
 ## See a repository's state
 

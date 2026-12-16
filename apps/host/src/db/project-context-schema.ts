@@ -175,3 +175,21 @@ export const repositorySetupResults = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.root] })],
 );
+
+/**
+ * Clones under way and those Ariadne stopped in the middle (#1202), one row
+ * each, so the next start can remove what a stopped clone wrote and say so.
+ * A clone that ends any other way has no row.
+ */
+export const repositoryClones = sqliteTable('repository_clones', {
+  id: text('id').primaryKey(),
+  /** The `RepositoryClone` as last saved, as JSON. */
+  record: text('record').notNull(),
+  /**
+   * The folder Git writes into while the clone works; null once it was
+   * moved to its place, or when the clone was stopped and cleaned up.
+   */
+  staging: text('staging'),
+  /** Whether to run the repository's setup after it is linked. */
+  setup: integer('setup', { mode: 'boolean' }).notNull().default(false),
+});

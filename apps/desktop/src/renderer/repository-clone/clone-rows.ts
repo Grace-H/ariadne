@@ -157,7 +157,7 @@ export function createCloneRows({
       );
     action(
       'Dismiss',
-      `Dismiss the failed clone of ${clone.name}`,
+      `Dismiss the ${clone.problem?.kind === 'interrupted' ? 'interrupted' : 'failed'} clone of ${clone.name}`,
       'dismiss',
       () => {
         clones.follower.dismiss(clone.id).catch(onError);

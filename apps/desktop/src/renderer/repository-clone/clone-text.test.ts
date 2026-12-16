@@ -36,4 +36,13 @@ describe('clone words', () => {
     expect(fixLabel(fixFor('offline'), clone)).toBe('Try again');
     expect(fixFor('project')).toBe('none');
   });
+
+  it('offers Clone again for a clone Ariadne stopped (#1202)', () => {
+    const stopped = testClone({
+      state: 'failed',
+      problem: { kind: 'interrupted', message: 'Ariadne stopped.' },
+    });
+    expect(fixLabel(fixFor('interrupted'), stopped)).toBe('Clone again');
+    expect(statusText(stopped)).toBe('Ariadne stopped.');
+  });
 });

@@ -1030,6 +1030,13 @@
       "when": 1797428846453,
       "tag": "0146_easy_jigsaw",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "6",
+      "when": 1797433213822,
+      "tag": "0147_even_vanisher",
+      "breakpoints": true
     }
   ]
 }

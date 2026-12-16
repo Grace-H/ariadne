@@ -9,17 +9,29 @@ import {
   type RepositoryClone,
 } from '@ariadne/contracts';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, rm, rmdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Env } from '../ai/sign-in-folder.ts';
 import { findProgram, runProgram } from '../git.ts';
 import type { IdentityStore } from '../identities/store.ts';
 import { isInside, normalizeFolder, type ProjectStore } from '../projects.ts';
 import { RpcError } from '../rpc.ts';
 import { startGit, type GitProcess } from './git-process.ts';
-import { cloneProblem, type CloneProblem } from './problems.ts';
+import type { CloneLedger } from './ledger.ts';
+import {
+  cloneProblem,
+  interruptedProblem,
+  type CloneProblem,
+} from './problems.ts';
 import { readProgress } from './progress.ts';
+import { recoverClone } from './recovery.ts';
+import {
+  CloneFailure,
+  cleanUp,
+  folderBefore,
+  publish,
+  stageFolder,
+} from './staging.ts';
 
 /** The Git work a clone does, apart so tests can count on real Git. */
 export interface CloneDeps {
@@ -38,6 +50,8 @@ export interface CloneDeps {
     clone: Pick<RepositoryClone, 'projectId' | 'folder'>,
     signal: AbortSignal,
   ): Promise<string | null>;
+  /** Keeps clones in the workspace, so a restart can clean up (#1202); none in tests that don't need it. */
+  ledger?: Pick<CloneLedger, 'load' | 'save' | 'remove'> | undefined;
   /** Counts the clone as work an update waits for; call the answer when it ends. */
   begin(): () => void;
   /** Where new clones go; `~/Code` when left out. */
@@ -48,9 +62,6 @@ export interface CloneDeps {
   progressEveryMs?: number | undefined;
 }
 
-/** What a folder holds before a clone goes in it. */
-type FolderBefore = 'missing' | 'empty' | 'taken';
-
 /**
  * A clone working now: what stops it, and where it writes. Git writes into
  * `staging`, a folder only this clone made beside the destination, and the
@@ -59,6 +70,8 @@ type FolderBefore = 'missing' | 'empty' | 'taken';
 interface Working {
   process: GitProcess | undefined;
   cancelled: boolean;
+  /** Ariadne is stopping: the clone ends as interrupted, not cancelled. */
+  interrupted: boolean;
   /** The folder Git writes into; `undefined` once it is the destination. */
   staging: string | undefined;
   /** Run the repository's setup once it is linked. */
@@ -66,15 +79,6 @@ interface Working {
   /** Stops the setup step. */
   readonly abort: AbortController;
   done: Promise<void>;
-}
-
-/** The step a clone failed at, with what to tell the user. */
-class CloneFailure extends Error {
-  readonly problem: CloneProblem;
-  constructor(problem: CloneProblem) {
-    super(problem.message);
-    this.problem = problem;
-  }
 }
 
 /**
@@ -96,6 +100,8 @@ export class RepositoryCloner {
   #lastTold = 0;
   #toldLater: NodeJS.Timeout | undefined;
   #closed = false;
+  /** The clean-up of clones a restart cut short, until it is done. */
+  #recovering: Promise<void> = Promise.resolve();
 
   constructor(deps: CloneDeps) {
     this.#deps = deps;
@@ -209,12 +215,14 @@ export class RepositoryCloner {
     const working: Working = {
       process: undefined,
       cancelled: false,
+      interrupted: false,
       staging,
       setup,
       abort: new AbortController(),
       done: Promise.resolve(),
     };
     this.#working.set(clone.id, working);
+    this.#keep(clone, working);
     const end = this.#deps.begin();
     working.done = this.#run(clone, parsed, working, staging).finally(end);
     this.#tell(true);
@@ -240,6 +248,7 @@ export class RepositoryCloner {
     if (clone.state === 'cloning')
       throw new RpcError('bad_request', 'Cancel the clone first');
     this.#clones = this.#clones.filter((each) => each.id !== id);
+    this.#forget(id);
     this.#tell(true);
   }
 
@@ -247,6 +256,8 @@ export class RepositoryCloner {
   async close(): Promise<void> {
     this.#closed = true;
     clearTimeout(this.#toldLater);
+    await this.#recovering.catch(() => {});
+    for (const working of this.#working.values()) working.interrupted = true;
     await Promise.all([...this.#working.keys()].map((id) => this.cancel(id)));
   }
 
@@ -283,27 +294,110 @@ export class RepositoryCloner {
       if (working.cancelled) throw new Error('cancelled');
       await publish(staging, clone);
       working.staging = undefined;
+      this.#keep(clone, working);
       this.#link(clone);
       if (working.setup && this.#deps.setUp) await this.#setUp(clone, working);
       clone.state = 'done';
+      this.#forget(clone.id);
     } catch (error) {
-      // Clean up before the clone shows as ended, so what a reader sees
-      // then is final: no staging folder is left beside the destination.
-      const left =
-        working.staging === undefined ? null : await cleanUp(working.staging);
-      clone.state = working.cancelled ? 'cancelled' : 'failed';
-      if (!working.cancelled)
-        clone.problem =
-          error instanceof CloneFailure
-            ? error.problem
-            : { kind: 'failed', message: `The clone failed: ${String(error)}` };
-      if (left !== null) clone.problem = left;
+      await this.#fail(clone, working, error);
     } finally {
-      clone.endedAt = new Date().toISOString();
+      clone.endedAt ??= new Date().toISOString();
       this.#working.delete(clone.id);
       this.#reserved.delete(clone.folder);
       this.#tell(true);
     }
+  }
+
+  /** Takes a clone's record out of the workspace; a failure leaves it for the next start. */
+  #forget(id: string): void {
+    try {
+      this.#deps.ledger?.remove(id);
+    } catch {
+      // Recovery drops a record that no longer matches anything.
+    }
+  }
+
+  /** Saves the clone in the workspace, with what a restart needs to clean up. */
+  #keep(clone: RepositoryClone, working: Working): void {
+    try {
+      this.#deps.ledger?.save({
+        clone: { ...clone },
+        staging: working.staging ?? null,
+        setup: working.setup,
+      });
+    } catch {
+      // The clone goes on without a record: only a crash's clean-up is lost.
+    }
+  }
+
+  /**
+   * Finishes what a stop cut short (#1202), at the start of the host: a
+   * clone that was working has its staging folder removed and shows as
+   * interrupted, with **Clone again**; one that had moved in is linked, so
+   * nothing is left half-linked. Clones kept from before show as they were.
+   */
+  recover(): Promise<void> {
+    const ledger = this.#deps.ledger;
+    if (!ledger) return Promise.resolve();
+    const entries = ledger
+      .load()
+      .sort((a, b) => a.clone.startedAt.localeCompare(b.clone.startedAt));
+    this.#recovering = (async () => {
+      for (const entry of entries) {
+        try {
+          const clone = await recoverClone(
+            {
+              ledger,
+              hasProject: (id) => {
+                try {
+                  this.#deps.projects.get(id);
+                  return true;
+                } catch {
+                  return false;
+                }
+              },
+              link: (each) => this.#link(each),
+            },
+            entry,
+          );
+          if (clone) this.#clones = [clone, ...this.#clones];
+        } catch {
+          // One stuck record must not hold back the others or the host.
+        }
+      }
+      this.#trim();
+      this.#tell(true);
+    })();
+    return this.#recovering;
+  }
+
+  /**
+   * Ends a clone that failed, was cancelled or was stopped. Cleans up
+   * before the clone shows as ended, so what a reader sees then is final:
+   * no staging folder is left beside the destination.
+   */
+  async #fail(
+    clone: RepositoryClone,
+    working: Working,
+    error: unknown,
+  ): Promise<void> {
+    const stopped = working.interrupted && working.staging !== undefined;
+    const left =
+      working.staging === undefined ? null : await cleanUp(working.staging);
+    working.staging = undefined;
+    clone.state = working.cancelled && !stopped ? 'cancelled' : 'failed';
+    if (stopped) clone.problem = interruptedProblem(clone.name);
+    else if (!working.cancelled)
+      clone.problem =
+        error instanceof CloneFailure
+          ? error.problem
+          : { kind: 'failed', message: `The clone failed: ${String(error)}` };
+    if (left !== null) clone.problem = left;
+    clone.endedAt = new Date().toISOString();
+    // Kept in the workspace for the next start to show, until dismissed.
+    if (stopped || left !== null) this.#keep(clone, working);
+    else this.#forget(clone.id);
   }
 
   /** Runs one Git command of the clone, following its progress. */
@@ -429,9 +523,11 @@ export class RepositoryCloner {
   /** Keeps every clone working and the newest that ended, up to the cap. */
   #trim(): void {
     let room = MAX_LISTED_CLONES - this.#working.size - 1;
-    this.#clones = this.#clones.filter(
-      (clone) => clone.state === 'cloning' || room-- > 0,
-    );
+    this.#clones = this.#clones.filter((clone) => {
+      if (clone.state === 'cloning' || room-- > 0) return true;
+      this.#forget(clone.id);
+      return false;
+    });
   }
 
   #find(id: string): RepositoryClone {
@@ -479,87 +575,6 @@ async function succeeds(quick: Quick, ...args: string[]): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-/** Whether `folder` is missing, an empty folder, or holds something. */
-async function folderBefore(folder: string): Promise<FolderBefore> {
-  try {
-    return (await readdir(folder)).length === 0 ? 'empty' : 'taken';
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === 'ENOENT' ? 'missing' : 'taken';
-  }
-}
-
-/**
- * Makes the folder a clone writes into: a new one beside `folder`, made
- * without `recursive` so it is proven the clone's own. Refuses a `folder`
- * that holds files; one that is missing or empty is fine.
- */
-async function stageFolder(folder: string): Promise<string> {
-  if ((await folderBefore(folder)) === 'taken')
-    throw new RpcError(
-      'bad_request',
-      `${folder} already holds files: pick another folder`,
-    );
-  await mkdir(dirname(folder), { recursive: true });
-  const staging = join(
-    dirname(folder),
-    `.${basename(folder).slice(0, 100)}-${randomUUID().slice(0, 8)}.ariadne-clone`,
-  );
-  await mkdir(staging);
-  return staging;
-}
-
-/**
- * Puts the finished clone in its folder, only if that is still missing or
- * empty: `rmdir` takes away an empty folder and refuses one with files in
- * it, so a file added meanwhile is never removed or covered.
- */
-async function publish(staging: string, clone: RepositoryClone): Promise<void> {
-  const added = new CloneFailure({
-    kind: 'folder',
-    message: `Something was added to ${clone.folder} while ${clone.name} cloned, so Ariadne left it alone and dropped the clone. Pick another folder.`,
-  });
-  const isAdded = (error: unknown) =>
-    ['ENOTEMPTY', 'EEXIST'].includes(
-      (error as NodeJS.ErrnoException).code ?? '',
-    );
-  // Windows won't rename onto an existing folder; elsewhere `rename` itself
-  // replaces an empty one and refuses a folder with files.
-  const emptied = process.platform === 'win32';
-  let removed = false;
-  if (emptied)
-    try {
-      await rmdir(clone.folder);
-      removed = true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-        throw isAdded(error) ? added : error;
-    }
-  try {
-    await rename(staging, clone.folder);
-  } catch (error) {
-    // Put the empty folder back that was there before.
-    if (removed) await mkdir(clone.folder).catch(() => {});
-    throw isAdded(error) ? added : error;
-  }
-}
-
-/**
- * Takes away the staging folder, the only thing a clone wrote. Answers a
- * problem to show when it can't be removed, and where it is left.
- */
-async function cleanUp(staging: string): Promise<CloneProblem | null> {
-  try {
-    await rm(staging, { recursive: true, force: true, maxRetries: 5 });
-    return null;
-  } catch (error) {
-    return {
-      kind: 'folder',
-      message: `Ariadne couldn’t remove what the clone wrote (${error instanceof Error ? error.message : String(error)}). Delete ${staging} yourself.`,
-    };
   }
 }
 

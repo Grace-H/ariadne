@@ -63,6 +63,7 @@ export function fixFor(kind: CloneProblemKind): CloneFix {
     case 'folder':
     case 'disk-full':
       return 'pick-folder';
+    case 'interrupted':
     case 'offline':
     case 'host-key':
     case 'no-git':
@@ -82,6 +83,8 @@ export function fixLabel(fix: CloneFix, clone: RepositoryClone): string {
       return 'Pick another folder';
     case 'try-again':
     case 'none':
-      return 'Try again';
+      return clone.problem?.kind === 'interrupted'
+        ? 'Clone again'
+        : 'Try again';
   }
 }

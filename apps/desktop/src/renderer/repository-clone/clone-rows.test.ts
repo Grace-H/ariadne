@@ -78,6 +78,21 @@ describe('clone rows in Settings › Projects', () => {
     expect(opener).toBe(add);
   });
 
+  it('shows a clone Ariadne stopped with Clone again and Dismiss (#1202)', () => {
+    const t = setup();
+    t.clones.tell([
+      testClone({
+        state: 'failed',
+        problem: { kind: 'interrupted', message: 'Ariadne stopped.' },
+      }),
+    ]);
+    expect(t.list.textContent).toContain('Ariadne stopped.');
+    expect(t.buttons()).toEqual(['Clone again', 'Dismiss']);
+    expect(
+      t.list.querySelector('[aria-label^="Dismiss the interrupted"]'),
+    ).not.toBeNull();
+  });
+
   it('lets Cancel be pressed again when stopping the clone failed', async () => {
     const errors: unknown[] = [];
     const clones = fakeClones();
