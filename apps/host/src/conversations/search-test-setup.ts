@@ -5,11 +5,19 @@ import { ConversationSearch } from './search.ts';
 export let database: OpenedDatabase;
 export let search: ConversationSearch;
 
-beforeEach(() => {
-  database = openDatabase(':memory:');
-  search = new ConversationSearch(database.db);
-});
-afterEach(() => database.close());
+/**
+ * Opens a fresh workspace before each test of the file that calls it.
+ * Tests share workers (`isolate: false`), so this module loads once per
+ * worker: hooks at its top level would run only for the first file that
+ * imports it.
+ */
+export function useConversationSearch(): void {
+  beforeEach(() => {
+    database = openDatabase(':memory:');
+    search = new ConversationSearch(database.db);
+  });
+  afterEach(() => database.close());
+}
 
 /** A conversation as the store keeps one, last active at `at`. */
 export function conversation(id: string, title: string, at: string): void {

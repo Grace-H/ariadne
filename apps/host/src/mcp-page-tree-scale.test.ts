@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_TREE_LINES } from './mcp-page-tree.ts';
-import { listPages, seed } from './test-fixtures/page-tree.ts';
+import { listPages, seed, usePageTree } from './test-fixtures/page-tree.ts';
+
+usePageTree();
 
 // Quick since the tree is seeded straight into SQLite, so these stay in pnpm check;
 // the timing test is mcp-page-tree-speed.test.ts, in the slow set.

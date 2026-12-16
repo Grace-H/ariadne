@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { listPages, pages, projects } from './test-fixtures/page-tree.ts';
+import {
+  listPages,
+  pages,
+  projects,
+  usePageTree,
+} from './test-fixtures/page-tree.ts';
+
+usePageTree();
 
 describe('list_pages', () => {
   it('lists the tree in order, inside a page or to a depth', async () => {

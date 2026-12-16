@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { typicalMsAsync } from '../../../test-fixtures/timing.ts';
-import { listPages, seed } from './test-fixtures/page-tree.ts';
+import { listPages, seed, usePageTree } from './test-fixtures/page-tree.ts';
+
+usePageTree();
 
 describe('list_pages speed', () => {
   it('stays quick in a workspace of 10,000 pages', async () => {

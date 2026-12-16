@@ -56,6 +56,12 @@ describe('setting up a run’s copy', () => {
 
   const root = () => realpathSync(folder);
   const node = (code: string) => `node -e "${code}"`;
+  /**
+   * A path to write inside `node(…)`'s quotes: a Windows path's `\` would
+   * start an escape there (`\r` in `C:\Users\runneradmin`), and Node
+   * takes `/` on every system.
+   */
+  const quoted = (path: string) => `'${path.replaceAll('\\', '/')}'`;
   const start = (runs: ReturnType<typeof create>) =>
     runs.start({
       projectId,
@@ -123,7 +129,7 @@ describe('setting up a run’s copy', () => {
     const marker = join(dir, 'fixed');
     setSetup(database.db, projectId, root(), {
       command: node(
-        `const fs=require('fs');if(!fs.existsSync('${marker}'))process.exit(2);fs.writeFileSync('installed.txt','x')`,
+        `const fs=require('fs');if(!fs.existsSync(${quoted(marker)}))process.exit(2);fs.writeFileSync('installed.txt','x')`,
       ),
       copy: [],
     });
@@ -153,7 +159,7 @@ describe('setting up a run’s copy', () => {
   it('does not set up again when a finished run is replied to', async () => {
     const counter = join(dir, 'count.txt');
     setSetup(database.db, projectId, root(), {
-      command: node(`require('fs').appendFileSync('${counter}','x')`),
+      command: node(`require('fs').appendFileSync(${quoted(counter)},'x')`),
       copy: [],
     });
     const runs = create(agent(), { worktrees });

@@ -63,8 +63,9 @@ describe('TermList', () => {
   it('reads a big index in steps in the background', async () => {
     index(...Array.from({ length: 2500 }, (_, at) => `word${at} ${at}`));
     expect(list.current()).toBeUndefined();
-    await settle();
-    expect(list.current()?.terms).toHaveLength(2500);
+    // Each step waits for a timer, and Windows rounds a timer up to its
+    // 15.6 ms tick: wait for the read to finish, not for a set time.
+    await vi.waitFor(() => expect(list.current()?.terms).toHaveLength(2500));
   });
 
   it('stops reading when the database closes', async () => {

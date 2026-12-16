@@ -5,7 +5,10 @@ import {
   database,
   message,
   search,
+  useConversationSearch,
 } from './search-test-setup.ts';
+
+useConversationSearch();
 
 describe('ConversationSearch at scale', () => {
   it('searches 20,000 messages in 2,000 conversations quickly', () => {

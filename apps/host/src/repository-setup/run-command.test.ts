@@ -21,14 +21,18 @@ describe('runSetupCommand', () => {
     expect(await readFile(join(folder, 'made.txt'), 'utf8')).toBe('x');
   });
 
-  // The daemon lives 8 s; a wait for it would pass the 5 s test limit.
+  // The daemon lives 8 s, holding the output pipes; a wait for it would
+  // pass the 5 s test limit. It runs in the temp folder, since Windows
+  // can't remove a folder a running program is in, and stops at the end.
   it('does not wait for a daemon the command left running', async () => {
     const result = await runSetupCommand(
-      `node -e "require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit',detached:true}).unref();console.log('up')"`,
+      `node -e "const d=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit',detached:true,cwd:require('os').tmpdir()});d.unref();console.log('up '+d.pid)"`,
       folder,
     );
+    const [said, pid] = result.output.split(' ');
+    process.kill(Number(pid));
     expect(result).toMatchObject({ ok: true, stopped: null });
-    expect(result.output).toBe('up');
+    expect(said).toBe('up');
   });
 
   it('fails with the output, errors included, when the command exits with an error', async () => {

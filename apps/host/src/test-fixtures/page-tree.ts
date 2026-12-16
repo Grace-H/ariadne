@@ -13,21 +13,29 @@ export let pages: PageStore;
 export let projects: ProjectStore;
 let client: Client;
 
-beforeEach(async () => {
-  database = openDatabase(':memory:');
-  pages = new PageStore(database.db);
-  const tasks = new TaskStore(database.db);
-  projects = new ProjectStore(database.db, pages, tasks);
-  const server = workspaceServer({ pages, tasks, projects });
-  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverSide);
-  client = new Client({ name: 'test', version: '1.0.0' });
-  await client.connect(clientSide);
-});
-afterEach(async () => {
-  await client.close();
-  database.close();
-});
+/**
+ * Opens a fresh workspace and MCP client before each test of the file that
+ * calls it, and closes them after. Tests share workers (`isolate: false`),
+ * so this module loads once per worker: hooks at its top level would run
+ * only for the first file that imports it.
+ */
+export function usePageTree(): void {
+  beforeEach(async () => {
+    database = openDatabase(':memory:');
+    pages = new PageStore(database.db);
+    const tasks = new TaskStore(database.db);
+    projects = new ProjectStore(database.db, pages, tasks);
+    const server = workspaceServer({ pages, tasks, projects });
+    const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(clientSide);
+  });
+  afterEach(async () => {
+    await client.close();
+    database.close();
+  });
+}
 
 /** Seed only the tree list_pages reads, without editing thousands of documents. */
 export function seed(

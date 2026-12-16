@@ -89,6 +89,9 @@ describe('a change made in a task table cell', () => {
 
 describe('the task table at scale', () => {
   it('lays out 10,000 tasks quickly, sorted or in board order', () => {
+    // Keys from the task's own number: `task()` counts on across the files
+    // a worker runs, so its `T-9999` could be any task here, and the search
+    // below matches keys too.
     const tasks = Array.from({ length: 10_000 }, (_, i) => ({
       ...task(`Task ${i}`, i % 3 === 0 ? 'done' : 'todo', i),
       key: `T-${i}`,

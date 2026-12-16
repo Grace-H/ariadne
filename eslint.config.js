@@ -27,6 +27,19 @@ const ONE_TIMED_CALL = {
     'Time code with typicalMs (test-fixtures/timing.ts): one timed call fails on a busy machine.',
 };
 
+/**
+ * Tests share workers (`isolate: false`), so a shared test helper loads once
+ * per worker: a hook at its top level runs only for the first file that
+ * imports it, and later files find its database closed (#1690). Wrap the
+ * hooks in a `use…()` function each test file calls.
+ */
+const NO_HELPER_HOOKS = {
+  selector:
+    'Program > ExpressionStatement > CallExpression[callee.name=/^(before|after)(Each|All)$/]',
+  message:
+    'Register hooks inside a use…() function the test file calls: this module loads once per worker.',
+};
+
 const NO_INNER_HTML = {
   selector:
     'AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]',
@@ -186,6 +199,13 @@ export default tseslint.config(
       '@typescript-eslint/no-deprecated': 'off',
       // Fixtures may set up DOM with innerHTML; only timing is checked.
       'no-restricted-syntax': ['error', ONE_TIMED_CALL],
+    },
+  },
+  {
+    files: TESTS,
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ONE_TIMED_CALL, NO_HELPER_HOOKS],
     },
   },
 );
