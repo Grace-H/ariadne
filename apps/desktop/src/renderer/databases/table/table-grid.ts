@@ -11,6 +11,7 @@ import {
   createVirtualList,
   type VirtualList,
 } from '../../virtual-list/virtual-list.ts';
+import { watchTableHeight } from './table-height.ts';
 import { rowCount } from '../rows.ts';
 import { openChip } from '../link-names.ts';
 import type { ColumnCalculations } from './calculations.ts';
@@ -179,21 +180,8 @@ export class TableGrid {
       this.newRowButton,
       menus,
     );
-    this.#view = createVirtualList<DatabaseRow>({
-      container: this.#body,
-      key: (row) => row.id,
-      render: (row, index) => this.#renderRow(row, index),
-      spacer: () => {
-        // Spans every column, however many come later (1000 is the most).
-        const cell = el('td');
-        cell.colSpan = 1000;
-        const tr = el('tr', {}, cell);
-        tr.setAttribute('aria-hidden', 'true');
-        return tr;
-      },
-      keep: () => [this.#roving?.row],
-      rowHeight: ROW_HEIGHT,
-    });
+    this.#view = this.#createView(ROW_HEIGHT);
+    watchTableHeight(this.#body, (height) => this.#reflow(height), signal);
     createColumnDrag({
       head: this.#head,
       columns: () => this.#columns.map((c) => c.id),
@@ -213,6 +201,40 @@ export class TableGrid {
     });
     foot.append(this.#footer.row);
     this.#follow();
+  }
+
+  #createView(height: number, existing = new Map<string, HTMLElement>()) {
+    return createVirtualList<DatabaseRow>({
+      container: this.#body,
+      key: (row) => row.id,
+      render: (row, index) =>
+        existing.get(row.id) ?? this.#renderRow(row, index),
+      spacer: () => {
+        // Spans every column, however many come later (1000 is the most).
+        const cell = el('td');
+        cell.colSpan = 1000;
+        const tr = el('tr', {}, cell);
+        tr.setAttribute('aria-hidden', 'true');
+        return tr;
+      },
+      keep: () => [this.#roving?.row],
+      rowHeight: height,
+    });
+  }
+
+  #reflow(height: number): void {
+    const rows = this.#model?.rows;
+    if (!rows) return;
+    // Drop measurements from the old layout, but keep the cells themselves
+    // so the keyboard and any open editor stay where they were.
+    const existing = new Map<string, HTMLElement>();
+    for (const row of this.#body.querySelectorAll<HTMLElement>('tr[data-id]')) {
+      if (row.dataset.id) existing.set(row.dataset.id, row);
+    }
+    this.#view.dispose();
+    this.#view = this.#createView(height, existing);
+    this.#view.setItems(rows);
+    existing.clear();
   }
 
   /** The cell holding the tab stop. */

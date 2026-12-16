@@ -96,7 +96,7 @@ The table shows each task's title, then its **Key**, **Status**, **Priority**, *
 
 - Click a cell to change it: a menu for a status, priority, label, epic, sprint or choice, a calendar for a date, and a box to type in for text and numbers. **Labels** can make a new label from its menu. **F2** renames the task, **Enter** on its title or key opens it, and **Delete** clears a cell, with **Undo** in the notice. **Due** is one day: a range or a time keeps only its first day. Ariadne sets **Key**, **Progress**, **Created** and **Updated** itself, and a subtask takes its epic from its parent.
 - Click a column's heading to sort by it, **Sort ascending** or **Sort descending**; the sorted column shows an arrow, and **Remove sort** in its menu goes back to the board's order. The same menu hides the column or moves it, and for a property of your own it renames it, changes its type or deletes it.
-- Drag a heading to move the column, and drag its right edge to make it wider. The footer under each column can total it: point at it and press **Calculate**.
+- Drag a heading to move the column, and drag its right edge to make it wider. Turn on **Wrap long text** in **Display** to read long titles on several lines. The scrollbar keeps its place as you scroll through wrapped titles. The footer under each column can total it: point at it and press **Calculate**.
 - **Display** has **Wrap long text** and **Properties shown**, where you tick the columns to show.
 - With **All projects** chosen, a task's row leaves the columns of other projects' properties empty.
 
