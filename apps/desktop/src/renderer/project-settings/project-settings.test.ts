@@ -427,6 +427,31 @@ describe('Settings › Projects', () => {
     ).toBe('true');
   });
 
+  it('moves a part down, takes it out and puts it back from Add to sidebar, with Undo', async () => {
+    const t = setup([testProject('Game')]);
+    t.part.show?.();
+    const ids = () => t.host.all()[0]!.sidebar?.parts?.map((p) => p.id);
+    t.q('[data-focus-key="sidebar:down:favourites"]').click();
+    await t.settle();
+    expect(ids()).toEqual(['pages', 'favourites']);
+    // The first can't go up: its button stays, and does nothing.
+    t.q('[data-focus-key="sidebar:up:pages"]').click();
+    await t.settle();
+    expect(ids()).toEqual(['pages', 'favourites']);
+    t.q('[data-focus-key="sidebar:remove:pages"]').click();
+    await t.settle();
+    expect(ids()).toEqual(['favourites']);
+    expect(t.notices.at(-1)?.text).toBe('Remove Pages from the sidebar.');
+    t.notices.at(-1)!.action!.run();
+    await t.settle();
+    expect(ids()).toEqual(['pages', 'favourites']);
+    t.q('[data-focus-key="sidebar:add"]').click();
+    const items = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ];
+    expect(items.map((i) => i.textContent)).toContain('Agents');
+  });
+
   it('hides and shows the sidebar’s parts, and starts them again from a kind with Undo', async () => {
     const t = setup([testProject('Game')]);
     t.part.show?.();

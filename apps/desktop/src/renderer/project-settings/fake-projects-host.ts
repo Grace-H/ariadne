@@ -35,6 +35,13 @@ export function testProject(
  * For tests: a host that keeps projects in memory and answers the project
  * methods as the real one does, noting every call it was asked.
  */
+/** Lists the groups ask for that this project has none of. */
+const EMPTY_LISTS = new Set([
+  'taskStatuses.list',
+  'pages.list',
+  'savedViews.list',
+]);
+
 export function fakeProjectsHost(initial: Project[] = []) {
   let projects = [...initial];
   const calls: { method: string; params: unknown }[] = [];
@@ -58,7 +65,7 @@ export function fakeProjectsHost(initial: Project[] = []) {
     if (method === 'ai.localServer')
       return { url: 'http://localhost:11434/v1', models: ['qwen3:8b'] };
     if (method === 'runs.models') return { models: [] };
-    if (method === 'taskStatuses.list') return [];
+    if (EMPTY_LISTS.has(method)) return [];
     if (
       method === 'runs.cloudContext' ||
       method === 'runs.approveCloudContext'

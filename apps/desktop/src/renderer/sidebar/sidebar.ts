@@ -10,8 +10,10 @@ import {
 } from '@ariadne/contracts';
 import { anyProject } from '../archived-projects.ts';
 import { $, type Shell } from '../shell.ts';
+import { createSidebarEdit } from './edit-mode.ts';
 import { createSidebarHead } from './head.ts';
 import { createSidebarParts } from './parts.ts';
+import type { PartActions } from './part-views.ts';
 import { createToolBar } from './tool-bar.ts';
 import type { OwnViewId } from './tool-bar-views.ts';
 
@@ -40,8 +42,36 @@ const OWN_COMMANDS: Record<OwnViewId, string> = {
   instructions: 'projects.instructions',
 };
 
+/** What pressing a row of a part does in this window. */
+function partActions(
+  shell: Shell,
+  options: Pick<SidebarOptions, 'openSettings' | 'showSavedView'>,
+): PartActions {
+  return {
+    openRuns: () => document.getElementById('open-runs')?.click(),
+    openPage: (id) => shell.leaveForPage(id),
+    openSavedView: (id) => {
+      shell.showTasks();
+      options.showSavedView(id);
+    },
+    openLink: (url) => shell.run(shell.api.openWebLink(url)),
+    openFolders: (project) => options.openSettings(project, 'folders'),
+    openFolder: (path) => shell.run(shell.api.openFolder(path)),
+    copyPath: (path) =>
+      shell.run(
+        shell.api
+          .copyText(path)
+          .then(() => shell.showNotice('Copied the folder’s path.')),
+      ),
+  };
+}
+
 export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
-  const head = createSidebarHead({ shell, ...options });
+  const head = createSidebarHead({
+    shell,
+    ...options,
+    editSidebar: () => edit.start(),
+  });
   /** Saves not answered yet: only the last answer is shown. */
   let saving = 0;
 
@@ -105,30 +135,37 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
     shell,
     api: shell.api,
     root: $('#sidebar-parts'),
-    actions: {
-      openRuns: () => document.getElementById('open-runs')?.click(),
-      openPage: (id) => shell.leaveForPage(id),
-      openSavedView: (id) => {
-        shell.showTasks();
-        options.showSavedView(id);
-      },
-      openLink: (url) => shell.run(shell.api.openWebLink(url)),
-      openFolders: (project) => options.openSettings(project, 'folders'),
-    },
+    actions: partActions(shell, options),
   });
   // The page tree drew again: a pinned page may have a new title.
   $('#sidebar-parts').addEventListener('tree-drawn', () => parts.render());
 
+  const edit = createSidebarEdit({
+    shell,
+    save,
+    openSettings: (project) => {
+      edit.stop();
+      options.openSettings(project, 'sidebar');
+    },
+  });
+
   shell.commands.add({
     id: 'sidebar.edit',
     title: 'Edit sidebar',
-    keywords: ['tool bar', 'toolbar', 'icons', 'views', 'reorder', 'tiles'],
+    keywords: [
+      'tool bar',
+      'toolbar',
+      'icons',
+      'views',
+      'reorder',
+      'tiles',
+      'parts',
+      'add',
+      'hide',
+    ],
     enabled: () =>
       shell.connected && anyProject(shell, shell.selectedProject) !== undefined,
-    run: () => {
-      const project = anyProject(shell, shell.selectedProject);
-      if (project) options.openSettings(project, 'sidebar');
-    },
+    run: () => edit.start(),
   });
 
   shell.commands.add({
@@ -148,6 +185,7 @@ export function createSidebar(shell: Shell, options: SidebarOptions): Sidebar {
       head.render();
       toolBar.render();
       parts.render();
+      edit.render();
     },
   };
   return sidebar;

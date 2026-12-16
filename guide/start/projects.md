@@ -92,7 +92,7 @@ Each project keeps its own order, and every open window shows a change at once.
 
 - **Drag** an icon to a new place on the bar. Drop it on **⋯** to put it behind the bar, or hold it over **⋯** until the menu opens and drop it there. Drag an icon out of the menu onto the bar to bring it up; the one that was last on the bar takes its place in the menu.
 - **With the keyboard**, Tab to the bar and use ← →, Home and End to move along it (↓ opens **⋯**). Press **Alt+←** or **Alt+→** on an icon to move it, or **Alt+↑** and **Alt+↓** in the **⋯** menu. Ariadne says where it went.
-- To see **words under the icons**, as tiles that wrap, or to put the order back, press the project's name, then **Edit sidebar**, or press Ctrl+K and type `edit sidebar`. This opens [Settings › General › Projects › Sidebar](/settings/general#projects).
+- To see **words under the icons**, as tiles that wrap, or to put the order back, press the project's name, then **Edit sidebar**, or press Ctrl+K and type `edit sidebar`, and switch **Words under the icons** in the list that opens (see [Choose the parts of a project's sidebar](#choose-the-parts-of-a-project-s-sidebar)); the same switch and **Reset the order** are in [Settings › General › Projects › Sidebar](/settings/general#projects).
 
 Under **All projects** the bar shows the views that don't belong to one project: Tasks, Today, Upcoming, Agent runs and the Assistant.
 
@@ -103,7 +103,7 @@ Under **All projects** the bar shows the views that don't belong to one project:
 Below the row of views, the sidebar is built from **parts**, and each project has its own. A software project wants its agents and its code, a board game its rulebook and cards, a book only its pages. The parts are:
 
 - **Agents**: opens the project's Agent runs.
-- **Code**: the folders and repositories the project links; press one to open the project's folder settings.
+- **Code**: the folders and repositories the project links, each with the branch checked out there. Press one to show it in your file manager, or the copy button that appears beside it to copy its path. A folder that can't be found says so, and pressing it opens the project's folder settings. Pull requests and issues will join this part later.
 - **Favourites** and **Pages**: the starred pages and the page tree, as before.
 - A **page** or **database** of the project that is pinned as a part, such as a Rulebook, with its icon and name.
 - A **saved task view**, which opens Tasks on that view.
@@ -111,9 +111,23 @@ Below the row of views, the sidebar is built from **parts**, and each project ha
 
 A new project gets the parts of the kind you picked: **Software** has Agents, Code, Favourites and Pages; **Game** and **Research** have Agents, Favourites and Pages; **Board game** has Favourites and Pages; **Writing** has Pages above Favourites; **Empty** has only Pages. Projects made before this keep Favourites and Pages. Under **All projects** the sidebar shows those two.
 
-To change them, press the project's name, then **Edit sidebar** (or press Ctrl+K and type `edit sidebar`). Under **Parts of the sidebar** in [Settings › General › Projects › Sidebar](/settings/general#projects), untick a part to hide it; it keeps its place, so ticking it again puts it back where it was. **Start the sidebar again from a kind** replaces the parts with a kind's, and the notice has **Undo**. The assistant and agents can read and change the parts too; each change waits for your **Change** in a question in the app (see [Assistant](/use/assistant)).
+### Edit the sidebar
 
-A pinned page or view that was deleted still shows as a quiet row saying so. Start the sidebar again from a kind to clear it.
+![Edit sidebar: the parts with grips, switches and Add to sidebar](/shots/sidebar-edit.png)
+
+To change the parts, press the project's name, then **Edit sidebar**, or right-click an empty place in the sidebar, or press Ctrl+K and type `edit sidebar`. The parts give way to a list:
+
+- Drag a part by its grip (the six dots) to move it, or press Alt+↑ or Alt+↓ on the grip. The icons of the row of views stay draggable above the list, and **Words under the icons** is its first switch.
+- The switch beside a part shows or hides it. A hidden part keeps its place, so showing it again puts it back where it was.
+- **✕** takes a part out of the sidebar.
+- **Add to sidebar** lists every part: Agents, Code, Favourites and Pages, then **Page…**, **Database…**, **Task view…** and **Link…**, which ask which page, database or saved task view of the project to pin, or the title and web address of the link.
+- **Reset…** starts the sidebar again from a kind of project.
+
+Every change shows at once and its notice has **Undo**; Ctrl+Z undoes the last one too. Press **Done** or Esc to leave. Choosing another project also leaves.
+
+The same controls are in [Settings › General › Projects › Sidebar](/settings/general#projects): under **Parts of the sidebar**, untick a part to hide it, press ↑ or ↓ to move it and **✕** to take it out, then **Add to sidebar**, or **Reset the sidebar to** a kind. The assistant and agents can read and change the parts too; each change waits for your **Change** in a question in the app (see [Assistant](/use/assistant)).
+
+A pinned page or view that was deleted still shows as a quiet row saying so. Take it out in **Edit sidebar** to clear it.
 
 ## Project home
 

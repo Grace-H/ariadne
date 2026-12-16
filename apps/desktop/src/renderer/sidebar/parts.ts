@@ -16,7 +16,9 @@ import { anyProject } from '../archived-projects.ts';
 import { latestAnswer } from '../latest-answer.ts';
 import type { AriadneBridge } from '../../ipc.ts';
 import type { Shell } from '../shell.ts';
+import { partKey } from './part-key.ts';
 import { drawPart, type PartActions } from './part-views.ts';
+import { createWorkspaceWatch } from './workspace-watch.ts';
 
 export interface SidebarPartsOptions {
   shell: Pick<
@@ -41,6 +43,16 @@ export function shownParts(project: Project | undefined): SidebarPart[] {
   );
 }
 
+/** Puts the keyboard on the control of `element` with `key`, or its first button. */
+function refocus(element: HTMLElement, key: string | undefined): void {
+  const same = key
+    ? element.querySelector<HTMLElement>(
+        `[data-focus-key="${CSS.escape(key)}"]`,
+      )
+    : null;
+  (same ?? element.querySelector('button'))?.focus();
+}
+
 export function createSidebarParts({
   shell,
   api,
@@ -59,6 +71,7 @@ export function createSidebarParts({
   const drawn = new Map<string, { key: string; element: HTMLElement }>();
   let savedViews: readonly SavedView[] | undefined;
   const loads = latestAnswer();
+  const workspace = createWorkspaceWatch(api, () => render());
   /** Whether the saved views were asked for already. */
   let requested = false;
 
@@ -83,25 +96,12 @@ export function createSidebarParts({
       requested = true;
       loadViews();
     }
-    const pin = (id: string) => {
-      const page = shell.pagesById.get(id);
-      return page ? `${page.title}|${page.icon}` : 'gone';
-    };
-    switch (part.type) {
-      case 'code':
-        return project.folders.map((f) => `${f.path}|${f.missing}`).join('\n');
-      case 'page':
-      case 'database':
-        return `${part.type}|${pin(part.pageId)}`;
-      case 'tasks':
-        return savedViews === undefined
-          ? 'loading'
-          : (savedViews.find((v) => v.id === part.savedViewId)?.name ?? 'gone');
-      case 'link':
-        return `${part.title}|${part.url}`;
-      default:
-        return part.type;
-    }
+    return partKey(part, {
+      project,
+      page: (id) => shell.pagesById.get(id),
+      savedViews,
+      code: workspace.state(project),
+    });
   }
 
   /** Draws `part` again if what it shows changed; its element, or nothing. */
@@ -116,6 +116,7 @@ export function createSidebarParts({
       project,
       page: (id) => shell.pagesById.get(id),
       savedViews: () => savedViews,
+      code: workspace.state(project),
       actions,
     });
     if (!element) {
@@ -125,10 +126,14 @@ export function createSidebarParts({
     element.dataset['part'] = part.type;
     element.dataset['partId'] = part.id;
     // A part redrawn while its row has focus keeps the focus on the new row.
-    const focused = before?.element.contains(document.activeElement) === true;
+    const active = document.activeElement;
+    const focused = before?.element.contains(active) === true;
+    const focusKey = focused
+      ? (active as HTMLElement).dataset['focusKey']
+      : undefined;
     drawn.set(part.id, { key, element });
     before?.element.replaceWith(element);
-    if (focused) element.querySelector('button')?.focus();
+    if (focused) refocus(element, focusKey);
     return element;
   }
 
@@ -168,6 +173,12 @@ export function createSidebarParts({
         drawn.delete(id);
       }
     place(wanted);
+    // The Code part reads the folders' branches, so look only while it shows.
+    workspace.watch(
+      project && parts.some((part) => part.type === 'code')
+        ? project
+        : undefined,
+    );
   }
 
   return { render };

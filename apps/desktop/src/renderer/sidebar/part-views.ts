@@ -8,15 +8,14 @@ import type { Page, Project, SavedView, SidebarPart } from '@ariadne/contracts';
 import { el } from '../dom.ts';
 import type { IconName } from '../icons.ts';
 import { fillNavRow } from '../nav-row.ts';
+import { drawCode, type CodeActions, type CodeState } from './code-part.ts';
 
 /** What the window lets a part do when it is pressed. */
-export interface PartActions {
+export interface PartActions extends CodeActions {
   openRuns(): void;
   openPage(id: string): void;
   openSavedView(id: string): void;
   openLink(url: string): void;
-  /** Opens Settings › Projects on the project's linked folders. */
-  openFolders(project: Project): void;
 }
 
 /** What parts read: the project and the things they point at. */
@@ -25,6 +24,8 @@ export interface PartContext {
   page(id: string): Page | undefined;
   /** The project's saved task views, or undefined while they load. */
   savedViews(): readonly SavedView[] | undefined;
+  /** What the host found in the project's folders, for the Code part. */
+  code: CodeState;
   actions: PartActions;
 }
 
@@ -54,39 +55,8 @@ function section(heading: string, ...rows: HTMLElement[]): HTMLElement {
   return el('div', { className: 'part-section' }, title, list);
 }
 
-/** The folder's last name, for a row. */
-function folderName(path: string): string {
-  const trimmed = path.replace(/[\\/]+$/, '');
-  return (
-    trimmed.slice(
-      Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) + 1,
-    ) || path
-  );
-}
-
 function agents({ actions }: PartContext): HTMLElement {
   return section('Agents', row('agents', 'Agent runs', actions.openRuns));
-}
-
-function code({ project, actions }: PartContext): HTMLElement {
-  const open = () => actions.openFolders(project);
-  const rows =
-    project.folders.length === 0
-      ? [row('folderPlus', 'Link a folder', open)]
-      : project.folders.map((folder) =>
-          row(
-            folder.missing ? 'folder' : 'repository',
-            folderName(folder.path),
-            open,
-            {
-              title: folder.missing
-                ? `${folder.path} (not found)`
-                : folder.path,
-              gone: folder.missing,
-            },
-          ),
-        );
-  return section('Code', ...rows);
 }
 
 /** A page or database pinned as a part. */
@@ -151,7 +121,7 @@ export function drawPart(
     case 'agents':
       return agents(context);
     case 'code':
-      return code(context);
+      return drawCode(context.project, context.code, context.actions);
     case 'database':
     case 'page':
       return single(pinnedPage(part, context));

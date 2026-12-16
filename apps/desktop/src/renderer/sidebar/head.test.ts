@@ -39,6 +39,7 @@ function setup(selected?: string, connected = true) {
   const options = {
     switchProject: vi.fn(),
     openSettings: vi.fn(),
+    editSidebar: vi.fn(),
     setArchived: vi.fn(),
   };
   const head = createSidebarHead({ shell, ...options });
@@ -130,7 +131,7 @@ describe('the sidebar head', () => {
     t.open()[3]!.click();
     expect(t.options.openSettings).toHaveBeenCalledWith(t.orchid, 'name');
     t.open()[4]!.click();
-    expect(t.options.openSettings).toHaveBeenCalledWith(t.orchid, 'sidebar');
+    expect(t.options.editSidebar).toHaveBeenCalledOnce();
     t.open()[5]!.click();
     expect(t.options.setArchived).toHaveBeenCalledWith(t.orchid, true);
   });

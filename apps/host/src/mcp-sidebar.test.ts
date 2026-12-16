@@ -1,14 +1,15 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {
+  changeParts,
   DEFAULT_SIDEBAR_PARTS,
   sidebarParts,
+  type SidebarFacts,
   type SidebarPart,
 } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConfirmAnswer } from './confirmations/confirmations.ts';
 import { openDatabase, type OpenedDatabase } from './db/index.ts';
-import { changeParts, type SidebarFacts } from './mcp-sidebar.ts';
 import { startMcp, type RunningMcp } from './mcp.ts';
 import { PageStore } from './pages.ts';
 import { ProjectStore } from './projects.ts';

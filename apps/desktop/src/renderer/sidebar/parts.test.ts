@@ -44,8 +44,22 @@ function setup(parts: readonly SidebarPart[] | undefined) {
     run: vi.fn((work: Promise<unknown>) => void work.catch(() => {})),
   };
   const views: SavedView[] = [];
+  const workspace = {
+    projectId: 'orchid',
+    git: true,
+    folders: [
+      {
+        state: 'repository',
+        path: '/work/orchid',
+        root: '/work/orchid',
+        branch: 'main',
+      },
+    ],
+  };
   const api = {
-    call: vi.fn(() => Promise.resolve(views)),
+    call: vi.fn((method: string) =>
+      Promise.resolve(method === 'projects.workspace' ? workspace : views),
+    ),
     onHostEvent: vi.fn(),
   };
   const actions = {
@@ -54,6 +68,8 @@ function setup(parts: readonly SidebarPart[] | undefined) {
     openSavedView: vi.fn(),
     openLink: vi.fn(),
     openFolders: vi.fn(),
+    openFolder: vi.fn(),
+    copyPath: vi.fn(),
   };
   const sidebar = createSidebarParts({
     shell: shell,
@@ -125,6 +141,26 @@ describe('the sidebar parts', () => {
       .querySelector<HTMLButtonElement>('[data-part="agents"] button')!
       .click();
     expect(actions.openRuns).toHaveBeenCalledOnce();
+  });
+
+  it('lists each repository with its branch, shows the folder and copies its path', async () => {
+    const { root, actions, shell } = setup(partsForKind('software'));
+    await vi.waitFor(() =>
+      expect(root.querySelector('.part-note')?.textContent).toBe('main'),
+    );
+    const code = root.querySelector<HTMLElement>('[data-part="code"]')!;
+    expect(code.textContent).toContain('orchid');
+    code.querySelector<HTMLButtonElement>('.part-row')!.click();
+    expect(actions.openFolder).toHaveBeenCalledWith('/work/orchid');
+    code.querySelector<HTMLButtonElement>('.part-action')!.click();
+    expect(actions.copyPath).toHaveBeenCalledWith('/work/orchid');
+    expect(shell.projects).toHaveLength(1);
+  });
+
+  it('offers to link a folder when a code project has none', () => {
+    const { root, actions, shell, sidebar } = setup(partsForKind('software'));
+    shell.projects = [{ ...shell.projects[0]!, folders: [] }];
+    sidebar.render();
     root.querySelector<HTMLButtonElement>('[data-part="code"] button')!.click();
     expect(actions.openFolders).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'orchid' }),

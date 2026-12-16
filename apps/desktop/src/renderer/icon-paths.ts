@@ -314,4 +314,18 @@ export const ICON_PATHS = {
     'm21 21-1.9-1.9',
     'M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z',
   ],
+  /** Copy to the clipboard. Lucide: copy. */
+  copy: [
+    'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z',
+    'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2',
+  ],
+  /** A handle to drag by. Lucide: grip-vertical. */
+  grip: [
+    'M8 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z',
+    'M8 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z',
+    'M8 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z',
+    'M14 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z',
+    'M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z',
+    'M14 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z',
+  ],
 } as const;

@@ -1,24 +1,54 @@
 import {
-  partsForKind,
-  partTitle,
+  changeParts,
   sidebarParts,
-  PROJECT_KIND_INFO,
+  type Page,
   type Project,
+  type SavedView,
+  type SidebarChange,
   type SidebarPart,
 } from '@ariadne/contracts';
-import { button, el } from '../../dom.ts';
-import { createKindPicker } from '../../sidebar/kind-picker.ts';
+import { el } from '../../dom.ts';
+import { latestAnswer } from '../../latest-answer.ts';
+import { addControl, kindControl } from './sidebar-part-add.ts';
+import { partRow } from './sidebar-part-row.ts';
+import { factsFor } from '../../sidebar/part-edit.ts';
 import type { ProjectSettingsContext } from '../group.ts';
 
 /**
- * The sidebar group's controls for its parts (#1218): show or hide each one,
- * and start the list again from a kind. Reordering and adding parts is the
- * sidebar's own edit mode (#1220).
+ * The sidebar group's controls for its parts (#1218, #1220): show or hide,
+ * move, take out and add each one, and start the list again from a kind.
+ * They make the same changes as the sidebar's own edit mode.
  */
 export function createPartControls(context: ProjectSettingsContext): {
   parts(project: Project): HTMLElement;
+  add(project: Project): HTMLElement;
   fromKind(project: Project): HTMLElement;
+  /** Loads the pages and views the parts point at, and follows them. */
+  show(): void;
+  hide(): void;
 } {
+  let pages: readonly Page[] = [];
+  let views: readonly SavedView[] = [];
+  let stop: (() => void) | undefined;
+
+  const pageLoads = latestAnswer();
+  const viewLoads = latestAnswer();
+
+  function load(): void {
+    const asked = pageLoads.ask();
+    context.api.call('pages.list').then((answer) => {
+      if (asked.stale()) return;
+      pages = answer;
+      context.redraw();
+    }, context.onError);
+    const askedViews = viewLoads.ask();
+    context.api.call('savedViews.list').then((answer) => {
+      if (askedViews.stale()) return;
+      views = answer;
+      context.redraw();
+    }, context.onError);
+  }
+
   /** Saves a new list of parts; Undo puts `before` back. */
   function saveParts(
     project: Project,
@@ -47,31 +77,34 @@ export function createPartControls(context: ProjectSettingsContext): {
       .finally(() => context.focus(focusKey));
   }
 
-  function partToggle(project: Project, part: SidebarPart): HTMLElement {
-    const box = el('input', { type: 'checkbox', checked: !part.hidden });
-    box.dataset['focusKey'] = `sidebar:part:${part.id}`;
-    box.addEventListener('change', () =>
-      saveParts(
-        project,
-        sidebarParts(project).map((p) =>
-          p.id === part.id ? { ...p, hidden: !box.checked } : p,
-        ),
-        `sidebar:part:${part.id}`,
-      ),
+  /** Makes `request` to the project's parts, as the sidebar's edit mode does. */
+  function change(
+    project: Project,
+    request: SidebarChange,
+    focusKey: string,
+  ): void {
+    const result = changeParts(
+      sidebarParts(project),
+      request,
+      factsFor(project, pages, views),
     );
-    return el(
-      'label',
-      { className: 'setting-check' },
-      box,
-      `Show ${partTitle(part)}`,
-    );
+    if ('error' in result) context.showNotice(result.error);
+    else saveParts(project, result.parts, focusKey, result.summary);
   }
 
   function parts(project: Project): HTMLElement {
+    const all = sidebarParts(project);
     const list = el(
       'div',
       { className: 'sidebar-part-list' },
-      ...sidebarParts(project).map((part) => partToggle(project, part)),
+      ...all.map((part, index) =>
+        partRow(
+          { change, pages: () => pages, views: () => views },
+          project,
+          part,
+          [index, all.length],
+        ),
+      ),
     );
     list.id = 'project-settings-sidebar-parts';
     list.setAttribute('role', 'group');
@@ -79,27 +112,34 @@ export function createPartControls(context: ProjectSettingsContext): {
     return list;
   }
 
-  function fromKind(project: Project): HTMLElement {
-    const picker = createKindPicker({ label: 'Start the sidebar from' });
-    const apply = button('Start again', () => {
-      const kind = picker.kind();
-      saveParts(
-        project,
-        partsForKind(kind),
-        'sidebar:kind',
-        `The sidebar starts again from ${PROJECT_KIND_INFO[kind].name}.`,
-      );
-    });
-    apply.dataset['focusKey'] = 'sidebar:kind';
-    const row = el(
-      'div',
-      { className: 'settings-actions' },
-      picker.element,
-      apply,
-    );
-    row.id = 'project-settings-sidebar-kind';
-    return row;
-  }
-
-  return { parts, fromKind };
+  return {
+    parts,
+    add: (project: Project) =>
+      addControl(context, project, {
+        pages: () => pages,
+        loadViews: async () =>
+          (views = await context.api.call('savedViews.list')),
+        change,
+      }),
+    fromKind: (project: Project) =>
+      kindControl((parts, notice) =>
+        saveParts(project, parts, 'sidebar:kind', notice),
+      ),
+    show() {
+      load();
+      stop ??= context.api.onHostEvent((event) => {
+        if (
+          event.event === 'pages.changed' ||
+          event.event === 'savedViews.changed'
+        )
+          load();
+      });
+    },
+    hide() {
+      pageLoads.drop();
+      viewLoads.drop();
+      stop?.();
+      stop = undefined;
+    },
+  };
 }

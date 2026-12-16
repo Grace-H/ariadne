@@ -7,7 +7,8 @@ import type { ProjectSettingsGroup } from '../group.ts';
  * How the project's sidebar draws its tool bar of views (#1217): the icons
  * alone, or with words under them as tiles that wrap, and putting the order
  * back to the usual one. The order itself is set where it shows, by
- * dragging the icons or with Alt and the arrow keys.
+ * dragging the icons or with Alt and the arrow keys. The parts below it are
+ * arranged here and in the sidebar's own edit mode (#1220).
  */
 export const sidebarGroup: ProjectSettingsGroup = {
   id: 'sidebar',
@@ -21,14 +22,28 @@ export const sidebarGroup: ProjectSettingsGroup = {
     },
     {
       label: 'Parts of the sidebar',
-      help: 'Shows or hides the sections below the icons: Agents, Code, Favourites, Pages and the pages, views and links pinned there.',
+      help: 'Shows, hides, moves or removes the sections below the icons: Agents, Code, Favourites, Pages and the pages, views and links pinned there.',
       keywords: ['parts', 'sections', 'agents', 'code', 'favourites', 'pages'],
       anchor: 'project-settings-sidebar-parts',
     },
     {
-      label: 'Start the sidebar again from a kind',
+      label: 'Add to sidebar',
+      help: 'Adds Agents, Code, Favourites or Pages, or pins a page, database, saved task view or link as a part.',
+      keywords: ['add', 'pin', 'part', 'database', 'link', 'page'],
+      anchor: 'project-settings-sidebar-add',
+    },
+    {
+      label: 'Reset the sidebar to a kind',
       help: 'Sets the sidebar’s parts to what a new Software, Game, Board game, Writing, Research or Empty project starts with.',
-      keywords: ['kind', 'software', 'game', 'writing', 'research', 'template'],
+      keywords: [
+        'kind',
+        'software',
+        'game',
+        'writing',
+        'research',
+        'template',
+        'reset',
+      ],
       anchor: 'project-settings-sidebar-kind',
     },
     {
@@ -93,7 +108,8 @@ export const sidebarGroup: ProjectSettingsGroup = {
       return element;
     }
 
-    const { parts, fromKind } = createPartControls(context);
+    const controls = createPartControls(context);
+    const { parts, add, fromKind } = controls;
 
     return {
       draw: (project) => [
@@ -104,9 +120,12 @@ export const sidebarGroup: ProjectSettingsGroup = {
         }),
         tiles(project),
         parts(project),
+        add(project),
         fromKind(project),
         el('div', { className: 'settings-actions' }, reset(project)),
       ],
+      show: controls.show,
+      hide: controls.hide,
     };
   },
 };

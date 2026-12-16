@@ -18,7 +18,9 @@ export interface SidebarHeadOptions {
   /** Chooses project `id`, or all projects when undefined. */
   switchProject(id: string | undefined): void;
   /** Opens Settings › Projects on `project`, at the Sidebar group or the name. */
-  openSettings(project: Project, field: 'name' | 'sidebar'): void;
+  openSettings(project: Project, field: 'name'): void;
+  /** Starts editing the sidebar of the chosen project. */
+  editSidebar(): void;
   /** Archives or restores `project`, with Undo. */
   setArchived(project: Project, archived: boolean): void;
 }
@@ -71,7 +73,7 @@ export function createSidebarHead(options: SidebarHeadOptions): SidebarHead {
       },
       {
         label: 'Edit sidebar',
-        run: () => options.openSettings(project, 'sidebar'),
+        run: () => options.editSidebar(),
       },
       {
         label: archived ? 'Restore project' : 'Archive project',

@@ -35,3 +35,240 @@
   font-style: italic;
   opacity: 0.7;
 }
+
+/* A repository of the Code part: the row, its branch beside the name, and a
+   copy button that shows on hover and keyboard focus. */
+.part-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.part-item > .part-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.part-note {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Faded, not hidden, so screen readers keep the button. */
+.part-action {
+  position: absolute;
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  opacity: 0;
+}
+
+.part-item:hover > .part-action,
+.part-item:focus-within > .part-action {
+  opacity: 1;
+}
+
+.part-item:hover .part-note,
+.part-item:focus-within .part-note {
+  visibility: hidden;
+}
+
+/* Edit sidebar (sidebar/edit-mode.ts): the parts as a list to arrange. It
+   takes the place of the parts while it is open. */
+.sidebar-edit[hidden] {
+  display: none;
+}
+
+.edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.edit-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.edit-bar,
+.edit-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+}
+
+.edit-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.edit-part:hover {
+  background: var(--hover);
+}
+
+.edit-part[data-hidden='true'] .edit-name,
+.edit-part[data-hidden='true'] .icon-glyph {
+  opacity: 0.5;
+}
+
+.edit-name {
+  flex: 1 1 auto;
+  min-width: 6ch;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-detail {
+  display: block;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-part .edit-detail {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+
+.edit-grip,
+.edit-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.edit-grip {
+  cursor: grab;
+}
+
+/* A switch: a track with a knob, on when the part shows. */
+.edit-switch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--hover);
+}
+
+.edit-switch::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--text-2);
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.edit-switch[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.edit-switch[aria-checked='true']::after {
+  background: var(--on-accent);
+  transform: translateX(12px);
+}
+
+/* Where a dragged part will land. */
+.edit-part[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.edit-part[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.edit-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.edit-empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+/* With the edit mode open the parts give way to it; the tool bar stays. */
+#sidebar[data-editing='true'] #sidebar-parts {
+  display: none;
+}
+
+/* One part in Settings › Projects › Sidebar: its tick box, then ↑ ↓ and ✕. */
+.sidebar-part-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.setting-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.setting-part .setting-check {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.setting-part-action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+}
+
+.setting-part-action[aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+/* A labelled field in the question behind Add to sidebar. */
+.dialog-field {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.edit-bar > .icon-glyph,
+.edit-part > .icon-glyph {
+  flex: none;
+}

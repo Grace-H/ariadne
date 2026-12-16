@@ -28,7 +28,8 @@ function setup() {
     <div id="tool-bar"><button id="open-tasks"><span class="nav-label">Tasks</span></button>
     <button id="open-today"><span class="nav-label">Today</span></button></div>
     <div id="tool-more" hidden></div><p id="tool-bar-status"></p>
-    <div id="sidebar-parts"><div data-part="favourites"></div><div data-part="pages"></div></div>`;
+    <aside id="sidebar"><div id="sidebar-parts"><div data-part="favourites"></div><div data-part="pages"></div></div>
+    <div id="sidebar-edit" hidden></div></aside>`;
   const answers: ((project: Project) => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const calls: unknown[] = [];
@@ -45,6 +46,9 @@ function setup() {
     },
     archivedProjects: [],
     pagesById: new Map(),
+    pages: [],
+    showNotice: vi.fn(),
+    showError: vi.fn(),
     selectedProject: 'orchid',
     connected: true,
     commands: createCommandRegistry(() => {}),
@@ -146,7 +150,8 @@ describe('the sidebar', () => {
       .find((each: { id: string }) => each.id === 'sidebar.edit');
     expect(command?.title).toBe('Edit sidebar');
     t.shell.commands.run('sidebar.edit');
-    expect(t.options.openSettings).toHaveBeenCalledWith(orchid, 'sidebar');
+    expect(document.getElementById('sidebar-edit')?.hidden).toBe(false);
+    expect(document.getElementById('sidebar-parts')?.hidden).toBe(true);
   });
 
   it('toggles the words under the icons from Ctrl+K', () => {

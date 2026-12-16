@@ -64,6 +64,17 @@ On the row of icons under the project's name, or in its **⋯** menu (Cmd for Ct
 | Enter or Space | Open the view                                     |
 | Esc            | Close the **⋯** menu and go back to it            |
 
+## Edit sidebar
+
+With **Edit sidebar** open (press the project's name, then **Edit sidebar**, or Ctrl+K and `edit sidebar`):
+
+| Keys           | What it does                           |
+| -------------- | -------------------------------------- |
+| Alt+↑, Alt+↓   | Move the part whose grip has the keys  |
+| Space or Enter | Show or hide a part, or press a button |
+| Ctrl+Z         | Undo the last change                   |
+| Esc            | Leave Edit sidebar                     |
+
 ## Project files
 
 | Keys                  | What it does                                                                                            |
