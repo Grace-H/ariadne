@@ -1,4 +1,9 @@
-import { taskFilter, taskSorts, viewSorts } from '@ariadne/contracts';
+import {
+  readViewSettings,
+  taskFilter,
+  taskSorts,
+  viewSorts,
+} from '@ariadne/contracts';
 import type {
   SavedView,
   SavedViewSettings,
@@ -18,11 +23,13 @@ import {
   tableSettingsFrom,
   type TableSettings,
 } from '../tasks/table-settings.ts';
-import { LAYOUT_KEY } from '../tasks/tasks-context.ts';
+import { CALENDAR_KEY, DATE_BY_KEY, ZOOM_KEY } from '../tasks/task-calendar.ts';
+import { LAYOUT_KEY, type TasksContext } from '../tasks/tasks-context.ts';
 
 /** What a task view shows: its layout, filters and order, and columns. */
 export interface ViewSettings {
   layout: TasksLayout;
+  dates?: TasksContext['dates'];
   filters: TaskFilters;
   table: TableSettings;
 }
@@ -46,9 +53,11 @@ export function settingsOf({
   layout,
   filters,
   table,
+  dates,
 }: ViewSettings): SavedViewSettings {
   return {
     layout,
+    ...dates,
     filter: filters.filter ?? taskFilter(filters),
     sorts: table.sorts,
     filters: {
@@ -77,6 +86,7 @@ export function readSettings(saved: SavedViewSettings): ViewSettings {
   if (saved.filter?.items.length) filters.filter = saved.filter;
   return {
     layout: saved.layout,
+    dates: datesFrom(saved),
     filters,
     table: tableSettingsFrom({
       ...saved.table,
@@ -88,6 +98,24 @@ export function readSettings(saved: SavedViewSettings): ViewSettings {
 /** True when both show the same tasks in the same way. */
 export function sameSettings(a: ViewSettings, b: ViewSettings): boolean {
   return JSON.stringify(settingsOf(a)) === JSON.stringify(settingsOf(b));
+}
+
+function datesFrom(value: unknown) {
+  const { dateBy, calendarRange, timelineZoom } = readViewSettings(value);
+  return { dateBy, calendarRange, timelineZoom };
+}
+
+function storedDates(storage: Pick<Storage, 'getItem'>) {
+  try {
+    return datesFrom({
+      calendarRange: storage.getItem(CALENDAR_KEY),
+      timelineZoom: storage.getItem(ZOOM_KEY),
+      dateBy: storage.getItem(DATE_BY_KEY) || null,
+    });
+  } catch {
+    // Storage unavailable: a month by Due.
+    return datesFrom({});
+  }
 }
 
 /** The view's own settings, kept from the last start. */
@@ -102,6 +130,7 @@ export function storedSettings(
   return {
     layout,
     filters,
+    dates: storedDates(storage),
     table,
   };
 }
@@ -109,10 +138,15 @@ export function storedSettings(
 /** Keeps the view's own settings for the next start, if storage works. */
 export function storeSettings(
   storage: Pick<Storage, 'setItem'>,
-  { layout, filters, table }: ViewSettings,
+  { layout, filters, table, dates }: ViewSettings,
 ): void {
   try {
     storage.setItem(LAYOUT_KEY, layout);
+    if (dates) {
+      storage.setItem(CALENDAR_KEY, dates.calendarRange);
+      storage.setItem(ZOOM_KEY, dates.timelineZoom);
+      storage.setItem(DATE_BY_KEY, dates.dateBy ?? '');
+    }
     storage.setItem(
       FILTERS_KEY,
       JSON.stringify({ ...filters, search: undefined }),

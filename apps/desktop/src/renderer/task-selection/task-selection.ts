@@ -1,4 +1,8 @@
-import type { BulkTaskChange, TaskStatus } from '@ariadne/contracts';
+import {
+  layoutDates,
+  type BulkTaskChange,
+  type TaskStatus,
+} from '@ariadne/contracts';
 import type { Asked } from '../latest-answer.ts';
 import { isFiltered } from '../tasks/view-filters.ts';
 import { didAction } from '../tips/actions.ts';
@@ -74,9 +78,10 @@ export function markSelected(
 }
 
 /** The tasks the layout shows, in the order it shows them; none on the
- * date layouts (calendar, timeline), and none on a layout not named here. */
+ * date layouts (calendar, timeline). */
 export function shownOrder(context: TasksContext): string[] {
   const { layout } = context;
+  if (layoutDates(layout)) return [];
   if (layout === 'table') return tableContent(context).rows.map((r) => r.id);
   if (layout === 'list' || layout === 'board' || layout === 'gallery')
     return listOrder(context);

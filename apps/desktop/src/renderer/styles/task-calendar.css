@@ -3,7 +3,9 @@
   margin-top: var(--space-5);
 }
 
-.task-calendar[hidden] {
+.task-calendar[hidden],
+.task-calendar .calendar-legend[hidden],
+.task-calendar .calendar-head[hidden] {
   display: none;
 }
 
@@ -116,8 +118,8 @@
   list-style: none;
 }
 
-.calendar-day ul {
-  gap: var(--space-1);
+.calendar-day ul > li:not(:last-child) {
+  margin-bottom: var(--space-1);
 }
 
 /* The list of tasks with no date draws only those in view, so it spaces
@@ -147,6 +149,7 @@
 
 /* Key and title share up to two lines, so a narrow day still shows the title. */
 button.calendar-task-open {
+  height: auto;
   display: -webkit-box;
   flex: 1 1 8em;
   min-width: 0;
@@ -169,10 +172,18 @@ button.calendar-task-open:hover {
   border-color: var(--text-2);
 }
 
+.calendar-task-title {
+  white-space: normal;
+}
 button.calendar-task-open .task-key {
+  white-space: nowrap;
   margin-right: var(--space-1);
 }
 
+.task-calendar .db-tl-row[data-overdue] .task-key {
+  color: var(--danger);
+}
+.task-calendar .db-tl-row[data-status='done'] .db-tl-title,
 .calendar-task[data-status='done'] .calendar-task-title {
   color: var(--text-2);
 }

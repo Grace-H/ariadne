@@ -24,6 +24,7 @@ export interface UndatedList {
   readonly element: HTMLElement;
   draw(items: readonly DatedItem[], look: DateLook): void;
   reveal(key: string): HTMLElement | undefined;
+  clear(): void;
   dispose(): void;
 }
 
@@ -62,7 +63,13 @@ export function createUndatedList(options: {
     // A title with its date field below it, in database-dates.css.
     rowHeight: 62,
     stamp: (item) =>
-      JSON.stringify([item.title, item.icon, look?.movable, look?.hint]),
+      JSON.stringify([
+        item.title,
+        item.icon,
+        item.stamp,
+        look?.movable,
+        look?.hint,
+      ]),
   });
 
   drag.accept(element, (dragged) => {
@@ -102,6 +109,7 @@ export function createUndatedList(options: {
       });
       row.append(field);
     }
+    hooks.decorate?.(item, row, open);
     return row;
   }
 
@@ -118,6 +126,7 @@ export function createUndatedList(options: {
       list
         .reveal(key.startsWith('nd|') ? key.slice(3) : key)
         ?.querySelector<HTMLElement>('.db-date-open') ?? undefined,
+    clear: () => list.setItems([]),
     dispose: () => list.dispose(),
   };
 }

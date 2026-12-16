@@ -23,6 +23,11 @@ const Create = {
       'Use ids for label and epic, a sprint id, current or none for sprint, a milestone id or none for milestone, or any for no filter. Default sort is manual.',
     ),
   table: SavedViewSettings.shape.table.optional(),
+  dateBy: SavedViewSettings.shape.dateBy.describe(
+    'Calendar and timeline: the Date property that places tasks (a property id, or null for Due).',
+  ),
+  calendarRange: SavedViewSettings.shape.calendarRange,
+  timelineZoom: SavedViewSettings.shape.timelineZoom,
 };
 type ViewArgs = z.infer<z.ZodObject<typeof Create>>;
 
@@ -85,13 +90,27 @@ export function registerViews(
       inputSchema: Create,
     },
     guard(
-      ({ project, name, layout, filters, table, filter, sorts }: ViewArgs) => {
+      ({
+        project,
+        name,
+        layout,
+        filters,
+        table,
+        filter,
+        sorts,
+        dateBy,
+        calendarRange,
+        timelineZoom,
+      }: ViewArgs) => {
         const unknown = unknownIds(tasks, filters);
         if (unknown) return failure(unknown);
         const settings = SavedViewSettings.parse({
           layout,
           filter,
           sorts,
+          dateBy,
+          calendarRange,
+          timelineZoom,
           filters: { ...DEFAULT_VIEW_FILTERS, ...filters },
           table: table ?? { order: [], hidden: [] },
         });

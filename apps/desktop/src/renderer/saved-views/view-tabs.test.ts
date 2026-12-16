@@ -109,6 +109,9 @@ describe('saved views', () => {
         name: 'Bugs this sprint',
         settings: {
           layout: 'board',
+          dateBy: null,
+          calendarRange: 'month',
+          timelineZoom: 'week',
           filter: {
             join: 'and',
             items: [{ property: 'priority', operator: 'is', value: 'urgent' }],
@@ -128,6 +131,46 @@ describe('saved views', () => {
     expect(t.root.querySelector<HTMLElement>('.saved-view-name')!.hidden).toBe(
       true,
     );
+  });
+
+  it('switches the date property, range and zoom with the saved task view', async () => {
+    const t = setup([task('A', 'todo', 0)]);
+    t.setSavedViews([
+      view(1, 'Changes', {
+        ...WRITING,
+        layout: 'timeline',
+        dateBy: 'updated',
+        timelineZoom: 'month',
+      }),
+      view(2, 'Deadlines', {
+        ...WRITING,
+        layout: 'calendar',
+        dateBy: 'due',
+        calendarRange: 'week',
+      }),
+    ]);
+    await t.view.show();
+    tab(t.root, 'Changes').click();
+    expect(
+      t.root.querySelector<HTMLButtonElement>('.task-date-by')!.value,
+    ).toBe('updated');
+    expect(
+      t.root.querySelector<HTMLElement>('.db-timeline')!.dataset.zoom,
+    ).toBe('month');
+    const name = t.root.querySelector<HTMLElement>('.db-tl-name')!;
+    name.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        altKey: true,
+        bubbles: true,
+      }),
+    );
+    expect(t.calls.some((c) => c.method === 'tasks.setFields')).toBe(false);
+    tab(t.root, 'Deadlines').click();
+    expect(
+      t.root.querySelector<HTMLButtonElement>('.task-date-by')!.value,
+    ).toBe('due');
+    expect(t.root.querySelectorAll('.calendar-day')).toHaveLength(7);
   });
 
   it('switches layout, filters, sort and columns with one click', async () => {

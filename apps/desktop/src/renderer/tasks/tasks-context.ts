@@ -1,4 +1,5 @@
 import {
+  type DatabaseViewSettings,
   type WorkedOutTask,
   type ProjectTaskStatus,
   type CustomField,
@@ -103,6 +104,9 @@ export interface TasksContext {
   /** The project shown, or undefined for all of them. */
   project: string | undefined;
   layout: TasksLayout;
+  dates?:
+    | Pick<DatabaseViewSettings, 'dateBy' | 'calendarRange' | 'timelineZoom'>
+    | undefined;
   drawing?: { result?: TableContent } | undefined;
   offline?: boolean;
   filters: TaskFilters;

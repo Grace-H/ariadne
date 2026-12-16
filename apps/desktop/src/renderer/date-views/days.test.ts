@@ -3,14 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   addMonths,
-  byDueDate,
   calendarWeeks,
   inMonth,
   nudgedDate,
-  parseCalendarMode,
   shiftAnchor,
-} from './task-calendar.ts';
-import { task } from './tasks-test-setup.ts';
+} from './days.ts';
 
 describe('calendar dates', () => {
   it('moves days across months, years and daylight saving', () => {
@@ -70,28 +67,5 @@ describe('calendar dates', () => {
     expect(nudgedDate('2026-12-10', 'ArrowDown')).toBe('2026-12-17');
     expect(nudgedDate('2026-12-10', 'ArrowUp')).toBe('2026-12-03');
     expect(nudgedDate('2026-12-10', 'Enter')).toBeUndefined();
-  });
-
-  it('reads a stored mode, a month by default', () => {
-    expect(parseCalendarMode('week')).toBe('week');
-    expect(parseCalendarMode(null)).toBe('month');
-    expect(parseCalendarMode('year')).toBe('month');
-  });
-});
-
-describe('byDueDate', () => {
-  it('groups tasks by day in the order given, and lists those with none', () => {
-    const a = { ...task('A', 'todo', 0), dueDate: '2026-12-11' };
-    const b = { ...task('B', 'todo', 1), dueDate: null };
-    const c = { ...task('C', 'doing', 0), dueDate: '2026-12-11' };
-    const { days, undated } = byDueDate([a, b, c], (t) => t.dueDate);
-    expect(days.get('2026-12-11')).toEqual([a, c]);
-    expect(undated).toEqual([b]);
-  });
-
-  it('places a task by the date it is given', () => {
-    const a = { ...task('A', 'todo', 0), dueDate: '2026-12-11' };
-    const { days } = byDueDate([a], () => '2026-12-18');
-    expect([...days.keys()]).toEqual(['2026-12-18']);
   });
 });

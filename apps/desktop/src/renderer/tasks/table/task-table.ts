@@ -1,6 +1,7 @@
 import {
   TITLE_FIELD,
   type Calculation,
+  layoutDates,
   type Property,
   type PropertyChoice,
   type PropertyValue,
@@ -155,7 +156,7 @@ export class TaskTable {
       c.table.sorts.length
     );
     const compute =
-      (querying || (!shown && c.layout !== 'calendar')) &&
+      (querying || (!shown && !layoutDates(c.layout))) &&
       needsWorkedOut(
         c.properties.filter(
           (p) => c.project === undefined || p.databaseId === c.project,

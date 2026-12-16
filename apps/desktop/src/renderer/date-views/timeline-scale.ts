@@ -1,6 +1,6 @@
 import type { TimelineZoom } from '@ariadne/contracts';
 import { daysBetween } from '@ariadne/database';
-import { addDays } from '../tasks/task-calendar.ts';
+import { addDays } from './days.ts';
 
 /*
  * The timeline's time axis (#910): which days it shows at a zoom, how wide

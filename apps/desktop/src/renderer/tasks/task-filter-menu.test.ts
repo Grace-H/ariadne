@@ -95,6 +95,12 @@ it('keeps a status filter and two sorts on every layout and through a restart', 
   expect(t.root.querySelector('.task-calendar')?.textContent).not.toContain(
     'Finished',
   );
+  layout('timeline');
+  expect(
+    [...t.root.querySelectorAll('.calendar-undated .db-date-title')].map(
+      (e) => e.textContent,
+    ),
+  ).toEqual(titles);
   layout('list');
   const next = setup(rows, stored);
   await next.view.show();

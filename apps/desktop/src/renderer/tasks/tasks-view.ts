@@ -1,4 +1,5 @@
 import {
+  layoutDates,
   localDay,
   type HostEvent,
   type Task,
@@ -36,7 +37,7 @@ import { createTasksEmpty } from './parts/tasks-empty.ts';
 import { createRowDelete } from './parts/row-delete.ts';
 import { createTasksList } from './parts/tasks-list.ts';
 import { createDisplayCommands } from './parts/display-commands.ts';
-import { keepFocus } from './parts/keep-focus.ts';
+import { focusTaskControl, keepFocus } from './parts/keep-focus.ts';
 import { editingField } from './parts/editing-field.ts';
 import { createTaskSelection } from '../task-selection/task-selection.ts';
 import { followTaskKeys } from '../task-keys/task-keys.ts';
@@ -83,7 +84,7 @@ export interface TasksView {
 }
 
 /**
- * The tasks, as a list, board, gallery, table or calendar (see `tasks-list.ts`,
+ * The tasks, as a list, board, gallery, table, calendar or timeline (see `tasks-list.ts`,
  * `tasks-board.ts`, `table/task-table.ts` and `task-calendar-view.ts`), with
  * filters shared by all of them and one open task at a time
  * (`task-detail.ts`). This module holds them together: it owns the tasks,
@@ -215,7 +216,7 @@ export function createTasksView({
     drawWaiting,
   });
 
-  const calendar = createTaskCalendar(context, controls, drawWaiting, notify);
+  const calendar = createTaskCalendar(context, drawWaiting, notify);
   const listPane = el('div', { className: 'task-list' });
   const selection = createTaskSelection(context, listPane);
   const table = new TaskTable({
@@ -457,23 +458,8 @@ export function createTasksView({
     return true;
   }
 
-  /**
-   * Focuses the control of `key` (`<task id>:<part>`), drawing its row first
-   * if a long list left it out. Says whether it found it.
-   */
   function focusKey(key: string): boolean {
-    const find = () =>
-      root.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`);
-    let target = find();
-    if (!target) {
-      // A row's copy in another label group (`<id>~<group>:…`) is its task's.
-      const id = key.slice(0, key.indexOf(':')).split('~')[0] ?? '';
-      if (list.reveal(id) || table.reveal(id)) {
-        target = find();
-      }
-    }
-    target?.focus();
-    return target !== null && document.activeElement === target;
+    return focusTaskControl(root, key, [list, table], calendar.focusTask);
   }
 
   function render(): void {
@@ -516,7 +502,8 @@ export function createTasksView({
   return {
     async show(taskId, focus) {
       const shown = shows.ask();
-      for (const part of [list, calendar]) part.endStrayDrag();
+      list.endStrayDrag();
+      calendar.resume();
       root.hidden = false;
       if (renderLater) render();
       // The saved view first, so the tasks never show in another layout.
@@ -556,13 +543,15 @@ export function createTasksView({
     commands: () => [
       ...keys.commands(),
       ...displayCommands(),
+      ...layoutSwitch.commands(),
       ...detail.properties.commands(),
     ],
     setConnected: (connected) => {
       detail.properties.setConnected(connected);
       context.offline = !connected;
       table.setConnected(connected);
-      selection.render();
+      if (layoutDates(context.layout)) render();
+      else selection.render();
     },
     today: {
       toggle,

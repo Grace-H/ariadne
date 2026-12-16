@@ -1,3 +1,4 @@
+import { layoutDates } from '@ariadne/contracts';
 import { fieldKey } from '../../custom-fields/field-filters.ts';
 import { el } from '../../dom.ts';
 import { icon } from '../../icons.ts';
@@ -153,7 +154,7 @@ export function createTaskDisplayMenu(
   function render(): void {
     const { layout } = context;
     const table = layout === 'table';
-    group.hidden = layout === 'calendar';
+    group.hidden = layoutDates(layout);
     groupRows.hidden = table;
     columns.hidden = !table;
     toggle.title = table ? 'Columns and wrapping' : 'Grouping';

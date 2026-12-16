@@ -1,4 +1,4 @@
-import { addDays } from '../tasks/task-calendar.ts';
+import { addDays } from './days.ts';
 import type { DateViewHooks, PlacedItem, SpanEdge } from './dated-item.ts';
 
 /*

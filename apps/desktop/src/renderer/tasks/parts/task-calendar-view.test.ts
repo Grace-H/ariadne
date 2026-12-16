@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { Task } from '@ariadne/contracts';
 import { describe, expect, it } from 'vitest';
-import { CALENDAR_KEY } from '../task-calendar.ts';
+import { CALENDAR_KEY, DATE_BY_KEY } from '../task-calendar.ts';
 import { LAYOUT_KEY } from '../tasks-context.ts';
 import type { NoticeAction } from '../../notice.ts';
 import { drag, setup, task } from '../tasks-test-setup.ts';
@@ -41,6 +41,132 @@ describe('calendar', () => {
     target.dispatchEvent(
       new KeyboardEvent('keydown', { key, altKey: true, bubbles: true }),
     );
+
+  it('moves and resizes a timed property without changing Due, then undoes the resize', async () => {
+    const stored = new Map<string, string>();
+    const notices: NoticeAction[] = [];
+    const span = { start: '2026-12-10T09:00', end: '2026-12-11T12:30' };
+    const row = {
+      ...task('Sketch', 'todo', 0),
+      projectId: 'p1',
+      dueDate: '2026-12-20',
+      fieldValues: { plan: span },
+    };
+    const t = calendarSetup([row, task('Outside', 'todo', 1)], stored, {
+      trash: {
+        notify: (_, action) => {
+          if (action) notices.push(action);
+        },
+        changed: () => {},
+      },
+    });
+    t.setWorkedOut(
+      [
+        {
+          id: 'plan',
+          type: 'date',
+          databaseId: 'p1',
+          name: 'Plan',
+          options: {},
+        },
+      ],
+      [],
+    );
+    await t.view.show();
+    const picker = t.root.querySelector<HTMLButtonElement>('.task-date-by')!;
+    picker.value = 'plan';
+    picker.dispatchEvent(new Event('change'));
+    expect(titlesIn(day(t.root, TODAY))).toEqual(['Sketch']);
+    expect(titlesIn(day(t.root, '2026-12-11'))).toEqual(['Sketch']);
+    expect(titlesIn(undated(t.root))).toEqual([]);
+    drag('dragstart', handle(t.root, 'Sketch'));
+    drag('drop', day(t.root, '2026-12-12'));
+    await t.settle();
+    const moved = { start: '2026-12-12T09:00', end: '2026-12-13T12:30' };
+    expect(
+      t.calls.filter((c) => c.method === 'tasks.setFields').at(-1)?.params,
+    ).toEqual({ id: row.id, fieldValues: { plan: moved } });
+    t.view
+      .commands()
+      .find((c) => c.id === 'tasks.layout.timeline')!
+      .run();
+    expect(t.root.querySelectorAll('.db-tl-edge')).toHaveLength(2);
+    const name = t.root.querySelector<HTMLElement>('.db-tl-name')!;
+    name.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        altKey: true,
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+    await t.settle();
+    expect(t.calls.at(-1)?.params).toMatchObject({
+      fieldValues: { plan: { ...moved, end: '2026-12-14T12:30' } },
+    });
+    notices.at(-1)!.run();
+    await t.settle();
+    expect(t.calls.at(-1)?.params).toMatchObject({
+      fieldValues: { plan: moved },
+    });
+    t.root
+      .querySelector<HTMLButtonElement>('[data-focus-key="timeline:day"]')!
+      .click();
+    expect(stored.get('ariadne.tasks.zoom')).toBe('day');
+    expect(stored.get('ariadne.tasks.dateBy')).toBe('plan');
+  });
+  it('keeps Due a single day on the timeline and can clear it by key', async () => {
+    const t = calendarSetup(
+      [{ ...task('Review', 'todo', 0), dueDate: TODAY }],
+      new Map([[LAYOUT_KEY, 'timeline']]),
+    );
+    await t.view.show();
+    expect(t.root.querySelector('.db-tl-edge')).toBeNull();
+    const name = () => t.root.querySelector<HTMLElement>('.db-tl-name')!;
+    press(name(), 'ArrowDown');
+    await t.settle();
+    expect(t.calls.at(-1)?.params).toMatchObject({ dueDate: '2026-12-17' });
+    name().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+    );
+    await t.settle();
+    expect(titlesIn(undated(t.root))).toEqual(['Review']);
+  });
+
+  it('ignores Delete outside the task name, and falls back to Due when the chosen property is gone', async () => {
+    const stored = new Map([
+      [LAYOUT_KEY, 'timeline'],
+      [DATE_BY_KEY, 'deleted-property'],
+    ]);
+    const t = calendarSetup(
+      [{ ...task('Review', 'todo', 0), dueDate: TODAY }],
+      stored,
+    );
+    await t.view.show();
+    const picker = t.root.querySelector<HTMLInputElement>(
+      '.task-date-by [aria-label="Show tasks by"], [aria-label="Show tasks by"]',
+    );
+    expect(picker?.value ?? 'due').toBe('due');
+    const row = t.root.querySelector<HTMLElement>('.db-tl-row')!;
+    row.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+    );
+    await t.settle();
+    expect(t.calls.some((c) => c.method === 'tasks.setFields')).toBe(false);
+    expect(t.root.querySelector('.db-tl-name')).not.toBeNull();
+  });
+
+  it('shows the last calendar while refreshing and takes changes made while hidden', async () => {
+    const row = { ...task('Before', 'todo', 0), dueDate: TODAY };
+    const t = calendarSetup([row]);
+    await t.view.show();
+    t.view.hide();
+    t.setTasks([{ ...row, title: 'After' }]);
+    const opening = t.view.show();
+    expect(titlesIn(day(t.root, TODAY))).toEqual(['Before']);
+    await opening;
+    expect(titlesIn(day(t.root, TODAY))).toEqual(['After']);
+  });
 
   it('drags a task to next Friday, and the list shows the new due date', async () => {
     const t = calendarSetup([

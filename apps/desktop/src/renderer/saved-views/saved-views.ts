@@ -204,6 +204,7 @@ const current = (context: TasksContext): ViewSettings => ({
   layout: context.layout,
   filters: context.filters,
   table: context.table,
+  dates: context.dates,
 });
 
 function apply(context: TasksContext, settings: ViewSettings): void {
@@ -212,6 +213,7 @@ function apply(context: TasksContext, settings: ViewSettings): void {
   context.layout = copy.layout;
   context.filters = { ...copy.filters, search: context.filters.search ?? '' };
   context.table = copy.table;
+  context.dates = copy.dates;
   // Pinned tasks belong to the filters left behind.
   context.pinned.clear();
 }

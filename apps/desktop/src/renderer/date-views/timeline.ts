@@ -2,7 +2,7 @@ import type { TimelineZoom } from '@ariadne/contracts';
 import { daysBetween } from '@ariadne/database';
 import { el } from '../dom.ts';
 import { prependIcon } from '../page-icons/icon-label.ts';
-import { addDays, dayName, nudgedDate } from '../tasks/task-calendar.ts';
+import { addDays, dayName, nudgedDate } from './days.ts';
 import {
   createVirtualList,
   markPosition,
@@ -126,7 +126,7 @@ export class DateTimeline {
       // One line, its hairline included (database-dates.css).
       rowHeight: 36,
       stamp: (item) =>
-        `${this.#frame}|${item.title}|${item.icon}|${item.start}|${item.end}`,
+        `${this.#frame}|${item.title}|${item.icon}|${item.stamp ?? ''}|${item.start}|${item.end}`,
     });
   }
 
@@ -141,6 +141,7 @@ export class DateTimeline {
       model.start,
       model.zoom,
       model.look.movable,
+      model.look.resizable,
       model.look.today,
     ]);
     this.#drawScale(model);
@@ -173,6 +174,11 @@ export class DateTimeline {
     const id = key.startsWith('tl|') ? key.slice(3) : key;
     const row = this.#list.reveal(id);
     return row?.querySelector<HTMLElement>('.db-tl-name') ?? undefined;
+  }
+
+  clear(): void {
+    this.#model = undefined;
+    this.#list.setItems([]);
   }
 
   dispose(): void {
@@ -227,7 +233,9 @@ export class DateTimeline {
     if (look?.movable) {
       name.setAttribute(
         'aria-keyshortcuts',
-        'Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight',
+        look.resizable === false
+          ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown'
+          : 'Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight',
       );
     }
     name.addEventListener('click', () => this.#hooks.open(item.id));
@@ -235,6 +243,7 @@ export class DateTimeline {
     const track = el('div', { className: 'db-tl-track' });
     const row = el('li', { className: 'db-tl-row' }, name, track);
     row.dataset.id = item.id;
+    this.#hooks.decorate?.(item, row, name);
     this.#placeBar(row, item);
     return row;
   }
@@ -265,7 +274,7 @@ export class DateTimeline {
     bar.append(
       el('span', { className: 'db-tl-bar-title', textContent: item.title }),
     );
-    if (model.look.movable) {
+    if (model.look.movable && model.look.resizable !== false) {
       if (!place.cutStart) bar.prepend(edge('start'));
       if (!place.cutEnd) bar.append(edge('end'));
     }
@@ -301,6 +310,7 @@ export class DateTimeline {
       if (to) this.#hooks.move(item.id, to, true);
       return;
     }
+    if (this.#model?.look.resizable === false) return;
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (step) this.#hooks.resize(item.id, 'end', addDays(item.end, step), true);
   }

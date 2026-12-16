@@ -15,7 +15,7 @@ import {
   calendarTitle,
   calendarWeeks,
   shiftAnchor,
-} from '../../tasks/task-calendar.ts';
+} from '../../date-views/days.ts';
 
 /*
  * The days a database's calendar or timeline shows (#910), from the day

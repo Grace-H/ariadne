@@ -1,6 +1,9 @@
-import { MAX_SAVED_VIEWS, type SavedViewSettings } from '@ariadne/contracts';
+import {
+  MAX_SAVED_VIEWS,
+  type SavedView,
+  type SavedViewSettings,
+} from '@ariadne/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { toView } from './saved-views.ts';
 import { startHost, type RunningHost } from '../server.ts';
 import { connectClient, result } from '../test-client.ts';
 import { createHostToken } from '../token.ts';
@@ -39,16 +42,46 @@ const TABLE: SavedViewSettings = {
 };
 
 describe('saved views over RPC', () => {
-  it('opens a stored layout the tasks do not offer as a list', () => {
-    const row = (layout: string) =>
-      ({
-        id: 'a',
-        projectId: null,
-        name: 'Odd',
-        settings: { layout, filter: undefined },
-      }) as unknown as Parameters<typeof toView>[0];
-    expect(toView(row('timeline')).settings.layout).toBe('list');
-    expect(toView(row('gallery')).settings.layout).toBe('gallery');
+  it('keeps task dates and zoom when a saved timeline is loaded again', async () => {
+    host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });
+    const app = await connectClient(host.url, TOKEN);
+    const dates = {
+      layout: 'timeline',
+      dateBy: '6f1c2a52-8a43-4f3e-9d8e-0d7b0a7c4f11',
+      timelineZoom: 'day',
+      calendarRange: 'week',
+    };
+    await app.call('savedViews.create', {
+      name: 'Schedule',
+      projectId: null,
+      settings: { ...BOARD, ...dates },
+    });
+    expect(result(await app.call('savedViews.list'))).toMatchObject([
+      { settings: dates },
+    ]);
+    app.socket.close();
+  });
+
+  it('lists a gallery and a timeline together, each in its own layout', async () => {
+    host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });
+    const app = await connectClient(host.url, TOKEN);
+    for (const layout of ['gallery', 'timeline', 'table', 'calendar']) {
+      result(
+        await app.call('savedViews.create', {
+          projectId: null,
+          name: layout,
+          settings: { ...BOARD, layout },
+        }),
+      );
+    }
+    const listed = result<SavedView[]>(await app.call('savedViews.list'));
+    expect(listed.map((v) => [v.name, v.settings.layout])).toEqual([
+      ['gallery', 'gallery'],
+      ['timeline', 'timeline'],
+      ['table', 'table'],
+      ['calendar', 'calendar'],
+    ]);
+    app.socket.close();
   });
   it('reopens a task gallery with its grouping', async () => {
     host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });

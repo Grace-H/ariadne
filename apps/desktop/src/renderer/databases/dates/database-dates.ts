@@ -5,7 +5,7 @@ import type {
   PropertyValue,
 } from '@ariadne/contracts';
 import { canReschedule, today } from '@ariadne/database';
-import { DateCalendar } from '../../date-views/calendar.ts';
+import { DatePanels } from './date-panels.ts';
 import {
   isPlaced,
   type DatedItem,
@@ -13,15 +13,9 @@ import {
   type DateViewHooks,
 } from '../../date-views/dated-item.ts';
 import { ItemDrag } from '../../date-views/item-drag.ts';
-import { DateTimeline } from '../../date-views/timeline.ts';
-import { windowStart } from '../../date-views/timeline-scale.ts';
-import {
-  createUndatedList,
-  type UndatedList,
-} from '../../date-views/undated-list.ts';
 import { button, el, uniqueId } from '../../dom.ts';
 import type { Shell } from '../../shell.ts';
-import { addDays } from '../../tasks/task-calendar.ts';
+import { addDays } from '../../date-views/days.ts';
 import { didAction } from '../../tips/actions.ts';
 import { CardMenu, type CardMenuChoice } from '../cards/card-menu.ts';
 import type { CardsInput } from '../cards/database-cards.ts';
@@ -92,10 +86,8 @@ export class DatabaseDates {
   #drag: ItemDrag;
   #menu: CardMenu;
   #head: DatesHead;
-  #calendar: DateCalendar;
-  #timeline: DateTimeline;
-  #undated: UndatedList;
-  #body = el('div', { className: 'calendar-body db-dates-body' });
+  #panels: DatePanels;
+
   #input: (CardsInput & { layout: DatesLayout }) | undefined;
   #property: Property | undefined;
   #items: DatedItem[] = [];
@@ -114,57 +106,40 @@ export class DatabaseDates {
     signal.addEventListener('abort', this.#drag.follow());
     this.#menu = new CardMenu(redraw);
     const hooks = this.#hooks();
-    this.#calendar = new DateCalendar({
+    this.#panels = new DatePanels({
+      allDated: 'Every row shown has a date.',
+      ended: redraw,
       idPrefix: 'db-calendar',
       hooks,
       drag: this.#drag,
       showWeek: (day, focus) => this.#showWeek(day, focus),
       add: (day) => this.#addOn(day),
     });
-    this.#timeline = new DateTimeline({
-      hooks,
-      drag: this.#drag,
-      ended: redraw,
-    });
-    this.#undated = createUndatedList({
-      id: uniqueId('db-undated-title'),
-      allDated: 'Every row shown has a date.',
-      hooks,
-      drag: this.#drag,
-    });
     this.#head = createDatesHead({
       go: (delta) => this.go(delta),
       setRange: (range) => this.#set({ calendarRange: range }),
       setZoom: (zoom) => this.#set({ timelineZoom: zoom }),
     });
-    this.#body.append(
-      this.#calendar.element,
-      this.#timeline.element,
-      this.#undated.element,
-    );
     this.element.append(
       this.#hint,
       this.#status,
       ...this.#head.elements,
       this.#empty,
-      this.#body,
+      this.#panels.element,
       this.#menu.element,
     );
     document.addEventListener('focusin', (event) => this.#focusIn(event), {
       signal,
     });
     signal.addEventListener('abort', () => {
-      this.#timeline.dispose();
-      this.#undated.dispose();
+      this.#panels.dispose();
     });
   }
 
   /** A drag or menu is under way: redraws wait for it. */
   get busy(): boolean {
     return (
-      this.#drag.dragged !== undefined ||
-      this.#timeline.busy ||
-      this.#menu.isOpen
+      this.#drag.dragged !== undefined || this.#panels.busy || this.#menu.isOpen
     );
   }
 
@@ -202,7 +177,7 @@ export class DatabaseDates {
     const property = this.#property;
     const ready = input.loaded && property !== undefined;
     this.#drawEmpty(input, property);
-    this.#body.hidden = !ready;
+    this.#panels.element.hidden = !ready;
     if (!ready) {
       this.#items = [];
       this.#head.hide();
@@ -219,17 +194,9 @@ export class DatabaseDates {
       today: today(),
       hint: this.#hint.id,
     };
-    this.#head.render({
-      layout,
-      anchor: this.#anchor,
-      settings: input.settings,
-    });
-    if (layout === 'calendar') this.#drawCalendar(input.settings, look);
-    else this.#drawTimeline(input.settings, look);
-    this.#undated.draw(
-      this.#items.filter((item) => !isPlaced(item)),
-      look,
-    );
+    const shown = { layout, anchor: this.#anchor, settings: input.settings };
+    this.#head.render(shown);
+    this.#panels.draw(shown, this.#items, look);
     if (hadFocus && !this.element.contains(document.activeElement)) {
       this.#refocus();
     }
@@ -251,6 +218,7 @@ export class DatabaseDates {
   hide(): void {
     this.#menu.close();
     this.#input = undefined;
+    this.#panels.clear();
   }
 
   close(): void {
@@ -350,29 +318,6 @@ export class DatabaseDates {
     };
   }
 
-  #drawCalendar(settings: DatabaseViewSettings, look: DateLook): void {
-    this.#calendar.element.hidden = false;
-    this.#timeline.element.hidden = true;
-    this.#calendar.draw({
-      items: this.#items,
-      range: settings.calendarRange,
-      anchor: this.#anchor,
-      look,
-    });
-  }
-
-  #drawTimeline(settings: DatabaseViewSettings, look: DateLook): void {
-    this.#calendar.element.hidden = true;
-    this.#timeline.element.hidden = false;
-    this.#timeline.draw({
-      items: this.#items.filter(isPlaced),
-      zoom: settings.timelineZoom,
-      start: windowStart(this.#anchor, settings.timelineZoom),
-      anchor: this.#anchor,
-      look,
-    });
-  }
-
   #drawEmpty(input: CardsInput, property: Property | undefined): void {
     const words = !input.loaded
       ? 'Loading rows…'
@@ -393,9 +338,7 @@ export class DatabaseDates {
   }
 
   #reveal(key: string): HTMLElement | undefined {
-    if (key.startsWith('nd|')) return this.#undated.reveal(key);
-    if (key.startsWith('tl|')) return this.#timeline.reveal(key);
-    if (key.startsWith('cal')) return this.#calendar.reveal(key);
+    if (/^(nd\||tl\||cal)/.test(key)) return this.#panels.reveal(key);
     for (const found of this.element.querySelectorAll<HTMLElement>(
       '[data-focus-key]',
     )) {

@@ -5,7 +5,12 @@ import {
   DatabaseSort,
   MAX_SORTS,
 } from './database-queries.ts';
-import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from './database-views.ts';
+import {
+  CalendarRange,
+  TimelineZoom,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+} from './database-views.ts';
 import { ProjectId } from './projects.ts';
 import { DUE_FILTERS, PRIORITY_FILTERS } from './tasks.ts';
 
@@ -14,8 +19,7 @@ export type SavedViewId = z.infer<typeof SavedViewId>;
 
 /**
  * How the tasks are laid out: one list of sections, one column per status,
- * a table with a row per task and a column per field, or a calendar of due
- * dates.
+ * a table with a row per task and a column per field, or a calendar or timeline by date.
  */
 export const TASK_LAYOUTS = [
   'list',
@@ -23,6 +27,7 @@ export const TASK_LAYOUTS = [
   'gallery',
   'table',
   'calendar',
+  'timeline',
 ] as const;
 export type TasksLayout = (typeof TASK_LAYOUTS)[number];
 
@@ -48,6 +53,9 @@ const Columns = z.array(SettingKey).max(200);
  */
 export const SavedViewSettings = z.object({
   layout: z.enum(TASK_LAYOUTS),
+  dateBy: SettingKey.nullable().optional(),
+  calendarRange: CalendarRange.optional(),
+  timelineZoom: TimelineZoom.optional(),
   filter: DatabaseFilter.optional(),
   sorts: z.array(DatabaseSort).max(MAX_SORTS).optional(),
   filters: z.object({

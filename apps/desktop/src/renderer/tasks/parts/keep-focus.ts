@@ -26,3 +26,25 @@ export function keepFocus(
     } else if (document.activeElement === document.body) fallback();
   };
 }
+
+/** The row may be virtual, or a range may put the same task on several days. */
+export function focusTaskControl(
+  root: HTMLElement,
+  key: string,
+  layouts: readonly { reveal(id: string): boolean }[],
+  focusDate: (id: string) => boolean | undefined,
+): boolean {
+  const find = () =>
+    root.querySelector<HTMLElement>(
+      '[data-focus-key="' + CSS.escape(key) + '"]',
+    );
+  let target = find();
+  if (!target) {
+    // A row's copy in another label group (<id>~<group>:…) is its task's.
+    const id = key.slice(0, key.indexOf(':')).split('~')[0] ?? '';
+    if (key.endsWith(':open') && focusDate(id)) return true;
+    if (layouts.some((layout) => layout.reveal(id))) target = find();
+  }
+  target?.focus();
+  return target !== null && document.activeElement === target;
+}

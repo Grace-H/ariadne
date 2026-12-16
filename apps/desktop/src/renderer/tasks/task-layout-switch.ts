@@ -1,13 +1,10 @@
-import { TASK_LAYOUTS, type TasksLayout } from '@ariadne/contracts';
+import {
+  DATABASE_LAYOUT_NAMES,
+  TASK_LAYOUTS,
+  type TasksLayout,
+} from '@ariadne/contracts';
+import type { Command } from '../commands/registry.ts';
 import { LAYOUT_KEY, type TasksContext } from './tasks-context.ts';
-
-const LAYOUT_NAMES: Record<TasksLayout, string> = {
-  list: 'List',
-  board: 'Board',
-  gallery: 'Gallery',
-  table: 'Table',
-  calendar: 'Calendar',
-};
 
 /** The layout last chosen, or the list. */
 export function storedLayout(storage: Pick<Storage, 'getItem'>): TasksLayout {
@@ -22,6 +19,7 @@ export function storedLayout(storage: Pick<Storage, 'getItem'>): TasksLayout {
 
 export interface LayoutSwitch {
   readonly element: HTMLElement;
+  commands(): Command[];
   /** Marks the layout shown. */
   render(): void;
 }
@@ -36,7 +34,7 @@ export function createLayoutSwitch(context: TasksContext): LayoutSwitch {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.layout = value;
-    button.textContent = LAYOUT_NAMES[value];
+    button.textContent = DATABASE_LAYOUT_NAMES[value];
     button.addEventListener('click', () => setLayout(value));
     return button;
   });
@@ -51,6 +49,15 @@ export function createLayoutSwitch(context: TasksContext): LayoutSwitch {
 
   return {
     element,
+    commands() {
+      if (context.root.hidden || context.openId) return [];
+      return (['calendar', 'timeline'] as const).map((layout) => ({
+        id: 'tasks.layout.' + layout,
+        title: 'Show tasks on a ' + layout,
+        keywords: ['layout', 'date', 'due'],
+        run: () => setLayout(layout),
+      }));
+    },
     render() {
       for (const button of buttons) {
         button.setAttribute(

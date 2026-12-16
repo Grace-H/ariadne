@@ -31,6 +31,9 @@ function stored(settings: SavedViewSettings) {
   return {
     ...readViewSettings({
       ...table,
+      dateBy: settings.dateBy,
+      calendarRange: settings.calendarRange,
+      timelineZoom: settings.timelineZoom,
       layout,
       filter: settings.filter ?? taskFilter(filters),
       sorts: viewSorts(settings),
@@ -47,10 +50,21 @@ function taskLayout(layout: string): SavedViewSettings['layout'] {
     : 'list';
 }
 
-export function toView({ id, projectId, name, settings }: ViewRow): SavedView {
+function toView({ id, projectId, name, settings }: ViewRow): SavedView {
   if ('filters' in settings) return { id, projectId, name, settings };
-  const { filter, sorts, order, hidden, widths, wrap, calculations, layout } =
-    readViewSettings(settings);
+  const {
+    filter,
+    sorts,
+    order,
+    hidden,
+    widths,
+    wrap,
+    calculations,
+    layout,
+    dateBy,
+    calendarRange,
+    timelineZoom,
+  } = readViewSettings(settings);
   const groups = 'taskGroups' in settings ? settings.taskGroups : {};
   return {
     id,
@@ -58,6 +72,9 @@ export function toView({ id, projectId, name, settings }: ViewRow): SavedView {
     name,
     settings: {
       layout: taskLayout(layout),
+      dateBy,
+      calendarRange,
+      timelineZoom,
       filter,
       sorts,
       filters: { ...DEFAULT_VIEW_FILTERS, ...groups },

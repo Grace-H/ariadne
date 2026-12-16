@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { typicalMs } from '../../../../../test-fixtures/timing.ts';
-import { addDays } from '../tasks/task-calendar.ts';
+import { addDays } from './days.ts';
 import { DateCalendar } from './calendar.ts';
 import type { DateViewHooks, PlacedItem } from './dated-item.ts';
 import { ItemDrag } from './item-drag.ts';
@@ -9,12 +9,12 @@ import { DateTimeline } from './timeline.ts';
 import { windowStart } from './timeline-scale.ts';
 
 /*
- * 5,000 dated rows (#910): a month folds each day to a few items and the
+ * 10,000 dated rows (#910): a month folds each day to a few items and the
  * timeline draws only the rows in sight, so drawing either stays quick
  * however many rows the database has.
  */
 
-const ROWS = 5000;
+const ROWS = 10000;
 const items: PlacedItem[] = Array.from({ length: ROWS }, (_, at) => {
   const start = addDays('2026-11-12', at % 60);
   return {
@@ -38,7 +38,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('date views at 5,000 rows', () => {
+describe('date views at 10,000 rows', () => {
   it('draws a month and a week of them quickly, a month folding each day', () => {
     const root = document.createElement('div');
     document.body.append(root);
@@ -56,6 +56,23 @@ describe('date views at 5,000 rows', () => {
       calendar.element.querySelectorAll('.db-date-item').length,
     ).toBeLessThan(300);
     expect(typicalMs(draw('week'))).toBeLessThan(400);
+    calendar.draw({
+      range: 'week',
+      anchor: '2026-12-12',
+      look,
+      items: items.map((item) => ({
+        ...item,
+        start: '2026-12-12',
+        end: '2026-12-12',
+      })),
+    });
+    expect(
+      calendar.element.querySelectorAll('.db-date-item').length,
+    ).toBeLessThan(200);
+    expect(calendar.reveal('cal|2026-12-12|row-9999')?.textContent).toContain(
+      'Row 9999',
+    );
+    calendar.clear();
   });
 
   it('draws a timeline of them quickly, only the rows in sight', () => {

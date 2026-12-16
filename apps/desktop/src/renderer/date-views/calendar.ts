@@ -1,4 +1,11 @@
+import type { CalendarRange as CalendarMode } from '@ariadne/contracts';
 import { daysBetween } from '@ariadne/database';
+import {
+  createVirtualList,
+  DRAW_ALL_UP_TO,
+  markPosition,
+  type VirtualList,
+} from '../virtual-list/virtual-list.ts';
 import { el } from '../dom.ts';
 import { prependIcon } from '../page-icons/icon-label.ts';
 import {
@@ -9,8 +16,7 @@ import {
   inMonth,
   nudgedDate,
   weekdayNames,
-  type CalendarMode,
-} from '../tasks/task-calendar.ts';
+} from './days.ts';
 import {
   isPlaced,
   shortDay,
@@ -38,6 +44,8 @@ export interface CalendarModel {
   /** A day in the month or week shown. */
   anchor: string;
   look: DateLook;
+  /** Calendar events come before items and share the month's folding limit. */
+  events?: ReadonlyMap<string, readonly (() => HTMLLIElement)[]>;
 }
 
 export interface DateCalendarOptions {
@@ -60,14 +68,19 @@ export function itemsByDay(
   days: readonly string[],
 ): Map<string, PlacedItem[]> {
   const byDay = new Map<string, PlacedItem[]>(days.map((d) => [d, []]));
+  // The grid already has every day in order. Even a long range needs no date arithmetic.
+  const positions = new Map(days.map((day, index) => [day, index]));
   const first = days[0];
   const last = days.at(-1);
   if (!first || !last) return byDay;
   for (const item of items) {
     if (!isPlaced(item) || item.end < first || item.start > last) continue;
-    let day = item.start < first ? first : item.start;
-    const end = item.end > last ? last : item.end;
-    for (; day <= end; day = addDays(day, 1)) byDay.get(day)?.push(item);
+    const start = positions.get(item.start) ?? 0;
+    for (let i = start; i < days.length; i++) {
+      const day = days[i];
+      if (!day || day > item.end) break;
+      byDay.get(day)?.push(item);
+    }
   }
   return byDay;
 }
@@ -78,12 +91,22 @@ export class DateCalendar {
   #model: CalendarModel | undefined;
   #byDay = new Map<string, PlacedItem[]>();
   #days: string[] = [];
+  #lists = new Map<string, VirtualList<PlacedItem>>();
+
+  clear(): void {
+    for (const list of this.#lists.values()) list.dispose();
+    this.#lists.clear();
+    this.#byDay.clear();
+    this.#model = undefined;
+    this.element.replaceChildren();
+  }
 
   constructor(options: DateCalendarOptions) {
     this.#options = options;
   }
 
   draw(model: CalendarModel): void {
+    this.clear();
     this.#model = model;
     this.#days = calendarWeeks(model.anchor, model.range).flat();
     this.#byDay = itemsByDay(model.items, this.#days);
@@ -99,6 +122,8 @@ export class DateCalendar {
 
   /** The item or button with focus key `key`, if it is drawn. */
   reveal(key: string): HTMLElement | undefined {
+    const [, day, id] = key.split('|');
+    if (day && id) this.#lists.get(day)?.reveal(id);
     for (const found of this.element.querySelectorAll<HTMLElement>(
       '[data-focus-key]',
     )) {
@@ -177,6 +202,7 @@ export class DateCalendar {
     }
     const row = el('li', { className: 'db-date-item' }, open);
     row.dataset.id = item.id;
+    hooks.decorate?.(item, row, open);
     if (item.start < day) row.dataset.before = '';
     if (item.end > day) row.dataset.after = '';
     return row;
@@ -238,20 +264,48 @@ export class DateCalendar {
     const heading = this.#heading(day, look);
     cell.setAttribute('aria-labelledby', heading.id);
     const items = this.#byDay.get(day) ?? [];
-    const folded = model.range === 'month' && items.length > DAY_LIMIT;
-    const shown = folded ? items.slice(0, DAY_LIMIT - 1) : items;
-    const list = el(
-      'ul',
-      {},
-      ...shown.map((item) => this.#itemElement(item, day, look)),
-    );
+    const events = model.events?.get(day) ?? [];
+    const total = events.length + items.length;
+    const folded = model.range === 'month' && total > DAY_LIMIT;
+    const room = folded ? DAY_LIMIT - 1 : total;
+    const list = el('ul');
     cell.append(heading, list);
+    for (const event of events.slice(0, room)) list.append(event());
+    const shown = folded
+      ? items.slice(0, Math.max(0, room - events.length))
+      : items;
+    this.#dayItems(day, shown, look, list);
     if (folded) {
-      const rest = items.length - shown.length;
+      const rest = total - room;
       cell.append(this.#moreButton(day, rest, items[shown.length]));
     }
     if (look.movable) this.#takeDrops(cell, day, model);
     return cell;
+  }
+
+  #dayItems(
+    day: string,
+    shown: readonly PlacedItem[],
+    look: DateLook,
+    list: HTMLElement,
+  ) {
+    if (shown.length > DRAW_ALL_UP_TO) {
+      // A virtual list owns all its children. Leave calendar events in their own list.
+      const container = list.childElementCount ? el('ul') : list;
+      if (container !== list) list.after(container);
+      const rows = createVirtualList<PlacedItem>({
+        container,
+        key: (item) => item.id,
+        render: (item, index) =>
+          markPosition(this.#itemElement(item, day, look), index, shown.length),
+        spacer: () => el('li'),
+        rowHeight: 28,
+        keep: () => [this.#options.drag.dragged?.id],
+      });
+      this.#lists.set(day, rows);
+      rows.setItems(shown);
+    } else
+      list.append(...shown.map((item) => this.#itemElement(item, day, look)));
   }
 
   /** Makes `cell` take items dropped on `day`; a range keeps its length. */

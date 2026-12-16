@@ -1,6 +1,6 @@
 /*
  * What the calendar and timeline (#910) draw, whatever the items are:
- * database rows now, tasks later. An item has a span of days, or none; the
+ * database rows or tasks. An item has a span of days, or none; the
  * views say what the user did with it through `DateViewHooks`, and the
  * caller stores it, with its Undo.
  */
@@ -12,6 +12,8 @@ export interface DatedItem {
   title: string;
   /** An emoji before the title, or ''. */
   icon: string;
+  /** Changes when the caller's extra marks need drawing again. */
+  stamp?: string;
   /** The first and last day it covers, `YYYY-MM-DD`; null when it has none. */
   start: string | null;
   end: string | null;
@@ -27,6 +29,7 @@ export const isPlaced = (item: DatedItem): item is PlacedItem =>
 export type SpanEdge = 'start' | 'end';
 
 export interface DateViewHooks {
+  decorate?(item: DatedItem, row: HTMLElement, open: HTMLElement): void;
   /** A click or Enter: opens the item. */
   open(id: string): void;
   /**
@@ -49,6 +52,8 @@ export interface DateViewHooks {
 export interface DateLook {
   /** Whether items can be moved, by drag or key. */
   movable: boolean;
+  /** A single day such as Due moves whole, without handles. */
+  resizable?: boolean;
   /** Today, `YYYY-MM-DD`. */
   today: string;
   /** The id of the line that says how to move items, for their description. */
@@ -65,13 +70,14 @@ export function spanWords(
   return `${format(item.start)} to ${format(item.end)}`;
 }
 
+const shortDate = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
 /** A day in short: "18 Dec". */
 export const shortDay = (day: string): string =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
+  shortDate.format(new Date(day + 'T12:00:00Z'));
 
 /* Focus keys, the same across redraws, so the keyboard finds its place. */
 

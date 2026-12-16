@@ -94,7 +94,8 @@ describe('the task table at scale', () => {
     // below matches keys too.
     const tasks = Array.from({ length: 10_000 }, (_, i) => ({
       ...task(`Task ${i}`, i % 3 === 0 ? 'done' : 'todo', i),
-      key: `T-${i}`,
+      // Search also matches keys. Keep them independent of earlier tests' task counts.
+      key: `T-${i + 10000}`,
       dueDate:
         i % 2 ? `2027-01-${String((i % 28) + 1).padStart(2, '0')}` : null,
     }));

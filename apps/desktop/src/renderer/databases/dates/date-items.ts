@@ -13,7 +13,7 @@ import {
   valueOf,
 } from '@ariadne/database';
 import type { DatedItem, SpanEdge } from '../../date-views/dated-item.ts';
-import { dayName } from '../../tasks/task-calendar.ts';
+import { dayName } from '../../date-views/days.ts';
 
 /*
  * A database's rows as dated items (#910), by the date property the view
@@ -22,7 +22,7 @@ import { dayName } from '../../tasks/task-calendar.ts';
 
 /** The property a calendar or timeline places rows by, if the database has one. */
 export function dateProperty(
-  settings: DatabaseViewSettings,
+  settings: Pick<DatabaseViewSettings, 'dateBy'>,
   properties: readonly Property[],
 ): Property | undefined {
   const picked = properties.find(

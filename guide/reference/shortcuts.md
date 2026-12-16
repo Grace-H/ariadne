@@ -356,8 +356,10 @@ When you write a [formula](/use/databases#work-values-out-with-formulas), when a
 | Ctrl+K         | Open, add to Today, delete or change the focused task                                              |
 | Arrow keys     | Board: move between cards; Table: move between cells, as in a [database's table](#database-tables) |
 | Alt+arrow keys | On a board or gallery, Alt+← or Alt+→ changes groups. Alt+↑ or Alt+↓ reorders a status column.     |
-| Alt+← →        | Calendar: move the task a day                                                                      |
-| Alt+↑ ↓        | Calendar: move the task a week                                                                     |
+| Alt+← →        | Calendar and timeline: move the task a day                                                         |
+| Alt+↑ ↓        | Calendar and timeline: move the task a week                                                        |
+| Alt+Shift+← →  | Timeline: move the end of a Date property by a day                                                 |
+| Delete         | Calendar and timeline: clear the chosen date on the focused task                                   |
 | Ctrl+click     | Select or unselect a task (list, board, gallery, table)                                            |
 | Shift+click    | Select every task from the last one clicked                                                        |
 | Shift+Space    | Select or unselect the task whose key or card has focus                                            |

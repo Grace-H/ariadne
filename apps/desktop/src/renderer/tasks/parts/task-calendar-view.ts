@@ -1,402 +1,237 @@
-import type { Task } from '@ariadne/contracts';
+import {
+  layoutDates,
+  DEFAULT_VIEW_SETTINGS,
+  type Property,
+} from '@ariadne/contracts';
 import {
   createCalendarLayer,
   eventItem,
-  type CalendarLayer,
 } from '../../calendars/calendar-layer.ts';
-import { createCalendarHead } from '../../calendars/calendar-head.ts';
-import type { DayEvent } from '../../calendars/day-events.ts';
+import {
+  DatePanels,
+  createDatesHead,
+  itemKey,
+  shownTitle,
+  showsDay,
+  turned,
+  type DateChange,
+  type ShownDays,
+} from '../../databases/date-parts.ts';
+import { type DateViewHooks } from '../../date-views/dated-item.ts';
+import { calendarWeeks } from '../../date-views/days.ts';
+import { ItemDrag } from '../../date-views/item-drag.ts';
 import { el } from '../../dom.ts';
-import {
-  byDueDate,
-  CALENDAR_KEY,
-  CALENDAR_MODE_LABELS,
-  CALENDAR_MODES,
-  calendarTitle,
-  calendarWeeks,
-  DAY_LIMIT,
-  dayName,
-  inMonth,
-  parseCalendarMode,
-  shiftAnchor,
-  TASK_MOVE_HINT,
-  weekdayNames,
-  type CalendarMode,
-} from '../task-calendar.ts';
-import type { TaskControls } from '../task-controls.ts';
-import {
-  acceptTaskDrops,
-  createTaskDrag,
-  type TaskDrag,
-} from '../task-drag.ts';
-
-import { visible, type TasksContext } from '../tasks-context.ts';
-import {
-  createVirtualList,
-  markPosition,
-} from '../../virtual-list/virtual-list.ts';
 import type { ShowNotice } from '../../notice.ts';
-import { taskChip } from '../../task-dates/task-due-chip.ts';
-import { createTaskDues, type TaskDues } from '../../task-dates/task-dues.ts';
+import { createPicker } from '../../picker/picker.ts';
+import { TASK_MOVE_HINT } from '../task-calendar.ts';
+import { TaskDates } from './task-dates.ts';
+import type { TasksContext } from '../tasks-context.ts';
 
-export interface TaskCalendar {
-  readonly element: HTMLElement;
-  /** The task being dragged, if any. Redraws wait while one is. */
-  readonly dragging: string | undefined;
-  /** Ends a drag the task never heard the end of. */
-  endStrayDrag(): void;
-  /** Draws the calendar, or empties it when another layout shows. */
-  render(): void;
-  /** The dialogs of calendars and events, for the view to place. */
-  readonly dialogs: readonly HTMLElement[];
-  /** Closes the calendar dialogs and stops following calendar changes. */
-  close(): void;
+type Settings = NonNullable<TasksContext['dates']>;
+
+function taskDateNavigation(context: TasksContext) {
+  let anchor = context.today();
+
+  const shown = (): ShownDays => ({
+    layout: context.layout === 'timeline' ? 'timeline' : 'calendar',
+    anchor,
+    settings: context.dates ?? DEFAULT_VIEW_SETTINGS,
+  });
+  function set(change: Partial<Settings>) {
+    context.dates = {
+      dateBy: null,
+      ...shown().settings,
+      ...context.dates,
+      ...change,
+    };
+    context.remember();
+    context.render();
+  }
+  const head = createDatesHead({
+    go(delta) {
+      anchor = turned(shown(), delta, context.today());
+      context.render();
+      context.announce(shownTitle(shown()));
+    },
+    setRange: (calendarRange) => set({ calendarRange }),
+    setZoom: (timelineZoom) => set({ timelineZoom }),
+  });
+  const picker = createPicker({
+    className: 'field small task-date-by',
+    label: 'Show tasks by',
+  });
+  picker.addEventListener('change', () => set({ dateBy: picker.value }));
+
+  return {
+    shown,
+    head,
+    picker,
+    turn(day: string, week = false) {
+      anchor = day;
+      if (week) set({ calendarRange: 'week' });
+      else context.render();
+    },
+  };
 }
 
-/** What the parts of the calendar share with the view that draws them. */
-interface CalendarScope {
-  readonly context: TasksContext;
-  readonly controls: TaskControls;
-  readonly drag: TaskDrag;
-  readonly mode: CalendarMode;
-  readonly anchor: string;
-  readonly dues: TaskDues;
-  /** Moves a task to `due`, following it past the days shown. */
-  setDue(task: Task, due: string | null): void;
-  /** Shows `day` from the next draw on, when a task moves there. */
-  follow(day: string): void;
-  /** Shows the week holding `day`. */
-  showWeek(day: string): void;
+function taskHooks(
+  context: TasksContext,
+  dates: TaskDates,
+  change: (id: string, edit: DateChange, byKey: boolean) => void,
+): DateViewHooks {
+  return {
+    open: (id) => context.run(context.openTask(id)),
+    key(id, event) {
+      if (event.key === 'Delete' && !event.altKey && !event.shiftKey) {
+        change(id, { kind: 'clear' }, true);
+        return true;
+      }
+      return false;
+    },
+    move: (id, day, key) => change(id, { kind: 'move', day }, key),
+    resize: (id, edge, day, key) =>
+      change(id, { kind: 'resize', edge, day }, key),
+    clear: (id) => change(id, { kind: 'clear' }, false),
+    decorate: (item, row, open) => dates.decorate(item, row, open),
+  };
 }
 
-const HINT_ID = 'task-calendar-hint';
+function calendarEvents(
+  layer: ReturnType<typeof createCalendarLayer>,
+  shown: ShownDays,
+) {
+  if (shown.layout === 'timeline') {
+    layer.close();
+    return undefined;
+  }
+  const events = layer.render(
+    calendarWeeks(shown.anchor, shown.settings.calendarRange).flat(),
+  );
+  return new Map(
+    [...events].map(([day, list]) => [
+      day,
+      list.map((event) => () => eventItem(event)),
+    ]),
+  );
+}
 
-/**
- * The tasks on a month or week calendar by due date, with the tasks that
- * have none in a list beside it. Dragging a task to a day, or Alt and an
- * arrow key, changes its due date; dropping it on the list clears it.
- */
+function moveHint(context: TasksContext, property: Property, movable: boolean) {
+  if (!movable)
+    return context.offline
+      ? 'Reconnect to change dates.'
+      : property.name + ' is set automatically.';
+  if (context.layout === 'calendar') return TASK_MOVE_HINT;
+  const move = 'Drag a bar or press Alt and an arrow key to move a task.';
+  return property.id === 'due'
+    ? move
+    : move +
+        ' Drag either end to resize, or press Alt+Shift+Left or Right to change the end.';
+}
+
 export function createTaskCalendar(
   context: TasksContext,
-  controls: TaskControls,
-  /** Draws what waited for the drag to end. */
   drawWaiting: () => void,
-  /** The window's notice bar, which offers Undo after a move. */
   notify?: ShowNotice,
-): TaskCalendar {
-  const { root, storage } = context;
-  let mode: CalendarMode = 'month';
-  try {
-    mode = parseCalendarMode(storage.getItem(CALENDAR_KEY));
-  } catch {
-    // Storage unavailable: a month.
-  }
-  let anchor = context.today();
-  const dues = calendarDues(context, notify);
-
-  const head = createCalendarHead({
-    ranges: CALENDAR_MODES,
-    labels: CALENDAR_MODE_LABELS,
-    go: (delta) =>
-      go(delta === 0 ? context.today() : shiftAnchor(anchor, mode, delta)),
-    setRange: (value) => setMode(value),
-  });
+) {
+  const element = el('div', { className: 'task-calendar' });
   const hint = el('p', {
-    id: HINT_ID,
+    id: 'task-calendar-hint',
     className: 'task-board-hint',
-    textContent: TASK_MOVE_HINT,
   });
-  const grid = el('div', { className: 'calendar-grid' });
-  const undated = el('section', { className: 'calendar-undated' });
-  undated.setAttribute('aria-labelledby', 'calendar-undated-title');
-  const body = el('div', { className: 'calendar-body' }, grid, undated);
-  const layer: CalendarLayer = createCalendarLayer({
+  const drag = new ItemDrag(element, drawWaiting);
+  const dates = new TaskDates(context, notify);
+  let stop: (() => void) | undefined;
+  const { shown, head, picker, turn } = taskDateNavigation(context);
+  const layer = createCalendarLayer({
     api: context.api,
     onError: context.onError,
     changed: () => context.render(),
     openPage: (id) => context.openPage(id),
   });
-  const element = document.createElement('div');
-  element.className = 'task-calendar';
-  element.append(head.element, layer.legend, hint, body);
-  layer.follow(body);
-
-  const drag = createTaskDrag(root, () => {
-    for (const target of root.querySelectorAll('.drop-target')) {
-      target.classList.remove('drop-target');
+  function change(id: string, edit: DateChange, byKey: boolean) {
+    const day = dates.change(id, edit);
+    if (day === undefined) return;
+    if (day && !showsDay(shown(), day)) {
+      turn(day);
     }
-    drawWaiting();
-  });
-  const scope = (): CalendarScope => ({
-    context,
-    controls,
+    if (byKey) {
+      const key = itemKey(shown(), { id, start: day, end: day });
+      if (!reveal(key) && day && context.layout === 'calendar')
+        showWeek(day, key);
+    }
+  }
+  const hooks = taskHooks(context, dates, change);
+  function showWeek(day: string, key: string | undefined) {
+    turn(day, true);
+    if (key) reveal(key);
+    else context.focusKey('calendar:month');
+  }
+  const panels = new DatePanels({
+    idPrefix: 'task-day',
+    hooks,
     drag,
-    mode,
-    anchor,
-    dues,
-    setDue,
-    follow,
-    showWeek: (day) => setMode('week', day),
+    showWeek,
+    ended: drawWaiting,
+    allDated: 'Every task shown has a date.',
   });
-  dropTarget(scope(), undated, null);
-  let current = scope();
-  const noDate = createUndatedList(undated, () => current);
-
-  /** Shows the month or week holding `day`, and says which. */
-  function go(day: string): void {
-    anchor = day;
-    context.render();
-    context.announce(calendarTitle(anchor, mode));
+  element.append(...head.elements, layer.legend, hint, panels.element);
+  layer.follow(panels.element);
+  function reveal(key: string) {
+    const target = panels.reveal(key);
+    target?.focus();
+    return Boolean(target);
   }
-
-  function setMode(value: CalendarMode, day = anchor): void {
-    mode = value;
-    try {
-      storage.setItem(CALENDAR_KEY, value);
-    } catch {
-      // Not remembered, but the calendar still changes.
+  function close() {
+    stop?.();
+    stop = undefined;
+    layer.close();
+  }
+  function render() {
+    const { layout } = context;
+    element.hidden = !layoutDates(layout);
+    if (element.hidden) {
+      if (dates.items.length || stop) {
+        close();
+        panels.clear();
+        dates.clear();
+      }
+      return;
     }
-    go(day);
-  }
+    stop ??= drag.follow();
 
-  /** Shows `day` from the next draw on, when a task moves there. */
-  function follow(day: string): void {
-    // Follow a task moved by key past the days shown, so focus stays on it.
-    if (!calendarWeeks(anchor, mode).flat().includes(day)) anchor = day;
+    head.render(shown());
+    const active = head.elements.find((h) => !h.hidden);
+    if (active && picker.parentElement !== active) active.append(picker);
+    const { items, property } = dates.read(picker);
+    const look = {
+      today: context.today(),
+      hint: hint.id,
+      movable: dates.movable,
+      resizable: property.id !== 'due',
+    };
+    const monthOrWeek = layout === 'calendar';
+    layer.legend.hidden = !monthOrWeek;
+    const events = calendarEvents(layer, shown());
+    hint.textContent = moveHint(context, property, look.movable);
+    panels.draw(shown(), items, look, events);
   }
-
-  /** Sends a new due date; the calendar shows it until the host answers. */
-  function setDue(task: Task, due: string | null): void {
-    if (due && dues.dueOf(task) !== due) follow(due);
-    dues.move(task, due);
-  }
-
   return {
     element,
-    get dragging() {
-      return drag.id;
-    },
-    endStrayDrag: () => drag.endStray(),
+    render,
     dialogs: layer.dialogs,
-    close: () => layer.close(),
-    render() {
-      element.hidden = context.layout !== 'calendar';
-      if (element.hidden) {
-        grid.replaceChildren();
-        noDate.show([]);
-        layer.close();
-        return;
-      }
-      head.render(calendarTitle(anchor, mode), mode);
-      const now = scope();
-      current = now;
-      const { days, undated: none } = byDueDate(
-        visible(context),
-        now.dues.dueOf,
-      );
-      const shownDays = calendarWeeks(anchor, mode).flat();
-      const events = layer.render(shownDays);
-      grid.dataset.mode = mode;
-      grid.replaceChildren(
-        weekdayRow(),
-        ...shownDays.map((day) =>
-          dayCell(now, day, {
-            tasks: days.get(day) ?? [],
-            events: events.get(day) ?? [],
-          }),
-        ),
-      );
-      noDate.show(none);
+    close,
+    focusTask(id: string) {
+      const item = dates.items.find((item) => item.id === id);
+      return item && reveal(itemKey(shown(), item));
+    },
+    // Like the task list, keep one mounted view while hidden. The next
+    // show can use it immediately while the host refreshes all the tasks.
+    resume() {
+      drag.stray();
+      if (layoutDates(context.layout)) stop ??= drag.follow();
+    },
+    get dragging() {
+      return drag.dragged?.id ?? (panels.busy ? 'timeline' : undefined);
     },
   };
-}
-
-/**
- * The calendar's due dates on their way, sent through the view's own field
- * changes. Undo shows in the notice bar when there is one.
- */
-function calendarDues(context: TasksContext, notify?: ShowNotice): TaskDues {
-  return createTaskDues({
-    save: (task, due, sent) =>
-      new Promise((onDone) =>
-        context.setFields(task, { dueDate: due }, onDone, sent),
-      ),
-    // `sendFields` reports a refusal and lists the tasks again itself, so
-    // this save always resolves and the store never reloads for it.
-    reload: () => context.refresh(),
-    // The notice bar speaks too: say it once.
-    tell: (text, undo) =>
-      notify ? notify(text, undo) : context.announce(text),
-    onError: context.onError,
-    changed: () => context.render(),
-  });
-}
-
-/** Makes `target` take a dragged task and give it the date `due`. */
-function dropTarget(
-  { context, drag, setDue }: Pick<CalendarScope, 'context' | 'drag' | 'setDue'>,
-  target: HTMLElement,
-  due: string | null,
-): void {
-  acceptTaskDrops(drag, target, (id) => {
-    const task = context.tasks.find((t) => t.id === id);
-    if (task) setDue(task, due);
-  });
-}
-
-function weekdayRow(): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'calendar-weekdays';
-  row.setAttribute('aria-hidden', 'true');
-  row.append(
-    ...weekdayNames().map((text) => {
-      const name = document.createElement('span');
-      name.textContent = text;
-      return name;
-    }),
-  );
-  return row;
-}
-
-/**
- * One day: its date, its calendars' events and its tasks, and in a month
- * "+N more" past a few.
- */
-function dayCell(
-  scope: CalendarScope,
-  day: string,
-  { tasks, events }: { tasks: readonly Task[]; events: readonly DayEvent[] },
-): HTMLElement {
-  const { context, mode, anchor } = scope;
-  // A group, not a section: a month of regions floods landmark navigation.
-  const cell = document.createElement('div');
-  cell.setAttribute('role', 'group');
-  cell.className = 'calendar-day';
-  cell.dataset.day = day;
-  if (mode === 'month' && !inMonth(day, anchor)) cell.dataset.outside = '';
-  const isToday = day === context.today();
-  if (isToday) cell.dataset.today = '';
-  const heading = document.createElement('h3');
-  heading.id = `calendar-${day}`;
-  const number = document.createElement('span');
-  number.setAttribute('aria-hidden', 'true');
-  number.textContent = String(Number(day.slice(8)));
-  const name = document.createElement('span');
-  name.className = 'visually-hidden';
-  name.textContent = `${dayName(day)}${isToday ? ', today' : ''}`;
-  heading.append(number, name);
-  cell.setAttribute('aria-labelledby', heading.id);
-  const list = document.createElement('ul');
-  const total = events.length + tasks.length;
-  const folded = mode === 'month' && total > DAY_LIMIT;
-  // Events come first, so a folded day keeps the meetings in sight.
-  const room = folded ? DAY_LIMIT - 1 : total;
-  const shownEvents = events.slice(0, room);
-  const shown = tasks.slice(0, room - shownEvents.length);
-  list.append(
-    ...shownEvents.map(eventItem),
-    ...shown.map((task) => taskItem(scope, task)),
-  );
-  cell.append(heading, list);
-  if (folded) {
-    cell.append(
-      moreButton(scope, day, {
-        tasks,
-        shown: shown.length,
-        rest: total - room,
-      }),
-    );
-  }
-  dropTarget(scope, cell, day);
-  return cell;
-}
-
-/**
- * Shows the week of a full day, with focus on the first task folded, or on
- * the month switch when only events were folded.
- */
-function moreButton(
-  scope: CalendarScope,
-  day: string,
-  {
-    tasks,
-    shown,
-    rest,
-  }: { tasks: readonly Task[]; shown: number; rest: number },
-): HTMLButtonElement {
-  const more = document.createElement('button');
-  more.type = 'button';
-  more.className = 'quiet small calendar-more';
-  more.dataset.focusKey = `calendar:more:${day}`;
-  more.textContent = `+${rest} more`;
-  more.setAttribute('aria-label', `${rest} more on ${dayName(day)}`);
-  more.addEventListener('click', () => {
-    scope.showWeek(day);
-    const first = tasks[shown];
-    scope.context.focusKey(first ? `${first.id}:open` : 'calendar:month');
-  });
-  return more;
-}
-
-/**
- * The tasks with no date, which a drop onto the list also leaves. A long
- * list draws only the tasks in view.
- */
-function createUndatedList(
-  section: HTMLElement,
-  scope: () => CalendarScope,
-): { show(tasks: readonly Task[]): void } {
-  const heading = document.createElement('h3');
-  heading.id = 'calendar-undated-title';
-  const list = document.createElement('ul');
-  const empty = document.createElement('p');
-  empty.className = 'calendar-empty';
-  empty.textContent = 'Every task shown has a date.';
-  section.append(heading, list, empty);
-  let size = 0;
-  const rows = createVirtualList<Task>({
-    container: list,
-    key: (task) => task.id,
-    render: (task, index) => {
-      return markPosition(taskItem(scope(), task), index, size);
-    },
-    spacer: () => document.createElement('li'),
-    keep: () => [scope().drag.id],
-    // A task with its date field below the title, in task-calendar.css.
-    rowHeight: 58,
-  });
-  return {
-    show(tasks) {
-      size = tasks.length;
-      heading.textContent = `No date (${tasks.length})`;
-      empty.hidden = tasks.length > 0;
-      rows.setItems(tasks);
-    },
-  };
-}
-
-/**
- * A task in a day, moved by dragging or with Alt and an arrow key; or in
- * the list of tasks with no date, with a field to give it one.
- */
-function taskItem(scope: CalendarScope, task: Task): HTMLLIElement {
-  const { context } = scope;
-  const item = taskChip(
-    {
-      prefix: 'calendar',
-      hintId: HINT_ID,
-      today: context.today(),
-      drag: scope.drag,
-      dues: scope.dues,
-      focusKey: (shown) => `${shown.id}:open`,
-      titleOf: (shown) => context.typing.get(shown.id) ?? shown.title,
-      openTask: (shown) => context.run(context.openTask(shown.id)),
-      follow: scope.follow,
-    },
-    task,
-  );
-  if (scope.dues.dueOf(task) === null) {
-    item.append(scope.controls.fieldControls(task, task.id).due);
-  }
-  return item;
 }

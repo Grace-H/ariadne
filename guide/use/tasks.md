@@ -58,7 +58,22 @@ The switch under the title changes the layout. Each project remembers the one yo
 ![Task gallery grouped by status, with priorities and due dates on cards](/shots/task-gallery.png)
 
 - **Table**: a row per task and a column per field, which works like a [database's table](/use/databases#the-table). See [The table](#the-table).
-- **Calendar**: tasks on their due dates by **Month** or **Week**, with **Previous**, **Next** and **Today**. Drag a task to another day or onto **No date**, or Tab to it and use **Alt+arrow keys** (a day, or a week with Up and Down). After a move, **Undo** in the message at the bottom puts it back. Events from your [calendars](/use/calendars) show beside them.
+- **Calendar** shows a month or a week of tasks alongside events from your [calendars](/use/calendars).
+- **Timeline** shows a bar for each dated task. Choose **Days**, **Weeks** or **Months** to zoom.
+
+## Calendar and timeline
+
+In Tasks, press **Ctrl+K** and choose **Show tasks on a calendar** or **Show tasks on a timeline**. Both layouts start with **Due**. Open the **Due** menu to choose another Date property. A project property shows just that project's tasks. **Created** and **Updated** show when tasks were added or changed. Ariadne sets those dates automatically. Save the view to keep your choice of property, calendar range and timeline zoom.
+
+![Tasks on a month calendar with two tasks under No date](/shots/task-calendar.png)
+
+Use **Previous**, **Next** and **Today** to get around. On a busy day, **+ more** opens the week. Click a task to open it. To schedule a task under **No date**, use **Add a date** or drag the task onto a day or the timeline.
+
+![The same tasks on the timeline with Weeks selected](/shots/task-timeline.png)
+
+Drag a task or its bar to move it. With the keyboard, focus its name and press **Alt+Left** or **Alt+Right** for a day, **Alt+Up** or **Alt+Down** for a week. **Due** is a single day. For your own Date properties, moving a range keeps its length and times. Drag either end of its bar to resize it, or press **Alt+Shift+Left** or **Alt+Shift+Right** to change the end.
+
+Press **Delete** on a task's name to clear the chosen date, or drag a calendar task onto **No date**. Use **Undo** in the notice to put the date back.
 
 ## Group and order the list
 
@@ -93,7 +108,7 @@ In the list, table, gallery or board, hold Ctrl (⌘ on macOS) and click tasks t
 
 In the table, tick the boxes beside two tasks and choose **Set property** in the bar below. Choose **Priority**, then **High**, to change both at once. You can also set status, due date, labels, type, epic, sprint, milestone or a property the selected tasks share. Setting **Labels** replaces the whole set. **Undo** or **Ctrl+Z** takes the change back.
 
-In the list, gallery and board, use the selection bar to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
+In the list, gallery and board, use the selection bar to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar and timeline have no selection.
 
 ## Work from the keyboard
 
@@ -111,7 +126,7 @@ The keys don't work while you type in a field, such as a task's title. See every
 
 ## Filter and save views
 
-The list, board, gallery, table and calendar share **Filter**, **Sort** and **Search**. Switch layouts to see the same tasks another way. In **Ctrl+K**, choose **Filter tasks**, **Sort tasks** or **Search tasks in this view**.
+The list, board, gallery, table, calendar and timeline share **Filter**, **Sort** and **Search**. Switch layouts to see the same tasks another way. In **Ctrl+K**, choose **Filter tasks**, **Sort tasks** or **Search tasks in this view**.
 
 - Choose **Filter** → **Add filter**, then a property, a condition and a value. Try **Priority** **is** **High**. Join conditions with **And** or **Or**. Use **Add filter group** to find open tasks with either of two labels. Remove a chip to drop its filter, or choose **Clear** to remove all filters.
 - Choose **Sort** → **Add sort**. Try **Due** ascending, then **Priority** descending to put urgent tasks first on the same day. Move a sort up or down to change which one takes precedence. Remove all sorts to drag tasks into your own order again.
