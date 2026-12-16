@@ -13,6 +13,8 @@ Pick **Day**, **Week** or **Month** above the calendar. Ariadne opens on the one
 - Today's date is marked, and a red line shows the time now. A day or week opens scrolled to now, or to the morning on other days.
 - **Month** shows every week of the month. A busy day shows its first few meetings and tasks and **+2 more**; press it, or a day's date, to see that day on its own. In a week, press a day's name for the same.
 
+If your calendars could not be loaded, press **Try again** to reload the dates on screen. You can also move to another day, week or month.
+
 ## Move around
 
 Press **Previous** and **Next** to turn the calendar by a day, a week or a month, and **Today** to come back to today. With the calendar in front:

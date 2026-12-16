@@ -17,7 +17,7 @@ export interface CalendarSource {
   readonly ready: boolean;
   /** The last load failed; `want` or `retry` tries again. */
   readonly failed: boolean;
-  /** Loads the calendars and their events again, after a failure. */
+  /** Loads the calendars and their events again, after a failure; resumes watching when paused. */
   retry(): void;
   /**
    * Loads the calendars the first time, and the events of `from` to `to`
@@ -65,65 +65,64 @@ export function createCalendarSource({
   const asked = () => range && `${range.from}/${range.to}`;
   /** Show or hide changes sent and not answered, by calendar. */
   const pending = new Map<string, { shown: boolean; count: number }>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let listed = false;
-  let failed = false;
+  const failures = new Set<'list' | 'events'>();
 
-  function fail(error: unknown): void {
-    failed = true;
+  function fail(request: Asked, kind: 'list' | 'events', error: unknown): void {
+    if (request.stale()) return;
+    failures.add(kind);
     onError(error);
     changed();
   }
   /** The calendar is shown and wants changes as they come. */
   let active = false;
-  /** The host changed calendars while paused. */
-  let stale = false;
   /** The last list asked for. */
   let requested: Asked | undefined;
 
   function loadList(): void {
-    listed = true;
+    if (!active) return;
     const request = lists.ask();
     requested = request;
-    api.call('calendars.list').then((list) => {
-      if (request.stale()) {
-        // A change of ours came after it was asked for, and no newer list
-        // is on its way: ask again rather than miss what it carried.
-        if (request === requested) loadList();
-        return;
-      }
-      calendars = list;
-      failed = false;
-      loaded ??= '';
-      // Their events changed too, or were waiting for the list.
-      loadEvents();
-      changed();
-    }, fail);
+    api.call('calendars.list').then(
+      (list) => {
+        if (request.stale()) {
+          // A change of ours came after it was asked for, and no newer list
+          // is on its way: ask again rather than miss what it carried.
+          if (request === requested) loadList();
+          return;
+        }
+        calendars = list;
+        failures.delete('list');
+        if (!list.length) {
+          eventLists.drop();
+          failures.delete('events');
+        }
+        loaded ??= '';
+        // Their events changed too, or were waiting for the list.
+        loadEvents();
+        changed();
+      },
+      (error: unknown) => fail(request, 'list', error),
+    );
   }
 
   /** Loads the events of the days asked for, when there are calendars. */
   function loadEvents(): void {
     if (!range || calendars.length === 0) return;
     const request = eventLists.ask();
-    const days = asked();
-    api.call('calendars.events', range).then((list) => {
-      if (request.stale()) return;
-      events = list;
-      loaded = days;
-      changed();
-    }, fail);
+    failures.delete('events'); // the old error goes before the answer comes
+    api.call('calendars.events', range).then(
+      (list) => {
+        if (request.stale()) return;
+        failures.delete('events');
+        events = list;
+        loaded = asked(); // not stale: the range is unchanged
+        changed();
+      },
+      (error: unknown) => fail(request, 'events', error),
+    );
   }
 
-  api.onHostEvent((event: HostEvent) => {
-    if (event.event !== 'calendars.changed' || !listed) return;
-    if (!active) {
-      stale = true;
-      return;
-    }
-    // A fetch of several calendars changes them in a burst.
-    clearTimeout(timer);
-    timer = setTimeout(loadList, 100);
-  });
+  const cancelRefresh = followChanges(api, () => active, loadList);
 
   function merge(calendar: Calendar): void {
     lists.drop();
@@ -134,11 +133,9 @@ export function createCalendarSource({
   }
 
   function watch(): void {
+    if (active) return;
     active = true;
-    if (!listed || stale) {
-      stale = false;
-      loadList();
-    }
+    loadList();
   }
 
   return {
@@ -150,9 +147,9 @@ export function createCalendarSource({
       return events;
     },
     get failed() {
-      return failed;
+      return failures.size > 0;
     },
-    retry: () => loadList(),
+    retry: () => (active ? loadList() : watch()),
     get ready() {
       return loaded !== undefined && (!calendars.length || loaded === asked());
     },
@@ -164,9 +161,10 @@ export function createCalendarSource({
     },
     pause() {
       active = false;
-      clearTimeout(timer);
-      // A change the timer held back is loaded on the next `want`.
-      if (listed) stale = true;
+      lists.drop();
+      eventLists.drop();
+      requested = undefined;
+      cancelRefresh();
     },
     setShown(id, shown) {
       lists.drop();
@@ -182,6 +180,22 @@ export function createCalendarSource({
       changed();
     },
   };
+}
+
+/** A fetch of several calendars changes them in a burst. Resume always
+ * reloads the list, including any changes skipped while paused. */
+function followChanges(
+  api: CalendarApi,
+  active: () => boolean,
+  refresh: () => void,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  api.onHostEvent((event: HostEvent) => {
+    if (event.event !== 'calendars.changed' || !active()) return;
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 100);
+  });
+  return () => clearTimeout(timer);
 }
 
 /** Sends a calendar's show or hide; only the last answer is kept. */
