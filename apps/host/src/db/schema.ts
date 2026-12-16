@@ -506,6 +506,8 @@ export const agentRuns = sqliteTable(
     error: text('error'),
     /** While `limited`: when the plan is back; null when unknown (#1051). */
     limitResumesAt: text('limit_resumes_at'),
+    /** While `limited`: its wait as JSON (`LimitWait`, runs/limit-wait.ts). */
+    limitWait: text('limit_wait'),
     costUsd: real('cost_usd'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

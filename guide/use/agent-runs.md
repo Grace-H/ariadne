@@ -45,11 +45,35 @@ If you move or delete a run’s folder, opening the run or sending a reply shows
 
 ### Waiting for limit
 
-When your plan's usage limit stops a run, the run doesn't fail. Its badge, in the header and in the list, says **Waiting for limit · resumes today 18:30**, or **Waiting for limit · reset time unknown** when the tool didn't say when its plan comes back. Under the tokens, the header names the limit that stopped it, such as **Usage limit reached: Five hours. Resets today 18:30; reply then to continue.** If two limits ran out, such as the five hours and the week, the time is the later of the two.
+When your plan's usage limit stops a run, the run doesn't fail. It waits, and goes on by itself when the plan is back, as if you had replied "continue". Its badge, in the header and in the list, says **Waiting for limit · resumes today 18:30**, or **Waiting for limit · reset time unknown · tries again today 16:10** when the tool didn't say when its plan comes back. Under the tokens, the header names the limit that stopped it, such as **Usage limit reached: Five hours. Resets today 18:30.** If two limits ran out, such as the five hours and the week, it waits for the later of the two. The timeline then notes **Waited 1 h 30 min for Claude Code's limit.**
+
+The wait is kept with the run, so if your computer slept or Ariadne was closed at that time, the run goes on the next time Ariadne starts or wakes. When several runs wait on the same account, they go on one at a time, a minute apart, so they don't all hit the limit again together.
+
+If the tool is still out when its time comes (the reset time was early, or another app used the plan), the run waits again, a little longer each time: 10 minutes, then 20, then 40, and so on. After a day of waiting it stops, fails with a line that says so, and sends a notification. A wait of more than two hours, such as a weekly limit, also sends one notification when it starts; a shorter wait only shows in the list.
 
 Claude Code and Codex report their limits; Gemini CLI, Antigravity CLI and Copilot CLI only say in an error that their quota is used up, and Ariadne reads a reset time from it only when the tool gives one in plain words, such as "reset after 3h". An overloaded service or a network error is not a limit: that run fails as it did, and you can reply to try again.
 
-Reply once the plan is back to go on where the run stopped. The [Usage](/use/usage#limits) view's **Limits** tab shows every account's windows, and Settings › AI › [Connections](/settings/ai#assistant-and-subscriptions) says **Out until today 18:30** on a connection that is out. The assistant and agents can see which connections are out too.
+While a run waits you can:
+
+- **Resume now**: go on at once, in case you know the plan is back.
+- **Continue on…**: carry the run to another tool or account (see [Continue on another tool](#continue-on-another-tool)).
+- **Stop waiting**: the run stops. A reply or **Continue on…** can still take it further later.
+
+They are in the run's header, in the row's menu in the list (right-click the run, or press the Menu key or Shift+F10 on it), and in Ctrl+K as **Resume the run now**, **Continue the run on another tool…** and **Stop waiting for the limit**.
+
+![A run waiting for its limit, with your reply waiting, and its row menu open: Resume now, Continue on Codex or another tool, Stop waiting](/shots/run-limit-waiting.png)
+
+A reply you send to a waiting run waits with it: it shows in the timeline at once, the badge adds **your reply waits**, and it is sent when the run goes on, or straight away with **Resume now**.
+
+Queued runs and runs from a schedule don't start on a plan that is out, since they would only stop at once. A queued run says **Queued · waits for Claude Code's limit · today 18:30** and starts when the plan is back, after the runs that were waiting on it have gone on. A schedule's run starts as a waiting run and begins when the plan is back.
+
+The [Usage](/use/usage#limits) view's **Limits** tab shows every account's windows, and Settings › AI › [Connections](/settings/ai#assistant-and-subscriptions) says **Out until today 18:30** on a connection that is out. The assistant and agents can see which connections are out too, and which runs wait.
+
+### Continue on another tool
+
+**Continue on…** carries a run to another tool or account, for example when Claude Code is out and you'd rather not wait. It is in the header of a run that isn't working, in the row's menu and in Ctrl+K. The menu lists your identity's other tools that have room (not out of usage, installed and signed in), such as **Codex · Personal**. Under **Other identities** come other identities' accounts, each saying whose plan it uses, such as **Claude Code · Work (uses Work's plan)**. Another identity's account is only ever used when you pick it here.
+
+The tool you pick starts a new session in the same folder. A tool's session can't move to another tool, so Ariadne gives the new one a summary of the run: your prompt, the agent's last plan, the last messages, and the folder's `git status` and changed files. It never copies a tool's session or sign-in files. The run keeps its identity for Git and GitHub, so commits and pushes stay on the same account, and keeps its permission mode; the new tool uses its own default model. The timeline shows **Continued on Codex · Personal**, and the header now names the new tool. **Continue on…** can move it back later.
 
 ![A run's header: 1.3M tokens, $0.66 at API prices, and what the cache saved](/shots/run-cost.png)
 

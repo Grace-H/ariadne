@@ -217,18 +217,7 @@ export function limitsWords(limits: UsageLimits): string {
   const lines: string[] = [];
   if (limits.accounts.length === 0 && limits.unreported.length === 0)
     lines.push('No account reported limits or spent tokens in the last week.');
-  if (limits.out.length > 0) {
-    lines.push('Out of usage right now (work on these waits or fails):');
-    for (const { connection, until } of limits.out) {
-      const name =
-        limits.accounts.find((account) => account.account === connection)
-          ?.accountName ?? connection;
-      lines.push(
-        `- ${name}: ${until === null ? 'reset time unknown' : `back at ${until} (UTC)`}`,
-      );
-    }
-    lines.push('');
-  }
+  if (limits.out.length > 0) lines.push(...outLines(limits), '');
   for (const account of limits.accounts) lines.push(...accountLines(account));
   if (limits.unreported.length > 0) {
     lines.push('', 'Tools that report no limits, tokens spent:');
@@ -238,4 +227,24 @@ export function limitsWords(limits: UsageLimits): string {
       );
   }
   return [...lines, '', ...hitLines(limits)].join('\n');
+}
+
+/**
+ * The connections out of usage now and until when (`find_limits`, #1052),
+ * named as Settings › AI names them.
+ */
+export function outLines(
+  limits: Pick<UsageLimits, 'out' | 'accounts'>,
+): string[] {
+  if (limits.out.length === 0)
+    return ['No AI connection is out of usage right now.'];
+  return [
+    'Out of usage right now (runs on these wait and resume when the plan is back):',
+    ...limits.out.map(({ connection, until }) => {
+      const name = limits.accounts.find(
+        (account) => account.account === connection,
+      )?.accountName;
+      return `- ${name ? `${name} (${connection})` : connection}: ${until === null ? 'reset time unknown' : `back at ${until} (UTC)`}`;
+    }),
+  ];
 }

@@ -11,6 +11,7 @@ import type { SharedFolders } from '../project-context/shared-folder.ts';
 import type { ProjectStore } from '../projects.ts';
 import type { TaskStore } from '../tasks/store.ts';
 import type { UsageStore } from '../usage/store.ts';
+import type { Timers } from './limits/limit-waits.ts';
 import type { OpenTerminal } from './harness/terminal.ts';
 import type { InstructionsOf, MemoriesOf } from './session/session-text.ts';
 import type { Runs } from './tracker.ts';
@@ -66,4 +67,6 @@ export interface AgentRunsOptions {
   /** Each project's shared folder, which every run in it can read and write. */
   sharedFolders?:
     Pick<SharedFolders, 'pathOf' | 'check' | 'forRun'> | undefined;
+  /** The timers that resume runs waiting for a limit; tests tick by hand. */
+  limitTimers?: Timers | undefined;
 }

@@ -299,3 +299,22 @@ describe('usage_limits', () => {
     );
   });
 });
+
+describe('find_limits', () => {
+  it('says which connections are out and until when', async () => {
+    expect((await call('find_limits')).text).toBe(
+      'No AI connection is out of usage right now.',
+    );
+    workspace.usage.limits.out.mark('gemini', '2026-12-11T13:00:00.000Z');
+    workspace.usage.limits.out.mark('codex', null);
+    const { text, error } = await call('find_limits');
+    expect(error).toBe(false);
+    expect(text).toBe(
+      [
+        'Out of usage right now (runs on these wait and resume when the plan is back):',
+        '- gemini: back at 2026-12-11T13:00:00.000Z (UTC)',
+        '- codex: reset time unknown',
+      ].join('\n'),
+    );
+  });
+});

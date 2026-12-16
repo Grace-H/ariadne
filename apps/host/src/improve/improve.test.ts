@@ -45,6 +45,7 @@ const run = (params: StartRun): AgentRun =>
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-10T00:00:00.000Z',
     updatedAt: '2026-12-10T00:00:00.000Z',
     endedAt: null,

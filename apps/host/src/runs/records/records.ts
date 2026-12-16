@@ -33,6 +33,7 @@ import { readGitAs, shownGit } from '../../identities/git-as.ts';
 import { RunError } from '../run-error.ts';
 import type { RunInput, StartRun } from '../start-run.ts';
 import { readTold } from '../../project-context/told-json.ts';
+import { shownWait } from '../limits/limit-wait.ts';
 
 export type RunRow = typeof agentRuns.$inferSelect;
 
@@ -350,10 +351,10 @@ export class RunRecords {
   }
 
   update(id: string, fields: Partial<RunRow>): void {
-    // The time a plan is back belongs to the `limited` status alone.
+    // The time a plan is back and the wait belong to `limited` alone.
     const left =
       fields.status !== undefined && fields.status !== 'limited'
-        ? { limitResumesAt: null }
+        ? { limitResumesAt: null, limitWait: null }
         : {};
     this.#db
       .update(agentRuns)
@@ -482,6 +483,7 @@ export class RunRecords {
       sessionId: row.sessionId,
       error: row.error,
       limitResumesAt: row.limitResumesAt,
+      limitWait: shownWait(row.limitWait),
       costUsd: row.costUsd,
       branch: row.branch,
       review: row.review,

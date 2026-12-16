@@ -11,6 +11,7 @@ import {
   markPosition,
 } from '../../virtual-list/virtual-list.ts';
 import { latestAnswer } from '../../latest-answer.ts';
+import { addRunRowMenu } from './run-row-menu.ts';
 import {
   createRunListFiltering,
   type RunListFiltering,
@@ -57,6 +58,7 @@ export function createRunListPane({
     { className: 'runs-side' },
     filtering.element,
     listElement,
+    addRunRowMenu(context, listElement, render),
   );
   element.setAttribute('aria-label', 'Runs');
   /** Every list fetch asks anew; leaving the view drops it. */
@@ -91,14 +93,8 @@ export function createRunListPane({
       (run) => run.status !== 'queued' && !toReview(run),
     );
     const stand = filtering.emptyState(runs);
-    if (stand) {
-      showOnly(listElement, stand);
-      return;
-    }
-    if (shown.length === 0) {
-      renderEmpty(context.selectedProject());
-      return;
-    }
+    if (stand) return showOnly(listElement, stand);
+    if (shown.length === 0) return renderEmpty(context.selectedProject());
     const grouped = review.length > 0 || queued.length > 0;
     const group = (name: string, count: number, ul: HTMLElement) => {
       if (!grouped) {
@@ -214,7 +210,11 @@ function runItem(
     el(
       'span',
       { className: 'runs-item-meta' },
-      el('span', { className: badge.className, textContent: badge.text }),
+      el('span', {
+        className: badge.className,
+        textContent: badge.text,
+        title: badge.text,
+      }),
       ` ${runTime(run.createdAt)} · ${nameOf(run.connection)}`,
       pairText(context, run),
       all && run.projectId ? ` · ${project ? project.name : ''}` : '',

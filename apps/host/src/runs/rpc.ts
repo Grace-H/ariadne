@@ -136,6 +136,8 @@ export function runFeature(
       runSearch: {
         search: (params) => search.search(params),
         sender: agentRuns,
+        waitOf: (id) => agentRuns.get(id).limitWait,
+        resumer: agentRuns.limits,
         copies: agentRuns.copies,
         ...(ask ? { ask } : {}),
       },
@@ -190,6 +192,9 @@ function runHandlers<C>(
       return { removed: id };
     },
     'runs.reply': ({ id, text }) => agentRuns.reply(id, text),
+    'runs.resumeNow': ({ id }) => agentRuns.limits.resumeNow(id),
+    'runs.continueOn': ({ id, connection, text }) =>
+      agentRuns.limits.continueOn(id, connection, text),
     'runs.sendInstructions': ({ id }) => agentRuns.sendInstructions(id),
     'runs.dismissInstructions': ({ id, digest }) =>
       agentRuns.dismissInstructions(id, digest),

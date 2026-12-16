@@ -15,12 +15,12 @@ export interface RunLimitLine {
 /** What a run's header says about the limit that stopped it. */
 export function runLimitText(limit: RunLimit, now: Date): string {
   const reached = `Usage limit reached: ${limit.window}.`;
-  if (limit.resetsAt === null)
-    return `${reached} Reply once it resets to continue.`;
+  // A run waiting for it goes on by itself (#1052): only when is news.
+  if (limit.resetsAt === null) return reached;
   const when = resetWhen(limit.resetsAt, now);
   return Date.parse(limit.resetsAt) > now.getTime()
-    ? `${reached} Resets ${when}; reply then to continue.`
-    : `${reached} It reset ${when}: reply to continue.`;
+    ? `${reached} Resets ${when}.`
+    : `${reached} It reset ${when}.`;
 }
 
 /**

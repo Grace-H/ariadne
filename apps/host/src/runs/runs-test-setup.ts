@@ -197,6 +197,8 @@ export function create(
     instructions?: ConstructorParameters<typeof AgentRuns>[0]['instructions'];
     memories?: ConstructorParameters<typeof AgentRuns>[0]['memories'];
     sharedFolders?: ConstructorParameters<typeof AgentRuns>[0]['sharedFolders'];
+    now?: () => Date;
+    limitTimers?: ConstructorParameters<typeof AgentRuns>[0]['limitTimers'];
   } = {},
 ) {
   const connections = extra.connections ?? { find: () => undefined };

@@ -40,15 +40,19 @@ export function scheduleFeature(
     changed,
     held: () => restoreState?.active ?? false,
     start: (schedule) =>
-      agentRuns.start({
-        projectId: schedule.projectId,
-        folder: schedule.folder ?? undefined,
-        prompt: schedule.prompt,
-        harness: schedule.harness,
-        model: schedule.model ?? undefined,
-        permissionMode: schedule.permissionMode,
-        queue: schedule.queue,
-      }),
+      agentRuns.start(
+        {
+          projectId: schedule.projectId,
+          folder: schedule.folder ?? undefined,
+          prompt: schedule.prompt,
+          harness: schedule.harness,
+          model: schedule.model ?? undefined,
+          permissionMode: schedule.permissionMode,
+          queue: schedule.queue,
+        },
+        // A schedule's run waits for a plan that is out (#1052).
+        true,
+      ),
   });
   const unsubscribe = workspace.projects.onChange(() => {
     if (store.syncProjects()) changed();

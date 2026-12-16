@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RunLimitWait } from './run-limit-wait.ts';
 import { RunEvent, RunId } from './run-events.ts';
 import { RunPictures } from './run-pictures.ts';
 import { RunPermissionMode } from './project-run-defaults.ts';
@@ -226,6 +227,8 @@ export const AgentRun = z.object({
    * no time ("reset time unknown"). Null in every other status.
    */
   limitResumesAt: z.iso.datetime().nullable(),
+  /** While `limited`: how its wait stands (`RunLimitWait`). */
+  limitWait: RunLimitWait.nullable(),
   /**
    * What the run would have cost at API prices, as Claude Code reports it.
    * On a subscription nothing is billed per run; it shows the run's size.

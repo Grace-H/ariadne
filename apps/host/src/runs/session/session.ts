@@ -95,7 +95,7 @@ export class Sessions {
   readonly #tracker: Runs | undefined;
   readonly #harnessOf: (row: RunRow) => Harness;
   readonly #now: () => Date;
-  readonly #onEnd: () => void;
+  readonly #onEnd: (id: string) => void;
   readonly #live = new Map<string, Live>();
   readonly #closed: () => boolean;
   readonly #envOf: (row: RunRow) => Env | undefined;
@@ -115,7 +115,7 @@ export class Sessions {
     /** True once the host is shutting down. */
     closed: () => boolean;
     /** Called after a run's agent exits and its end is recorded. */
-    onEnd: () => void;
+    onEnd: (id: string) => void;
     /**
      * What the run's connection sets over its agent's environment (its
      * sign-in folder); undefined once that connection is removed.
@@ -381,7 +381,7 @@ export class Sessions {
       this.#live.delete(live.id);
       console.error('[host] could not record the end of a run', error);
     }
-    this.#onEnd();
+    this.#onEnd(live.id);
   }
 
   #finish(live: Live, thrown: unknown): void {

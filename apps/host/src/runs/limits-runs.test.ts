@@ -138,6 +138,7 @@ describe('limits reported by agent runs', () => {
     expect(await settled(runs, id)).toMatchObject({
       status: 'done',
       limitResumesAt: null,
+      limitWait: null,
     });
   });
 

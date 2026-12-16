@@ -35,6 +35,7 @@ function makeRun(second: number, fields: Partial<AgentRun> = {}): AgentRun {
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-10T10:00:00.000Z',
     updatedAt: `2026-12-10T10:00:${String(second).padStart(2, '0')}.000Z`,
     endedAt: null,
@@ -186,5 +187,29 @@ describe('RunNotices', () => {
     );
     expect(notice?.body).toHaveLength(200);
     expect(notice?.body.endsWith('…')).toBe(true);
+  });
+
+  it('tells once of a wait for the plan longer than two hours', () => {
+    const notices = seeded(makeRun(1));
+    const wait = (retryAt: string, replyWaits = false) => ({
+      status: 'limited' as const,
+      limitWait: {
+        retryAt,
+        since: '2026-12-10T10:00:02.000Z',
+        tries: 0,
+        replyWaits,
+      },
+    });
+    // A five-hour window's wait of an hour just shows in the list.
+    expect(
+      notices.next(makeRun(2, wait('2026-12-10T11:00:00.000Z'))),
+    ).toBeUndefined();
+    const long = notices.next(makeRun(3, wait('2026-12-14T09:00:00.000Z')));
+    expect(long).toMatchObject({ title: 'An agent run waits for its plan' });
+    expect(long?.body).toMatch(/^Fix the login form: its plan is out of usage/);
+    // A reply that waits with it changes nothing to tell.
+    expect(
+      notices.next(makeRun(4, wait('2026-12-14T09:00:00.000Z', true))),
+    ).toBeUndefined();
   });
 });

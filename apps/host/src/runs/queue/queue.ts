@@ -56,6 +56,8 @@ export class RunQueue {
   readonly #settingUp = new Map<string, AbortController>();
   readonly #assignIdentity: (id: string) => void;
   readonly #shared: RunShared;
+  readonly #isOut: (id: string) => boolean;
+  readonly #onHeld: () => void;
 
   constructor(options: {
     db: WorkspaceDb;
@@ -70,7 +72,13 @@ export class RunQueue {
     shared: RunShared;
     /** Records who a run works as, as it first starts. */
     assignIdentity: (id: string) => void;
+    /** Whether a queued run's plan is out of usage now: it waits (#1052). */
+    isOut?: (id: string) => boolean;
+    /** Queued runs wait for a plan that is out: look again later. */
+    onHeld?: () => void;
   }) {
+    this.#isOut = options.isOut ?? (() => false);
+    this.#onHeld = options.onHeld ?? (() => {});
     this.#assignIdentity = options.assignIdentity;
     this.#db = options.db;
     this.#records = options.records;
@@ -128,10 +136,12 @@ export class RunQueue {
     if (this.#closed() || worktrees === undefined) return;
     const free = this.limit() - this.#busy();
     if (free <= 0) return;
-    const next = this.#records
+    // A run whose plan is out would only hit its limit: it waits its turn.
+    const ready = this.#records
       .queued()
-      .filter((id) => !this.#starting.has(id))
-      .slice(0, free);
+      .filter((id) => !this.#starting.has(id));
+    const next = ready.filter((id) => !this.#isOut(id)).slice(0, free);
+    if (next.length < Math.min(free, ready.length)) this.#onHeld();
     for (const id of next) {
       this.#starting.add(id);
       void this.#begin(id, worktrees).finally(() => {
@@ -141,10 +151,22 @@ export class RunQueue {
     }
   }
 
-  /** Puts a queued run back in the queue with the user's reply. */
-  requeue(id: string, text: string): AgentRun {
+  /** Whether queued runs wait for a plan that is out of usage. */
+  held(): boolean {
+    return this.#records.queued().some((id) => this.#isOut(id));
+  }
+
+  /**
+   * Puts a queued run back in the queue with the user's reply; with
+   * `note`, its stream shows that instead.
+   */
+  requeue(id: string, text: string, note?: string): AgentRun {
     const row = this.#records.require(id);
-    this.#records.append(id, [{ kind: 'user', text }]);
+    this.#records.append(id, [
+      note === undefined
+        ? { kind: 'user', text }
+        : { kind: 'note', text: note },
+    ]);
     if (row.status === 'queued') {
       // Not started yet: it gets both messages at once.
       this.#records.update(id, {

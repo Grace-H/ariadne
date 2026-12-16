@@ -15,11 +15,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { ProjectStore } from '../projects.ts';
 import type { TaskStore } from '../tasks/store.ts';
-import {
-  claudeEnv,
-  defaultQuery,
-  type RunQuery,
-} from '../claude-code/claude-code.ts';
+import type { RunQuery } from '../claude-code/claude-code.ts';
 import { RunQueue } from './queue/queue.ts';
 import {
   checkStart,
@@ -32,12 +28,7 @@ import { WorkingCopies } from './working-copies.ts';
 import { ReviewCommands } from './review/commands.ts';
 import { RunReview } from './review/review.ts';
 import { RunError } from './run-error.ts';
-import { findClaude } from '../claude-code/claude-program.ts';
-import { codexAccess } from '../codex/codex.ts';
-import { computerHarnesses } from './harness/computer.ts';
-import { ClaudeHarness } from './harness/claude.ts';
-import { CloudHarness } from './harness/cloud.ts';
-import { CodexCloudHarness } from './harness/codex-cloud.ts';
+import { runHarnesses, type RunHarnesses } from './harness/run-harnesses.ts';
 import { CloudReturns } from './cloud/returns.ts';
 import { ModelLists } from './harness/model-lists.ts';
 import {
@@ -67,18 +58,10 @@ import type { AgentKeys } from '../agent-keys.ts';
 import type { IdentityStore } from '../identities/store.ts';
 import { assignIdentity, projectGitAs } from './assign-identity.ts';
 import { runKey } from './run-key.ts';
-import {
-  gitAsEnv,
-  gitHubFolder,
-  pushAs,
-  readGitAs,
-  type GitAs,
-} from '../identities/git-as.ts';
-import {
-  connectionEnv,
-  type ConnectionFinder,
-  type Env,
-} from '../ai/sign-in-folder.ts';
+import { RunLimits } from './limits/run-limits.ts';
+import { pushAs, readGitAs } from '../identities/git-as.ts';
+import type { ConnectionFinder } from '../ai/sign-in-folder.ts';
+import { gitEnvOf, runEnvOf } from './run-env.ts';
 
 export type { RunChange, RunQuery };
 export type { StartRun } from './start-run.ts';
@@ -101,8 +84,7 @@ export class AgentRuns {
   readonly folders: RunFolders;
   readonly copies: WorkingCopies;
   readonly #harnesses: Record<RunHarness, Harness>;
-  readonly #claude: ClaudeHarness;
-  readonly #cloud: { claude: CloudHarness; codex: CodexCloudHarness };
+  readonly #cloud: RunHarnesses['cloud'];
   readonly #returns: CloudReturns;
   readonly #connections: ConnectionFinder;
   readonly #identities: IdentityStore;
@@ -112,33 +94,29 @@ export class AgentRuns {
   readonly #instructionsOf: InstructionsOf;
   readonly #consents: CloudConsents;
   readonly #shared: NonNullable<AgentRunsOptions['sharedFolders']>;
+  /** Runs waiting for their plan's limit, resumed when it resets (#1052). */
+  readonly limits: RunLimits;
   #closed = false;
 
-  constructor({
-    db,
-    projects,
-    tasks,
-    tracker,
-    query = defaultQuery,
-    askClaudeModels,
-    claudePath = process.env['ARIADNE_CLAUDE_PATH'] || undefined,
-    findClaudePath = findClaude,
-    env = claudeEnv(process.env),
-    codex = {},
-    acp = {},
-    now = () => new Date(),
-    worktrees,
-    connections,
-    identities,
-    dataFolder,
-    agentKeys,
-    cloud = {},
-    shutdownWaitMs,
-    usage,
-    instructions,
-    memories,
-    sharedFolders = NO_SHARED,
-  }: AgentRunsOptions) {
+  constructor(options: AgentRunsOptions) {
+    const {
+      db,
+      projects,
+      tasks,
+      tracker,
+      now = () => new Date(),
+      worktrees,
+      connections,
+      identities,
+      dataFolder,
+      agentKeys,
+      shutdownWaitMs,
+      usage,
+      instructions,
+      memories,
+      sharedFolders = NO_SHARED,
+      limitTimers,
+    } = options;
     this.#dataFolder = dataFolder;
     this.#shared = sharedFolders;
     this.#agentKeys = agentKeys;
@@ -157,23 +135,9 @@ export class AgentRuns {
       now,
       pendingOf: (id) => this.#sessions.pending(id),
     });
-    this.#claude = new ClaudeHarness({
-      query,
-      askModels: askClaudeModels,
-      // Looked for at each start, so installing Claude Code needs no restart.
-      path: claudePath ? () => Promise.resolve(claudePath) : findClaudePath,
-      env,
-    });
-    const codexStart = codexAccess(codex);
-    this.#cloud = {
-      claude: new CloudHarness({
-        path: claudePath ? () => Promise.resolve(claudePath) : findClaudePath,
-        env,
-        ...cloud,
-      }),
-      codex: new CodexCloudHarness(codexStart),
-    };
-    this.#harnesses = computerHarnesses(this.#claude, codexStart, acp);
+    const harnesses = runHarnesses(options);
+    this.#cloud = harnesses.cloud;
+    this.#harnesses = harnesses.computer;
     this.modelLists = new ModelLists(this.#harnesses, this.#connections);
     this.#sessions = new Sessions({
       records: this.#records,
@@ -184,8 +148,8 @@ export class AgentRuns {
           : this.#harnesses[row.harness],
       now,
       closed: () => this.#closed,
-      onEnd: () => this.#queue.pump(),
-      envOf: (row) => this.#envOf(row),
+      onEnd: (id) => (this.limits.ended(id), this.#queue.pump()),
+      envOf: (row) => runEnvOf(this.#connections, dataFolder, row),
       namesIdentities: () => this.#identities.setup().identities.length > 1,
       mcpOf: (row) =>
         this.#agentKeys &&
@@ -207,12 +171,15 @@ export class AgentRuns {
       worktrees,
       shared: sharedFolders,
       assignIdentity: (id) => this.#assignIdentity(id),
+      isOut: (id) => this.limits.queuedOut(id),
+      onHeld: () => this.limits.schedule(),
     });
+    this.limits = this.#makeLimits({ db, now, usage, timers: limitTimers });
     this.#review = new RunReview({
       check: (row) => checkFolder(this.#projects, row, this.#shared),
       worktrees,
       records: this.#records,
-      gitEnvOf: (row) => this.#gitEnvOf(readGitAs(row.gitAs)),
+      gitEnvOf: (row) => gitEnvOf(dataFolder, readGitAs(row.gitAs)),
       working: (id) => this.#sessions.isLive(id) || this.#queue.isStarting(id),
     });
     this.folders = this.#runFolders();
@@ -228,11 +195,12 @@ export class AgentRuns {
       records: this.#records,
       now,
       worktrees,
-      gitEnvOf: (row) => this.#gitEnvOf(readGitAs(row.gitAs)),
+      gitEnvOf: (row) => gitEnvOf(dataFolder, readGitAs(row.gitAs)),
       busy: (id) => this.#sessions.isLive(id) || this.#review.isSettling(id),
       closed: () => this.#closed,
     });
     this.#sessions.interruptStale();
+    this.limits.start();
     queueMicrotask(() => this.#queue.pump());
   }
 
@@ -251,18 +219,12 @@ export class AgentRuns {
   }
 
   /** The runs that wait on the user; failures only after `failedAfter`. */
-  needingUser(failedAfter: string): AgentRun[] {
-    return this.#records.needingUser(failedAfter);
-  }
-
+  needingUser = (failedAfter: string): AgentRun[] =>
+    this.#records.needingUser(failedAfter);
   /** Up to `limit` runs that stopped working after `since`, latest first. */
-  endedSince(since: string, limit: number): AgentRun[] {
-    return this.#records.endedSince(since, limit);
-  }
-
-  get(id: string): AgentRun {
-    return this.#records.get(id);
-  }
+  endedSince = (since: string, limit: number): AgentRun[] =>
+    this.#records.endedSince(since, limit);
+  get = (id: string): AgentRun => this.#records.get(id);
 
   /** Shows a note the run's agent saved to project memory (#1076). */
   remembered(id: string, note: { id: string; text: string }): void {
@@ -290,8 +252,11 @@ export class AgentRuns {
     this.modelLists.forget(harness, connection);
   }
 
-  /** Starts an agent in one of the project's folders. */
-  async start(params: StartRun): Promise<AgentRun> {
+  /**
+   * Starts an agent in one of the project's folders. With `holdWhileOut`
+   * (a schedule's run), a plan out of usage makes it wait for the reset.
+   */
+  async start(params: StartRun, holdWhileOut = false): Promise<AgentRun> {
     this.#refuseIfClosed();
     checkStart(params);
     const folder = await folderFor(
@@ -343,6 +308,8 @@ export class AgentRuns {
       return run;
     }
     this.#assignIdentity(id);
+    if (holdWhileOut && this.limits.hold(id, params.prompt))
+      return this.#records.announce(id);
     this.#sessions.launch(this.#records.require(id), params);
     return this.#records.announce(id);
   }
@@ -388,43 +355,22 @@ export class AgentRuns {
   ): Promise<CloudReadiness> {
     const path = await folderFor(this.#projects, projectId, folder);
     const as = projectGitAs(this.#identities, this.#projects, projectId);
-    return pushForCloud(path, pushAs(as, this.#gitEnvOf(as)));
+    return pushForCloud(path, pushAs(as, gitEnvOf(this.#dataFolder, as)));
   }
 
   /** How many queued runs work at the same time. */
-  queueLimit(): number {
-    return this.#queue.limit();
-  }
+  queueLimit = (): number => this.#queue.limit();
+  setQueueLimit = (limit: number): number => this.#queue.setLimit(limit);
 
-  setQueueLimit(limit: number): number {
-    return this.#queue.setLimit(limit);
-  }
-
-  /**
-   * A queued run's changes against where its branch started, its summary
-   * and its last test output.
-   */
-  review(id: string): Promise<RunReviewDetails> {
-    return this.#review.review(id);
-  }
-
-  /**
-   * Accepts a queued run's work, keeping its branch; with `pullRequest`,
-   * also opens a pull request for it.
-   */
-  accept(id: string, pullRequest: boolean): Promise<AgentRun> {
-    return this.#review.accept(id, pullRequest);
-  }
-
+  /** A queued run's changes, its summary and its last test output. */
+  review = (id: string): Promise<RunReviewDetails> => this.#review.review(id);
+  /** Accepts a queued run's work; with `pullRequest`, opens one for it. */
+  accept = (id: string, pullRequest: boolean): Promise<AgentRun> =>
+    this.#review.accept(id, pullRequest);
   /** Throws a queued run's work away: its worktree and its branch. */
-  discard(id: string): Promise<AgentRun> {
-    return this.#review.discard(id);
-  }
-
+  discard = (id: string): Promise<AgentRun> => this.#review.discard(id);
   /** Keeps one run of a pair and discards the other's work. */
-  keep(id: string): Promise<AgentRun> {
-    return this.#review.keep(id);
-  }
+  keep = (id: string): Promise<AgentRun> => this.#review.keep(id);
 
   /**
    * Sends a reply. A working run gets it as its next message, and pending
@@ -432,6 +378,16 @@ export class AgentRuns {
    * resumes its session with it. With `note`, its stream shows that instead.
    */
   async reply(id: string, text: string, note?: string): Promise<AgentRun> {
+    this.#refuseReply(id);
+    // A reply to a run waiting for its limit waits with it (#1052).
+    if (note === undefined) {
+      const waited = await this.limits.reply(id, text);
+      if (waited) return waited;
+    }
+    return this.#send(id, text, note);
+  }
+
+  async #send(id: string, text: string, note?: string): Promise<AgentRun> {
     this.#refuseReply(id);
     const original = this.#records.require(id);
     // A working agent has its folder open: only a resume needs it there.
@@ -446,8 +402,8 @@ export class AgentRuns {
     if (now.folder !== original.folder)
       throw new RunError('This run’s folder has changed.');
     if (now.branch !== null && now.where !== 'cloud')
-      return this.#queue.requeue(id, text);
-    if (this.#sessions.isLive(id)) return this.reply(id, text, note); // Another reply won.
+      return this.#queue.requeue(id, text, note);
+    if (this.#sessions.isLive(id)) return this.#send(id, text, note); // Another reply won.
     this.#records.update(id, { status: 'running', error: null, endedAt: null });
     this.#records.append(id, [
       note === undefined
@@ -515,6 +471,7 @@ export class AgentRuns {
     const row = this.#records.require(id);
     if (row.status === 'queued') return this.#queue.withdraw(row);
     if (row.status === 'cloud') return this.#returns.detach(row);
+    if (row.status === 'limited') return this.limits.stop(id) ?? this.get(id);
     await this.#sessions.stop(id);
     return this.get(id);
   }
@@ -536,6 +493,7 @@ export class AgentRuns {
    */
   async close(): Promise<void> {
     this.#closed = true;
+    this.limits.close();
     this.commands.close();
     this.#queue.stop();
     await this.copies.stop();
@@ -561,35 +519,34 @@ export class AgentRuns {
     );
   }
 
+  /** Waits for limits, holds queued runs, continues elsewhere (#991). */
+  #makeLimits(options: {
+    db: AgentRunsOptions['db'];
+    now: () => Date;
+    usage: AgentRunsOptions['usage'];
+    timers: AgentRunsOptions['limitTimers'];
+  }): RunLimits {
+    const { usage } = options;
+    const harnessName = (harness: RunHarness) => this.#harnesses[harness].name;
+    return new RunLimits({
+      ...options,
+      records: this.#records,
+      projects: this.#projects,
+      identities: this.#identities,
+      out: () => usage?.limits.out,
+      toolName: (row) => harnessName(row.harness),
+      harnessName,
+      send: (id, text, note) => this.#send(id, text, note),
+      pump: () => this.#queue.pump(),
+      held: () => this.#queue.held(),
+      closed: () => this.#closed,
+      working: (id) => this.#sessions.isLive(id) || this.#queue.isStarting(id),
+      refuse: (id) => this.#refuseReply(id),
+    });
+  }
+
   #assignIdentity(id: string): void {
     assignIdentity(this.#records, this.#projects, this.#identities, id);
-  }
-
-  /**
-   * What a run sets over its agent's environment: its connection's sign-in
-   * folder and its identity's Git and GitHub. Undefined once its connection
-   * is removed.
-   */
-  #envOf(row: {
-    connection: string | null;
-    gitAs: string | null;
-  }): Env | undefined {
-    const connection = connectionEnv(this.#connections, row.connection);
-    return (
-      connection && { ...this.#gitEnvOf(readGitAs(row.gitAs)), ...connection }
-    );
-  }
-
-  /** What a run's identity sets over Git and `gh`'s environment. */
-  #gitEnvOf(as: GitAs | undefined): Env {
-    if (!as) return {};
-    return gitAsEnv(as, {
-      inherited: process.env,
-      gitHubFolder:
-        this.#dataFolder === undefined
-          ? undefined
-          : gitHubFolder(this.#dataFolder, as.identityId),
-    });
   }
 
   #refuseIfClosed(): void {

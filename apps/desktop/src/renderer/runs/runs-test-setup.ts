@@ -77,6 +77,7 @@ export function makeRun(fields: Partial<AgentRun> = {}): AgentRun {
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-09T09:00:00.000Z',
     updatedAt: at(),
     endedAt: null,
@@ -178,6 +179,16 @@ export function setup({
           return state.run;
         case 'runs.stop':
           state.run = makeRun({ ...state.run, status: 'stopped' });
+          return state.run;
+        case 'runs.resumeNow':
+          state.run = makeRun({ ...state.run, status: 'running' });
+          return state.run;
+        case 'runs.continueOn':
+          state.run = makeRun({
+            ...state.run,
+            status: 'running',
+            connection: p['connection'] as AgentRun['connection'],
+          });
           return state.run;
         case 'runs.answer':
           return { answered: true };

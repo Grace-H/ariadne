@@ -402,22 +402,23 @@ When you write a [formula](/use/databases#work-values-out-with-formulas), when a
 
 ## Agents, assistant and comments
 
-| Keys        | What it does                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| Ctrl+Enter  | Start a run (or queue it, when the project queues new runs), send a reply, post a comment, or start an improvement |
-| Ctrl+F      | In Agent runs: [find runs](/use/agent-runs#find-runs)                                                              |
-| Ctrl+F      | In the Assistant or its side panel: [search conversations](/use/assistant#find-a-past-conversation)                |
-| Enter       | Send to the assistant                                                                                              |
-| Shift+Enter | New line in the assistant                                                                                          |
-| Ctrl+U      | [Attach files](/use/assistant#attach-files-pictures-and-pages) to a question                                       |
-| /           | [Insert a saved question](/use/assistant#saved-questions) in the question box                                      |
-| @           | Attach a page, task or conversation to a question                                                                  |
-| ↑           | In an empty question box: [edit your last question](/use/assistant#edit-retry-or-ask-another-model)                |
-| Esc         | Stop editing a question, and get back what you were typing                                                         |
-| Esc         | Cancel a comment                                                                                                   |
-| N, P        | A run's changes: [next or previous file](/use/agent-runs#comment-on-the-changes)                                   |
-| ↑ ↓         | A run's changes: pick a line; with Shift, more lines                                                               |
-| Enter or C  | A run's changes: comment on the lines picked                                                                       |
+| Keys                  | What it does                                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Ctrl+Enter            | Start a run (or queue it, when the project queues new runs), send a reply, post a comment, or start an improvement    |
+| Ctrl+F                | In Agent runs: [find runs](/use/agent-runs#find-runs)                                                                 |
+| Menu key or Shift+F10 | In Agent runs: a run's menu, to [resume, continue on another tool or stop waiting](/use/agent-runs#waiting-for-limit) |
+| Ctrl+F                | In the Assistant or its side panel: [search conversations](/use/assistant#find-a-past-conversation)                   |
+| Enter                 | Send to the assistant                                                                                                 |
+| Shift+Enter           | New line in the assistant                                                                                             |
+| Ctrl+U                | [Attach files](/use/assistant#attach-files-pictures-and-pages) to a question                                          |
+| /                     | [Insert a saved question](/use/assistant#saved-questions) in the question box                                         |
+| @                     | Attach a page, task or conversation to a question                                                                     |
+| ↑                     | In an empty question box: [edit your last question](/use/assistant#edit-retry-or-ask-another-model)                   |
+| Esc                   | Stop editing a question, and get back what you were typing                                                            |
+| Esc                   | Cancel a comment                                                                                                      |
+| N, P                  | A run's changes: [next or previous file](/use/agent-runs#comment-on-the-changes)                                      |
+| ↑ ↓                   | A run's changes: pick a line; with Shift, more lines                                                                  |
+| Enter or C            | A run's changes: comment on the lines picked                                                                          |
 
 ## Tabs and lists
 

@@ -37,6 +37,7 @@ function run(at: number, fields: Partial<AgentRun> = {}): AgentRun {
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: time,
     updatedAt: time,
     endedAt: time,

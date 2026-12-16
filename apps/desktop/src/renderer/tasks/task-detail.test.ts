@@ -383,6 +383,7 @@ describe('Claude Code runs of a task', () => {
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-09T10:00:00.000Z',
     updatedAt: '2026-12-09T10:00:00.000Z',
     endedAt: null,

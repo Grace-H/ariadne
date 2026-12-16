@@ -160,6 +160,10 @@ Until you've signed in, **Retry** is hidden, since asking again can't work yet. 
 
 ![An answer that stopped because Claude Code isn't signed in, with Sign in](/shots/assistant-sign-in.png)
 
+### When a tool is out of usage
+
+If an answer stops because its tool's plan is out of usage, a line under it says until when, such as **Claude Code is out until today 15:40**. **Ask Codex instead** asks the same question of the next tool in the **Model** menu that has room. **Retry today 15:40** asks again by itself once the plan is back, as long as Ariadne stays open; press it again to cancel.
+
 Whichever you pick, the assistant reads and changes your pages and tasks the same way, and every change shows under **Changed** with **Undo**. A project can choose which model the assistant starts with; see [Projects](/start/projects#choose-a-project-s-ai-model). Each conversation remembers its model.
 
 ## Memory

@@ -1,0 +1,1 @@
+ALTER TABLE `agent_runs` ADD `limit_wait` text;

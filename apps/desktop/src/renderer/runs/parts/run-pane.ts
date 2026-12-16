@@ -13,6 +13,7 @@ import { createRunSignIn } from './run-sign-in.ts';
 import { createSetupRetry } from './setup-retry.ts';
 import { createRunHeader } from './run-header.ts';
 import type { RunTold, RunToldLinks } from './run-told.ts';
+import type { LimitActions } from './limit-actions.ts';
 import { createRunStream, type RunPage, type RunStream } from './run-stream.ts';
 import {
   createChangedFiles,
@@ -58,6 +59,8 @@ export interface RunPane {
   tasksChanged(): void;
   /** What it was told for the run shown, for Ctrl+K. */
   readonly told: RunTold | undefined;
+  /** Resume now and Continue on… for the run shown, for Ctrl+K. */
+  readonly limits: LimitActions;
 }
 
 interface RunPaneOptions {
@@ -210,6 +213,7 @@ export function createRunPane(options: RunPaneOptions): RunPane {
     makeTasks: plan.open,
     tasksChanged: plan.tasksChanged,
     told: header.told,
+    limits: header.limits,
   };
 }
 

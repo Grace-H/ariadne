@@ -7,16 +7,16 @@ const NOW = new Date('2026-12-11T16:58:00');
 const RESET = new Date('2026-12-11T18:30:00').toISOString();
 
 describe('runLimitText', () => {
-  it('says which limit stopped the run and when to reply', () => {
+  it('says which limit stopped the run and when it resets', () => {
     const limit: RunLimit = { tool: 'claude', window: 'Week', resetsAt: RESET };
     expect(runLimitText(limit, NOW)).toMatch(
-      /^Usage limit reached: Week\. Resets today [^;]+; reply then to continue\.$/,
+      /^Usage limit reached: Week\. Resets today .+\.$/,
     );
     expect(runLimitText(limit, new Date('2026-12-11T19:00:00'))).toMatch(
-      /^Usage limit reached: Week\. It reset today [^:]+:[^:]+: reply to continue\.$/,
+      /^Usage limit reached: Week\. It reset today .+\.$/,
     );
     expect(runLimitText({ ...limit, resetsAt: null }, NOW)).toBe(
-      'Usage limit reached: Week. Reply once it resets to continue.',
+      'Usage limit reached: Week.',
     );
   });
 });

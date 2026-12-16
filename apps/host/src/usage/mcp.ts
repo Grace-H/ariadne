@@ -15,7 +15,12 @@ import { z } from 'zod';
 import { failure, text } from '../mcp-answer.ts';
 import { findProject } from '../mcp-projects.ts';
 import { ProjectError, type ProjectStore } from '../projects.ts';
-import { limitsWords, summaryWords, type FilterWords } from './usage-words.ts';
+import {
+  limitsWords,
+  outLines,
+  summaryWords,
+  type FilterWords,
+} from './usage-words.ts';
 
 /**
  * What the Usage view reads, for agents and the assistant: the same
@@ -196,5 +201,17 @@ export function registerUsageTools(
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ range }) => text(limitsWords(usage.limits(range))),
+  );
+
+  server.registerTool(
+    'find_limits',
+    {
+      title: 'Find AI connections out of usage',
+      description:
+        'Which AI connections (Claude Code, Codex, Gemini CLI and others, by account) are out of their plan’s usage right now, and when each is back (UTC), or that the reset time is unknown. Agent runs on such a connection wait and resume by themselves; find_runs with state limit lists them. Check it before starting work on a tool.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    () => text(outLines(usage.limits('24h')).join('\n')),
   );
 }

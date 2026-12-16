@@ -374,8 +374,10 @@ button.chat-item[aria-current='true'] {
 }
 
 /* A sign-in problem: its words and the one button that fixes it, which
-   wraps under them in a narrow panel. Once fixed it turns quiet. */
-.chat-sign-in-problem {
+   wraps under them in a narrow panel. Once fixed it turns quiet, as a plan
+   out of usage always is (#1053): when it is back, and another tool. */
+.chat-sign-in-problem,
+.chat-out-of-usage {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -383,7 +385,8 @@ button.chat-item[aria-current='true'] {
   gap: var(--space-2);
 }
 
-.chat-sign-in-problem[data-state='fixed'] {
+.chat-sign-in-problem[data-state='fixed'],
+.chat-out-of-usage {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-2);

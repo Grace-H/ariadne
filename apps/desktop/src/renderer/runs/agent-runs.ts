@@ -65,6 +65,49 @@ function addFindCommands(
   });
 }
 
+/** Ctrl+K commands for a run waiting for its limit (#1052, #1053). */
+function addLimitCommands(
+  shell: Shell,
+  runs: { show(): void },
+  view: RunsView,
+  onNotice: ShowNotice,
+): void {
+  const each = [
+    {
+      id: 'runs.resumeNow',
+      title: 'Resume the run now',
+      keywords: ['limit', 'usage', 'waiting', 'continue', 'agent run'],
+      act: () => view.limits()?.resume(),
+      not: 'The run shown is not waiting for a limit.',
+    },
+    {
+      id: 'runs.continueOn',
+      title: 'Continue the run on another tool…',
+      keywords: ['limit', 'usage', 'Codex', 'account', 'switch', 'agent run'],
+      act: () => view.limits()?.openContinue(),
+      not: 'The run shown can’t continue elsewhere now: stop it first.',
+    },
+    {
+      id: 'runs.stopWaiting',
+      title: 'Stop waiting for the limit',
+      keywords: ['limit', 'usage', 'cancel', 'agent run'],
+      act: () => view.limits()?.stopWaiting(),
+      not: 'The run shown is not waiting for a limit.',
+    },
+  ];
+  for (const { id, title, keywords, act, not } of each)
+    shell.commands.add({
+      id,
+      title,
+      keywords,
+      enabled: () => shell.connected && view.shownRun !== undefined,
+      run: () => {
+        runs.show();
+        if (!act()) onNotice(not);
+      },
+    });
+}
+
 /**
  * Agent runs in the window: the view in the page's place, the count of runs
  * waiting for the user on its sidebar row, and runs opened from a
@@ -147,6 +190,7 @@ export function createAgentRuns(options: AgentRunsOptions): AgentRuns {
         );
     },
   });
+  addLimitCommands(shell, runs, view, options.onNotice);
   view.setConnected(shell.connected);
   const badge = createWaitingBadge({
     row: $(`#open-${RUNS_VIEW.name}`),

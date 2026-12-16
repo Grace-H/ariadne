@@ -8,6 +8,8 @@ import {
   RunId,
   COPY_PAGE_SIZE,
   type Project,
+  type RunLimitWait,
+  type RunSearchHit,
 } from '@ariadne/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -26,6 +28,10 @@ import type { RunSearch } from './records/search.ts';
 /** What the run tools search with: the host's word index of runs. */
 export type RunFinder = Pick<RunSearch, 'search'> & {
   sender?: Pick<AgentRuns, 'sendInstructions'>;
+  /** Resumes a run waiting for its plan's limit (`resume_run`). */
+  resumer?: { resumeNow(id: string): Promise<{ title: string }> };
+  /** A run's wait for its plan's limit, to say when it resumes (#1052). */
+  waitOf?: (id: string) => RunLimitWait | null;
   copies?: Pick<WorkingCopies, 'list' | 'remove'>;
   /** Asks the user in the app before a copy goes (#1614). */
   ask?: Ask;
@@ -77,6 +83,7 @@ export function registerRunTools(
       },
     );
   if (search.copies) registerCopies(server, search.copies, search.ask, actor);
+  if (search.resumer) registerResume(server, search.resumer, actor);
   server.registerTool(
     'find_runs',
     {
@@ -90,7 +97,7 @@ export function registerRunTools(
           'Only runs on this agent connection, such as claude, codex, gemini, antigravity or copilot',
         ),
         state: RunState.optional().describe(
-          'Only runs in this state: working, waiting (for a permission answer), review (changes wait for the user), queued, done, or failed',
+          'Only runs in this state: working, waiting (for a permission answer), limit (waiting for its plan’s usage limit to reset; it resumes by itself), review (changes wait for the user), queued, done, or failed',
         ),
         after: z.iso
           .date()
@@ -130,7 +137,7 @@ export function registerRunTools(
         hits
           .map(
             (hit) =>
-              `- ${hit.title} (id: ${hit.id}) · ${runState(hit)} · ${hit.connection} · started ${hit.createdAt}${
+              `- ${hit.title} (id: ${hit.id}) · ${stateWords(hit, search.waitOf)} · ${hit.connection} · started ${hit.createdAt}${
                 hit.snippet ? `\n  ${bold(hit.snippet)}` : ''
               }`,
           )
@@ -138,6 +145,50 @@ export function registerRunTools(
       );
     },
   );
+}
+
+/** `resume_run`: resumes a run waiting for its plan's limit now (#1052). */
+function registerResume(
+  server: McpServer,
+  resumer: NonNullable<RunFinder['resumer']>,
+  actor: { runId?: string | null } | undefined,
+): void {
+  server.registerTool(
+    'resume_run',
+    {
+      title: 'Resume a run waiting for its usage limit',
+      description:
+        'Resume an agent run that waits for its plan’s usage limit to reset (state limit in find_runs) now, instead of at the reset: it gets the reply that waited with it, or “continue”. If the plan is still out it waits again. Check find_limits first.',
+      inputSchema: { id: RunId },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+    },
+    async ({ id }) => {
+      if (actor?.runId === id) return text('A run can’t resume itself.', true);
+      try {
+        const run = await resumer.resumeNow(id);
+        return text(`Resumed “${run.title}”.`);
+      } catch (error) {
+        return text(
+          error instanceof Error ? error.message : 'Could not resume it.',
+          true,
+        );
+      }
+    },
+  );
+}
+
+/** A hit's state; a run waiting for its limit says when it resumes. */
+function stateWords(hit: RunSearchHit, waitOf: RunFinder['waitOf']): string {
+  const state = runState(hit);
+  if (hit.status !== 'limited') return state;
+  const retryAt = waitOf?.(hit.id)?.retryAt;
+  return retryAt
+    ? `${state} (waiting for its plan’s limit, resumes at ${retryAt} UTC)`
+    : `${state} (waiting for its plan’s limit)`;
 }
 
 function registerCopies(

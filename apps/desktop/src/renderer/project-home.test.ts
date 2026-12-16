@@ -341,6 +341,7 @@ describe('Claude Code runs on the project home', () => {
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: new Date(Date.UTC(2026, 11, 9, 10, i)).toISOString(),
     updatedAt: new Date(Date.UTC(2026, 11, 9, 10, i)).toISOString(),
     endedAt: null,

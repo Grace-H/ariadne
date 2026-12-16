@@ -40,6 +40,7 @@ function run(fields: Partial<AgentRun>): AgentRun {
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-12T07:00:00.000Z',
     updatedAt: '2026-12-12T08:00:00.000Z',
     endedAt: null,

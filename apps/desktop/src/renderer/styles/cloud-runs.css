@@ -64,3 +64,25 @@
   color: var(--text-2);
   font-size: var(--text-sm);
 }
+
+/* Resume now and Continue on… sit in the header's row of actions (#1052). */
+.run-limit-actions {
+  display: contents;
+}
+
+.run-limit-actions[hidden] {
+  display: none;
+}
+
+.runs-row-menu {
+  position: fixed;
+  z-index: 30;
+}
+
+/* A long badge ("Waiting for limit · … · your reply waits") ends in "…" in the row. */
+.runs-item-meta .run-badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}

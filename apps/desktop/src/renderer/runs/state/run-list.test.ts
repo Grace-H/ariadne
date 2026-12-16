@@ -35,6 +35,7 @@ function makeRun(
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-09T10:00:00.000Z',
     updatedAt,
     endedAt: null,

@@ -81,6 +81,7 @@ export const TOOLS = {
     'app_resource_use',
     'usage_summary',
     'usage_limits',
+    'find_limits',
   ],
   /**
    * Change nothing by themselves: the user chooses, under the reply for a

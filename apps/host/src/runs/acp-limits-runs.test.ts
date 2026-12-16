@@ -71,6 +71,8 @@ describe('limits of ACP runs', () => {
     expect(await settled(runs, id)).toMatchObject({
       status: 'limited',
       limitResumesAt: null,
+      // With no time to wait for, it tries again after a gap (#1052).
+      limitWait: expect.objectContaining({ tries: 0 }),
     });
     expect(usage.limits.out.list()).toEqual([
       { connection: 'gemini', until: null },
@@ -79,6 +81,7 @@ describe('limits of ACP runs', () => {
     expect(await settled(runs, id)).toMatchObject({
       status: 'done',
       limitResumesAt: null,
+      limitWait: null,
     });
     expect(usage.limits.out.list()).toEqual([]);
   });

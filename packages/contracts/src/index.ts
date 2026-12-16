@@ -95,6 +95,7 @@ import { RunSearchMethods } from './run-filters.ts';
 import { RunActivityEvents, RunActivityMethods } from './run-activity.ts';
 import { RunFolderEvents, RunFolderMethods } from './run-folder.ts';
 import { RunPlanMethods } from './run-plan.ts';
+import { RunLimitMethods } from './run-limits.ts';
 import { TaskTemplateEvents, TaskTemplateMethods } from './task-templates.ts';
 import { SavedViewEvents, SavedViewMethods } from './saved-views.ts';
 import { ScheduleEvents, ScheduleMethods } from './schedules.ts';
@@ -212,6 +213,8 @@ export * from './confirmations.ts';
 export * from './run-filters.ts';
 export * from './run-activity.ts';
 export * from './run-plan.ts';
+export * from './run-limits.ts';
+export * from './run-limit-wait.ts';
 export * from './run-comments.ts';
 export * from './run-folder.ts';
 export * from './run-diff.ts';
@@ -546,6 +549,7 @@ export const RpcMethods = {
   ...RunSearchMethods,
   ...RunActivityMethods,
   ...RunPlanMethods,
+  ...RunLimitMethods,
   ...RunCommentMethods,
   ...RunFolderMethods,
   ...ScheduleMethods,

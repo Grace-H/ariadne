@@ -326,6 +326,8 @@ export const RENDERER_METHODS = [
   'runs.pushForCloud',
   'runs.start',
   'runs.reply',
+  'runs.resumeNow',
+  'runs.continueOn',
   'runs.sendInstructions',
   'runs.dismissInstructions',
   'runs.stop',

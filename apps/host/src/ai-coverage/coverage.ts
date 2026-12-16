@@ -377,6 +377,10 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   ),
   'runs.pushForCloud': userOnly('pushes the user’s branch to GitHub'),
   'runs.reply': gap('answer a running agent with a message'),
+  'runs.resumeNow': tools('resume_run'),
+  'runs.continueOn': userOnly(
+    'sends the run’s context to another AI account, which only the user picks',
+  ),
   'runs.sendInstructions': tools('send_run_instructions'),
   'runs.dismissInstructions': plumbing(
     'hides the offer to send changed instructions in the run’s header',
@@ -567,7 +571,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'usage.outside': SETTING,
   'usage.setOutside': SETTING,
   'usage.limits': tools('usage_limits'),
-  'usage.out': tools('usage_limits'),
+  'usage.out': tools('usage_limits', 'find_limits'),
   'usage.runLimit': SETTING,
   'usage.plans': SETTING,
   'usage.setPlan': SETTING,

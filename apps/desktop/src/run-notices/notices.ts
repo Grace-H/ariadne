@@ -1,4 +1,4 @@
-import type { AgentRun } from '@ariadne/contracts';
+import { LONG_LIMIT_WAIT_MS, type AgentRun } from '@ariadne/contracts';
 
 /** A desktop notification about one run. */
 export interface RunNotice {
@@ -60,7 +60,17 @@ function noticeKey(run: AgentRun): string | undefined {
     return `waiting:${run.pending.at(-1)?.requestId ?? ''}`;
   if (run.status === 'done' || run.status === 'failed')
     return `${run.status}:${run.endedAt ?? run.updatedAt}`;
+  // A wait for the plan longer than two hours (a weekly limit), once (#1052).
+  if (longWait(run)) return `limited:${run.limitWait?.since ?? ''}`;
   return undefined;
+}
+
+/** When a run waiting long for its plan resumes; undefined for a short wait. */
+function longWait(run: AgentRun): string | undefined {
+  const retryAt = run.limitWait?.retryAt;
+  if (run.status !== 'limited' || !retryAt) return undefined;
+  const waits = Date.parse(retryAt) - Date.parse(run.updatedAt);
+  return waits > LONG_LIMIT_WAIT_MS ? retryAt : undefined;
 }
 
 function describe(run: AgentRun): RunNotice {
@@ -78,6 +88,21 @@ function describe(run: AgentRun): RunNotice {
       runId,
       title: 'An agent run failed',
       body: shorten(run.error ? `${title}: ${run.error}` : title),
+    };
+  }
+  const resumes = longWait(run);
+  if (resumes) {
+    const when = new Date(resumes).toLocaleString(undefined, {
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return {
+      runId,
+      title: 'An agent run waits for its plan',
+      body: shorten(
+        `${title}: its plan is out of usage. It resumes ${when}, or continue it on another tool.`,
+      ),
     };
   }
   return { runId, title: 'An agent run finished', body: shorten(title) };

@@ -12,6 +12,7 @@ import { createNewRunForm, type NewRunDraft } from './parts/new-run-form.ts';
 import { createRunListPane, type RunListPane } from './parts/run-list-pane.ts';
 import { createRunPane, type RunPane } from './parts/run-pane.ts';
 import type { RunTold, RunToldLinks } from './parts/run-told.ts';
+import type { LimitActions } from './parts/limit-actions.ts';
 import {
   createSchedulesPane,
   type SchedulesPane,
@@ -102,6 +103,8 @@ export interface RunsView {
   dataChanged(): void;
   /** What it was told for the run shown, while one shows. */
   told(): RunTold | undefined;
+  /** Resume now and Continue on… for the run shown, while one shows. */
+  limits(): LimitActions | undefined;
 }
 
 /** The view's frame: its heading, New run, the list and the pane beside it. */
@@ -479,13 +482,15 @@ export function createRunsView(options: RunsViewOptions): RunsView {
       await Promise.all([runList.load(), runPane.catchUp()]);
     },
     makeTasks: () => context.visible && runPane.makeTasks(),
-    told: () =>
-      context.visible && context.selected !== undefined
-        ? runPane.told
-        : undefined,
+    told: () => (showsRun(context) ? runPane.told : undefined),
+    limits: () => (showsRun(context) ? runPane.limits : undefined),
     dataChanged: () => runPane.tasksChanged(),
   };
 }
+
+/** Whether the view is open on a run, for its Ctrl+K commands. */
+const showsRun = (context: RunsContext) =>
+  context.visible && context.selected !== undefined;
 
 function followRemovals(
   context: RunsContext,

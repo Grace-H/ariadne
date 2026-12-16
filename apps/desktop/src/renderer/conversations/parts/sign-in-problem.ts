@@ -39,7 +39,7 @@ export interface SignInProblemOptions extends SignInLineOptions {
 }
 
 /** The connection an answer came through: the one it names, else the project's. */
-function answerConnection(
+export function answerConnection(
   ai: AssistantChoice | null,
   project: ProjectOf | undefined,
 ): ConnectionId {

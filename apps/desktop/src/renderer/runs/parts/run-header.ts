@@ -17,6 +17,7 @@ import { hasIdentities } from '../../identities/identity-setup.ts';
 import { createRunLimitLine } from '../../usage/run-limit-line.ts';
 import { createRunTold, type RunTold, type RunToldLinks } from './run-told.ts';
 import { createUsageLine } from '../../usage/usage-line.ts';
+import { createLimitActions, type LimitActions } from './limit-actions.ts';
 
 export interface RunHeader {
   readonly element: HTMLElement;
@@ -27,6 +28,8 @@ export interface RunHeader {
   setConnected(): void;
   /** What it was told; undefined where the window gives no links for it. */
   readonly told: RunTold | undefined;
+  /** Resume now and Continue on…, for Ctrl+K. */
+  readonly limits: LimitActions;
 }
 
 interface RunHeaderOptions {
@@ -100,6 +103,7 @@ export function createRunHeader({
     if (id) openTask?.(id);
   });
   const stop = createStop(context, runChanged);
+  const limits = createLimitActions(context, runChanged);
   const told = toldLinks && createRunTold(context, toldLinks, runChanged);
   const element = el(
     'header',
@@ -121,6 +125,7 @@ export function createRunHeader({
         'div',
         { className: 'run-cloud-actions' },
         openCloud,
+        limits.element,
         continueHere.toggle,
         ...(told ? [told.toggle] : []),
       ),
@@ -153,15 +158,11 @@ export function createRunHeader({
       told?.render(run);
       usage.show(run.id);
       limit.show(run);
+      limits.render(run);
       const badge = runBadge(run);
       status.textContent = badge.text;
       status.className = `run-status ${badge.className}`;
-      stop.hidden =
-        !isRunLive(run.status) &&
-        run.status !== 'queued' &&
-        run.status !== 'cloud';
-      stop.textContent = STOP_LABEL[run.status] ?? 'Stop';
-      stop.title = STOP_TITLE[run.status] ?? '';
+      renderStop(stop, run);
     },
     loading() {
       title.textContent = 'Loading…';
@@ -171,24 +172,40 @@ export function createRunHeader({
       title.textContent = 'This run could not be loaded.';
     },
     told,
+    limits,
     setConnected() {
       told?.setConnected();
+      limits.setConnected();
       stop.disabled = !context.connected;
       for (const line of [usage, limit]) if (context.connected) line.refresh();
     },
   };
 }
 
+/** Stop, or its words for a queued, cloud or waiting run; hidden otherwise. */
+function renderStop(stop: HTMLButtonElement, run: AgentRun): void {
+  stop.hidden =
+    !isRunLive(run.status) &&
+    run.status !== 'queued' &&
+    run.status !== 'limited' &&
+    run.status !== 'cloud';
+  stop.textContent = STOP_LABEL[run.status] ?? 'Stop';
+  stop.title = STOP_TITLE[run.status] ?? '';
+}
+
 /** What hovering the stop button explains. */
 const STOP_TITLE: Partial<Record<AgentRun['status'], string>> = {
   cloud:
     'Stop looking for this run’s work here. The cloud session keeps going until you stop it there.',
+  limited:
+    'Stop waiting for the plan’s limit. A reply or Continue on… can still go on with it.',
 };
 
 /** What the stop button says for runs that are not working. */
 const STOP_LABEL: Partial<Record<AgentRun['status'], string>> = {
   queued: 'Remove from queue',
   cloud: 'Stop tracking here',
+  limited: 'Stop waiting',
 };
 
 /** Stop, Remove from queue or Stop tracking here: ends the shown run. */

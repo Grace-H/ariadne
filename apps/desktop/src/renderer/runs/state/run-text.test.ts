@@ -35,6 +35,7 @@ function makeRun(
     toldDismissed: null,
     setup: null,
     limitResumesAt: null,
+    limitWait: null,
     createdAt: '2026-12-09T10:00:00.000Z',
     updatedAt,
     endedAt: null,
@@ -96,6 +97,21 @@ describe('a run waiting for its plan', () => {
     );
     expect(
       runBadge({ ...run, limitResumesAt: '2026-12-16T11:59:00' }, now).text,
-    ).toBe('Waiting for limit · reset, reply to continue');
+    ).toBe('Waiting for limit · resuming');
+  });
+
+  it('says when the host tries again, and that a reply waits', () => {
+    const run = {
+      ...makeRun('2026-12-16T11:00:00.000Z', 'limited'),
+      limitWait: {
+        retryAt: '2026-12-16T12:20:00',
+        since: '2026-12-16T11:00:00.000Z',
+        tries: 1,
+        replyWaits: true,
+      },
+    };
+    expect(runBadge(run, now).text).toMatch(
+      /^Waiting for limit · reset time unknown · tries again today .+ · your reply waits$/,
+    );
   });
 });

@@ -30,8 +30,10 @@ import {
   answerBar,
   createRetryControls,
   type AnswerActions,
+  type RetryControls,
 } from './answer-bar.ts';
 import type { SaveToPage } from './save-to-page.ts';
+import { answerOut } from './answer-out.ts';
 import {
   answerError,
   retryWaits,
@@ -109,6 +111,27 @@ type TranscriptOptions = ReplyChangesOptions &
     /** Checks the connections when a sign-in problem shown waits on one. */
     problemChecks?: ProblemChecks | undefined;
   };
+
+/**
+ * Under an answer: its bar (flips, Save to page, Retry under the last),
+ * and, under the last while nothing answers, a line when its tool's plan
+ * is out, to ask another tool or again at the reset (#1053).
+ */
+function answerEnd(
+  answers: ConversationMessage[],
+  answer: ConversationMessage,
+  options: TranscriptOptions,
+  /** `coming`: its answer is on its way, so it may still change. */
+  { retry, coming }: { retry: RetryControls | undefined; coming: boolean },
+): HTMLElement[] {
+  return [
+    ...answerBar(answers, answer, options, {
+      retry,
+      save: coming ? undefined : saveButton(answer, options),
+    }),
+    ...(retry ? answerOut(answer, options) : []),
+  ];
+}
 
 /** A question, with Edit when it is the last one and nothing answers. */
 function questionItem(
@@ -351,14 +374,10 @@ export function createTranscript(options: TranscriptOptions): Transcript {
       ...(question ? [questionItem(question, idle, options)] : []),
       ...(answer ? [answerItem(answer, options, answers)] : []),
     ];
+    const retry = answer && retryFor(answer, idle);
+    const end = { retry, coming: last && answering };
     if (answer)
-      items.at(-1)?.append(
-        ...answerBar(answers, answer, options, {
-          retry: retryFor(answer, idle),
-          // Not while it is on its way: it may still change.
-          save: last && answering ? undefined : saveButton(answer, options),
-        }),
-      );
+      items.at(-1)?.append(...answerEnd(answers, answer, options, end));
     if (question && question.id === editing)
       for (const item of items) item.classList.add('chat-replacing');
     return items;
