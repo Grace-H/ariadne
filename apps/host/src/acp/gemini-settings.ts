@@ -85,15 +85,14 @@ async function hasLogin(geminiHome: string): Promise<boolean> {
   return false;
 }
 
-/**
- * Why a run must not start with how Gemini CLI is set up to sign in, in
- * words for the user; undefined when it signs in with a Google account.
- */
-export async function geminiSignInProblem(where: {
+interface GeminiFolder {
   cwd: string;
   home: string;
   env?: NodeJS.ProcessEnv | undefined;
-}): Promise<string | undefined> {
+}
+
+/** A fresh folder can start Google's sign-in, a key or other method cannot. */
+export async function geminiAuth(where: GeminiFolder) {
   const env = where.env ?? process.env;
   // Gemini CLI keeps its folder here instead, when this is set.
   const geminiHome = env['GEMINI_CLI_HOME'] || where.home;
@@ -111,6 +110,14 @@ export async function geminiSignInProblem(where: {
     selected = auth.selected ?? selected;
     enforced = auth.enforced ?? enforced;
   }
+  return { geminiHome, selected, enforced };
+}
+
+/** Why a run cannot use a saved Google login. */
+export async function geminiSignInProblem(
+  where: GeminiFolder,
+): Promise<string | undefined> {
+  const { geminiHome, selected, enforced } = await geminiAuth(where);
   const problem = signInWords(selected, enforced);
   if (problem !== undefined) return problem;
   return (await hasLogin(geminiHome))

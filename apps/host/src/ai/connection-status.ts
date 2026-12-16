@@ -423,7 +423,13 @@ async function acpStatus(
       found,
       version,
       signedIn: false,
-      problem: forSettings(problem),
+      problem:
+        tool === 'gemini' &&
+        /^Gemini CLI (?:is not signed in|has no saved Google login):/.test(
+          problem,
+        )
+          ? 'Choose Sign in to connect your Google account.'
+          : forSettings(problem),
       fixes: [signInFix({ ...target, tool })],
     });
   // Antigravity and Copilot keep their login in the system keychain: only

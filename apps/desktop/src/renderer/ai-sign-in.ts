@@ -15,8 +15,8 @@ import { latestAnswer } from './latest-answer.ts';
 
 /**
  * Signing a connection in and out from its row in Settings › AI ›
- * Connections, for the tools Ariadne can do that for (Claude Code and
- * Codex). Sign in starts the tool's own sign-in in the background service,
+ * Connections, for the tools Ariadne can do that for (Claude Code,
+ * Codex and Gemini CLI). Sign in starts the tool's own sign-in in the background service,
  * which opens the browser; this part says to finish there, offers the
  * page in case the browser did not open, takes a code the page shows,
  * and says how it ended. It lives as long as the row, so a check that
@@ -59,6 +59,8 @@ export interface SignInTarget {
   code(code: string): Promise<unknown>;
   /** The sign-in a host event carries for this target, if it does. */
   pick(event: HostEvent): SignInProgress | undefined;
+  /** Gemini reports a safe failure message in place of its private terminal output. */
+  failureMessage?: boolean;
   /** What the part says while the tool waits on the browser with a page. */
   waiting?: (signIn: SignInProgress) => string;
 }
@@ -73,6 +75,7 @@ export function createSignIn(
     api,
     {
       key: `connection-${id}`,
+      failureMessage: connectionHarness(id) === 'gemini',
       name: CONNECTION_DEFAULT_NAMES[connectionHarness(id)],
       start: () => api.call('connections.signIn', { id }),
       stop: () => api.call('connections.signInStop', { id }),
@@ -248,6 +251,11 @@ class SignInView {
   }
 
   #show(signIn: SignInProgress): void {
+    if (signIn.state === 'failed' && this.#target.failureMessage) {
+      this.element.hidden = false;
+      this.#details.hidden = true;
+      return this.#fail(signIn.text);
+    }
     const had = this.#hasFocus();
     this.element.hidden = false;
     this.#url = signIn.url;

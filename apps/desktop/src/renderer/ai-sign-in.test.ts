@@ -13,7 +13,14 @@ function setUp({
     takesCode: true,
   }),
   fail,
-}: { answer?: (id: string) => SignIn; fail?: string } = {}) {
+  id = 'claude',
+  command = 'claude auth login',
+}: {
+  id?: SignIn['id'];
+  command?: string;
+  answer?: (id: string) => SignIn;
+  fail?: string;
+} = {}) {
   document.body.innerHTML = '<div id="row"></div>';
   const row = document.querySelector<HTMLElement>('#row')!;
   const events = new Set<(event: HostEvent) => void>();
@@ -48,21 +55,21 @@ function setUp({
       return () => states.delete(listener);
     },
   };
-  const part = createSignIn(api, 'claude', { onDone: () => (done += 1) });
+  const part = createSignIn(api, id, { onDone: () => (done += 1) });
   const button = signInButton(
     api,
-    { kind: 'signIn', command: 'claude auth login' },
-    { id: 'claude', part, onSignedOut: () => (signedOut += 1) },
+    { kind: 'signIn', command },
+    { id, part, onSignedOut: () => (signedOut += 1) },
   );
   const signOut = signInButton(
     api,
     { kind: 'signOut', command: 'claude auth logout' },
-    { id: 'claude', part, onSignedOut: () => (signedOut += 1) },
+    { id, part, onSignedOut: () => (signedOut += 1) },
   );
   row.append(button, signOut, part.element);
   const emit = (signIn: Partial<SignIn>) => {
     const data: SignIn = {
-      id: 'claude',
+      id,
       state: 'waiting',
       url: 'https://claude.ai/oauth/authorize?code=true',
       text: 'Opening browser to sign in…\n',
@@ -126,6 +133,27 @@ describe('signing in from a row', () => {
     expect(q('.ai-sign-in-said').textContent).toBe('Signed in to Claude Code.');
     expect(q<HTMLFormElement>('.ai-sign-in-form').hidden).toBe(true);
     expect(done()).toBe(1);
+  });
+
+  it('shows Gemini’s fallback reason and copies the command for the added connection', async () => {
+    const command = "GEMINI_CLI_HOME='/work' gemini";
+    const { button, emit, q, flush, copied } = setUp({
+      id: 'gemini-0a1b2c3d',
+      command,
+    });
+    button.click();
+    await flush();
+    emit({
+      state: 'failed',
+      url: null,
+      takesCode: false,
+      text: 'Unknown Gemini screen.',
+    });
+    expect(q('.ai-sign-in-said').textContent).toBe('Unknown Gemini screen.');
+    expect(q<HTMLDetailsElement>('.ai-install-details').hidden).toBe(true);
+    q<HTMLButtonElement>('.ai-sign-in .ai-sub-fix button').click();
+    await flush();
+    expect(copied).toEqual([command]);
   });
 
   it('shows what the tool printed when it fails, with the command for a terminal', async () => {

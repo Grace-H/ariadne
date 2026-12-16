@@ -1,32 +1,28 @@
 import {
   CONNECTION_DEFAULT_NAMES,
   connectionHarness,
-  isAddedConnection,
   type ConnectionId,
   type SignIn,
 } from '@ariadne/contracts';
 import { execFile } from 'node:child_process';
+import type { AcpAccess } from '../acp/acp-access.ts';
+import { GeminiSignIn } from './gemini-sign-in.ts';
 import { RpcError } from '../rpc.ts';
 import { cleanOutput } from '../tool-install/install-run.ts';
 import {
-  signInFolderEnv,
+  connectionEnv,
   type ConnectionFinder,
   type Env,
 } from './sign-in-folder.ts';
 import { SignInRunner } from './sign-in-runner.ts';
 
 /**
- * Signing a connection in and out from Settings, with the tool's own,
- * unmodified commands: `claude auth login --claudeai` (the Claude
- * subscription, never the API console) and `codex login` (ChatGPT). Each
- * opens the browser by itself, prints the page's address for when it
- * doesn't, and waits on this computer for the browser to come back, so no
- * terminal is needed. Ariadne starts it with the connection's sign-in
- * folder, passes on what it prints and a code the user pastes, and reads
- * nothing it keeps. Never an ACP `authenticate`, never an API key.
+ * Settings starts each tool in its own sign-in folder. Claude Code and
+ * Codex have login commands. Gemini needs its interactive Google menu.
+ * Never call ACP authenticate or supply an API key.
  */
 
-/** The tools Ariadne signs in and out, as `SIGN_IN_HERE` names them. */
+/** Tools with separate sign-in and sign-out commands. */
 export type SignInTool = 'claude' | 'codex';
 
 const SIGN_IN_ARGS: Record<SignInTool, string[]> = {
@@ -57,6 +53,7 @@ export type SignInPrograms = Record<
 
 export interface SignInsOptions {
   programs: SignInPrograms;
+  gemini: Pick<AcpAccess, 'env' | 'find'>;
   connections: ConnectionFinder;
   /** Gets every change to a running sign-in. */
   emit: (signIn: SignIn) => void;
@@ -72,6 +69,7 @@ interface Started {
 
 /** Each connection's running sign-in, at most one per connection. */
 export class SignIns {
+  readonly #google = new Map<ConnectionId, GeminiSignIn>();
   readonly #options: SignInsOptions;
   readonly #runner: SignInRunner<ConnectionId>;
 
@@ -85,6 +83,24 @@ export class SignIns {
 
   /** Starts `id`'s sign-in, or answers with the one already running. */
   async start(id: ConnectionId): Promise<SignIn> {
+    if (connectionHarness(id) === 'gemini') {
+      const current = this.#google.get(id);
+      if (current) return current.progress;
+      const session = new GeminiSignIn(
+        id,
+        (progress) => {
+          if (progress.state !== 'waiting') this.#google.delete(id);
+          this.#options.emit(progress);
+        },
+        this.#options.timeoutMs,
+      );
+      const overlay = this.#overlay(id);
+      this.#google.set(id, session);
+      void session.start(this.#options.gemini, overlay).catch(() => {
+        session.stop();
+      });
+      return session.progress;
+    }
     const running = this.#runner.current(id);
     if (running) return running;
     const { tool, path, env } = await this.#program(id);
@@ -99,11 +115,14 @@ export class SignIns {
 
   /** Passes a code from the sign-in page on to `id`'s running sign-in. */
   code(id: ConnectionId, code: string): void {
+    const session = this.#google.get(id);
+    if (session) return session.code(code);
     this.#runner.code(id, code);
   }
 
   /** Stops `id`'s running sign-in, if one runs. */
   stop(id: ConnectionId): void {
+    this.#google.get(id)?.stop();
     this.#runner.stop(id);
   }
 
@@ -112,6 +131,8 @@ export class SignIns {
    * that runs for it. Answers with why it failed, if it did.
    */
   async signOut(id: ConnectionId): Promise<void> {
+    if (connectionHarness(id) === 'gemini')
+      throw new RpcError('bad_request', 'Use /auth in Gemini CLI to sign out.');
     this.stop(id);
     const { tool, path, env } = await this.#program(id);
     const failure = await runSignOut(path, SIGN_OUT_ARGS[tool], env);
@@ -124,7 +145,15 @@ export class SignIns {
 
   /** Stops every running sign-in: the host is closing. */
   close(): void {
+    for (const session of this.#google.values()) session.stop();
     this.#runner.close();
+  }
+
+  #overlay(id: ConnectionId): Env {
+    const overlay = connectionEnv(this.#options.connections, id);
+    if (!overlay)
+      throw new RpcError('bad_request', 'That connection was removed.');
+    return overlay;
   }
 
   /** The tool for `id`, found, with the connection's sign-in folder set. */
@@ -135,13 +164,7 @@ export class SignIns {
         'bad_request',
         `Ariadne can't sign ${CONNECTION_DEFAULT_NAMES[harness]} in or out itself. Use the command in its row.`,
       );
-    let overlay: Env = {};
-    if (isAddedConnection(id)) {
-      const added = this.#options.connections.find(id);
-      if (!added)
-        throw new RpcError('bad_request', 'That connection was removed.');
-      overlay = signInFolderEnv(added.harness, added.folder);
-    }
+    const overlay = this.#overlay(id);
     const program = this.#options.programs[harness];
     const path = await program.path();
     if (!path)

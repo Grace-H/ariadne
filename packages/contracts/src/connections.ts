@@ -197,16 +197,13 @@ export const ConnectionTest = z.object({
 });
 export type ConnectionTest = z.infer<typeof ConnectionTest>;
 
-/**
- * The tools Ariadne can sign in and out itself: their own sign-in opens the
- * browser and waits for it, with no terminal (`claude auth login`, `codex
- * login`). Gemini CLI and Antigravity CLI sign in only inside their own
- * terminal screen, and Copilot CLI's sign-in can't be checked without a
- * test, so those keep a command to copy.
- */
-export const SIGN_IN_HERE: readonly DefaultConnectionId[] = ['claude', 'codex'];
+/** Gemini CLI supports Sign in through its interactive Google prompt only. */
+export const SIGN_IN_HERE: readonly DefaultConnectionId[] = [
+  'claude',
+  'codex',
+  'gemini',
+];
 
-/** Whether Ariadne can sign connection `id` in and out itself. */
 export function signsInHere(id: ConnectionId): boolean {
   return SIGN_IN_HERE.includes(connectionHarness(id));
 }

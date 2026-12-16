@@ -121,6 +121,7 @@ export function connectionFeature(
     latest: latestVersions(),
   };
   const signIns = new SignIns({
+    gemini: access.acp.gemini,
     programs: {
       claude: { path: access.claude.claudePath, env: access.claude.env },
       codex: { path: access.codex.path, env: access.codex.env },

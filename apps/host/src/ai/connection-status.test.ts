@@ -389,6 +389,32 @@ esac`,
     });
   });
 
+  it('offers Sign in with the right fallback command for both Gemini rows', async () => {
+    const gemini = tool('gemini-login', '0.74.0');
+    const base = access();
+    base.acp.gemini = acp(
+      GEMINI_CLI,
+      gemini,
+      'Gemini CLI is not signed in: run `gemini` in a terminal.',
+    );
+    const rows = await connectionStatuses(base, [
+      {
+        id: 'gemini-0a1b2c3d',
+        harness: 'gemini',
+        folder: '/work',
+        name: 'Work',
+        own: false,
+      },
+    ]);
+    expect(rows[2]).toMatchObject({
+      problem: 'Choose Sign in to connect your Google account.',
+      fixes: [{ kind: 'signIn', command: 'gemini' }],
+    });
+    expect(rows.at(-1)?.fixes).toEqual([
+      { kind: 'signIn', command: "GEMINI_CLI_HOME='/work' gemini" },
+    ]);
+  });
+
   it('reads the ACP agents from their settings, without starting them', async () => {
     writeFileSync(
       join(home, '.gemini', 'google_accounts.json'),
@@ -448,7 +474,7 @@ esac`,
       account: null,
       problem:
         'Gemini CLI is set up to use an API key, not your Google account: run `gemini` in a terminal, then check again.',
-      fixes: [{ kind: 'command', command: 'gemini', label: 'Sign in' }],
+      fixes: [{ kind: 'signIn', command: 'gemini' }],
     });
   });
 

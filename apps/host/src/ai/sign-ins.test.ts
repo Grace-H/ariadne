@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { runSignOut, SignIns, type SignInPrograms } from './sign-ins.ts';
 import { signInPage } from './sign-in-runner.ts';
 
@@ -109,15 +109,40 @@ exec sleep 30`,
     own: true,
   };
 
+  const google: AddedConnection = {
+    ...work,
+    id: 'gemini-0a1b2c3d',
+    harness: 'gemini',
+    folder: join(dir, 'google'),
+  };
+
   function start(
-    over: { programs?: SignInPrograms; timeoutMs?: number } = {},
+    over: {
+      gemini?: string;
+      geminiHome?: string;
+      programs?: SignInPrograms;
+      timeoutMs?: number;
+    } = {},
   ): { events: SignIn[]; until: (state: SignIn['state']) => Promise<SignIn> } {
     const events: SignIn[] = [];
     const waiting: (() => void)[] = [];
     signIns?.close();
     signIns = new SignIns({
+      gemini: {
+        env: {
+          PATH: process.env['PATH'],
+          GEMINI_CLI_HOME: over.geminiHome ?? join(dir, 'default'),
+          GEMINI_FORCE_ENCRYPTED_FILE_STORAGE: 'true',
+        },
+        find: () =>
+          Promise.resolve(
+            over.gemini ? { command: over.gemini, args: [] } : undefined,
+          ),
+      },
       programs: over.programs ?? programs(),
-      connections: { find: (id) => (id === work.id ? work : undefined) },
+      connections: {
+        find: (id) => [work, google].find((item) => item.id === id),
+      },
       emit: (signIn) => {
         events.push(signIn);
         for (const wake of waiting.splice(0)) wake();
@@ -136,6 +161,90 @@ exec sleep 30`,
     };
     return { events, until };
   }
+
+  it('selects Google in an added folder and waits for a saved login, keeping echoed codes private', async () => {
+    const gemini = standIn(
+      'google-cli',
+      `
+[ -t 0 ] && [ "$*" = "--skip-trust" ] && [ -z "$GEMINI_FORCE_ENCRYPTED_FILE_STORAGE" ] || exit 1
+echo 'https://geminicli.com/privacy'
+echo '● 1. Sign in with Google'
+echo '  2. Use Gemini API Key'
+read -r choice
+[ -z "$choice" ] || exit 2
+echo 'https://accounts.google.com/o/oauth2/v2/auth?state=123'
+echo 'Enter the authorization code:'
+read -r code
+[ "$code" = "private-code" ] || exit 3
+mkdir -p "$GEMINI_CLI_HOME/.gemini"
+echo '{"security":{"auth":{"selectedType":"oauth-personal"}}}' > "$GEMINI_CLI_HOME/.gemini/settings.json"
+echo saved > "$GEMINI_CLI_HOME/.gemini/oauth_creds.json"
+exec sleep 30`,
+    );
+    const { events, until } = start({ gemini });
+    const first = await signIns!.start(google.id);
+    expect(await signIns!.start(google.id)).toBe(first);
+    const page = await until('waiting');
+    expect(page.url).toBe(
+      'https://accounts.google.com/o/oauth2/v2/auth?state=123',
+    );
+    await vi.waitFor(() => expect(events.at(-1)?.takesCode).toBe(true));
+    signIns!.code(google.id, 'private-code');
+    await until('done');
+    expect(
+      readFileSync(join(google.folder, '.gemini', 'settings.json'), 'utf8'),
+    ).toContain('oauth-personal');
+    expect(JSON.stringify(events)).not.toContain('private-code');
+  });
+
+  it('confirms the browser prompt on the default connection, clears an inherited keychain setting and stops without accepting a code', async () => {
+    const gemini = standIn(
+      'browser',
+      `
+[ -z "$GEMINI_FORCE_ENCRYPTED_FILE_STORAGE" ] || exit 1
+echo '│ Opening authentication page in your browser. │'
+echo '│ Do you want to continue? │'
+echo '│ ● 1. Yes │'
+read -r answer
+echo 'https://accounts.google.com/o/oauth2/v2/auth?state=browser'
+exec sleep 30`,
+    );
+    const { until } = start({ gemini });
+    await signIns!.start('gemini');
+    expect((await until('waiting')).takesCode).toBe(false);
+    expect(() => signIns!.code('gemini', 'wrong')).toThrow(/not waiting/);
+    signIns!.stop('gemini');
+    expect((await until('stopped')).url).toBeNull();
+  });
+
+  it('leaves an unfamiliar selection alone and explains the terminal fallback', async () => {
+    const gemini = standIn(
+      'changed',
+      `
+echo '  1. Sign in with Google'
+echo '● 2. Use Gemini API Key'
+read -r answer
+exit 1`,
+    );
+    const { until } = start({ gemini, timeoutMs: 500 });
+    await signIns!.start('gemini');
+    expect((await until('failed')).text).toContain("couldn't recognise");
+  });
+
+  it('refuses API key settings before starting Gemini', async () => {
+    const folder = join(dir, 'refused-home', '.gemini');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, 'settings.json'),
+      '{"selectedAuthType":"gemini-api-key"}',
+    );
+    const { until } = start({
+      gemini: standIn('refused', 'exit 1'),
+      geminiHome: join(dir, 'refused-home'),
+    });
+    await signIns!.start('gemini');
+    expect((await until('failed')).text).toContain('API key');
+  });
 
   it('runs Claude Code’s own sign-in, shows its page and passes a code on', async () => {
     const { until } = start();
@@ -218,8 +327,8 @@ exec sleep 30`,
         codex: { path: () => Promise.resolve(undefined), env: {} },
       }),
     });
-    await expect(signIns!.start('gemini')).rejects.toThrow(
-      /can't sign Gemini CLI in/,
+    await expect(signIns!.start('antigravity')).rejects.toThrow(
+      /can't sign Antigravity CLI in/,
     );
     await expect(signIns!.start('claude-99999999')).rejects.toThrow(/removed/);
     await expect(signIns!.start('codex')).rejects.toThrow(/not installed/);
