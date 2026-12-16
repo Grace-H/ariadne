@@ -94,6 +94,15 @@ function offerChip(label: string, pick: () => void): HTMLButtonElement {
   return offer;
 }
 
+/** While the search keeps to a project, one press searches them all. */
+function allProjectsChip(widen: () => void): HTMLButtonElement {
+  const all = offerChip('All projects', widen);
+  all.prepend(icon('grid'));
+  all.dataset['widen'] = 'true';
+  all.title = 'Search every project';
+  return all;
+}
+
 /**
  * The filter chips under the search box: the filters in use, each with a
  * ×, then the kinds to pick from, or the projects or days offered while
@@ -116,6 +125,13 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
     set.take(name, input.value);
   }
 
+  /** A press takes filter `name` off and searches again. */
+  function takeOff(name: FilterName): void {
+    take(name);
+    input.focus();
+    options.onChange();
+  }
+
   function pick(suggestion: FilterSuggestion): void {
     if (suggestion.from !== undefined) {
       const kept = input.value.slice(0, suggestion.from).trimEnd();
@@ -129,11 +145,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
 
   function render(): void {
     const inUse = set.order.map((name) =>
-      removableChip(name, label(name), () => {
-        take(name);
-        input.focus();
-        options.onChange();
-      }),
+      removableChip(name, label(name), () => takeOff(name)),
     );
     const typing = FILTER_NAMES.filter(
       (name) => pending[name] !== undefined,
@@ -141,7 +153,10 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
     const offered = suggestions.map((offer) =>
       offerChip(offer.label, () => pick(offer)),
     );
-    chips.replaceChildren(...inUse, ...typing, ...offered);
+    const widen = set.filters.project
+      ? [allProjectsChip(() => takeOff('project'))]
+      : [];
+    chips.replaceChildren(...inUse, ...widen, ...typing, ...offered);
     element.hidden = chips.childElementCount === 0;
   }
 

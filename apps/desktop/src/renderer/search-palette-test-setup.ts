@@ -34,6 +34,7 @@ interface StartState {
 export function setUp(start: Partial<StartState> = {}) {
   document.body.innerHTML = `
     <button id="search">Search</button>
+    <button id="project-search">Search project</button>
     <div id="palette" hidden><div>
       <input id="palette-input" /><ul id="palette-results"></ul>
     </div></div>`;
@@ -132,6 +133,8 @@ export function setUp(start: Partial<StartState> = {}) {
     openConversation,
     openRun,
     sharedFolder: (id) => sharedFolders.get(id),
+    projectSearch:
+      document.querySelector<HTMLButtonElement>('#project-search')!,
     shortcuts: () => ({
       recent: () => state.opened,
       current: () => state.openNow,

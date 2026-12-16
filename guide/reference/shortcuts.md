@@ -7,6 +7,7 @@ Press **Ctrl+/** in Ariadne for the full list, which always matches your build. 
 | Keys            | What it does                                                                                                                                  |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ctrl+K          | Search everything, and run commands                                                                                                           |
+| Ctrl+Shift+F    | [Search the project](/use/search#search-one-project) chosen in the sidebar (⇧⌘F on macOS)                                                     |
 | Ctrl+J          | Open or close the assistant                                                                                                                   |
 | Ctrl+D          | Open today's note                                                                                                                             |
 | Ctrl+/          | Show every shortcut                                                                                                                           |

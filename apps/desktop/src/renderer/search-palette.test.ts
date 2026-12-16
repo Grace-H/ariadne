@@ -641,6 +641,70 @@ describe('search palette filters', () => {
     );
   });
 
+  it('opens kept to the chosen project from the sidebar, and widens to all in one press', async () => {
+    const t = setUp();
+    document.querySelector<HTMLButtonElement>('#project-search')!.click();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(chips()).toEqual(['#Ember Run']);
+    expect(offers()[0]).toBe('All projects');
+    // Before anything is typed, the project's latest pages and tasks.
+    expect(t.call).toHaveBeenCalledWith('pages.search', {
+      query: '',
+      limit: 20,
+      projectId: 'game',
+    });
+    await t.type('plan');
+    expect(t.call).toHaveBeenLastCalledWith(
+      'search.meaning',
+      expect.objectContaining({ projectId: 'game' }),
+    );
+    t.call.mockClear();
+    document
+      .querySelector<HTMLButtonElement>('.palette-suggestion[data-widen]')!
+      .click();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(chips()).toEqual([]);
+    expect(offers()).not.toContain('All projects');
+    expect(input().value).toBe('plan');
+    expect(document.activeElement).toBe(input());
+    expect(t.call).toHaveBeenCalledWith('tasks.search', {
+      query: 'plan',
+      limit: 5,
+    });
+    // Ctrl+Z puts the project back.
+    await press('z', { ctrlKey: true });
+    expect(chips()).toEqual(['#Ember Run']);
+  });
+
+  it('searches everything from the sidebar under All projects, and from the title bar always', async () => {
+    const t = setUp();
+    t.shell.selectedProject = undefined;
+    document.querySelector<HTMLButtonElement>('#project-search')!.click();
+    expect(chips()).toEqual([]);
+    t.palette.hide();
+    t.shell.selectedProject = 'game';
+    document.querySelector<HTMLButtonElement>('#search')!.click();
+    expect(chips()).toEqual([]);
+  });
+
+  it('runs Search this project from its key, narrowing a search already open, and searches everything under All projects', async () => {
+    const t = setUp();
+    const command = () =>
+      t.shell.commands.list().find((each) => each.id === 'search.project')!;
+    expect(command().key).toBe('shift+f');
+    document.querySelector<HTMLButtonElement>('#search')!.click();
+    await t.type('plan');
+    expect(chips()).toEqual([]);
+    command().run();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(chips()).toEqual(['#Ember Run']);
+    expect(input().value).toBe('plan');
+    t.palette.hide();
+    t.shell.selectedProject = undefined;
+    command().run();
+    expect(chips()).toEqual([]);
+  });
+
   it('keeps to days from after: and before:, from local midnight', async () => {
     vi.setSystemTime(new Date(2026, 11, 11, 15, 0));
     const t = setUp();

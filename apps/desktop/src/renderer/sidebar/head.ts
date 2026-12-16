@@ -1,7 +1,7 @@
 /**
  * The sidebar's head (#1217): the chosen project's tile and name, which open
- * its menu (switch project, settings, Edit sidebar, archive), and Search and
- * New page as icons beside them.
+ * its menu (switch project, settings, Edit sidebar, archive), and Search
+ * (kept to that project) and New page as icons beside them.
  */
 import { isArchived, type Project } from '@ariadne/contracts';
 import { anyProject } from '../archived-projects.ts';
@@ -38,14 +38,25 @@ export function headLabel(project: Project | undefined): string {
   return isArchived(project) ? `${project.name} (archived)` : project.name;
 }
 
+/**
+ * Names Search for where it looks: the chosen project, with Ctrl Shift F,
+ * or everything, like Ctrl K, under All projects.
+ */
+function searchLabel(
+  search: HTMLButtonElement,
+  project: Project | undefined,
+): void {
+  if (project)
+    setIcon(search, 'search', `Search ${project.name}`, 'Ctrl Shift F');
+  else setIcon(search, 'search', 'Search everything', 'Ctrl K');
+}
+
 export function createSidebarHead(options: SidebarHeadOptions): SidebarHead {
   const { shell } = options;
   const menuButton = $<HTMLButtonElement>('#project-menu-button');
   const name = $('#sidebar-project');
   const tile = $('#sidebar-tile');
-  setIcon($<HTMLButtonElement>('#open-search'), 'search', 'Search', 'Ctrl K');
-  $<HTMLButtonElement>('#open-search').title =
-    'Search pages, tasks and commands (Ctrl K)';
+  const search = $<HTMLButtonElement>('#open-search');
   const newPage = $<HTMLButtonElement>('#new-page');
   setIcon(newPage, 'plus', 'New page', 'Ctrl N');
 
@@ -94,6 +105,7 @@ export function createSidebarHead(options: SidebarHeadOptions): SidebarHead {
   function render(): void {
     const project = anyProject(shell, shell.selectedProject);
     name.textContent = headLabel(project);
+    searchLabel(search, project);
     if (project) paintTile(tile, project);
     else {
       tile.className = 'sidebar-tile';

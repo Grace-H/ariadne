@@ -44,6 +44,7 @@ import {
 } from './palette.ts';
 import {
   createFilterBar,
+  type FilterBar,
   type FilteredQuery,
 } from './search-filters/filter-bar.ts';
 import {
@@ -74,6 +75,8 @@ export interface SearchPaletteOptions {
    * like a linked folder; undefined while unknown.
    */
   sharedFolder(projectId: string): SharedFolderState | undefined;
+  /** The sidebar head's Search, which opens kept to the chosen project. */
+  projectSearch?: HTMLButtonElement;
 }
 
 /** The command that opens search narrowed to mail (`/` in Mail). */
@@ -114,9 +117,9 @@ function pictureInPicture(
  * inside a project's linked files, and the window's commands (only those
  * after `>`). Chips under the box, or
  * `page:`, `#Project`, `after:` and `before:` typed in it, narrow the
- * search to one kind, one project or a span of days. Opens from the
- * sidebar's Search row, the title bar's search box (`searchButtons`) or
- * the shortcut.
+ * search to one kind, one project or a span of days. Opens on everything
+ * from the title bar's search box (`searchButtons`) and Ctrl K, and kept
+ * to the chosen project from the sidebar head's Search and Ctrl Shift F.
  */
 export function createSearchPalette(
   shell: Shell,
@@ -215,11 +218,12 @@ export function createSearchPalette(
     onError: shell.showError,
   });
 
-  function openSearch(filters?: SearchFilters, words?: string): void {
+  function openSearch(scope?: SearchFilters, words?: string): void {
     if (!shell.connected) return;
     // Send typed text first, so search sees the latest words.
     void shell.saveAll();
-    palette.show(filters, words);
+    narrowOpen(filters, input, scope);
+    palette.show(scope, words);
   }
   // A sidebar section's See all opens the search it shows.
   onSearchRequest((filters, words) => openSearch(filters, words));
@@ -242,8 +246,54 @@ export function createSearchPalette(
     shell.current?.editor,
     options.descriptionEditor(),
   ]);
-  commands.add(searchMailCommand(shell, openSearch));
+  commands.add(
+    searchMailCommand(shell, openSearch),
+    searchProject(shell, options.projectSearch, openSearch),
+  );
   return { ...palette, show: openSearch };
+}
+
+/**
+ * Keeps a search already open to `scope`, when one is asked for again (the
+ * sidebar's Search while Ctrl+K is open); show alone only selects the box.
+ */
+function narrowOpen(
+  bar: FilterBar,
+  input: HTMLInputElement,
+  scope: SearchFilters | undefined,
+): void {
+  if (!scope || $('#palette').hidden) return;
+  bar.reset(scope);
+  input.dispatchEvent(new Event('input'));
+}
+
+/** The chosen project as a search filter; none for All projects. */
+function projectFilter(shell: Shell): SearchFilters | undefined {
+  const project = anyProject(shell, shell.selectedProject);
+  return project && { project: { id: project.id, name: project.name } };
+}
+
+/**
+ * Search this project (Ctrl+Shift+F), which the sidebar head's Search
+ * (`button`) runs too: the palette kept to the project the sidebar shows,
+ * or on everything under All projects.
+ */
+function searchProject(
+  shell: Shell,
+  button: HTMLButtonElement | undefined,
+  openSearch: (filters?: SearchFilters) => void,
+): Command {
+  const run = () => openSearch(projectFilter(shell));
+  button?.addEventListener('click', run);
+  return {
+    id: 'search.project',
+    title: 'Search this project',
+    key: 'shift+f',
+    keywords: ['find', 'scope', 'in project'],
+    // Under All projects it searches everything, so the key is never dead.
+    enabled: () => shell.connected,
+    run,
+  };
 }
 
 /** Search mail, which `/` in Mail runs: the palette with Mail chosen. */

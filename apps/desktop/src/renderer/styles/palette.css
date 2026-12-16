@@ -94,6 +94,19 @@ button.palette-suggestion:hover {
   color: var(--text);
 }
 
+/* All projects, beside a project chip: it widens, so it stands apart from the kinds. */
+button.palette-suggestion[data-widen] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+}
+
+button.palette-suggestion[data-widen] > .icon-glyph {
+  width: 12px;
+  height: 12px;
+}
+
 #palette-results {
   list-style: none;
   margin: 0;

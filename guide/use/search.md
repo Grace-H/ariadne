@@ -1,6 +1,10 @@
 # Search and commands
 
-Press **Ctrl+K**, or choose the **Search** icon at the top of the sidebar, from anywhere in Ariadne, including over a web page.
+Press **Ctrl+K**, or click **Search or run a command** in the title bar, to search everything, from anywhere in Ariadne, including over a web page.
+
+## Search one project
+
+The **Search** icon beside the project's name at the top of the sidebar searches only that project: search opens with the project's chip, such as **#Cave Game**, under the box, and lists the project's latest pages, tasks and agent runs before you type. **Ctrl+Shift+F** (⇧⌘F on macOS), or **Search this project** in Ctrl+K, does the same. To search every project instead, press **All projects** beside the chip, or click the chip; **Ctrl+Z** puts it back. Pressed while search is open, they keep the words you typed and narrow them to the project. Under **All projects** in the sidebar, the icon and Ctrl+Shift+F search everything, like Ctrl+K.
 
 ## Before you type
 
@@ -47,13 +51,13 @@ Every search lists a mix of everything. To keep to one kind, one project or a sp
 | `after:` and a day, such as `after:monday`                            | What last changed (or arrived, was visited or started) on that day or later                                  |
 | `before:` and a day, such as `before:1 dec`                           | What last changed before that day                                                                            |
 
-![Search narrowed to the Cave Game project with a #Cave Game chip under the box, the kinds offered beside it, and the project's runs listed](/shots/search-filters.png)
+![Search opened from the sidebar, kept to the Cave Game project: a #Cave Game chip and All projects under the box, the kinds beside them, and the project’s latest task and pages listed](/shots/search-filters.png)
 
 A filter turns into a chip under the box as soon as it is complete, so `page: plan` leaves `plan` in the box and shows a **Pages** chip. While you type `#`, matching projects show under the box; press **Tab** to take the first. After `after:` or `before:`, **Today**, **Yesterday**, **This week**, **Last week**, **This month** and **Last month** show the same way. Days take the words a new task takes for its due date, looking back instead of ahead: `today`, `yesterday`, a weekday (the last one, today included), `last week`, `this month`, `3 days ago`, `2w`, `14 dec` (the last 14 December) or `2026-12-14`. A chip says the day it starts from, such as **From 7 Dec**.
 
 When search is narrowed to one kind, it lists up to 50 results instead of five, so `task:` alone lists your 50 most recently changed tasks, open ones first, `tab:` alone lists up to 50 open tabs across all windows, and `#Cave Game after:monday` lists what changed in that project this week. A project or a date filter alone lists up to 20 tasks instead of five. Commands don't show in a narrowed search.
 
-To take a filter off, click its chip, or press **Backspace** at the start of the box to take off the last one. **Ctrl+Z** (**Cmd+Z** on a Mac) puts it back. Each time you open search it starts without filters.
+To take a filter off, click its chip, or press **Backspace** at the start of the box to take off the last one. While search keeps to a project, **All projects** beside the chips takes the project off. **Ctrl+Z** (**Cmd+Z** on a Mac) puts it back. Each time you open search with Ctrl+K it starts without filters; from the sidebar's **Search** icon it starts kept to the project.
 
 Mail, events, chats, open tabs and sites belong to no project, so a project filter leaves them out. A date filter leaves out attachments, lines in files and open tabs. Use `file:` for PDF attachments and lines in project files. For folders, Ariadne searches the project you name with `#`, or else the project chosen in the sidebar.
 

@@ -71,7 +71,6 @@ watchWindow(api);
 const { showNotice, showError, run } = createNotice($('#notice'));
 const titleInput = $<HTMLTextAreaElement>('#page-title');
 const editorElement = $('#editor');
-const searchButton = $<HTMLButtonElement>('#open-search');
 const tasksButton = $<HTMLButtonElement>('#open-tasks');
 const mainArea = $('main');
 const commentsButton = $<HTMLButtonElement>('#open-comments');
@@ -285,7 +284,8 @@ const viewLinks: Omit<MainViewLinks, 'openSettings'> = {
   openRun: (id) => agentRuns.show({ run: id }),
   openConversation: (id) => chat.links.chipOptions.openConversation(id),
 };
-createSearchPalette(shell, [searchButton, rail.titleBar.search], {
+createSearchPalette(shell, [rail.titleBar.search], {
+  projectSearch: $<HTMLButtonElement>('#open-search'),
   openMail: (id) => mail.open(id),
   openEvent: (ref) => openCalendarEvent(ref),
   shortcuts: () => shortcuts,

@@ -91,11 +91,21 @@ describe('the sidebar head', () => {
     ).toBe('grid');
   });
 
+  it('names Search for the project it keeps to, or everything under All projects', () => {
+    const t = setup('orchid');
+    const search = document.querySelector<HTMLButtonElement>('#open-search')!;
+    expect(search.getAttribute('aria-label')).toBe('Search Orchid');
+    expect(search.title).toBe('Search Orchid (Ctrl Shift F)');
+    t.shell.selectedProject = undefined;
+    t.head.render();
+    expect(search.getAttribute('aria-label')).toBe('Search everything');
+    expect(search.title).toBe('Search everything (Ctrl K)');
+  });
+
   it('turns Search and New page into named icon buttons with their keys', () => {
     setup();
     const search = document.querySelector<HTMLButtonElement>('#open-search')!;
-    expect(search.getAttribute('aria-label')).toBe('Search');
-    expect(search.title).toBe('Search pages, tasks and commands (Ctrl K)');
+    expect(search.querySelector('[data-icon="search"]')).not.toBeNull();
     const add = document.querySelector<HTMLButtonElement>('#new-page')!;
     expect(add.getAttribute('aria-label')).toBe('New page');
     expect(add.title).toBe('New page (Ctrl N)');
