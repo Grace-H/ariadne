@@ -1,9 +1,6 @@
 import type { DatabaseRow } from '@ariadne/contracts';
 import { el } from '../../dom.ts';
-import {
-  createVirtualList,
-  markPosition,
-} from '../../virtual-list/virtual-list.ts';
+import { cardRows } from './rows.ts';
 import { cardElement, cardKey, cardStamp, type CardRef } from './card.ts';
 import { ONE_LANE, type CardGroup } from './card-groups.ts';
 import { groupHead, headStamp } from './group-head.ts';
@@ -49,7 +46,6 @@ function itemsOf(model: CardsModel): Item[] {
 export function createListLayout(hooks: LayoutHooks): CardLayout {
   const element = el('ul', { className: 'db-list' });
   let model: CardsModel | undefined;
-  let size = 0;
 
   /** A row or head that takes a card dropped on it into its group. */
   function dropsInto(item: HTMLElement, group: string): HTMLElement {
@@ -63,10 +59,10 @@ export function createListLayout(hooks: LayoutHooks): CardLayout {
     return item;
   }
 
-  const list = createVirtualList<Item>({
+  const list = cardRows<Item>({
     container: element,
     key: keyOf,
-    render: (item, index) => {
+    render: (item) => {
       if (item.kind === 'head') {
         const head = groupHead(
           item.group,
@@ -80,9 +76,9 @@ export function createListLayout(hooks: LayoutHooks): CardLayout {
       if (!look) return el('li');
       const card = cardElement(item.row, item.ref, look, hooks.card);
       card.classList.add('db-list-row');
-      return dropsInto(markPosition(card, index, size), item.ref.group);
+      return dropsInto(card, item.ref.group);
     },
-    spacer: () => el('li'),
+    position: (item) => item.kind === 'row',
     keep: () => {
       const dragged = hooks.drag.dragged;
       return dragged?.kind === 'card' ? [cardKey(dragged.ref)] : [];
@@ -102,7 +98,7 @@ export function createListLayout(hooks: LayoutHooks): CardLayout {
     draw(next) {
       model = next;
       const items = itemsOf(next);
-      size = items.length;
+
       list.update(items);
     },
     reveal(key) {

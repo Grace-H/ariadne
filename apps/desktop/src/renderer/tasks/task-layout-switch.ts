@@ -4,6 +4,7 @@ import { LAYOUT_KEY, type TasksContext } from './tasks-context.ts';
 const LAYOUT_NAMES: Record<TasksLayout, string> = {
   list: 'List',
   board: 'Board',
+  gallery: 'Gallery',
   table: 'Table',
   calendar: 'Calendar',
 };

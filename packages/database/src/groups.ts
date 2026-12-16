@@ -1,5 +1,8 @@
 import {
   hasChoices,
+  propertyValueText,
+  isSetByAriadne,
+  isLinkType,
   PageVersionAuthor,
   ROW_AUTHOR_NAMES,
   type DatabaseRow,
@@ -118,6 +121,7 @@ export function groupKeysOf(
   const value = valueOf(row, property);
   if (property.type === 'checkbox') return [String(value === true)];
   if (value === undefined) return [NO_GROUP];
+  if (typeof value === 'number') return [String(value)];
   if (Array.isArray(value)) return value.length > 0 ? value : [NO_GROUP];
   if (typeof value === 'string' && !property.type.endsWith('Time')) {
     return [value];
@@ -145,7 +149,7 @@ function fixedGroups(property: Grouped): Omit<RowGroup, 'rows'>[] {
     }));
     return [none, ...choices];
   }
-  return [];
+  return groupsBy(property) ? [] : [none];
 }
 
 /** A group only its rows make: a day, a person. */
@@ -155,16 +159,30 @@ function madeGroup(key: string, property: Grouped, dates: DateGrouping) {
   if (property.type.endsWith('By') && author.success) {
     return { key, name: ROW_AUTHOR_NAMES[author.data] };
   }
-  return { key, name: dateName(key, dates) };
+  if (property.type === 'date' || property.type.endsWith('Time'))
+    return { key, name: dateName(key, dates) };
+  const value =
+    property.type === 'number' || property.type === 'id'
+      ? Number(key)
+      : isLinkType(property.type)
+        ? [key]
+        : key;
+  return { key, name: propertyValueText(property, value) || key };
 }
 
 /** Days go in order, people in the app's, and nothing set comes last. */
-function madeOrder(a: string, b: string): number {
+function madeOrder(property: Grouped): (a: string, b: string) => number {
+  const numeric = property.type === 'number' || property.type === 'id';
+  return (a, b) => madeCompare(a, b, numeric);
+}
+
+function madeCompare(a: string, b: string, numeric: boolean): number {
   if (a === NO_GROUP || b === NO_GROUP) return a === NO_GROUP ? 1 : -1;
   const authors: readonly string[] = PageVersionAuthor.options;
   if (authors.includes(a) && authors.includes(b)) {
     return authors.indexOf(a) - authors.indexOf(b);
   }
+  if (numeric) return Number(a) - Number(b) || (a < b ? -1 : a > b ? 1 : 0);
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -214,7 +232,7 @@ export function groupRows(
   const known = new Set(fixed.map((g) => g.key));
   const made = [...byKey.keys()]
     .filter((key) => !known.has(key))
-    .sort(madeOrder)
+    .sort(madeOrder(property))
     .map((key) => madeGroup(key, property, options.dates));
   const groups = [...fixed, ...made].map((group) => ({
     ...group,
@@ -236,10 +254,10 @@ export function valueForGroup(
   from: string,
   to: string,
 ): PropertyValue | null | undefined {
-  if (!canMoveBetween(property.type) || from === to) return undefined;
+  if (isSetByAriadne(property.type) || from === to) return undefined;
   const value = valueOf(row, property);
   if (property.type === 'checkbox') return to === 'true';
-  if (property.type === 'multiSelect') {
+  if (property.type === 'multiSelect' || isLinkType(property.type)) {
     const now = Array.isArray(value) ? value : [];
     const kept = now.filter((id) => id !== from);
     const next = to === NO_GROUP || kept.includes(to) ? kept : [...kept, to];
@@ -250,5 +268,5 @@ export function valueForGroup(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) return undefined;
     return movedDate(value, to);
   }
-  return to;
+  return property.type === 'number' ? Number(to) : to;
 }

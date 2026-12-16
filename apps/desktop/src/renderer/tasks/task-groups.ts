@@ -2,7 +2,8 @@ import {
   byTargetDate,
   TASK_PRIORITIES,
   weekOf,
-  type CustomField,
+  type Property,
+  type WorkedOutTask,
   type Milestone,
   type Project,
   type ProjectTaskStatus,
@@ -12,15 +13,17 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '@ariadne/contracts';
-import { fieldIdOf, fieldsInScope } from '../custom-fields/field-filters.ts';
+import { fieldIdOf } from '../custom-fields/field-filters.ts';
 import { foldedGroups } from './folded-groups.ts';
 import { PRIORITY_LABELS, type ListGrouping } from './task-fields.ts';
 import { cacheInputs } from './task-cache.ts';
-import { ordered } from './task-columns.ts';
+import { propertyGroups } from './parts/property-groups.ts';
+import { ordered, tableProperties } from './task-columns.ts';
 import { boardOrder } from './task-moves.ts';
 import { columnKeyOf, moveTo } from '../task-statuses/statuses.ts';
 import {
   boardStatuses,
+  grouped,
   scoped,
   visible,
   type TaskFieldChange,
@@ -77,7 +80,8 @@ export interface GroupSource {
   /** The statuses of the project shown, or the built-in three. */
   statuses: readonly ProjectTaskStatus[];
   /** The custom fields of the project shown. */
-  fields: readonly CustomField[];
+  properties: readonly Property[];
+  worked?: ReadonlyMap<string, WorkedOutTask> | undefined;
   projects: readonly Project[];
   /** The project shown, which new tasks go to; undefined for all. */
   project: string | undefined;
@@ -205,7 +209,7 @@ function byLabel(source: GroupSource): Grouping {
  * Each task's epic, by id, or `none`: `laneOf` for every task at once, as
  * it reads the whole list on each call.
  */
-function lanesOf(all: readonly Task[]): Map<string, string> {
+export function lanesOf(all: readonly Task[]): Map<string, string> {
   const byId = new Map(all.map((task) => [task.id, task]));
   const lanes = new Map<string, string>();
   const laneFor = (task: Task, depth = 0): string => {
@@ -367,37 +371,9 @@ function byDue({ today }: GroupSource): Grouping {
   };
 }
 
-/** A group per choice of a choice field, then tasks without one. */
-function byChoice(field: CustomField, project: string | undefined): Grouping {
-  // A new task goes to the project shown, which must be the field's.
-  const adds = project === field.projectId;
-  const choices = new Set(field.choices.map((choice) => choice.id));
-  // Only tasks of the field's project can hold its values.
-  const into = (choice: string | null) => (task: Task) =>
-    task.projectId === field.projectId
-      ? setFields({ fieldValues: { [field.id]: choice } })
-      : undefined;
-  return {
-    heads: [
-      ...field.choices.map((choice) => ({
-        key: choice.id,
-        name: choice.name,
-        moveIn: into(choice.id),
-        adds,
-      })),
-      { key: 'none', name: `No ${field.name}`, moveIn: into(null), adds },
-    ],
-    keysOf: (task) => {
-      const held = task.fieldValues[field.id];
-      return [typeof held === 'string' && choices.has(held) ? held : 'none'];
-    },
-  };
-}
-
-/** The choice fields the list can group by: those of the project shown. */
-export function groupingFields(fields: readonly CustomField[]): CustomField[] {
-  return fields.filter(
-    (field) => field.type === 'choice' && field.choices.length > 0,
+export function cardProperties(context: TasksContext): Property[] {
+  return context.properties.filter(
+    (p) => context.project === undefined || p.databaseId === context.project,
   );
 }
 
@@ -409,11 +385,6 @@ const NO_GROUPING: Grouping = {
 };
 
 function groupingOf(grouping: ListGrouping, source: GroupSource): Grouping {
-  const fieldId = fieldIdOf(grouping);
-  if (fieldId !== undefined) {
-    const field = source.fields.find((f) => f.id === fieldId);
-    return field ? byChoice(field, source.project) : byStatus(source);
-  }
   switch (grouping) {
     case 'status':
       return byStatus(source);
@@ -433,6 +404,13 @@ function groupingOf(grouping: ListGrouping, source: GroupSource): Grouping {
       return byDue(source);
     case 'none':
       return NO_GROUPING;
+    case 'type':
+    case 'key':
+    case 'created':
+    case 'updated':
+    case 'progress':
+      // Without a matching column, use the same fallback as a lost property.
+      return byStatus(source);
   }
   return byStatus(source);
 }
@@ -446,6 +424,9 @@ export function groupTasks(
   grouping: ListGrouping,
   source: GroupSource,
 ): ListGroup[] {
+  const id = fieldIdOf(grouping) ?? grouping;
+  const property = source.properties.find((p) => p.id === id);
+  if (property) return propertyGroups(property, source);
   const { heads, keysOf } = groupingOf(grouping, source);
   const tasks = new Map<string, Task[]>(heads.map((head) => [head.key, []]));
   for (const task of inOrder(source.tasks, source.ordered)) {
@@ -483,9 +464,18 @@ const cache = new WeakMap<
   { inputs: readonly unknown[]; groups: ListGroup[] }
 >();
 
+function groupProperties(context: TasksContext) {
+  const { listGroup } = context.filters;
+  if (grouped(context)) return [];
+  if (fieldIdOf(listGroup)) return cardProperties(context);
+  if (['type', 'key', 'created', 'updated', 'progress'].includes(listGroup))
+    return tableProperties(context).filter((p) => p.id === listGroup);
+  return [];
+}
+
 function groupsOf(context: TasksContext, tasks: readonly Task[]): ListGroup[] {
   const inScope = scoped(context);
-  return groupTasks(context.filters.listGroup, {
+  return groupTasks(grouped(context) ? 'status' : context.filters.listGroup, {
     tasks,
     all: context.tasks,
     inScope,
@@ -493,7 +483,8 @@ function groupsOf(context: TasksContext, tasks: readonly Task[]): ListGroup[] {
     sprints: context.sprints,
     milestones: context.milestones,
     statuses: boardStatuses(context),
-    fields: fieldsInScope(context.fields, context.project),
+    properties: groupProperties(context),
+    worked: context.worked,
     projects:
       context.project === undefined
         ? context.projects()
@@ -520,8 +511,16 @@ export function shownGroups(
  */
 export function listOrder(context: TasksContext): string[] {
   const folded = foldedGroups(context);
-  const ids = shownGroups(context)
-    .filter((group) => !folded.has(group.key))
-    .flatMap((group) => group.tasks.map((task) => task.id));
-  return [...new Set(ids)];
+  const lanes = grouped(context) ? lanesOf(context.tasks) : undefined;
+  const groups = shownGroups(context).filter((group) => !folded.has(group.key));
+  const tasks = groups.flatMap((g) => g.tasks);
+  if (!lanes) return [...new Set(tasks.map((t) => t.id))];
+  const byLane = new Map<string, string[]>();
+  for (const task of context.tasks)
+    if (task.kind === 'epic') byLane.set(task.id, []);
+  byLane.set('none', []);
+  for (const task of tasks)
+    if (task.kind !== 'epic')
+      byLane.get(lanes.get(task.id) ?? 'none')?.push(task.id);
+  return [...byLane.values()].flat();
 }

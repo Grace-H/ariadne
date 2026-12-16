@@ -111,3 +111,52 @@ describe('valueForGroup', () => {
     ).toBeUndefined();
   });
 });
+
+describe('task property groups', () => {
+  it('keeps zero apart from a missing value and writes numbers as numbers', () => {
+    const points = {
+      id: 'points',
+      name: 'Points',
+      type: 'number' as const,
+      options: {},
+    };
+    const row = { ...BOOKS.dune, values: { points: 0 } };
+    expect(shape(groupRows([row, BOOKS.odes], points, month))).toEqual([
+      ['No Points', ['odes']],
+      ['0', ['Dune']],
+    ]);
+    expect(valueForGroup(row, points, '0', '3.5')).toBe(3.5);
+    expect(valueForGroup(row, points, '0', '')).toBeNull();
+  });
+  it('orders number groups by value, not as text', () => {
+    const points = {
+      id: 'points',
+      name: 'Points',
+      type: 'number' as const,
+      options: {},
+    };
+    const rows = [10, 2, 3, -1].map((n) => ({
+      ...BOOKS.dune,
+      id: String(n),
+      values: { points: n },
+    }));
+    expect(groupRows(rows, points, month).map((g) => g.key)).toEqual([
+      '',
+      '-1',
+      '2',
+      '3',
+      '10',
+    ]);
+  });
+  it('keeps text literal and separate from the empty group', () => {
+    const name = {
+      id: 'name',
+      name: 'Name',
+      type: 'text' as const,
+      options: {},
+    };
+    const row = { ...BOOKS.dune, values: { name: '<tag>|~:' } };
+    expect(groupRows([row], name, month).at(-1)?.name).toBe('<tag>|~:');
+    expect(valueForGroup(row, name, '', '004')).toBe('004');
+  });
+});

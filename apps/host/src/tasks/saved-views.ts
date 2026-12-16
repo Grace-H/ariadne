@@ -4,6 +4,7 @@ import {
   viewSorts,
   DEFAULT_VIEW_FILTERS,
   MAX_SAVED_VIEWS,
+  TASK_LAYOUTS,
   type RpcMethodName,
   type SavedView,
   type SavedViewSettings,
@@ -38,19 +39,25 @@ function stored(settings: SavedViewSettings) {
   };
 }
 
-function toView({ id, projectId, name, settings }: ViewRow): SavedView {
+/** A stored layout the task views don't offer (yet) opens as a list, so one
+ * such row never breaks `savedViews.list` for every other view. */
+function taskLayout(layout: string): SavedViewSettings['layout'] {
+  return (TASK_LAYOUTS as readonly string[]).includes(layout)
+    ? (layout as SavedViewSettings['layout'])
+    : 'list';
+}
+
+export function toView({ id, projectId, name, settings }: ViewRow): SavedView {
   if ('filters' in settings) return { id, projectId, name, settings };
   const { filter, sorts, order, hidden, widths, wrap, calculations, layout } =
     readViewSettings(settings);
-  if (layout === 'timeline' || layout === 'gallery')
-    throw new TaskError('View not found');
   const groups = 'taskGroups' in settings ? settings.taskGroups : {};
   return {
     id,
     projectId,
     name,
     settings: {
-      layout,
+      layout: taskLayout(layout),
       filter,
       sorts,
       filters: { ...DEFAULT_VIEW_FILTERS, ...groups },

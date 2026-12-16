@@ -60,6 +60,12 @@ export function createTaskToolbar(context: TasksContext) {
     context.render();
   }
   const display = createTaskDisplayMenu(context, (change) => {
+    if (context.layout === 'board' && change.listGroup) {
+      change =
+        change.listGroup === 'epic'
+          ? { group: 'epic', listGroup: 'status' }
+          : { ...change, group: 'none' };
+    }
     context.filters = { ...context.filters, ...change, sort: 'manual' };
     if (change.sort)
       context.table = { ...context.table, sorts: taskSorts(change.sort) };

@@ -46,8 +46,9 @@ const section = (t: Harness, name: string) =>
 const foldButton = (t: Harness, name: string) =>
   section(t, name).querySelector<HTMLButtonElement>('.task-group-fold')!;
 
-function press(key: string): KeyboardEvent {
+function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   const event = new KeyboardEvent('keydown', {
+    ...init,
     key,
     bubbles: true,
     cancelable: true,
@@ -342,4 +343,197 @@ describe("a group's +", () => {
     expect(t.calls.at(-1)).toMatchObject({ params: { labels: [BUG.id] } });
     expect(groups(t)[0]).toEqual(['Bug 2', ['Crash', 'Flicker']]);
   });
+});
+
+describe.each(['board', 'gallery', 'list'])('%s property groups', (layout) => {
+  it('moves one person, keeps the other and shows the property', async () => {
+    const projectId = '00000000-0000-4000-9000-000000000022';
+    const id = '00000000-0000-4000-9000-000000000023';
+    const a = {
+      ...task('Alpha', 'todo', 0),
+      projectId,
+      fieldValues: { [id]: ['me', 'Ada'] },
+    };
+    const b = {
+      ...task('Beta', 'todo', 1),
+      projectId,
+      fieldValues: { [id]: ['Grace'] },
+    };
+    const t = setup([a, b]);
+    t.setWorkedOut(
+      [
+        {
+          id,
+          name: 'Owner',
+          type: 'person',
+          databaseId: projectId,
+          options: {},
+        },
+      ],
+      [],
+    );
+    await t.view.show();
+    t.root
+      .querySelector<HTMLButtonElement>('[data-layout="' + layout + '"]')!
+      .click();
+    pick(t, 'Grouping', 'field:' + id);
+    const group = (name: string) =>
+      [...t.root.querySelectorAll('section[data-group]')].find(
+        (s) => s.querySelector('.task-group-name')?.textContent === name,
+      )!;
+    const row = group('You').querySelector('li[data-id]')!;
+    expect(row.textContent).toContain('Owner · You, Ada');
+    drag(
+      'dragstart',
+      layout === 'list' ? row.querySelector('.task-key')! : row,
+    );
+    drag('drop', group('Grace'));
+    await t.settle();
+    expect(t.calls.find((c) => c.method === 'tasks.setFields')).toMatchObject({
+      params: { id: a.id, fieldValues: { [id]: ['Ada', 'Grace'] } },
+    });
+  });
+});
+
+it('keeps gallery order, folds groups and selects only visible cards', async () => {
+  const t = setup(tasks());
+  await t.view.show();
+  t.root.querySelector<HTMLButtonElement>('[data-layout="gallery"]')!.click();
+  pick(t, 'Grouping', 'priority');
+  expect(t.root.querySelectorAll('.db-gallery-cards .task-card')).toHaveLength(
+    3,
+  );
+  addSort(t.root, 'title', 'descending');
+  expect(
+    [...t.root.querySelectorAll('.task-card-title')].map((e) => e.textContent),
+  ).toEqual(['Docs', 'Crash', 'Typo']);
+  foldButton(t, 'Urgent').focus();
+  foldButton(t, 'Urgent').click();
+  expect(t.root.querySelectorAll('.task-card')).toHaveLength(1);
+  const open = t
+    .cardOf('Typo')
+    .querySelector<HTMLButtonElement>('.task-card-open')!;
+  open.focus();
+  press('x');
+  expect(t.cardOf('Typo').dataset.selected).toBe('true');
+});
+
+it('groups gallery cards by a computed value without accepting a drop on it', async () => {
+  const projectId = '00000000-0000-4000-9000-000000000022';
+  const id = '00000000-0000-4000-9000-000000000023';
+  const rows = tasks().map((t) => ({ ...t, projectId }));
+  const t = setup(rows);
+  t.setWorkedOut(
+    [
+      {
+        id,
+        name: 'Double',
+        type: 'formula',
+        databaseId: projectId,
+        options: {},
+      },
+    ],
+    rows.map((r, i) => ({
+      id: r.id,
+      values: { [id]: 2 * i },
+      createdBy: 'user',
+      editedBy: 'user',
+    })),
+  );
+  await t.view.show();
+  await t.settle();
+  t.root.querySelector<HTMLButtonElement>('[data-layout="gallery"]')!.click();
+  pick(t, 'Grouping', 'field:' + id);
+  const card = t.cardOf('Docs');
+  expect(card.textContent).toContain('Double · 4');
+  expect(section(t, '4').contains(card)).toBe(true);
+  drag('dragstart', card);
+  expect(drag('dragover', section(t, '2')).defaultPrevented).toBe(false);
+  drag('dragend', card);
+});
+
+describe.each(['gallery', 'list'])('%s keys', (layout) => {
+  const open = (t: Harness, title: string) =>
+    layout === 'list'
+      ? [...t.root.querySelectorAll<HTMLTextAreaElement>('.task-title')]
+          .find((el) => el.value === title)!
+          .closest('li')!
+          .querySelector<HTMLElement>('.task-key')!
+      : t.cardOf(title).querySelector<HTMLElement>('.task-card-open')!;
+  it('moves between tasks with J and K', async () => {
+    const t = setup(tasks());
+    await t.view.show();
+    t.root
+      .querySelector<HTMLButtonElement>(`[data-layout="${layout}"]`)!
+      .click();
+    open(t, 'Crash').focus();
+    press('j');
+    expect(document.activeElement).not.toBe(open(t, 'Crash'));
+    press('k');
+    expect(document.activeElement).toBe(open(t, 'Crash'));
+  });
+});
+
+it('says why Alt+Right leaves a gallery card where it is', async () => {
+  const projectId = '00000000-0000-4000-9000-000000000022';
+  const id = '00000000-0000-4000-9000-000000000023';
+  const rows = tasks().map((t) => ({ ...t, projectId }));
+  const t = setup(rows);
+  t.setWorkedOut(
+    [
+      {
+        id,
+        name: 'Double',
+        type: 'formula',
+        databaseId: projectId,
+        options: {},
+      },
+    ],
+    rows.map((r, i) => ({
+      id: r.id,
+      values: { [id]: 2 * i },
+      createdBy: 'user',
+      editedBy: 'user',
+    })),
+  );
+  await t.view.show();
+  await t.settle();
+  t.root.querySelector<HTMLButtonElement>('[data-layout="gallery"]')!.click();
+  pick(t, 'Grouping', 'field:' + id);
+  t.cardOf('Crash').querySelector<HTMLElement>('.task-card-open')!.focus();
+  document.activeElement!.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  expect(t.root.querySelector('[role="status"]')!.textContent).toMatch(
+    /can't be changed/,
+  );
+  expect(t.calls.some((c) => c.method === 'tasks.setFields')).toBe(false);
+});
+
+it('moves a task to the next group with Alt+Right and says so', async () => {
+  const t = setup(tasks());
+  await t.view.show();
+  t.root.querySelector<HTMLButtonElement>('[data-layout="gallery"]')!.click();
+  pick(t, 'Grouping', 'priority');
+  t.cardOf('Crash').querySelector<HTMLElement>('.task-card-open')!.focus();
+  const event = new KeyboardEvent('keydown', {
+    key: 'ArrowRight',
+    altKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  document.activeElement!.dispatchEvent(event);
+  await t.settle();
+  expect(t.calls.find((c) => c.method === 'tasks.changeMany')).toMatchObject({
+    params: { change: { priority: 'high' } },
+  });
+  expect(t.root.querySelector('[role="status"]')!.textContent).toMatch(/High/);
+  press('z', { ctrlKey: true });
+  await t.settle();
+  expect(t.calls.some((c) => c.method === 'tasks.undoMany')).toBe(true);
 });

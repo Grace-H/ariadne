@@ -6,6 +6,7 @@ import { dropIndex, groupByStatus } from '../task-moves.ts';
 import { tasksInStatus } from '../../task-statuses/statuses.ts';
 import {
   findTask,
+  laneFor,
   type TaskFieldChange,
   type TasksContext,
 } from '../tasks-context.ts';
@@ -25,6 +26,8 @@ export interface ListDrops {
   draggable(handle: HTMLElement, task: Task, section: DropSection): void;
   /** Makes `section` take tasks dragged from other groups, or within it. */
   accept(section: DropSection): void;
+  /** Changes a task's fields as a drop does: one undo takes it back. */
+  setFields(task: Task, fields: TaskFieldChange): void;
   endStray(): void;
 }
 
@@ -63,7 +66,10 @@ export function createListDrops({
 
   /** In manual order by status, a drop lands at a place in the group. */
   const placed = () =>
-    context.filters.listGroup === 'status' && !ordered(context);
+    context.layout !== 'gallery' &&
+    (context.filters.listGroup === 'status' ||
+      (context.layout === 'board' && context.filters.group === 'epic')) &&
+    !ordered(context);
 
   /** What dropping the dragged task on `group` does, if it can go there. */
   function dropOf(
@@ -76,18 +82,6 @@ export function createListDrops({
     }
     const move = group.moveIn(task, from);
     return move && { task, move };
-  }
-
-  /** The row the drop at `y` goes before, if any. */
-  function rowAfter(list: HTMLElement, y: number): HTMLElement | undefined {
-    const others = [...list.querySelectorAll<HTMLElement>('li.task')].filter(
-      (li) => li.dataset.id !== drag.id,
-    );
-    const middles = others.map((li) => {
-      const box = li.getBoundingClientRect();
-      return box.top + box.height / 2;
-    });
-    return others[dropIndex(middles, y)];
   }
 
   /** Moves `task` into status group `group`, before `beforeId` if placed. */
@@ -110,7 +104,9 @@ export function createListDrops({
     const at = others.findIndex((t) => t.id === beforeId);
     // Below the last row shown, not below every hidden one too.
     const last = group.tasks.filter((t) => t.id !== task.id).at(-1);
-    const end = last ? others.indexOf(last) + 1 : others.length;
+    const end = last
+      ? others.findIndex((t) => t.id === last.id) + 1
+      : others.length;
     context.move(task.id, status, at < 0 ? end : at, { statusId });
   }
 
@@ -122,9 +118,11 @@ export function createListDrops({
 
   function dropped(section: DropSection, event: DragEvent): void {
     const drop = dropOf(section.group);
+    if (drop && laneFor(context, drop.task) !== section.element.dataset.lane)
+      return;
     if (!drop) return;
     event.preventDefault();
-    const beforeId = rowAfter(section.list, event.clientY)?.dataset.id;
+    const beforeId = rowAfter(drag.id, section.list, event.clientY)?.dataset.id;
     drag.end();
     const { task, move } = drop;
     if ('status' in move) moveTo(task, section.group, beforeId);
@@ -147,12 +145,14 @@ export function createListDrops({
     accept(section) {
       const { element, list } = section;
       element.addEventListener('dragover', (event) => {
-        if (!drag.id || !dropOf(section.group)) return;
+        const drop = dropOf(section.group);
+        if (!drop || laneFor(context, drop.task) !== element.dataset.lane)
+          return;
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
         element.classList.add('drop-target');
         if (!placed() || list.hidden) return;
-        const before = rowAfter(list, event.clientY);
+        const before = rowAfter(drag.id, list, event.clientY);
         if (before) list.insertBefore(marker, before);
         else list.append(marker);
       });
@@ -165,6 +165,7 @@ export function createListDrops({
       });
       element.addEventListener('drop', (event) => dropped(section, event));
     },
+    setFields,
     endStray: () => drag.endStray(),
   };
 }
@@ -186,4 +187,19 @@ function asBulk(fields: TaskFieldChange): BulkTaskChange | undefined {
     return { field: 'project', projectId: fields.projectId };
   }
   return undefined;
+}
+/** The row the drop at `y` goes before, if any. */
+function rowAfter(
+  id: string | undefined,
+  list: HTMLElement,
+  y: number,
+): HTMLElement | undefined {
+  const others = [
+    ...list.querySelectorAll<HTMLElement>('li.task, li.task-card'),
+  ].filter((li) => li.dataset.id !== id);
+  const middles = others.map((li) => {
+    const box = li.getBoundingClientRect();
+    return box.top + box.height / 2;
+  });
+  return others[dropIndex(middles, y)];
 }

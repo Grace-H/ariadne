@@ -70,8 +70,8 @@ export const COLOR_LABELS: Record<LabelColor, string> = {
 };
 
 /**
- * What the list can group by: a field of every task, a custom choice
- * field (`field:<id>`), or nothing (one plain list).
+ * What the list can group by: a field of every task, a project property
+ * (`field:<id>`), or nothing (one plain list).
  */
 export const LIST_GROUPINGS = [
   'status',
@@ -81,6 +81,11 @@ export const LIST_GROUPINGS = [
   'epic',
   'sprint',
   'milestone',
+  'type',
+  'key',
+  'progress',
+  'created',
+  'updated',
   'due',
   'none',
 ] as const;
@@ -94,6 +99,11 @@ export const GROUPING_LABELS: Record<BuiltInGrouping, string> = {
   epic: 'Epic',
   sprint: 'Sprint',
   milestone: 'Milestone',
+  type: 'Type',
+  key: 'Key',
+  progress: 'Progress',
+  created: 'Created',
+  updated: 'Updated',
   due: 'Due date',
   none: 'No grouping',
 };

@@ -25,7 +25,6 @@ import {
 import { createTaskCalendar } from './parts/task-calendar-view.ts';
 import { createLayoutSwitch } from './task-layout-switch.ts';
 import { TaskTable } from './table/task-table.ts';
-import { createTasksBoard } from './parts/tasks-board.ts';
 import {
   followTasks,
   listAll,
@@ -84,7 +83,7 @@ export interface TasksView {
 }
 
 /**
- * The tasks, as a list, a board, a table or a calendar (see `tasks-list.ts`,
+ * The tasks, as a list, board, gallery, table or calendar (see `tasks-list.ts`,
  * `tasks-board.ts`, `table/task-table.ts` and `task-calendar-view.ts`), with
  * filters shared by all of them and one open task at a time
  * (`task-detail.ts`). This module holds them together: it owns the tasks,
@@ -215,7 +214,7 @@ export function createTasksView({
     change: (change, ids) => selection.change(change, ids),
     drawWaiting,
   });
-  const board = createTasksBoard(context, controls, drawWaiting, startIn);
+
   const calendar = createTaskCalendar(context, controls, drawWaiting, notify);
   const listPane = el('div', { className: 'task-list' });
   const selection = createTaskSelection(context, listPane);
@@ -225,8 +224,8 @@ export function createTasksView({
     notify,
     openFilters: filterBar.open,
   });
-  const layouts = [list, board, table, calendar].map((part) => part.element);
-  const empty = createTasksEmpty(context, [...layouts, board.hint], add);
+  const layouts = [list.element, list.board, table.element, calendar.element];
+  const empty = createTasksEmpty(context, [...layouts, list.hint], add);
   // The selection's changes go through its bar, so one Undo takes them back.
   const toggle = followTodayKey(context, {
     changeSelected(change) {
@@ -241,7 +240,7 @@ export function createTasksView({
     toolbar,
     newTask.element,
     empty.element,
-    board.hint,
+    list.hint,
     ...layouts,
     announcer,
     selection.bar,
@@ -322,7 +321,7 @@ export function createTasksView({
   /** True while redraws wait: a drag, a pressed button or a field in use. */
   function held(): boolean {
     return (
-      Boolean(board.dragging ?? list.dragging ?? calendar.dragging) ||
+      Boolean(list.dragging ?? calendar.dragging) ||
       pressing ||
       editingField(root)
     );
@@ -469,7 +468,7 @@ export function createTasksView({
     if (!target) {
       // A row's copy in another label group (`<id>~<group>:…`) is its task's.
       const id = key.slice(0, key.indexOf(':')).split('~')[0] ?? '';
-      if (list.reveal(id) || table.reveal(id) || board.reveal(id)) {
+      if (list.reveal(id) || table.reveal(id)) {
         target = find();
       }
     }
@@ -503,7 +502,6 @@ export function createTasksView({
     context.drawing = {};
     selection.render();
     list.render();
-    board.render();
     table.render();
     calendar.render();
     empty.render();
@@ -518,7 +516,7 @@ export function createTasksView({
   return {
     async show(taskId, focus) {
       const shown = shows.ask();
-      for (const part of [board, list, calendar]) part.endStrayDrag();
+      for (const part of [list, calendar]) part.endStrayDrag();
       root.hidden = false;
       if (renderLater) render();
       // The saved view first, so the tasks never show in another layout.

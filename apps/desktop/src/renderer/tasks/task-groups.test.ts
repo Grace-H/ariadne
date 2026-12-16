@@ -80,7 +80,15 @@ function source(tasks: Task[], more: Partial<GroupSource> = {}): GroupSource {
     sprints: [CLOSED, OPEN],
     milestones: [],
     statuses: DEFAULT_STATUSES,
-    fields: [ENGINE],
+    properties: [
+      {
+        id: ENGINE.id,
+        name: ENGINE.name,
+        databaseId: ENGINE.projectId,
+        type: 'select',
+        options: { choices: ENGINE.choices },
+      },
+    ],
     projects: [GAME],
     project: undefined,
     ordered: false,

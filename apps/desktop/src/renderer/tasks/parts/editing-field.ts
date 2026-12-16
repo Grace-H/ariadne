@@ -1,6 +1,6 @@
 /** The task view's fields whose popups a redraw would close or reset. */
 const HELD_FIELDS =
-  '.task-due, .task-priority, .task-kind-select, .task-parent-select, .task-sprint-select, .task-milestone-select, .task-field-value, .task-repeat-gap-input, .task-reminder-at *, [aria-expanded="true"], .date-picker-panel *';
+  '.task-due, .task-priority, .task-kind-select, .task-parent-select, .task-sprint-select, .task-milestone-select, .task-field-value, .task-repeat-gap-input, .task-reminder-at *, [aria-expanded="true"]:not(.task-group-fold), .date-picker-panel *';
 
 /**
  * Whether the user is in a field inside `root`: a redraw would rebuild it,

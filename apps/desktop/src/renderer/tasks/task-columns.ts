@@ -392,11 +392,11 @@ function withPending(row: DatabaseRow, pending: PendingValues): DatabaseRow {
 }
 
 /** `row` with what the host worked out laid over its values and authors. */
-function withWorkedOut(
+export function withWorkedOut(
   row: DatabaseRow,
-  worked: ReadonlyMap<string, WorkedOutTask>,
+  worked: ReadonlyMap<string, WorkedOutTask> | undefined,
 ): DatabaseRow {
-  const found = worked.get(row.id);
+  const found = worked?.get(row.id);
   if (!found) return row;
   return {
     ...row,
@@ -441,16 +441,12 @@ export function tableContent(
 ): TableContent {
   const properties = tableProperties(context);
   const shown = scoped(context).sort(boardOrder);
-  const byId = new Map<string, Task>();
-  for (const task of context.tasks) byId.set(task.id, task);
-  const index = {
-    byId,
-    counts: tally(context.tasks),
-    statuses: boardStatuses(context),
-  };
-  const rows = shown.map((task) =>
-    withPending(withWorkedOut(new TaskRow(task, index), worked), pending),
+  const { byId, rowOf } = taskRows(
+    context.tasks,
+    boardStatuses(context),
+    worked,
   );
+  const rows = shown.map((task) => withPending(rowOf(task), pending));
   const filter = context.filters.filter ?? taskFilter(context.filters);
   const sorts = context.table.sorts;
   const search = context.filters.search;
@@ -579,4 +575,18 @@ function queryTasks(
     { filter, sorts, search },
     { now: today, keep: pinned },
   ).map((row) => original.get(row.id) ?? row);
+}
+
+/** The same lazy task values and authors for the grid and card groups. */
+export function taskRows(
+  tasks: readonly Task[],
+  statuses: readonly ProjectTaskStatus[],
+  worked: ReadonlyMap<string, WorkedOutTask> = new Map(),
+) {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const index = { byId, counts: tally(tasks), statuses };
+  return {
+    byId,
+    rowOf: (task: Task) => withWorkedOut(new TaskRow(task, index), worked),
+  };
 }

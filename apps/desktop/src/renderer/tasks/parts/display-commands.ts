@@ -1,5 +1,5 @@
 import type { Command, CommandSource } from '../../commands/registry.ts';
-import { fieldKey, fieldsInScope } from '../../custom-fields/field-filters.ts';
+import { fieldKey } from '../../custom-fields/field-filters.ts';
 import {
   groupingLabel,
   LIST_GROUPINGS,
@@ -8,7 +8,7 @@ import {
   type ListGrouping,
   type TaskSort,
 } from '../task-fields.ts';
-import { groupingFields } from '../task-groups.ts';
+import { cardProperties } from '../task-groups.ts';
 import type { TasksContext } from '../tasks-context.ts';
 import type { TaskDisplayMenu } from './task-display-menu.ts';
 
@@ -35,8 +35,9 @@ export function createDisplayCommands({
     const { layout, filters } = context;
     if (!showing()) return [];
     const { commands, display } = toolbar;
-    if (layout !== 'list' && layout !== 'board') return commands;
-    const fields = fieldsInScope(context.fields, context.project);
+    if (layout !== 'list' && layout !== 'board' && layout !== 'gallery')
+      return commands;
+    const fields = cardProperties(context);
     const open: Command = {
       id: 'tasks.display',
       title: 'Display options',
@@ -48,21 +49,27 @@ export function createDisplayCommands({
     );
     const orderBy = orders.map((sort: TaskSort): Command => ({
       id: `tasks.orderBy.${sort}`,
-      title: `Order tasks by ${sortLabel(sort, context.fields)}`,
+      title: `Order tasks by ${fields.find((p) => fieldKey(p.id) === sort)?.name ?? sortLabel(sort, context.fields)}`,
       keywords: [...keywords, 'sort', 'order'],
       run: () => display.set({ sort }),
     }));
-    if (layout === 'board') return [...commands, open, ...orderBy];
+
     const groupings = [
       ...LIST_GROUPINGS,
-      ...groupingFields(fields).map((f) => fieldKey(f.id)),
-    ].filter((grouping) => grouping !== filters.listGroup);
+      ...fields.map((f) => fieldKey(f.id)),
+    ].filter(
+      (grouping) =>
+        grouping !==
+        (layout === 'board' && filters.group === 'epic'
+          ? 'epic'
+          : filters.listGroup),
+    );
     const groupBy = groupings.map((listGroup: ListGrouping): Command => ({
       id: `tasks.groupBy.${listGroup}`,
       title:
         listGroup === 'none'
           ? 'Show tasks without groups'
-          : `Group tasks by ${groupingLabel(listGroup, context.fields)}`,
+          : `Group tasks by ${fields.find((p) => fieldKey(p.id) === listGroup)?.name ?? groupingLabel(listGroup, context.fields)}`,
       keywords: [...keywords, 'group'],
       run: () => display.set({ listGroup }),
     }));

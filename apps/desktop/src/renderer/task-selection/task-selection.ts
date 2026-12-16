@@ -7,8 +7,6 @@ import { listOrder } from '../tasks/task-groups.ts';
 import { STATUS_LABELS } from '../tasks/task-moves.ts';
 import {
   boardStatuses,
-  grouped,
-  shownColumns,
   visible,
   type TasksContext,
 } from '../tasks/tasks-context.ts';
@@ -75,19 +73,14 @@ export function markSelected(
   named.setAttribute('aria-description', 'Selected');
 }
 
-/** The tasks the layout shows, in the order it shows them; none on the calendar. */
+/** The tasks the layout shows, in the order it shows them; none on the
+ * date layouts (calendar, timeline), and none on a layout not named here. */
 export function shownOrder(context: TasksContext): string[] {
-  if (context.layout === 'calendar') return [];
-  if (context.layout === 'list') return listOrder(context);
-  if (context.layout === 'table') {
-    return tableContent(context).rows.map((row) => row.id);
-  }
-  const columns = shownColumns(context);
-  // A grouped board shows epics as rows, not cards.
-  return boardStatuses(context)
-    .flatMap((status) => columns[status.id] ?? [])
-    .filter((task) => !grouped(context) || task.kind !== 'epic')
-    .map((task) => task.id);
+  const { layout } = context;
+  if (layout === 'table') return tableContent(context).rows.map((r) => r.id);
+  if (layout === 'list' || layout === 'board' || layout === 'gallery')
+    return listOrder(context);
+  return [];
 }
 
 /** Keeping a selection only needs membership. Building the table again

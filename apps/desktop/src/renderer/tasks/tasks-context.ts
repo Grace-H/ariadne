@@ -21,16 +21,11 @@ import { laneOf } from './task-fields.ts';
 import { FILTERS_KEY, isFiltered, type TaskFilters } from './view-filters.ts';
 import { followList, withRows, type ListFollower } from '../list-changes.ts';
 import { boardOrder } from './task-moves.ts';
-import { columnKeyOf, moveTo, statusesFor } from '../task-statuses/statuses.ts';
+import { moveTo, statusesFor } from '../task-statuses/statuses.ts';
 import type { TableSettings } from './table-settings.ts';
 import { didAction } from '../tips/actions.ts';
 import type { Asked, LatestAnswer } from '../latest-answer.ts';
-import {
-  boardStatuses,
-  visible,
-  ordered,
-  type TableContent,
-} from './task-columns.ts';
+import type { TableContent } from './task-columns.ts';
 export { boardStatuses, scoped, visible } from './task-columns.ts';
 
 export const LAYOUT_KEY = 'ariadne.tasks.layout';
@@ -245,33 +240,6 @@ export function moveToStatus(
   return context.move(task.id, to.status, undefined, {
     statusId: to.statusId,
   });
-}
-
-/**
- * The tasks each status shows, by status id (the stage for a built-in
- * status): filtered, in the chosen order. On a grouped board, only those in
- * `lane`; epics are rows there, not cards.
- */
-export function shownColumns(
-  context: TasksContext,
-  lane?: string,
-): Record<string, Task[]> {
-  const statuses = boardStatuses(context);
-  const shown =
-    lane === undefined
-      ? visible(context)
-      : visible(context).filter(
-          (task) =>
-            task.kind !== 'epic' && laneOf(context.tasks, task) === lane,
-        );
-  const columns: Record<string, Task[]> = Object.fromEntries(
-    statuses.map((status) => [status.id, [] as Task[]]),
-  );
-  for (const task of ordered(context)
-    ? shown
-    : shown.sort((a, b) => a.position - b.position))
-    columns[columnKeyOf(task, statuses)]?.push(task);
-  return columns;
 }
 
 /** A status group's count, or how many of them show when filtered: `2 of 4`. */

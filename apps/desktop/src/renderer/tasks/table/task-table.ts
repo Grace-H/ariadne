@@ -35,7 +35,6 @@ import {
   isReadOnly,
   isTaskColumn,
   tableContent,
-  tableProperties,
   type TableContent,
 } from '../task-columns.ts';
 import { blockedMark } from '../parts/task-blocks.ts';
@@ -155,7 +154,13 @@ export class TaskTable {
       c.filters.filter?.items.length ||
       c.table.sorts.length
     );
-    const compute = querying && needsWorkedOut(tableProperties(c));
+    const compute =
+      (querying || (!shown && c.layout !== 'calendar')) &&
+      needsWorkedOut(
+        c.properties.filter(
+          (p) => c.project === undefined || p.databaseId === c.project,
+        ),
+      );
     if (compute)
       this.#worked.sync(
         scoped(c).map((t) => t.id),

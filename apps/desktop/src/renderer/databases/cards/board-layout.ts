@@ -1,10 +1,7 @@
+import { setChildren, cardSections, cardRows } from './rows.ts';
 import type { DatabaseRow } from '@ariadne/contracts';
 import { el } from '../../dom.ts';
-import {
-  createVirtualList,
-  markPosition,
-  type VirtualList,
-} from '../../virtual-list/virtual-list.ts';
+import { type VirtualList } from '../../virtual-list/virtual-list.ts';
 import { cardElement, cardStamp, type CardRef } from './card.ts';
 import { ONE_LANE, type CardGroup } from './card-groups.ts';
 import { groupHead, headStamp } from './group-head.ts';
@@ -32,19 +29,6 @@ interface Column {
   headStamp?: string;
 }
 
-/**
- * Makes `nodes` the children of `parent`, keeping the first that are
- * already in place, so a redraw doesn't move the one with the keyboard.
- */
-function setChildren(parent: HTMLElement, nodes: readonly Node[]) {
-  const now = parent.childNodes;
-  let same = 0;
-  while (same < nodes.length && now[same] === nodes[same]) same += 1;
-  if (same === nodes.length && now.length === nodes.length) return;
-  while (parent.childNodes.length > same) parent.lastChild?.remove();
-  parent.append(...nodes.slice(same));
-}
-
 /** A card about the height of a title and a line of values. */
 const CARD_HEIGHT = 84;
 
@@ -61,17 +45,16 @@ function boardColumn(
     element: section,
     list,
     group,
-    cards: createVirtualList<DatabaseRow>({
+    cards: cardRows<DatabaseRow>({
       container: list,
       key: (row) => row.id,
-      render: (row, index) => {
+      render: (row) => {
         const ref: CardRef = { row: row.id, group: column.group.key, lane };
         const look = lookOf();
         if (!look) return el('li');
-        const card = cardElement(row, ref, look, hooks.card);
-        return markPosition(card, index, column.group.rows.length);
+        return cardElement(row, ref, look, hooks.card);
       },
-      spacer: () => el('li'),
+
       keep: () => {
         const dragged = hooks.drag.dragged;
         return dragged?.kind === 'card' ? [dragged.ref.row] : [];
@@ -127,26 +110,21 @@ function laneArea(key: string, hooks: LayoutHooks): HTMLElement {
 
 export function createBoardLayout(hooks: LayoutHooks): CardLayout {
   const element = el('div', { className: 'db-board' });
-  const columns = new Map<string, Column>();
+  const columns = cardSections<Column>((c) => c.cards.dispose());
   let model: CardsModel | undefined;
 
-  function fill(lane: string, group: CardGroup, used: Set<string>) {
-    const key = `${lane}|${group.key}`;
-    used.add(key);
-    let column = columns.get(key);
-    if (!column) {
-      column = boardColumn(lane, group, hooks, () => model?.look);
-      columns.set(key, column);
-    }
-    column.group = group;
-    const { element: section, list } = column;
-    section.dataset.folded = String(group.folded);
-    list.hidden = group.folded;
-    drawHead(column, lane, model?.look.version ?? 0, hooks);
-    column.cards.update(group.folded ? [] : group.rows);
-    return section;
+  function fill(lane: string, group: CardGroup) {
+    return columns.fill(
+      lane + '|' + group.key,
+      () => boardColumn(lane, group, hooks, () => model?.look),
+      group.folded,
+      (column) => {
+        column.group = group;
+        drawHead(column, lane, model?.look.version ?? 0, hooks);
+        column.cards.update(group.folded ? [] : group.rows);
+      },
+    );
   }
-
   /** Each lane's row of columns, kept so its scroll and focus stay. */
   const rows = new Map<string, HTMLElement>();
   const lanes = new Map<string, HTMLElement>();
@@ -174,7 +152,7 @@ export function createBoardLayout(hooks: LayoutHooks): CardLayout {
     used.add(`row|${lane}`);
     setChildren(
       columnsRow,
-      groups.map((g) => fill(lane, g, used)),
+      groups.map((g) => fill(lane, g)),
     );
     return columnsRow;
   }
@@ -219,11 +197,7 @@ export function createBoardLayout(hooks: LayoutHooks): CardLayout {
         lanes.delete(key);
         laneHeads.delete(key);
       }
-      for (const [key, column] of columns) {
-        if (used.has(key)) continue;
-        column.cards.dispose();
-        columns.delete(key);
-      }
+      columns.finish();
     },
     reveal(key) {
       const [lane = '', group = ''] = key.split('|');
@@ -239,8 +213,7 @@ export function createBoardLayout(hooks: LayoutHooks): CardLayout {
       return card?.querySelector<HTMLElement>('.db-card-open') ?? undefined;
     },
     dispose() {
-      for (const column of columns.values()) column.cards.dispose();
-      columns.clear();
+      columns.finish();
     },
   };
 }

@@ -52,15 +52,19 @@ Press the trash icon on a task's row (it shows when you point at the row), then 
 The switch under the title changes the layout. Each project remembers the one you used.
 
 - **List**: tasks in groups, by status unless you choose otherwise under **Display**, with full titles. Rows run the full width of the view with a thin line between them, and each group's name heads it on a shaded band. Press a task's status circle to change its status.
-- **Board**: a column per status (the project's own [statuses](/settings/general), when it set them), each a shaded well with its cards raised on it. Drag cards between and within columns, or Tab to a card and use **Alt+arrow keys**. **Grouping: Epic** under **Display** puts each epic in its own row.
+- **Board** shows a column per group. It starts with the project's [statuses](/settings/general). Drag a card between columns, or focus it and press **Alt+←** or **Alt+→**. With **Status** and no sorts, drag within a column or use **Alt+↑** and **Alt+↓** to change the order. Choose **Epic** to give each epic a row of status columns.
+- **Gallery** fits as many cards across as the window allows. Click a title to open its task. Use **J** and **K** to step through the cards and **Enter** to open one. Drag a card to another group or use **Alt+←** and **Alt+→**.
+
+![Task gallery grouped by status, with priorities and due dates on cards](/shots/task-gallery.png)
+
 - **Table**: a row per task and a column per field, which works like a [database's table](/use/databases#the-table). See [The table](#the-table).
 - **Calendar**: tasks on their due dates by **Month** or **Week**, with **Previous**, **Next** and **Today**. Drag a task to another day or onto **No date**, or Tab to it and use **Alt+arrow keys** (a day, or a week with Up and Down). After a move, **Undo** in the message at the bottom puts it back. Events from your [calendars](/use/calendars) show beside them.
 
 ## Group and order the list
 
-Use **Display** to choose how the list and board group tasks.
+In **List**, **Board** or **Gallery**, open **Display** and choose **Grouping**. Use **Sort** to order tasks within each group. Your own properties appear under the title when they have a value and are shown in the table.
 
-- **Grouping** groups the list by **Status**, **Priority**, **Project**, **Label**, **Epic**, **Sprint**, **Milestone**, **Due date** or one of your own choice fields (such as **Engine**), or **No grouping** for one plain list. A task with several labels shows under each of them. Due dates fall into **Overdue**, **Today**, **This week**, **Later**, **Past** (finished tasks that were due before today) and **No due date**. On the board, **Grouping** puts each epic in its own row, or not.
+- Group by **Status**, **Priority**, **Project**, **Label**, **Epic**, **Sprint**, **Milestone**, **Due date**, **Type**, **Key**, **Progress**, **Created**, **Updated** or any of your own properties. Choose **No grouping** to see all tasks together. A task with several labels shows under each of them. Due dates fall into **Overdue**, **Today**, **This week**, **Later**, **Past** (finished tasks that were due before today) and **No due date**. A task with several people or choices appears in each group. Dragging it from one person to another replaces just that person. A calculated value, such as a formula or a rollup, can group tasks but cannot be changed by dragging.
 - **Show empty groups** shows groups with no tasks in them, so you can drop or add a task there.
 
 Click a group's name to fold it, and again to show it; each grouping remembers which groups you folded, and so does each saved view. **J** and **K** skip folded groups. **Ctrl+K** has **Fold every group**, **Show every group**, **Group tasks by…**, **Order tasks by…** and **Display options** too.
@@ -85,15 +89,15 @@ The table keeps its columns, widths, sort and totals for next time, and each [sa
 
 ## Change several tasks at once
 
-In the list, the table or the board, hold Ctrl (⌘ on macOS) and click tasks to select them (in the table, tick a row's box), or click one and Shift-click another to select every task between them. **Ctrl+A** selects every task shown, and **Esc** clears the selection. With the keyboard, move to a task with **J** and **K** and press **X** (or **Shift+Space**).
+In the list, table, gallery or board, hold Ctrl (⌘ on macOS) and click tasks to select them (in the table, tick a row's box), or click one and Shift-click another to select every task between them. **Ctrl+A** selects every task shown, and **Esc** clears the selection. With the keyboard, move to a task with **J** and **K** and press **X** (or **Shift+Space**).
 
 In the table, tick the boxes beside two tasks and choose **Set property** in the bar below. Choose **Priority**, then **High**, to change both at once. You can also set status, due date, labels, type, epic, sprint, milestone or a property the selected tasks share. Setting **Labels** replaces the whole set. **Undo** or **Ctrl+Z** takes the change back.
 
-In the list and board, use the selection bar to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
+In the list, gallery and board, use the selection bar to set their **Status**, **Priority**, **Due date** (pick a day or type one in words), **Project**, to add or take off a **Label**, or to add them to [Today](/use/home#today) or remove them, all at once. **Undo** (or **Ctrl+Z**) puts back what the last change set, as long as the tasks stay selected; a field you changed again since stays as you left it. Undoing a **Project** change brings back each task's custom property values and keeps subtasks under their parents. **Delete** moves the selected tasks to the [Trash](#delete-and-restore-tasks) once you press it again, with an **Undo** right after. The calendar has no selection.
 
 ## Work from the keyboard
 
-In the list, the board or the table, press **J** and **K** to move from task to task (the arrow keys do the same on a task's key), and **Enter** to open the one you are on, with its title ready to edit (press **Enter** again to write in its text). **Esc** brings you back to the list, on the same task.
+In the list, board, gallery or table, press **J** and **K** to move from task to task (the arrow keys do the same on a task's key), and **Enter** to open the one you are on, with its title ready to edit (press **Enter** again to write in its text). **Esc** brings you back to the list, on the same task.
 
 On a task, a letter opens a small menu to change it: **S** for its status, **P** its priority, **D** its due date, **L** its labels and **M** its project. Type a few letters to find a choice, use ↑ and ↓, and press **Enter**; **Esc** closes the menu without a change. **D** opens the task's date picker, where you can type a day in words, such as _fri_, _next week_, _in 3 days_ or _14 dec_. **Ctrl+Z** puts back what the last status, priority, label or project change set.
 
@@ -107,7 +111,7 @@ The keys don't work while you type in a field, such as a task's title. See every
 
 ## Filter and save views
 
-The list, board, table and calendar share **Filter**, **Sort** and **Search**. Switch layouts to see the same tasks another way. In **Ctrl+K**, choose **Filter tasks**, **Sort tasks** or **Search tasks in this view**.
+The list, board, gallery, table and calendar share **Filter**, **Sort** and **Search**. Switch layouts to see the same tasks another way. In **Ctrl+K**, choose **Filter tasks**, **Sort tasks** or **Search tasks in this view**.
 
 - Choose **Filter** → **Add filter**, then a property, a condition and a value. Try **Priority** **is** **High**. Join conditions with **And** or **Or**. Use **Add filter group** to find open tasks with either of two labels. Remove a chip to drop its filter, or choose **Clear** to remove all filters.
 - Choose **Sort** → **Add sort**. Try **Due** ascending, then **Priority** descending to put urgent tasks first on the same day. Move a sort up or down to change which one takes precedence. Remove all sorts to drag tasks into your own order again.

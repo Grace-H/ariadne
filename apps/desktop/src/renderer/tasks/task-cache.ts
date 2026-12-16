@@ -6,6 +6,7 @@ export function cacheInputs(context: TasksContext): readonly unknown[] {
   return [
     context.tasks,
     context.filters,
+    context.layout,
     context.table.sorts,
     context.worked,
     context.properties,

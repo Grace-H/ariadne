@@ -1,5 +1,6 @@
 import { MAX_SAVED_VIEWS, type SavedViewSettings } from '@ariadne/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
+import { toView } from './saved-views.ts';
 import { startHost, type RunningHost } from '../server.ts';
 import { connectClient, result } from '../test-client.ts';
 import { createHostToken } from '../token.ts';
@@ -38,6 +39,40 @@ const TABLE: SavedViewSettings = {
 };
 
 describe('saved views over RPC', () => {
+  it('opens a stored layout the tasks do not offer as a list', () => {
+    const row = (layout: string) =>
+      ({
+        id: 'a',
+        projectId: null,
+        name: 'Odd',
+        settings: { layout, filter: undefined },
+      }) as unknown as Parameters<typeof toView>[0];
+    expect(toView(row('timeline')).settings.layout).toBe('list');
+    expect(toView(row('gallery')).settings.layout).toBe('gallery');
+  });
+  it('reopens a task gallery with its grouping', async () => {
+    host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });
+    const app = await connectClient(host.url, TOKEN);
+    const settings = {
+      ...BOARD,
+      layout: 'gallery',
+      filters: { ...BOARD.filters, listGroup: 'priority' },
+    };
+    result(
+      await app.call('savedViews.create', {
+        projectId: null,
+        name: 'Cards',
+        settings,
+      }),
+    );
+    expect(result(await app.call('savedViews.list'))).toMatchObject([
+      {
+        name: 'Cards',
+        settings: { layout: 'gallery', filters: { listGroup: 'priority' } },
+      },
+    ]);
+    app.socket.close();
+  });
   it('saves, renames, changes and deletes views, and tells other clients', async () => {
     host = await startHost({ token: TOKEN, databasePath: ':memory:', port: 0 });
     const app = await connectClient(host.url, TOKEN);

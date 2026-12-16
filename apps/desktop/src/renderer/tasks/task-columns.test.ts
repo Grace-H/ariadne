@@ -91,6 +91,7 @@ describe('the task table at scale', () => {
   it('lays out 10,000 tasks quickly, sorted or in board order', () => {
     const tasks = Array.from({ length: 10_000 }, (_, i) => ({
       ...task(`Task ${i}`, i % 3 === 0 ? 'done' : 'todo', i),
+      key: `T-${i}`,
       dueDate:
         i % 2 ? `2027-01-${String((i % 28) + 1).padStart(2, '0')}` : null,
     }));

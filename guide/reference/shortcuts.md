@@ -342,7 +342,7 @@ When you write a [formula](/use/databases#work-values-out-with-formulas), when a
 
 | Keys           | What it does                                                                                       |
 | -------------- | -------------------------------------------------------------------------------------------------- |
-| J, K           | Next or previous task in the list, board or table                                                  |
+| J, K           | Next or previous task in the list, board, gallery or table                                         |
 | ↑ ↓            | On a task's key: next or previous task                                                             |
 | Enter          | Open the task, its title ready to edit                                                             |
 | Esc            | Back to the list from an open task's title                                                         |
@@ -355,10 +355,10 @@ When you write a [formula](/use/databases#work-values-out-with-formulas), when a
 | Space          | On a task's status circle: finish the task, or open a finished one again                           |
 | Ctrl+K         | Open, add to Today, delete or change the focused task                                              |
 | Arrow keys     | Board: move between cards; Table: move between cells, as in a [database's table](#database-tables) |
-| Alt+arrow keys | Board: move the card                                                                               |
+| Alt+arrow keys | On a board or gallery, Alt+← or Alt+→ changes groups. Alt+↑ or Alt+↓ reorders a status column.     |
 | Alt+← →        | Calendar: move the task a day                                                                      |
 | Alt+↑ ↓        | Calendar: move the task a week                                                                     |
-| Ctrl+click     | Select or unselect a task (list, board, table)                                                     |
+| Ctrl+click     | Select or unselect a task (list, board, gallery, table)                                            |
 | Shift+click    | Select every task from the last one clicked                                                        |
 | Shift+Space    | Select or unselect the task whose key or card has focus                                            |
 | Ctrl+A         | Select every task shown                                                                            |

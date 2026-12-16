@@ -1,4 +1,4 @@
-import { fieldKey, fieldsInScope } from '../../custom-fields/field-filters.ts';
+import { fieldKey } from '../../custom-fields/field-filters.ts';
 import { el } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import type { PickerChoice } from '../../picker/choices.ts';
@@ -10,7 +10,7 @@ import {
   LIST_GROUPINGS,
 } from '../task-fields.ts';
 import { type TaskFilters } from '../view-filters.ts';
-import { groupingFields } from '../task-groups.ts';
+import { cardProperties } from '../task-groups.ts';
 import { columnsPart } from '../../databases/table-parts.ts';
 import { tableProperties } from '../task-columns.ts';
 import { saveFilters, type TasksContext } from '../tasks-context.ts';
@@ -25,12 +25,6 @@ export interface TaskDisplayMenu {
   /** Changes the grouping, ordering or empty groups, as the menu does. */
   set(change: Partial<TaskFilters>): void;
 }
-
-/** The board's own grouping: none, or a row per epic. */
-const BOARD_GROUPS: readonly PickerChoice[] = [
-  { value: 'none', text: 'No grouping' },
-  { value: 'epic', text: 'Epic' },
-];
 
 /** Drops a grouping by a field that is gone, once fields are known. */
 function dropLost(context: TasksContext, groups: PickerChoice[]): void {
@@ -55,13 +49,13 @@ function dropLost(context: TasksContext, groups: PickerChoice[]): void {
 
 /** The list's groupings: built-in ones, then the fields'. */
 function listChoices(context: TasksContext) {
-  const fields = fieldsInScope(context.fields, context.project);
+  const fields = cardProperties(context);
   const listGroups: PickerChoice[] = [
     ...LIST_GROUPINGS.filter((g) => g !== 'none').map((value) => ({
       value,
       text: GROUPING_LABELS[value],
     })),
-    ...groupingFields(fields).map((f) => ({
+    ...fields.map((f) => ({
       value: fieldKey(f.id),
       text: f.name,
     })),
@@ -99,7 +93,7 @@ function renderColumns(context: TasksContext, columns: HTMLElement): void {
 
 /**
  * The Display menu of the list and board (#820), as Linear's display
- * options: what the list (or the board's rows) is grouped by and whether the list shows empty groups; for the
+ * options: grouping and empty groups on lists, boards and galleries. For the
  * table, whether long text wraps and which columns show (#1172). The
  * calendar goes by day, so it shows none.
  * `change` applies a change to the filters and remembers it.
@@ -150,11 +144,7 @@ export function createTaskDisplayMenu(
   panel.append(groupRows, columns);
 
   grouping.addEventListener('change', () =>
-    change(
-      context.layout === 'board'
-        ? { group: grouping.value === 'epic' ? 'epic' : 'none' }
-        : { listGroup: grouping.value as TaskFilters['listGroup'] },
-    ),
+    change({ listGroup: grouping.value as TaskFilters['listGroup'] }),
   );
   empty.addEventListener('change', () =>
     change({ emptyGroups: empty.checked }),
@@ -175,11 +165,16 @@ export function createTaskDisplayMenu(
     const listGroups = listChoices(context);
     dropLost(context, listGroups);
     const board = layout === 'board';
-    grouping.setChoices(board ? BOARD_GROUPS : listGroups);
-    grouping.value = board ? context.filters.group : context.filters.listGroup;
+    grouping.setChoices(listGroups);
+    grouping.value =
+      board && context.filters.group === 'epic'
+        ? 'epic'
+        : context.filters.listGroup;
 
     empty.checked = context.filters.emptyGroups;
-    emptyRow.hidden = board || context.filters.listGroup === 'none';
+    emptyRow.hidden =
+      (board && context.filters.group === 'epic') ||
+      context.filters.listGroup === 'none';
     if (emptyRow.hidden && emptyRow.contains(document.activeElement)) {
       grouping.focus();
     }

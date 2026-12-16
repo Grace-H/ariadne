@@ -17,7 +17,13 @@ export type SavedViewId = z.infer<typeof SavedViewId>;
  * a table with a row per task and a column per field, or a calendar of due
  * dates.
  */
-export const TASK_LAYOUTS = ['list', 'board', 'table', 'calendar'] as const;
+export const TASK_LAYOUTS = [
+  'list',
+  'board',
+  'gallery',
+  'table',
+  'calendar',
+] as const;
 export type TasksLayout = (typeof TASK_LAYOUTS)[number];
 
 /** A saved view's name: one line, no surrounding spaces. */
