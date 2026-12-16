@@ -3,6 +3,7 @@ import {
   MAX_BOOKMARKS,
   type Bookmark,
   type RpcMethodName,
+  type RpcParams,
   type SiteSuggestion,
 } from '@ariadne/contracts';
 import type { Connection, HostContext, HostFeature } from '../host-feature.ts';
@@ -111,16 +112,7 @@ export function browserHistoryFeature(
       'browserHistory.recordIcon': ({ url, icon }) => ({
         recorded: topSites.recordIcon(url, icon),
       }),
-      'browserHistory.suggest': ({ query, profile, limit, ...span }) =>
-        suggestions(
-          // No words and no span, no suggestions: not every bookmark.
-          query.trim() || hasSpan(span)
-            ? bookmarks.matching(query, limit, span)
-            : [],
-          // Bookmarked addresses may be among them: ask for enough.
-          history.sites(query, profile, { limit: limit * 2, ...span }),
-          limit,
-        ),
+      'browserHistory.suggest': (params) => suggestSites(browserSites, params),
       'bookmarks.list': ({ query }) => bookmarks.matching(query, MAX_BOOKMARKS),
       'bookmarks.add': ({ url, title }, connection) =>
         bookmarks.add(url, title, connection),
@@ -130,6 +122,23 @@ export function browserHistoryFeature(
       }),
     },
   };
+}
+
+/**
+ * Bookmarks, then pages in history, matching `params`, as
+ * `browserHistory.suggest` answers and search lists sites.
+ */
+export function suggestSites(
+  { bookmarks, history }: Pick<BrowserSites, 'bookmarks' | 'history'>,
+  { query, profile, limit, ...span }: RpcParams<'browserHistory.suggest'>,
+): SiteSuggestion[] {
+  return suggestions(
+    // No words and no span, no suggestions: not every bookmark.
+    query.trim() || hasSpan(span) ? bookmarks.matching(query, limit, span) : [],
+    // Bookmarked addresses may be among them: ask for enough.
+    history.sites(query, profile, { limit: limit * 2, ...span }),
+    limit,
+  );
 }
 
 /**

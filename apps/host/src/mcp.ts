@@ -33,7 +33,7 @@ import {
   registerProjectTools,
   type SharedFolderPaths,
 } from './mcp-projects.ts';
-import { failure, text } from './mcp-answer.ts';
+import { failure, isBadRequest, text } from './mcp-answer.ts';
 import { registerPageTreeTool } from './mcp-page-tree.ts';
 import { registerTrashTools } from './mcp-trash.ts';
 import { registerPageHistory } from './mcp-page-history.ts';
@@ -62,6 +62,7 @@ import type { PageStore } from './pages.ts';
 import type { ProjectStore } from './projects.ts';
 import type { MeaningSearch } from './semantic.ts';
 import { registerMeaningTool } from './mcp-meaning.ts';
+import { registerSearchTool } from './search-run/mcp.ts';
 import type { Ask } from './confirmations/confirmations.ts';
 import type { Databases } from './databases/databases.ts';
 import { registerDatabaseTools } from './databases/mcp.ts';
@@ -549,6 +550,15 @@ export function workspaceServer({
     actor,
   });
   registerWorkTools(server, { ...work, projects, actor });
+  registerSearchTool(server, {
+    ...work,
+    pages,
+    tasks,
+    projects,
+    mail,
+    calendars,
+    browserSites,
+  });
   return server;
 }
 
@@ -583,14 +593,6 @@ function registerWorkTools(
       moves: conversationMoves,
       projects,
     });
-}
-
-function isBadRequest(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    (error as { code: unknown }).code === 'bad_request'
-  );
 }
 
 /** Who asks the user a question, in words. */

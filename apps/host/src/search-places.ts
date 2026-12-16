@@ -38,15 +38,20 @@ function places(db: WorkspaceDb, source: Source, ids: string[]) {
   return names;
 }
 
+/**
+ * `hits` with where each lives, looked up for the first `shown` alone: a
+ * search that counts to its total (`search.run`) lists only those.
+ */
 export function withPlaces<T extends { id: string }>(
   db: WorkspaceDb,
   source: Source,
   hits: T[],
+  shown = hits.length,
 ) {
   const names = places(
     db,
     source,
-    hits.map((hit) => hit.id),
+    hits.slice(0, shown).map((hit) => hit.id),
   );
   return hits.map((hit) => ({ ...hit, place: names.get(hit.id) }));
 }

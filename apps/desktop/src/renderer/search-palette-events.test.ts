@@ -27,7 +27,7 @@ describe('calendar events in search', () => {
     const t = setUp();
     t.answers['calendars.search'] = [review];
     await t.type('design');
-    expect(t.call).toHaveBeenCalledWith('calendars.search', {
+    expect(t.sources).toHaveBeenCalledWith('calendars.search', {
       query: 'design',
       limit: 5,
     });
@@ -43,8 +43,8 @@ describe('calendar events in search', () => {
     t.answers['calendars.search'] = [review];
     await t.type('events: review');
     expect(chips()).toEqual(['Events']);
-    expect(methods(t.call)).toEqual(['calendars.search']);
-    expect(t.call).toHaveBeenCalledWith('calendars.search', {
+    expect(methods(t.sources)).toEqual(['calendars.search']);
+    expect(t.sources).toHaveBeenCalledWith('calendars.search', {
       query: 'review',
       limit: 50,
     });
@@ -87,6 +87,7 @@ describe('calendar events in search', () => {
     await press('Enter');
     expect(t.openEvent).toHaveBeenCalledWith(trip);
     t.call.mockClear();
+    t.sources.mockClear();
     t.changed();
     expect(t.call).not.toHaveBeenCalled();
   });
@@ -101,6 +102,7 @@ describe('calendar events in search', () => {
     await t.type('design');
     await press('ArrowUp');
     t.call.mockClear();
+    t.sources.mockClear();
     t.answers['calendars.search'] = [];
     t.changed();
     await vi.advanceTimersByTimeAsync(100);
@@ -115,10 +117,11 @@ describe('calendar events in search', () => {
     t.answers['calendars.search'] = [review];
     await t.type('review');
     t.call.mockClear();
+    t.sources.mockClear();
     t.answers['calendars.search'] = Promise.reject(new Error('host busy'));
     t.changed();
     await vi.advanceTimersByTimeAsync(100);
-    expect(methods(t.call)).toEqual(['calendars.search']);
+    expect(methods(t.sources)).toEqual(['calendars.search']);
     expect(
       t.rows().filter((row) => row.includes('Design review')),
     ).toHaveLength(1);

@@ -53,6 +53,7 @@ import { listChange } from './list-changes.ts';
 import { Page, PageId, PageMethods } from './pages.ts';
 import { SampleEvents, SampleMethods } from './sample.ts';
 import { SearchMethods } from './search.ts';
+import { SearchRunMethods } from './search-run.ts';
 import {
   ProjectActivityEvents,
   ProjectActivityMethods,
@@ -183,6 +184,7 @@ export * from './pages.ts';
 export * from './search.ts';
 export * from './search-scope.ts';
 export * from './search-query.ts';
+export * from './search-run.ts';
 export * from './project-activity.ts';
 export * from './projects.ts';
 export * from './sidebar-change.ts';
@@ -493,6 +495,7 @@ export const RpcMethods = {
   ...BacklinkMethods,
   ...AnchorMethods,
   ...SearchMethods,
+  ...SearchRunMethods,
   ...TaskMethods,
   ...TaskStatusMethods,
   ...TaskArchiveMethods,

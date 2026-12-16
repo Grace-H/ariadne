@@ -16,6 +16,12 @@ import { scopeTerms } from '../../search-scope.ts';
 export interface RunQuery extends RunFilter {
   query: string;
   limit: number;
+  /**
+   * The hits that get a snippet, from `from` up to `to`, at most
+   * `SNIPPETS` of them: the first `SNIPPETS` when not told, the page shown
+   * in a search that counts to its total (`search.run`).
+   */
+  snippets?: { from: number; to: number } | undefined;
 }
 
 /** A snippet without its match markers. */
@@ -90,7 +96,12 @@ export class RunSearch {
    * first; with no words, the newest that pass. Without a project, runs of
    * archived projects are left out.
    */
-  search({ query, limit, ...filter }: RunQuery): RunSearchHit[] {
+  search({
+    query,
+    limit,
+    snippets = { from: 0, to: SNIPPETS },
+    ...filter
+  }: RunQuery): RunSearchHit[] {
     const words = matchWords(query).slice(0, MAX_WORDS);
     // `in:title` reads each run's title, which the index has no column for:
     // the rows are read and checked here, as for an agent or a state.
@@ -136,7 +147,9 @@ export class RunSearch {
       if (hits.length === limit) break;
     }
     if (words.length > 0)
-      for (const hit of hits.slice(0, SNIPPETS)) {
+      for (const hit of hits
+        .slice(snippets.from, snippets.to)
+        .slice(0, SNIPPETS)) {
         const snippet = this.#snippet(hit.id, words);
         // A one-line prompt that matched says only what the title says.
         if (plain(snippet) !== hit.title) hit.snippet = snippet;

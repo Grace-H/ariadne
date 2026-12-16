@@ -46,6 +46,7 @@ import { repositoryStateFeature } from './repository-state/rpc.ts';
 import { taskTemplateFeature } from './tasks/templates.ts';
 import { savedViewFeature } from './tasks/saved-views.ts';
 import { searchFeature } from './search-rpc.ts';
+import { searchRunFeature } from './search-run/rpc.ts';
 import { shortcutFeature } from './shortcut-rpc.ts';
 import { taskFeature } from './tasks/rpc.ts';
 import { settingsFeature } from './settings/rpc.ts';
@@ -79,6 +80,12 @@ export function startFeatures(context: HostContext) {
     anchorFeature(backlinks.agentTools.backlinks.anchors),
     databaseFeature(context, ask),
     searchFeature(context),
+    searchRunFeature(context, {
+      runs: runs.agentTools.runSearch,
+      mail: mail.agentTools.mail,
+      calendars: calendars.agentTools.calendars.store,
+      sites: browserHistory.agentTools.browserSites,
+    }),
     taskFeature(context),
     taskTemplateFeature(context),
     savedViewFeature(context),

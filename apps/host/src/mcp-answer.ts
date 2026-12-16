@@ -11,3 +11,9 @@ export const failure = (message: string) => ({
 
 /** What a workspace tool answers. */
 export type ToolResult = ReturnType<typeof text> & { isError?: boolean };
+
+/** True for an error whose words are for the caller (`bad_request`). */
+export const isBadRequest = (error: unknown): boolean =>
+  error instanceof Error &&
+  'code' in error &&
+  (error as { code: unknown }).code === 'bad_request';

@@ -4,7 +4,11 @@ import type { HostContext, HostFeature } from './host-feature.ts';
 import { meaningPlaces } from './search-places.ts';
 import { meaningFilter } from './search-scope.ts';
 
-type SearchMethod = Extract<RpcMethodName, `search.${string}`>;
+// `search.run` reads every kind, so `searchRunFeature` answers it.
+type SearchMethod = Exclude<
+  Extract<RpcMethodName, `search.${string}`>,
+  'search.run'
+>;
 
 /** PDF attachments, and search by meaning when the host has a model. */
 export function searchFeature({

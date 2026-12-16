@@ -4,15 +4,62 @@ import { createCommandRegistry } from './commands/registry.ts';
 import { createSearchPalette } from './search-palette.ts';
 import type { OtherTab } from '../browser-tabs/channels.ts';
 import type { Shell } from './shell.ts';
-import type {
-  RecentItem,
-  RecentTarget,
-  SharedFolderState,
+import {
+  daySpan,
+  type HostSearchKind,
+  type RecentItem,
+  type RecentTarget,
+  type RpcParams,
+  type SearchRunResult,
+  type SharedFolderState,
 } from '@ariadne/contracts';
+import { searchedKinds, searchText } from '@ariadne/database';
 import type {
   BrowserState,
   BrowserTab,
 } from '../browser-tabs/browser-state.ts';
+
+/** The method each kind is searched by on its own, as tests name them. */
+const SOURCE_METHODS: Record<HostSearchKind, string> = {
+  page: 'pages.search',
+  task: 'tasks.search',
+  chat: 'conversations.search',
+  run: 'runs.search',
+  mail: 'mail.search',
+  event: 'calendars.search',
+  web: 'browserHistory.suggest',
+};
+
+/**
+ * A stand-in for the host's `search.run`: each kind searched is asked of
+ * `sources` by its own method's name with the params that method takes,
+ * and a source answering an `Error` fails.
+ */
+function hostSearch(
+  { query, kinds = {} }: RpcParams<'search.run'>,
+  sources: (method: string, asked: Record<string, unknown>) => unknown,
+): SearchRunResult {
+  const result: SearchRunResult = { failed: [] };
+  const { words, phrases, excluded, titleOnly } = query;
+  const text = searchText({ words, phrases, excluded, titleOnly });
+  const span = daySpan({ after: query.after?.day, before: query.before?.day });
+  for (const [kind, limit] of searchedKinds(query, kinds)) {
+    const project = query.project ? { projectId: query.project.id } : {};
+    const found = sources(SOURCE_METHODS[kind], {
+      query: text,
+      limit,
+      ...project,
+      ...span,
+    });
+    if (found instanceof Error)
+      result.failed.push({ kind, message: found.message });
+    else {
+      const hits = (found ?? []) as never[];
+      Object.assign(result, { [kind]: { hits, total: hits.length } });
+    }
+  }
+  return result;
+}
 
 /** An open tab: only what search reads. */
 export const openTab = (id: string, change: Partial<BrowserTab>) =>
@@ -50,7 +97,14 @@ export function setUp(start: Partial<StartState> = {}) {
     'runs.search': [],
     'projectFiles.searchText': { hits: [], truncated: false, folders: [] },
   };
-  const call = vi.fn(async (method: string) => answers[method]);
+  const sources = vi.fn<
+    (method: string, asked: Record<string, unknown>) => unknown
+  >((method) => answers[method]);
+  const call = vi.fn(async (method: string, params?: unknown) =>
+    method === 'search.run'
+      ? hostSearch(params as RpcParams<'search.run'>, sources)
+      : answers[method],
+  );
   const commands = createCommandRegistry(() => {});
   const newTask = vi.fn();
   commands.add({ id: 'tasks.new', title: 'New task', run: newTask });
@@ -164,6 +218,8 @@ export function setUp(start: Partial<StartState> = {}) {
     openExternal,
     changed,
     call,
+    /** What each kind's search was asked, by its own method's name and params. */
+    sources,
     newTask,
     type,
     rows,

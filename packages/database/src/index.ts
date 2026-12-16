@@ -73,9 +73,11 @@ export {
   type SearchFilters,
 } from './search/read-search.ts';
 export { readSearchDay } from './search/search-dates.ts';
+export { searchedKinds } from './search/searched-kinds.ts';
 export {
   parseSearch,
   parseSearchWords,
+  searchQueryOf,
   searchText,
   type SearchWords,
 } from './search/search-query.ts';

@@ -16,6 +16,8 @@ export interface ConversationQuery extends SearchSpan {
   limit: number;
   /** Only this project's conversations; undefined searches them all. */
   projectId?: string | undefined;
+  /** How many of the first hits are listed and need a place; all when not told. */
+  shown?: number | undefined;
 }
 
 /** Most words a search matches; the rest of a long paste is left out. */
@@ -84,7 +86,12 @@ export class ConversationSearch {
    * recently active. With no words, the most recently active.
    */
   search(asked: ConversationQuery) {
-    return withPlaces(this.#db, 'conversations', this.#search(asked));
+    return withPlaces(
+      this.#db,
+      'conversations',
+      this.#search(asked),
+      asked.shown,
+    );
   }
 
   #search({ query: input, limit, ...scope }: ConversationQuery) {

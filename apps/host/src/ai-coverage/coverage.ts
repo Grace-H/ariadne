@@ -345,6 +345,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'projectFiles.locate': plumbing('shows a file in the system’s file manager'),
   'search.attachments': gap('search the text inside PDF attachments'),
   'search.meaning': tools('search_by_meaning'),
+  'search.run': tools('search'),
 
   // Needs you
   'needsYou.list': tools('needs_you'),

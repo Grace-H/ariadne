@@ -1,10 +1,13 @@
 import {
   daySpan,
+  HOST_SEARCH_KINDS,
+  HostSearchKind,
   MAX_NARROWED_HITS,
   type ConversationSearchHit,
   type EventSearchHit,
   type RunSearchHit,
-  type SearchKind,
+  type SearchRunKinds,
+  type SearchRunResult,
   type SearchSpan,
 } from '@ariadne/contracts';
 import { whenText } from './calendars/event-facts.ts';
@@ -21,7 +24,11 @@ import {
   type PaletteHit,
 } from './palette.ts';
 import type { FilteredQuery } from './search-filters/filter-bar.ts';
-import { searchText, type SearchFilters } from '@ariadne/database';
+import {
+  searchedKinds,
+  searchQueryOf,
+  type SearchFilters,
+} from '@ariadne/database';
 
 /** Most conversations the palette lists for one search of every kind. */
 const MAX_CHAT_HITS = 5;
@@ -54,16 +61,12 @@ const eventHit = (event: EventSearchHit): PaletteHit => ({
 /** Only the calendar events a search of every kind would list. */
 export async function searchEventHits(
   api: Api,
-  { words, filters }: FilteredQuery,
+  query: FilteredQuery,
 ): Promise<PaletteHit[]> {
-  const limit = sourceLimits(filters).event;
-  if (limit <= 0) return [];
-  const found = await api.call('calendars.search', {
-    query: hostWords({ words, filters }),
-    ...hostSpan(filters),
-    limit,
-  });
-  return found.map(eventHit);
+  const limit = sourceLimits(query.filters).event;
+  if (limit === undefined) return [];
+  const found = await runHostSearch(api, query, { event: limit });
+  return found.event?.hits.map(eventHit) ?? [];
 }
 
 /** Most agent runs the palette lists for one search of every kind. */
@@ -82,64 +85,33 @@ const runHit = (hit: RunSearchHit): PaletteHit => ({
 });
 
 /**
- * The kinds the host searches by words; files are searched apart, and open
- * tabs are the window's own.
- */
-type HostKind = Exclude<SearchKind, 'file' | 'tab'>;
-
-/** How many of each kind one search asks the host for; 0 for none. */
-type SourceLimits = Record<HostKind, number>;
-
-/**
  * How many rows of each kind a search with `filters` lists: one kind up to
  * `MAX_NARROWED_HITS`, or the usual mix, with up to `MAX_HITS` tasks once
- * a project or span narrows it. Mail, events, chats and sites belong to no
- * project, so a project leaves them out.
+ * a project or span narrows it. The host leaves out what the query rules
+ * out (mail, events and sites under a project, sites beside a phrase).
  */
-function sourceLimits(filters: SearchFilters): SourceLimits {
-  const { kind, project, after, before } = filters;
-  // Sites are matched by their words alone, not by phrases or what to leave out.
-  const siteWords =
-    !filters.phrases && !filters.excluded && filters.titleOnly !== true;
+function sourceLimits({
+  kind,
+  project,
+  after,
+  before,
+}: SearchFilters): SearchRunKinds {
   // A project or a span already narrows: more tasks than the usual few.
   const narrowed =
     project !== undefined || after !== undefined || before !== undefined;
-  const mix: SourceLimits = {
-    page: MAX_HITS,
-    task: narrowed ? MAX_HITS : MAX_TASK_HITS,
-    chat: project ? 0 : MAX_CHAT_HITS,
-    run: MAX_RUN_HITS,
-    event: project ? 0 : MAX_EVENT_HITS,
-    mail: project ? 0 : MAX_MAIL_HITS,
-    web: project || !siteWords ? 0 : MAX_SITE_HITS,
-  };
-  if (kind === undefined) return mix;
-  return {
-    page: 0,
-    task: 0,
-    chat: 0,
-    run: 0,
-    event: 0,
-    mail: 0,
-    web: 0,
-    ...(kind === 'file' || kind === 'tab' || mix[kind] === 0
-      ? {}
-      : { [kind]: MAX_NARROWED_HITS }),
-  };
+  if (kind === undefined)
+    return {
+      page: MAX_HITS,
+      task: narrowed ? MAX_HITS : MAX_TASK_HITS,
+      chat: MAX_CHAT_HITS,
+      run: MAX_RUN_HITS,
+      mail: MAX_MAIL_HITS,
+      event: MAX_EVENT_HITS,
+      web: MAX_SITE_HITS,
+    };
+  const host = HostSearchKind.safeParse(kind);
+  return host.success ? { [host.data]: MAX_NARROWED_HITS } : {};
 }
-
-/**
- * The words the host reads: the typed words with the phrases, `-words` and
- * `in:title` that became chips written back, so every source reads the
- * same grammar (#1693).
- */
-const hostWords = ({ words, filters }: FilteredQuery): string =>
-  searchText({
-    words,
-    phrases: filters.phrases ?? [],
-    excluded: filters.excluded ?? [],
-    titleOnly: filters.titleOnly === true,
-  });
 
 /** The span the host keeps to: from the start of `after`, before `before`. */
 export const hostSpan = ({ after, before }: SearchFilters): SearchSpan =>
@@ -148,72 +120,45 @@ export const hostSpan = ({ after, before }: SearchFilters): SearchSpan =>
 type Api = Pick<AriadneBridge, 'call'>;
 
 /**
- * Asks the host for every kind `query` lists, at once, and puts them in
- * the palette's order: tasks, pages, conversations, runs, mail, events, sites. One
- * failing kind must not hide the others: it is reported, and only when
- * every kind asked for failed does the search fail.
+ * One host search of `kinds` for `query`, the chips read as words again
+ * (#1693); none when the query rules every kind out (events kept to a
+ * project), so nothing is asked.
+ */
+async function runHostSearch(
+  api: Api,
+  { words, filters }: FilteredQuery,
+  kinds: SearchRunKinds,
+): Promise<SearchRunResult> {
+  const query = searchQueryOf(filters, words);
+  if (searchedKinds(query, kinds).length === 0) return { failed: [] };
+  return api.call('search.run', { query, kinds });
+}
+
+/**
+ * Asks the host for every kind `query` lists, in one call (#1694), and
+ * puts them in the palette's order: tasks, pages, conversations, runs,
+ * mail, events, sites. One failing kind must not hide the others: it is
+ * reported, and only when every kind searched failed does the search fail.
  */
 export async function searchHost(
   api: Api,
-  { words, filters }: FilteredQuery,
+  query: FilteredQuery,
   onError: (error: unknown) => void,
 ): Promise<PaletteHit[]> {
-  const limits = sourceLimits(filters);
-  const span = hostSpan(filters);
-  const projectId = filters.project?.id;
-  const scoped = { query: hostWords({ words, filters }), ...span };
-  const ask = <T>(limit: number, call: () => Promise<T[]>) =>
-    limit > 0 ? call() : Promise.resolve<T[]>([]);
-  const answers = await Promise.allSettled([
-    ask(limits.task, () =>
-      api.call('tasks.search', {
-        ...scoped,
-        limit: limits.task,
-        ...(projectId ? { projectId } : {}),
-      }),
-    ),
-    ask(limits.page, () =>
-      api.call('pages.search', {
-        ...scoped,
-        limit: limits.page,
-        ...(projectId ? { projectId } : {}),
-      }),
-    ),
-    ask(limits.chat, () =>
-      api.call('conversations.search', { ...scoped, limit: limits.chat }),
-    ),
-    ask(limits.run, () =>
-      api.call('runs.search', {
-        ...scoped,
-        limit: limits.run,
-        ...(projectId ? { projectId } : {}),
-      }),
-    ),
-    ask(limits.mail, () =>
-      api.call('mail.search', { ...scoped, limit: limits.mail }),
-    ),
-    ask(limits.event, () =>
-      api.call('calendars.search', { ...scoped, limit: limits.event }),
-    ),
-    ask(limits.web, () =>
-      api.call('browserHistory.suggest', { ...scoped, limit: limits.web }),
-    ),
-  ]);
-  const [tasks, pages, chats, runs, mail, events, sites] = answers;
-  const failed = answers.flatMap((answer) =>
-    answer.status === 'rejected' ? [answer.reason as unknown] : [],
-  );
-  const asked = Object.values(limits).filter((limit) => limit > 0).length;
-  if (failed.length > 0 && failed.length === asked) throw failed[0];
+  const kinds = sourceLimits(query.filters);
+  const found = await runHostSearch(api, query, kinds);
+  const failed = found.failed.map(({ message }) => new Error(message));
+  const answered = HOST_SEARCH_KINDS.some((kind) => found[kind]);
+  if (failed[0] && !answered) throw failed[0];
   failed.forEach(onError);
-  const value = <T>(answer: PromiseSettledResult<T[]>): T[] =>
-    answer.status === 'fulfilled' ? answer.value : [];
+  const hits = <T>(answer: { hits: T[] } | undefined): T[] =>
+    answer?.hits ?? [];
   return [
-    ...withTaskHits(value(tasks), value(pages).map(pageHit)),
-    ...value(chats).map(chatHit),
-    ...value(runs).map(runHit),
-    ...value(mail).map(mailHit),
-    ...value(events).map(eventHit),
-    ...value(sites).map(siteHit),
+    ...withTaskHits(hits(found.task), hits(found.page).map(pageHit)),
+    ...hits(found.chat).map(chatHit),
+    ...hits(found.run).map(runHit),
+    ...hits(found.mail).map(mailHit),
+    ...hits(found.event).map(eventHit),
+    ...hits(found.web).map(siteHit),
   ];
 }

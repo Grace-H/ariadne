@@ -1,5 +1,6 @@
 import type { MailAddress } from '@ariadne/contracts';
 import { z } from 'zod';
+import { isBadRequest } from '../mcp-answer.ts';
 import type { MailAgent } from './agent.ts';
 
 /** What the mail tools share: their answers, the message id and the guard. */
@@ -18,14 +19,6 @@ export const MessageRef = z
   .int()
   .positive()
   .describe('The id list_mail or search_mail gave for the conversation.');
-
-function isBadRequest(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    (error as { code: unknown }).code === 'bad_request'
-  );
-}
 
 /** Turns the mail's expected refusals (gone, offline, locked) into answers. */
 export const guard =

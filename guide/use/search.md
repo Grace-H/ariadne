@@ -4,7 +4,7 @@ Press **Ctrl+K**, or click **Search or run a command** in the title bar, to sear
 
 ## Search one project
 
-The **Search** icon beside the project's name at the top of the sidebar searches only that project: search opens with the project's chip, such as **#Cave Game**, under the box, and lists the project's latest pages, tasks and agent runs before you type. **Ctrl+Shift+F** (⇧⌘F on macOS), or **Search this project** in Ctrl+K, does the same. To search every project instead, press **All projects** beside the chip, or click the chip; **Ctrl+Z** puts it back. Pressed while search is open, they keep the words you typed and narrow them to the project. Under **All projects** in the sidebar, the icon and Ctrl+Shift+F search everything, like Ctrl+K.
+The **Search** icon beside the project's name at the top of the sidebar searches only that project: search opens with the project's chip, such as **#Cave Game**, under the box, and lists the project's latest pages, tasks, chats and agent runs before you type. **Ctrl+Shift+F** (⇧⌘F on macOS), or **Search this project** in Ctrl+K, does the same. To search every project instead, press **All projects** beside the chip, or click the chip; **Ctrl+Z** puts it back. Pressed while search is open, they keep the words you typed and narrow them to the project. Under **All projects** in the sidebar, the icon and Ctrl+Shift+F search everything, like Ctrl+K.
 
 ## Before you type
 
@@ -71,7 +71,7 @@ When search is narrowed to one kind, it lists up to 50 results instead of five, 
 
 To take a filter off, click its chip, or press **Backspace** at the start of the box to take off the last one. While search keeps to a project, **All projects** beside the chips takes the project off. **Ctrl+Z** (**Cmd+Z** on a Mac) puts it back. Each time you open search with Ctrl+K it starts without filters; from the sidebar's **Search** icon it starts kept to the project.
 
-Mail, events, chats, open tabs and sites belong to no project, so a project filter leaves them out. A date filter leaves out attachments, lines in files and open tabs. Use `file:` for PDF attachments and lines in project files. For folders, Ariadne searches the project you name with `#`, or else the project chosen in the sidebar.
+Mail, events, open tabs and sites belong to no project, so a project filter leaves them out; chats you moved into a project stay, kept to that project. A date filter leaves out attachments, lines in files and open tabs. Use `file:` for PDF attachments and lines in project files. For folders, Ariadne searches the project you name with `#`, or else the project chosen in the sidebar.
 
 ## Commands
 

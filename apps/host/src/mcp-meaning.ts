@@ -8,13 +8,7 @@ import { DaySpanInput } from './search-scope.ts';
 import type { MeaningFilter, MeaningSearch } from './semantic.ts';
 import { meaningHitsText } from './semantic-text.ts';
 import type { TaskStore } from './tasks/store.ts';
-import { failure, text } from './mcp-answer.ts';
-
-/** True for an error whose words are for the caller. */
-const isBadRequest = (error: unknown): boolean =>
-  error instanceof Error &&
-  'code' in error &&
-  (error as { code: unknown }).code === 'bad_request';
+import { failure, isBadRequest, text } from './mcp-answer.ts';
 
 /** Agents' search by meaning over pages and tasks, when the host has a model. */
 export function registerMeaningTool(

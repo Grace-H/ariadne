@@ -139,6 +139,20 @@ describe('RunSearch', () => {
     expect(search.search({ query: 'jump', limit: 5 })[0]?.snippet).toBe('');
   });
 
+  it('gives snippets to the page of hits shown, past the first 20 too', () => {
+    for (let i = 1; i <= 30; i++)
+      store(`Run ${i}`, { said: ['The gravity constant was wrong.'] });
+    const hits = search.search({
+      query: 'gravity',
+      limit: 500,
+      snippets: { from: 25, to: 30 },
+    });
+    expect(hits).toHaveLength(30);
+    expect(hits.map((hit) => hit.snippet !== '')).toEqual(
+      Array.from({ length: 30 }, (_, i) => i >= 25),
+    );
+  });
+
   it('keeps FTS5 syntax in the words out of the query', () => {
     store('Fix "quotes" AND (stars*)');
     expect(titles({ query: '"quotes" AND (' })).toEqual([

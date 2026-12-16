@@ -22,6 +22,8 @@ import {
   type Page,
   type RpcResponse,
   type RpcResult,
+  type SearchQuery,
+  type SearchRunResult,
   type Task,
 } from '@ariadne/contracts';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -58,10 +60,15 @@ const LIMIT_MS = {
   longPage: 300,
   search: 150,
   /**
-   * Every word search one key in Ctrl+K asks for, together: about 15 ms
-   * alone, 90 ms when mail search read the whole inbox each time (#891).
+   * A word search the palette asks for alone, such as events: about 15 ms;
+   * 90 ms when mail search read the whole inbox each time (#891).
    */
   keystroke: 60,
+  /**
+   * One key in Ctrl+K: `search.run` over every kind, each counted to its
+   * total (#1694), 30 to 50 ms here. The epic's budget at 20,000 items.
+   */
+  searchRun: 100,
   meaning: 500,
   runEvents: 150,
   findFile: 1_000,
@@ -550,43 +557,52 @@ describe('host speed in a large workspace', () => {
   });
 
   it('answers a keystroke in the search palette in time', async () => {
-    // What the palette asks for on each keystroke, all at once (#891), as
-    // `searchHost` in the app's `palette-sources.ts` does.
-    const keystroke = (query: string) =>
-      Promise.all(
-        (
-          [
-            ['tasks.search', { query, limit: 5 }],
-            ['pages.search', { query, limit: 20 }],
-            ['conversations.search', { query, limit: 5 }],
-            ['runs.search', { query, limit: 5 }],
-            ['mail.search', { query, limit: 5 }],
-            ['calendars.search', { query, limit: 5 }],
-            ['browserHistory.suggest', { query, limit: 5 }],
-          ] as const
-        ).map(async ([method, params]) =>
-          answer<unknown[]>(await app.call(method, params)),
-        ),
+    // What the palette asks for on each keystroke: one call over every
+    // kind, each counted to its total (#1694), as `searchHost` in the
+    // app's `palette-sources.ts` does.
+    const keystroke = async (words: string) =>
+      answer<SearchRunResult>(
+        await app.call('search.run', {
+          query: {
+            words,
+            phrases: [],
+            excluded: [],
+            titleOnly: false,
+          } satisfies SearchQuery,
+          kinds: {
+            page: 20,
+            task: 5,
+            chat: 5,
+            run: 5,
+            mail: 5,
+            event: 5,
+            web: 5,
+          },
+        }),
       );
     // A typo waits on the index's words, read in the background.
     await vi.waitFor(
       async () => {
-        const [, pages] = await keystroke('harbuor');
-        expect(pages).not.toEqual([]);
+        const found = await keystroke('harbuor');
+        expect(found.page?.hits).not.toEqual([]);
       },
       { timeout: 10_000, interval: 50 },
     );
-    for (const query of ['harbour', 'harbuor']) {
+    for (const words of ['harbour', 'harbuor']) {
       const ms = await typicalMsAsync(async () => {
-        const [, pages, , , mail, events] = await keystroke(query);
-        expect(pages?.length).toBeGreaterThan(0);
+        const found = await keystroke(words);
+        expect(found.failed).toEqual([]);
+        expect(found.page?.hits.length).toBeGreaterThan(0);
+        expect(found.page?.total).toBeGreaterThanOrEqual(
+          found.page?.hits.length ?? 0,
+        );
         // Mail finds whole words only, not one with a typo.
-        if (query === 'harbour') {
-          expect(mail?.length).toBeGreaterThan(0);
-          expect(events).toHaveLength(5);
+        if (words === 'harbour') {
+          expect(found.mail?.total).toBeGreaterThan(0);
+          expect(found.event?.hits).toHaveLength(5);
         }
       }, TIMES);
-      expect(ms).toBeLessThan(LIMIT_MS.keystroke);
+      expect(ms).toBeLessThan(LIMIT_MS.searchRun);
     }
   });
 

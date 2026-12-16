@@ -93,7 +93,12 @@ export class TaskSearch {
    * reads the descriptions changed last into the index.
    */
   search(input: string, scope: SearchScope): TaskSearchHit[] {
-    return withPlaces(this.#db, 'tasks', this.#search(input, scope));
+    return withPlaces(
+      this.#db,
+      'tasks',
+      this.#search(input, scope),
+      scope.shown,
+    );
   }
 
   #search(input: string, scope: SearchScope): TaskSearchHit[] {

@@ -122,7 +122,7 @@ export const CalendarEventDetails = CalendarEvent.extend({
 export type CalendarEventDetails = z.infer<typeof CalendarEventDetails>;
 
 // The palette needs neither attendees nor the full invitation.
-const EventSearchHit = CalendarEvent.pick({
+export const EventSearchHit = CalendarEvent.pick({
   calendarId: true,
   id: true,
   title: true,

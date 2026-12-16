@@ -100,7 +100,7 @@ describe('search palette', () => {
       },
     ];
     await t.type('godot');
-    expect(t.call).toHaveBeenCalledWith('browserHistory.suggest', {
+    expect(t.sources).toHaveBeenCalledWith('browserHistory.suggest', {
       query: 'godot',
       limit: 5,
     });
@@ -275,6 +275,7 @@ describe('search palette', () => {
       ],
     });
     t.call.mockClear();
+    t.sources.mockClear();
     await t.type('tab:');
     expect(t.rows()).toEqual(['ATaba.example', 'BTabb.example · Muted']);
     expect(t.call).not.toHaveBeenCalled();
@@ -422,7 +423,7 @@ describe('search palette', () => {
       { id: 'p1', title: 'Annual plan', snippet: '' },
     ];
     await t.type('ann');
-    expect(t.call).toHaveBeenCalledWith('mail.search', {
+    expect(t.sources).toHaveBeenCalledWith('mail.search', {
       query: 'ann',
       limit: 5,
     });
@@ -450,7 +451,7 @@ describe('search palette', () => {
     ];
     t.answers['pages.search'] = [];
     await t.type('gravity');
-    expect(t.call).toHaveBeenCalledWith('runs.search', {
+    expect(t.sources).toHaveBeenCalledWith('runs.search', {
       query: 'gravity',
       limit: 5,
     });
@@ -467,7 +468,7 @@ describe('search palette', () => {
       { id, key: 'T-3', title: 'Plan new task flow', status: 'todo' },
     ];
     await t.type('new task');
-    expect(t.call).toHaveBeenCalledWith('tasks.search', {
+    expect(t.sources).toHaveBeenCalledWith('tasks.search', {
       query: 'new task',
       limit: 5,
     });
@@ -571,9 +572,10 @@ describe('search palette', () => {
 
   it('shows pages without waiting for files', async () => {
     const t = setUp();
-    t.call.mockImplementation(async (method: string) => {
+    const host = t.call.getMockImplementation()!;
+    t.call.mockImplementation(async (method: string, params?: unknown) => {
       if (method === 'projectFiles.searchText') return new Promise(() => {});
-      return t.answers[method];
+      return host(method, params);
     });
     await t.type('new task');
     expect(t.rows()).toEqual(['New task', 'New task ideas']);
@@ -581,9 +583,10 @@ describe('search palette', () => {
 
   it('still lists pages when file search fails', async () => {
     const t = setUp();
-    t.call.mockImplementation(async (method: string) => {
+    const host = t.call.getMockImplementation()!;
+    t.call.mockImplementation(async (method: string, params?: unknown) => {
       if (method === 'projectFiles.searchText') throw new Error('gone');
-      return t.answers[method];
+      return host(method, params);
     });
     await t.type('new task');
     expect(t.rows()).toEqual(['New task', 'New task ideas']);
@@ -591,10 +594,7 @@ describe('search palette', () => {
 
   it('still lists pages when mail search fails', async () => {
     const t = setUp();
-    t.call.mockImplementation(async (method: string) => {
-      if (method === 'mail.search') throw new Error('mail is away');
-      return t.answers[method];
-    });
+    t.answers['mail.search'] = new Error('mail is away');
     await t.type('new task');
     expect(t.rows()).toEqual(['New task', 'New task ideas']);
   });
@@ -606,12 +606,12 @@ describe('search palette filters', () => {
     await t.type('page: new');
     expect(input().value).toBe('new');
     expect(chips()).toEqual(['Pages']);
-    expect(t.call).toHaveBeenCalledWith('pages.search', {
+    expect(t.sources).toHaveBeenCalledWith('pages.search', {
       query: 'new',
       limit: 50,
     });
-    expect(methods(t.call)).not.toContain('tasks.search');
-    expect(methods(t.call)).not.toContain('mail.search');
+    expect(methods(t.sources)).not.toContain('tasks.search');
+    expect(methods(t.sources)).not.toContain('mail.search');
     // A narrowed search lists no commands.
     expect(t.rows()).toEqual(['New task ideas']);
   });
@@ -631,34 +631,40 @@ describe('search palette filters', () => {
       'Web',
     ]);
     t.call.mockClear();
+    t.sources.mockClear();
     document
       .querySelectorAll<HTMLButtonElement>('.palette-suggestion')[2]!
       .click();
     await vi.advanceTimersByTimeAsync(100);
     expect(chips()).toEqual(['Mail']);
     expect(offers()).toEqual([]);
-    expect(methods(t.call)).toEqual(['mail.search']);
+    expect(methods(t.sources)).toEqual(['mail.search']);
     expect(document.activeElement).toBe(input());
   });
 
-  it('keeps to a project typed with #, leaving out mail, chats and sites', async () => {
+  it('keeps to a project typed with #, its chats included, leaving out mail and sites', async () => {
     const t = setUp();
     await t.type('#ember run plan');
     expect(chips()).toEqual(['#Ember Run']);
     expect(input().value).toBe('plan');
-    expect(t.call).toHaveBeenCalledWith('pages.search', {
+    expect(t.sources).toHaveBeenCalledWith('pages.search', {
       query: 'plan',
       limit: 20,
       projectId: 'game',
     });
     // A project narrows: more tasks than the usual five.
-    expect(t.call).toHaveBeenCalledWith('tasks.search', {
+    expect(t.sources).toHaveBeenCalledWith('tasks.search', {
       query: 'plan',
       limit: 20,
       projectId: 'game',
     });
-    expect(methods(t.call)).not.toContain('mail.search');
-    expect(methods(t.call)).not.toContain('conversations.search');
+    expect(t.sources).toHaveBeenCalledWith('conversations.search', {
+      query: 'plan',
+      limit: 5,
+      projectId: 'game',
+    });
+    expect(methods(t.sources)).not.toContain('mail.search');
+    expect(methods(t.sources)).not.toContain('browserHistory.suggest');
   });
 
   it('offers projects after #, and Tab picks the first', async () => {
@@ -681,7 +687,7 @@ describe('search palette filters', () => {
     expect(chips()).toEqual(['#Ember Run']);
     expect(offers()[0]).toBe('All projects');
     // Before anything is typed, the project's latest pages and tasks.
-    expect(t.call).toHaveBeenCalledWith('pages.search', {
+    expect(t.sources).toHaveBeenCalledWith('pages.search', {
       query: '',
       limit: 20,
       projectId: 'game',
@@ -692,6 +698,7 @@ describe('search palette filters', () => {
       expect.objectContaining({ projectId: 'game' }),
     );
     t.call.mockClear();
+    t.sources.mockClear();
     document
       .querySelector<HTMLButtonElement>('.palette-suggestion[data-widen]')!
       .click();
@@ -700,7 +707,7 @@ describe('search palette filters', () => {
     expect(offers()).not.toContain('All projects');
     expect(input().value).toBe('plan');
     expect(document.activeElement).toBe(input());
-    expect(t.call).toHaveBeenCalledWith('tasks.search', {
+    expect(t.sources).toHaveBeenCalledWith('tasks.search', {
       query: 'plan',
       limit: 5,
     });
@@ -743,7 +750,7 @@ describe('search palette filters', () => {
     const t = setUp();
     await t.type('after:yesterday before:today plan');
     expect(chips()).toEqual(['From yesterday', 'Before today']);
-    expect(t.call).toHaveBeenCalledWith('mail.search', {
+    expect(t.sources).toHaveBeenCalledWith('mail.search', {
       query: 'plan',
       limit: 5,
       after: new Date(2026, 11, 10).toISOString(),
@@ -758,7 +765,7 @@ describe('search palette filters', () => {
     await t.type('plan "lantern festival" -boss in:title ');
     expect(chips()).toEqual(['“lantern festival”', '−boss', 'Title only']);
     for (const method of ['pages.search', 'tasks.search', 'runs.search']) {
-      expect(t.call).toHaveBeenCalledWith(
+      expect(t.sources).toHaveBeenCalledWith(
         method,
         expect.objectContaining({
           query: 'plan "lantern festival" -boss in:title',
@@ -766,7 +773,7 @@ describe('search palette filters', () => {
       );
     }
     // Sites are matched by words alone, so they are not asked.
-    expect(methods(t.call)).not.toContain('browserHistory.suggest');
+    expect(methods(t.sources)).not.toContain('browserHistory.suggest');
     // A second phrase joins the first chip; Backspace takes the lot off.
     await t.type('"cave" ');
     // A chip set again moves last, and Backspace takes the last one off.
@@ -790,7 +797,7 @@ describe('search palette filters', () => {
     const t = setUp();
     await t.type('-boss -fo');
     expect(chips()).toEqual(['−boss']);
-    expect(t.call).toHaveBeenLastCalledWith(
+    expect(t.sources).toHaveBeenLastCalledWith(
       expect.any(String),
       expect.objectContaining({ query: '-boss -fo' }),
     );
@@ -808,7 +815,7 @@ describe('search palette filters', () => {
       ),
     ).toEqual(['“lantern fest”']);
     expect(input().value).toBe('"lantern fest');
-    expect(t.call).toHaveBeenCalledWith(
+    expect(t.sources).toHaveBeenCalledWith(
       'pages.search',
       expect.objectContaining({ query: '"lantern fest"' }),
     );
@@ -818,7 +825,7 @@ describe('search palette filters', () => {
     const t = setUp();
     await t.type('task:');
     expect(chips()).toEqual(['Tasks']);
-    expect(t.call).toHaveBeenCalledWith('tasks.search', {
+    expect(t.sources).toHaveBeenCalledWith('tasks.search', {
       query: '',
       limit: 50,
     });
@@ -954,6 +961,7 @@ describe('search palette before anything is typed', () => {
     const t = setUp({ opened, openNow: { kind: 'page', id: 'p-now' } });
     await t.type('');
     t.call.mockClear();
+    t.sources.mockClear();
     input().value = 'boss';
     input().dispatchEvent(new Event('input'));
     await vi.advanceTimersByTimeAsync(10);

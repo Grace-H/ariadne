@@ -27,8 +27,14 @@ export interface ParseSearchOptions {
   now: Date;
 }
 
-/** A `SearchQuery` from the words and filters read out of a text. */
-function queryOf(filters: SearchFilters, words: string): SearchQuery {
+/**
+ * A `SearchQuery` from the words and filters read out of a text, or held
+ * by the search window's chips.
+ */
+export function searchQueryOf(
+  filters: SearchFilters,
+  words: string,
+): SearchQuery {
   return {
     words: words.replace(/\s+/g, ' ').trim(),
     phrases: filters.phrases ?? [],
@@ -50,7 +56,7 @@ export function parseSearch(
   options: ParseSearchOptions,
 ): SearchQuery {
   const read = readSearch(text.slice(0, MAX_SEARCH_TEXT), { dated: options });
-  return queryOf(withFound({}, read.found), read.words);
+  return searchQueryOf(withFound({}, read.found), read.words);
 }
 
 /** The words, phrases, excluded words and `in:title` of a text, and no more. */
@@ -65,7 +71,7 @@ export type SearchWords = Pick<
  */
 export function parseSearchWords(text: string): SearchWords {
   const read = readSearch(text.slice(0, MAX_SEARCH_TEXT));
-  const { words, phrases, excluded, titleOnly } = queryOf(
+  const { words, phrases, excluded, titleOnly } = searchQueryOf(
     withFound({}, read.found),
     read.words,
   );

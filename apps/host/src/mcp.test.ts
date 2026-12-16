@@ -155,6 +155,7 @@ describe('MCP server', () => {
       'replace_in_page',
       'restore_page',
       'restore_page_version',
+      'search',
       'search_pages',
       'search_tasks',
       'set_page_icon',

@@ -221,7 +221,12 @@ export class PageSearch {
    * recently changed pages in scope.
    */
   search(input: string, scope: SearchScope): PageSearchHit[] {
-    return withPlaces(this.#db, 'pages', this.#search(input, scope));
+    return withPlaces(
+      this.#db,
+      'pages',
+      this.#search(input, scope),
+      scope.shown,
+    );
   }
 
   #search(input: string, scope: SearchScope): PageSearchHit[] {

@@ -6,6 +6,7 @@ import { findProgram } from '../git.ts';
 import type { Ask } from '../confirmations/confirmations.ts';
 import { makePlanTasks } from './plan-tasks.ts';
 import { RunSearch } from './records/search.ts';
+import type { RunFinder } from './mcp.ts';
 import { summarizeRuns } from './records/summary.ts';
 import { RunActivities } from './activity.ts';
 import { AgentRuns } from './runs.ts';
@@ -32,6 +33,12 @@ function withSignedIn({
   };
 }
 
+/** The runs feature, with what other features take from it. */
+type RunFeature = HostFeature<Exclude<RunMethod, 'runs.attention'>> & {
+  agentRuns: AgentRuns;
+  agentTools: { runSearch: RunFinder };
+};
+
 /**
  * Claude Code, Codex and ACP runs in the user's project folders. Also
  * hands out the runs themselves, for features that start them.
@@ -47,9 +54,7 @@ export function runFeature(
     dataFolder,
   }: HostContext,
   ask?: Ask,
-): HostFeature<Exclude<RunMethod, 'runs.attention'>> & {
-  agentRuns: AgentRuns;
-} {
+): RunFeature {
   // Found at start: a run's credential helper names `gh` by its path.
   void findProgram('gh');
   const agentRuns = new AgentRuns({

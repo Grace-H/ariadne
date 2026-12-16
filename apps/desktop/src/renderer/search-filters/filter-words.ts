@@ -186,7 +186,6 @@ export function filterSuggestions(
 const NO_PROJECT: Partial<Record<SearchKind, string>> = {
   mail: 'Mail has no project.',
   event: 'Events have no project.',
-  chat: 'Chats have no project.',
   tab: 'Tabs have no project.',
   web: 'Sites have no project.',
 };

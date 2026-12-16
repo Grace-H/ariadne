@@ -1,0 +1,78 @@
+import {
+  daySpan,
+  HOST_SEARCH_KINDS,
+  MAX_SEARCH_TOTAL,
+  SEARCH_RUN_HITS,
+  type RpcParams,
+  type SearchQuery,
+  type SearchRunKinds,
+  type SearchRunResult,
+} from '@ariadne/contracts';
+import { searchedKinds, searchText } from '@ariadne/database';
+import type { KindHit, SearchSources, SourceQuery } from './sources.ts';
+
+/** Every kind, `SEARCH_RUN_HITS` each: what a call without `kinds` asks for. */
+const EVERY_KIND: SearchRunKinds = Object.fromEntries(
+  HOST_SEARCH_KINDS.map((kind) => [kind, SEARCH_RUN_HITS]),
+);
+
+/** What every source reads of `query`: its words in the grammar, project and days. */
+export function sourceQuery(query: SearchQuery): SourceQuery {
+  return {
+    text: searchText({
+      words: query.words,
+      phrases: query.phrases,
+      excluded: query.excluded,
+      titleOnly: query.titleOnly,
+    }),
+    ...(query.project ? { projectId: query.project.id } : {}),
+    ...daySpan({ after: query.after?.day, before: query.before?.day }),
+  };
+}
+
+/** Why a source failed, in words a person can read. */
+const reason = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Applies `query` to every kind asked for, in one call (#1694): each
+ * source finds up to `MAX_SEARCH_TOTAL` hits, which gives the kind's
+ * total, and the answer keeps the page from `offset`. Sources run side by
+ * side; one that fails is named in `failed` and the others still answer.
+ */
+export async function runSearch(
+  sources: SearchSources,
+  { query, kinds = EVERY_KIND, offset = 0 }: RpcParams<'search.run'>,
+): Promise<SearchRunResult> {
+  const asked = sourceQuery(query);
+  const searched = searchedKinds(query, kinds).filter(
+    ([kind]) => sources[kind] !== undefined,
+  );
+  const answers = await Promise.allSettled(
+    searched.map(async ([kind, limit]) => {
+      const source = sources[kind];
+      return (
+        (await source?.(asked, MAX_SEARCH_TOTAL, {
+          from: offset,
+          to: offset + limit,
+        })) ?? []
+      );
+    }),
+  );
+  const result: SearchRunResult = { failed: [] };
+  searched.forEach(([kind, limit], index) => {
+    const answer = answers[index];
+    if (answer?.status === 'rejected') {
+      result.failed.push({ kind, message: reason(answer.reason) });
+      return;
+    }
+    const found = (answer?.value ?? []) as KindHit<typeof kind>[];
+    Object.assign(result, {
+      [kind]: {
+        hits: found.slice(offset, offset + limit),
+        total: Math.min(found.length, MAX_SEARCH_TOTAL),
+      },
+    });
+  });
+  return result;
+}

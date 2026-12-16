@@ -89,6 +89,7 @@ export const RENDERER_METHODS = [
   'pages.search',
   'search.attachments',
   'search.meaning',
+  'search.run',
   'conversations.search',
   'backlinks.list',
   'backlinks.mentions',
@@ -396,7 +397,6 @@ export const RENDERER_METHODS = [
   'calendars.remove',
   'calendars.refresh',
   'calendars.events',
-  'calendars.search',
   'calendars.event',
   'calendars.meetingNote',
   'calendars.alertSetting',
@@ -406,7 +406,6 @@ export const RENDERER_METHODS = [
   // holds the app password (see mail/credentials.ts).
   'mail.status',
   'mail.list',
-  'mail.search',
   'mail.get',
   'mail.conversation',
   'mail.sync',

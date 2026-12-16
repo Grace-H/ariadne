@@ -8,6 +8,8 @@ export interface SearchScope extends SearchSpan {
   limit: number;
   /** Only this project's items; undefined searches them all. */
   projectId?: string | undefined;
+  /** How many of the first hits are listed and need a place; all when not told. */
+  shown?: number | undefined;
 }
 
 /**
