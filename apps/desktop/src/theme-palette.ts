@@ -43,10 +43,17 @@ const MONOCHROME = 0.03;
 /** Greys never take more tint than this, however colourful the base. */
 const MAX_TINT = 0.02;
 
-/** Background lightness per scheme; the order sets the layers. */
+/**
+ * Background lightness per scheme; the order sets the layers. Light puts the
+ * chrome (title bar, rail, sidebar) a tint below the white page; dark lifts it
+ * to a soft grey above the deeper page, as Claude and Codex do, with the
+ * rail one step below the sidebar (Thomas, 2026-12-16), and cards, menus and
+ * the selected row a step above it.
+ */
 const SURFACES = {
   light: {
     chrome: 0.963,
+    rail: 0.963,
     canvas: 0.978,
     panel: 1,
     surface: 1,
@@ -55,13 +62,14 @@ const SURFACES = {
     selected: 0.928,
   },
   dark: {
-    chrome: 0.155,
+    chrome: 0.235,
+    rail: 0.205,
     canvas: 0.185,
     panel: 0.195,
     surface: 0.205,
-    raised: 0.235,
+    raised: 0.26,
     sunken: 0.17,
-    selected: 0.265,
+    selected: 0.29,
   },
 } as const;
 
@@ -149,6 +157,7 @@ function neutralRoles(g: Ground) {
   return {
     // Layers, from the dimmest plane up.
     chrome: bg.chrome,
+    rail: bg.rail,
     canvas: bg.canvas,
     panel: bg.panel,
     surface: bg.surface,
@@ -198,6 +207,7 @@ function accentRoles(g: Ground, accentHex: string) {
     bg.surface,
     bg.selected,
     bg.chrome,
+    bg.rail,
   ]);
   const accent = solve(
     start,

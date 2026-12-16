@@ -95,7 +95,7 @@ button.tool-more-button[aria-expanded='true'] {
   flex-direction: column;
   gap: 1px;
   padding: var(--space-1);
-  background: var(--surface);
+  background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-2);

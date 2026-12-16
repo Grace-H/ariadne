@@ -2,7 +2,7 @@
 
 ## Appearance
 
-**Theme** picks **Light**, **Dark** or **Follow system**, which follows your operating system's light or dark mode. The whole window and the quick capture box change at once.
+**Theme** picks **Light**, **Dark** or **Follow system**, which follows your operating system's light or dark mode. The whole window and the quick capture box change at once. In Light the sidebar is a soft tint beside a white page; in Dark it is a soft grey with the page a shade deeper, so what you are working on stands forward.
 
 ![Settings › Appearance with an installed page font](/shots/settings-appearance.png)
 

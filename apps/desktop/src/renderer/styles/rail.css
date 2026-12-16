@@ -15,6 +15,8 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
+  /* One step below the sidebar in dark, the same plane in light. */
+  background: var(--rail);
 }
 
 .rail-top,
@@ -123,6 +125,12 @@ button.rail-button[aria-current='true'] {
   box-shadow: 0 0 0 1px var(--border-soft);
 }
 
+/* On the rail the quiet count sits on the rail's own, darker plane; in the
+   sidebar's tool bar it stays on the chrome. */
+#app-rail .count-corner.count-open {
+  background: var(--rail);
+}
+
 button.rail-button .icon-glyph {
   width: 18px;
   height: 18px;
@@ -180,7 +188,7 @@ button.rail-tile[aria-current='true'] {
   height: 8px;
   border-radius: var(--radius-full);
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--chrome);
+  box-shadow: 0 0 0 2px var(--rail);
   pointer-events: none;
 }
 
@@ -216,7 +224,7 @@ button.rail-tile[data-drop='after'] {
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
-  box-shadow: 0 0 0 2px var(--chrome);
+  box-shadow: 0 0 0 2px var(--rail);
 }
 
 #app-status[data-tone] {
@@ -376,5 +384,5 @@ button.app-status-usage {
   top: calc(var(--rail-tile) - 10px);
   left: calc(50% - var(--rail-tile) / 2 - 2px);
   margin: 0;
-  box-shadow: 0 0 0 2px var(--chrome);
+  box-shadow: 0 0 0 2px var(--rail);
 }

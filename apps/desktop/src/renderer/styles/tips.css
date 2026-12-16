@@ -11,7 +11,8 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  /* Raised, so the card stands above the sidebar in dark as well. */
+  background: var(--raised);
   box-shadow: var(--elevation-1);
   color: var(--text);
   font-size: var(--text-sm);

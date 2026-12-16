@@ -35,6 +35,7 @@ const themes: [string, ThemeInput][] = [
 
 const backgrounds = [
   'chrome',
+  'rail',
   'canvas',
   'panel',
   'surface',
@@ -104,7 +105,7 @@ describe.each(themes)('%s', (_name, input) => {
     });
 
     it('keeps the accent, danger and label text readable', () => {
-      for (const bg of ['chrome', 'canvas', 'surface', 'selected']) {
+      for (const bg of ['chrome', 'rail', 'canvas', 'surface', 'selected']) {
         expect(ratio('accent', bg)).toBeGreaterThanOrEqual(4.5);
       }
       for (const bg of ['canvas', 'surface', 'raised', 'danger-bg']) {
@@ -151,14 +152,22 @@ describe.each(themes)('%s', (_name, input) => {
       }
     });
 
-    it('stacks the layers from the dim chrome to the raised surface', () => {
+    it('stacks the layers: the page against the chrome, menus above both', () => {
       const l = (name: string) => fromHex(role(name)).l;
       const up = scheme === 'dark' ? 1 : -1;
-      // Light raises towards white, dark towards grey: the chrome is dimmest.
       if (scheme === 'dark') {
-        expect(l('chrome')).toBeLessThan(l('canvas'));
-        expect(l('panel')).toBeLessThan(l('raised'));
+        // The sidebar is the lighter plane and the page sits deeper, as in
+        // Claude and Codex; menus and the selected row rise above the sidebar.
+        expect(l('panel')).toBeLessThan(l('chrome'));
+        expect(l('canvas')).toBeLessThan(l('panel'));
+        expect(l('chrome')).toBeLessThan(l('raised'));
+        expect(l('chrome')).toBeLessThan(l('selected'));
+        // The rail sits one step below the sidebar, still above the page.
+        expect(l('rail')).toBeLessThan(l('chrome'));
+        expect(l('panel')).toBeLessThan(l('rail'));
       } else {
+        expect(role('rail')).toBe(role('chrome'));
+        // Light keeps a tinted chrome beside the white page.
         expect(l('chrome')).toBeLessThan(l('canvas'));
         expect(l('canvas')).toBeLessThan(l('panel'));
       }

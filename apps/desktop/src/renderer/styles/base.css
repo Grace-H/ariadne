@@ -352,10 +352,11 @@ button.picker > .icon-glyph {
   cursor: default;
 }
 
-/* Menus and popovers: one surface, radius and shadow. */
+/* Menus and popovers: one raised surface, radius and shadow, so they stand
+   above the sidebar as well as the page. */
 .menu {
   padding: var(--space-1);
-  background: var(--surface);
+  background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-2);
