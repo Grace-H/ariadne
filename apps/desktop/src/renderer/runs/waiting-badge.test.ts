@@ -22,7 +22,7 @@ function setup(counted: number, shown?: string) {
   document.body.innerHTML = '<button id="open-runs">Agent runs</button>';
   const row = document.querySelector<HTMLElement>('#open-runs')!;
   let hostEvent: (event: HostEvent) => void = () => undefined;
-  let answer = Promise.resolve<unknown>({ count: counted });
+  let answer = Promise.resolve<unknown>({ count: counted, byProject: {} });
   const api = {
     sendRunSeen: vi.fn(),
     call: vi.fn((method: string) =>
@@ -40,6 +40,7 @@ function setup(counted: number, shown?: string) {
     row,
     api: api as never,
     shownRun: () => state.shown,
+    projectName: () => undefined,
   });
   const changed = (count: number) =>
     hostEvent({
@@ -48,7 +49,7 @@ function setup(counted: number, shown?: string) {
       data: { count, byProject: {} },
     });
   const count = () => {
-    const element = row.querySelector<HTMLElement>('.nav-badge')!;
+    const element = row.querySelector<HTMLElement>('.count')!;
     return element.hidden ? 0 : Number(element.textContent);
   };
   const markedRead = () =>
@@ -93,7 +94,7 @@ describe('waiting badge', () => {
     holdAnswer(new Promise((resolve) => (answer = resolve)));
     await settle();
     changed(3);
-    answer({ count: 5 });
+    answer({ count: 5, byProject: {} });
     await settle();
     expect(count()).toBe(3);
   });

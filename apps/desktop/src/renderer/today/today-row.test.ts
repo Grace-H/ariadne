@@ -30,7 +30,7 @@ function dragEvent(type: string, data: Record<string, string>): DragEvent {
 describe('the Today row', () => {
   it('counts the open tasks in Today, before the key hint', () => {
     const t = setup();
-    const badge = t.row.querySelector<HTMLElement>('.nav-badge')!;
+    const badge = t.row.querySelector<HTMLElement>('.count')!;
     expect(badge.previousElementSibling?.tagName).toBe('KBD');
     t.today.render([], '2026-12-11');
     expect(badge.hidden).toBe(true);
@@ -48,6 +48,9 @@ describe('the Today row', () => {
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe('3');
     expect(t.row.getAttribute('aria-description')).toBe('3 tasks left today');
+    expect(badge.classList.contains('count-open')).toBe(true);
+    expect(badge.classList.contains('count-waiting')).toBe(false);
+    expect(t.row.title).toBe('3 tasks left today\n1 in progress\n2 to do');
     expect(todayText(1)).toBe('1 task left today');
   });
 

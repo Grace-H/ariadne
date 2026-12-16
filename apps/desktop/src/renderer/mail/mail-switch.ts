@@ -141,7 +141,7 @@ export function createMailSwitch(options: MailSwitchOptions): {
     { afterHide: () => recent?.hidden() },
   );
   const view = mailSwitch.view;
-  createUnreadBadge($(`#open-${MAIL_VIEW.name}`), shell.api, 'rail-badge');
+  createUnreadBadge($(`#open-${MAIL_VIEW.name}`), shell.api);
   shell.commands.add(
     ...(
       [

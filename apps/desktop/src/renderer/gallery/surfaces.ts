@@ -2,6 +2,7 @@
  * The gallery's surfaces: menus and popovers, dialogs and sheets, empty
  * states, and rows and cards, drawn by the code the views use.
  */
+import { createCountBadge, type Count } from '../count-badge.ts';
 import { button, el } from '../dom.ts';
 import { createEmptyState } from '../empty-state.ts';
 import { iconButton } from '../icons.ts';
@@ -193,16 +194,12 @@ function emptyRows(): HTMLElement[] {
 /** A sidebar row in one state. */
 function navRow(
   label: string,
-  state: { pressed?: boolean; badge?: string; shortcut?: string } = {},
+  state: { pressed?: boolean; count?: Count; shortcut?: string } = {},
 ): HTMLButtonElement {
   const row = button('', nothing, { className: 'nav-row' });
   fillNavRow(row, 'tasks', label, state.shortcut);
   row.setAttribute('aria-pressed', String(state.pressed ?? false));
-  if (state.badge) {
-    row.append(
-      el('span', { className: 'nav-badge', textContent: state.badge }),
-    );
-  }
+  if (state.count) createCountBadge(row, 'row').set(state.count);
   return row;
 }
 
@@ -220,7 +217,12 @@ function rowRows(): HTMLElement[] {
     navRow('Tasks'),
     navRow('Current place', { pressed: true }),
     navRow('With a key', { shortcut: 'Ctrl J' }),
-    navRow('Waiting', { badge: '3' }),
+    navRow('Waiting', {
+      count: { kind: 'waiting', value: 3, words: '3 things need you' },
+    }),
+    navRow('Open', {
+      count: { kind: 'open', value: 12, words: '12 tasks left' },
+    }),
   );
   rows.setAttribute('aria-label', 'Sample rows');
   return [

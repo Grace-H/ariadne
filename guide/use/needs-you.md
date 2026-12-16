@@ -2,6 +2,10 @@
 
 **Needs you** gathers everything that waits on you from your agents, in every project, so you can answer it in one place without opening each run. The inbox button under **Home** in the project rail opens it and shows how many things wait; **Ctrl+Shift+U** (**⇧⌘U** on a Mac) opens it from anywhere, and so does **Open Needs you** in **Ctrl+K**. The count is the same in every window, and goes down when you answer or decide, not when you only look.
 
+## Counts in the sidebar and the rail
+
+Ariadne draws every count the same way. A **bright pill** means something waits on you: a question to answer, work to review, a failed run. The inbox button in the rail and the **Agent runs** row in the sidebar show one. A **quiet grey number** only counts open items, such as the tasks left in **Today** or the unread messages on **Mail**, and asks nothing of you. A count at zero shows nothing. Rest the pointer on a count or its button to see where it comes from, such as how many things wait in each project, and screen readers read the count in words.
+
 Each project's tile in the rail shows a small dot while something in that project waits on you. Point at the tile to see how many; screen readers say it with the project's name.
 
 ![Needs you with a permission prompt chosen beside the list](/shots/needs-you.png)

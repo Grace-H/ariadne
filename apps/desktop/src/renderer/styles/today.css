@@ -142,6 +142,6 @@ button.nav-row.drop-target {
 }
 
 /* The count sits beside the key hint, as on Agent runs and Mail. */
-#open-today .nav-badge {
+#open-today .count {
   margin-left: auto;
 }

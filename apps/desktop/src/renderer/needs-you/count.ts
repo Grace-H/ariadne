@@ -45,3 +45,17 @@ export function countWords(count: number): string {
     ? '1 thing needs you'
     : `${plural(count, 'thing')} need you`;
 }
+
+/** The per-project lines of a Needs you count: `2 in Ariadne`. */
+export function waitingBreakdown(
+  byProject: Readonly<Record<string, number>>,
+  nameOf: (projectId: string) => string | undefined,
+): string[] {
+  return Object.entries(byProject)
+    .map(([id, waiting]) => ({
+      waiting,
+      name: nameOf(id) ?? 'Another project',
+    }))
+    .sort((a, b) => b.waiting - a.waiting || a.name.localeCompare(b.name))
+    .map(({ waiting, name }) => `${waiting.toLocaleString('en')} in ${name}`);
+}

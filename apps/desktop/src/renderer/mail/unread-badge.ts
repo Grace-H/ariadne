@@ -1,6 +1,6 @@
 import type { MailStatus } from '@ariadne/contracts';
 import type { AriadneBridge } from '../../ipc.ts';
-import { el } from '../dom.ts';
+import { createCountBadge } from '../count-badge.ts';
 import { followHost } from '../follow-host.ts';
 import { latestAnswer } from '../latest-answer.ts';
 
@@ -21,18 +21,14 @@ function unreadText(count: number): string {
 export function createUnreadBadge(
   row: HTMLElement,
   api: UnreadBadgeApi,
-  className = 'nav-badge',
+  variant: 'row' | 'corner' = 'corner',
 ): void {
-  const badge = el('span', { className, hidden: true });
-  badge.setAttribute('aria-hidden', 'true');
-  row.append(badge);
+  const badge = createCountBadge(row, variant);
 
   function render({ account, unread = 0 }: MailStatus): void {
-    const count = account ? unread : 0;
-    badge.hidden = count === 0;
-    badge.textContent = count > 99 ? '99+' : String(count);
-    if (count === 0) row.removeAttribute('aria-description');
-    else row.setAttribute('aria-description', unreadText(count));
+    const value = account ? unread : 0;
+    // Unread mail is open work, not a demand: a quiet number.
+    badge.set({ kind: 'open', value, words: unreadText(value) });
   }
 
   /** Pushed changes win over the answer to an older load. */

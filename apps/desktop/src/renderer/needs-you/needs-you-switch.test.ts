@@ -23,7 +23,7 @@ describe('the Needs you rail button', () => {
       '<div class="rail-top"><button id="open-home"></button><button id="all-projects"></button></div>';
     let hostEvent: (event: HostEvent) => void = () => undefined;
     const api = {
-      call: () => Promise.resolve({ count: 3 }),
+      call: () => Promise.resolve({ count: 3, byProject: { p1: 2, p2: 1 } }),
       getHostState: () => Promise.resolve(CONNECTED),
       onHostState: () => () => undefined,
       onHostEvent: (listener: (event: HostEvent) => void) => {
@@ -31,16 +31,22 @@ describe('the Needs you rail button', () => {
         return () => undefined;
       },
     };
-    const button = needsYouView.row!({ api } as unknown as Shell);
+    const button = needsYouView.row!({
+      api,
+      projects: [{ id: 'p1', name: 'Ariadne' }],
+    } as unknown as Shell);
     expect(
       [...document.querySelectorAll('.rail-top > button')].map((b) => b.id),
     ).toEqual(['open-home', 'open-needs-you', 'all-projects']);
     expect(button.getAttribute('aria-label')).toBe('Needs you');
     expect(button.title).toBe('Needs you (Ctrl Shift U)');
     await settle();
-    const badge = button.querySelector<HTMLElement>('.rail-badge')!;
+    const badge = button.querySelector<HTMLElement>('.count')!;
     expect(badge.textContent).toBe('3');
     expect(button.getAttribute('aria-description')).toBe('3 things need you');
+    expect(button.title).toBe(
+      'Needs you (Ctrl Shift U)\n2 in Ariadne\n1 in Another project',
+    );
     hostEvent({
       type: 'event',
       event: 'needsYou.changed',
@@ -48,5 +54,6 @@ describe('the Needs you rail button', () => {
     });
     expect(badge.hidden).toBe(true);
     expect(button.hasAttribute('aria-description')).toBe(false);
+    expect(button.title).toBe('Needs you (Ctrl Shift U)');
   });
 });

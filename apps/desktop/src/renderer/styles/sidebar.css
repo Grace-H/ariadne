@@ -97,21 +97,33 @@ button.nav-row[hidden] {
   display: none;
 }
 
-/* Runs waiting for the user on the Agent runs row, unread mail on Mail. */
+/* A count (count-badge.ts): a bright pill when something waits on the user,
+   a quiet number for open items. `.nav-badge` is a word on a row (New). */
+.count,
 .nav-badge {
   min-width: 18px;
   padding: 0 var(--space-1);
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--on-accent);
   font-size: var(--text-xs);
-  font-weight: 600;
   line-height: 18px;
   text-align: center;
 }
 
+.count[hidden],
 .nav-badge[hidden] {
   display: none;
+}
+
+.count-waiting,
+.nav-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.count-open {
+  color: var(--text-2);
+  font-weight: 400;
 }
 
 /* The row's key shows on hover and keyboard focus (and always in its

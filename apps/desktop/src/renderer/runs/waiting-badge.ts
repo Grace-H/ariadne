@@ -1,6 +1,10 @@
 import type { AriadneBridge } from '../../ipc.ts';
-import { el } from '../dom.ts';
-import { countWords, followNeedsYouCount } from '../needs-you/count.ts';
+import { createCountBadge } from '../count-badge.ts';
+import {
+  countWords,
+  followNeedsYouCount,
+  waitingBreakdown,
+} from '../needs-you/count.ts';
 
 type WaitingBadgeApi = Pick<
   AriadneBridge,
@@ -13,6 +17,8 @@ export interface WaitingBadgeOptions {
   api: WaitingBadgeApi;
   /** The run Agent runs shows now, if it shows one. */
   shownRun: () => string | undefined;
+  /** A project's name, for the count's breakdown. */
+  projectName: (id: string) => string | undefined;
 }
 
 export interface WaitingBadge {
@@ -30,10 +36,9 @@ export function createWaitingBadge({
   row,
   api,
   shownRun,
+  projectName,
 }: WaitingBadgeOptions): WaitingBadge {
-  const badge = el('span', { className: 'nav-badge', hidden: true });
-  badge.setAttribute('aria-hidden', 'true');
-  row.append(badge);
+  const badge = createCountBadge(row, 'row');
   /** The run last marked read, so each opening asks the host once. */
   let read: string | undefined;
 
@@ -53,15 +58,13 @@ export function createWaitingBadge({
     if (shown && document.hasFocus()) see(shown);
   }
 
-  function show(count: number): void {
-    badge.hidden = count === 0;
-    badge.textContent = String(count);
-    if (count === 0) row.removeAttribute('aria-description');
-    else row.setAttribute('aria-description', countWords(count));
-  }
-
-  followNeedsYouCount(api, ({ count }, pushed) => {
-    show(count);
+  followNeedsYouCount(api, ({ count, byProject }, pushed) => {
+    badge.set({
+      kind: 'waiting',
+      value: count,
+      words: countWords(count),
+      breakdown: waitingBreakdown(byProject, projectName),
+    });
     if (!pushed) return;
     // Something new may wait in the run on screen.
     read = undefined;

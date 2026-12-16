@@ -152,6 +152,7 @@ export function createAgentRuns(options: AgentRunsOptions): AgentRuns {
     row: $(`#open-${RUNS_VIEW.name}`),
     api,
     shownRun: () => view.shownRun,
+    projectName: (id) => shell.projects.find((p) => p.id === id)?.name,
   });
   // A window opened for a notification hears of the run before the host.
   let pending: string | undefined;

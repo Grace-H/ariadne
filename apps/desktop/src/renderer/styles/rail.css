@@ -106,22 +106,21 @@ button.rail-button[aria-current='true'] {
   color: var(--text);
 }
 
-/* A rail button's count (Needs you, unread mail), an accent pill on its
-   corner. */
-.rail-badge {
+/* A rail button's count (Needs you, unread mail) on its corner. A quiet
+   number needs a ground to read on, since it sits over the icon. */
+.count-corner {
   position: absolute;
   top: 0;
   right: 0;
   min-width: 16px;
   padding: 0 3px;
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--text-xs);
-  font-weight: 600;
   line-height: 16px;
-  text-align: center;
   pointer-events: none;
+}
+
+.count-corner.count-open {
+  background: var(--chrome);
+  box-shadow: 0 0 0 1px var(--border-soft);
 }
 
 button.rail-button .icon-glyph {

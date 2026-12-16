@@ -1,9 +1,10 @@
+import { createCountBadge } from '../count-badge.ts';
 import { keyLabel } from '../commands/registry.ts';
 import { el } from '../dom.ts';
 import { setIcon } from '../icons.ts';
 import type { MainViewPlugin } from '../main-view.ts';
 import { $, isMac } from '../shell.ts';
-import { countWords, followNeedsYouCount } from './count.ts';
+import { countWords, followNeedsYouCount, waitingBreakdown } from './count.ts';
 import { createNeedsYouView } from './needs-you-view.ts';
 
 /** Opens Needs you from anywhere: Ctrl+Shift+U (⇧⌘U on macOS). */
@@ -47,16 +48,19 @@ export const needsYouView: MainViewPlugin = {
       'aria-keyshortcuts',
       isMac() ? 'Meta+Shift+U' : 'Control+Shift+U',
     );
-    const badge = el('span', { className: 'rail-badge', hidden: true });
-    badge.setAttribute('aria-hidden', 'true');
-    button.append(badge);
+    const badge = createCountBadge(button, 'corner');
     $('#open-home').after(button);
-    followNeedsYouCount(shell.api, ({ count }) => {
-      badge.hidden = count === 0;
-      badge.textContent = count > 99 ? '99+' : String(count);
-      if (count === 0) button.removeAttribute('aria-description');
-      else button.setAttribute('aria-description', countWords(count));
-    });
+    followNeedsYouCount(shell.api, ({ count, byProject }) =>
+      badge.set({
+        kind: 'waiting',
+        value: count,
+        words: countWords(count),
+        breakdown: waitingBreakdown(
+          byProject,
+          (id) => shell.projects.find((project) => project.id === id)?.name,
+        ),
+      }),
+    );
     return button;
   },
   mount(root, shell, links) {

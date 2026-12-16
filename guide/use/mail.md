@@ -1,6 +1,6 @@
 # Mail
 
-**Mail** reads one account as conversations, with all its folders, sorts it with AI, drafts replies, replies to everyone, forwards mail with its files and sends new mail. The assistant and agents can work it with you, but only you send. Choose **Mail** (the envelope) in the project rail, or press **Ctrl+Shift+L**.
+**Mail** reads one account as conversations, with all its folders, sorts it with AI, drafts replies, replies to everyone, forwards mail with its files and sends new mail. The assistant and agents can work it with you, but only you send. Choose **Mail** (the envelope) in the project rail, or press **Ctrl+Shift+L**. The button shows how many messages are unread as a quiet number, and nothing when there are none.
 
 ## Connect an account
 

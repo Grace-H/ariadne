@@ -1,5 +1,5 @@
-import { todayCount, type Task } from '@ariadne/contracts';
-import { el } from '../dom.ts';
+import { inToday, type Task } from '@ariadne/contracts';
+import { createCountBadge } from '../count-badge.ts';
 
 /**
  * The data a dragged task carries, its id: Today in the sidebar takes any
@@ -36,11 +36,9 @@ export function createTodayRow(
   row: HTMLElement,
   options: TodayRowOptions,
 ): TodayRow {
-  const badge = el('span', { className: 'nav-badge', hidden: true });
-  badge.setAttribute('aria-hidden', 'true');
   // After the key, which is faded until hovered, so the count sits at the
   // row's end like the other rows' counts.
-  row.append(badge);
+  const badge = createCountBadge(row, 'row');
 
   const carriesTask = (event: DragEvent) =>
     event.dataTransfer?.types.includes(TASK_DRAG_TYPE) ?? false;
@@ -62,11 +60,21 @@ export function createTodayRow(
 
   return {
     render(tasks, today) {
-      const count = todayCount(tasks, today);
-      badge.hidden = count === 0;
-      badge.textContent = String(count);
-      if (count === 0) row.removeAttribute('aria-description');
-      else row.setAttribute('aria-description', todayText(count));
+      const open = tasks.filter(
+        (task) => inToday(task, today) && task.status !== 'done',
+      );
+      const value = open.length;
+      const doing = open.filter((task) => task.status === 'doing').length;
+      // Open tasks, not a demand: a quiet number.
+      badge.set({
+        kind: 'open',
+        value,
+        words: todayText(value),
+        breakdown: [
+          ...(doing > 0 ? [`${doing} in progress`] : []),
+          ...(value - doing > 0 ? [`${value - doing} to do`] : []),
+        ],
+      });
     },
   };
 }

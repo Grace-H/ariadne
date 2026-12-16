@@ -43,7 +43,7 @@ function setup(answer: () => Promise<MailStatus>) {
   const row = document.createElement('button');
   row.textContent = 'Mail';
   createUnreadBadge(row, api as never);
-  const badge = () => row.querySelector<HTMLElement>('.nav-badge')!;
+  const badge = () => row.querySelector<HTMLElement>('.count')!;
   const changed = (next: MailStatus) => {
     for (const listener of events)
       listener({
