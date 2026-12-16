@@ -6,6 +6,8 @@
 
 Pick one under **Agent** in the new run form. Each uses your own subscription through its sign-in, and shows under the name you gave its connection in [Settings › AI](/settings/ai#assistant-and-subscriptions), if any. Which account each agent signs in with comes from the project's [identity](/settings/ai#identities), and the menu names each agent by that connection, such as **Work Claude**. A run takes its identity when it starts (a queued run when its turn comes), shows **Works as** with the identity and the account it is signed in as in its header, and keeps it for its replies; changing the identity later applies to the next run. If the identity names a Git author or a GitHub account, the header shows them too (**Commits as … · GitHub …**): the run's own commits use that author, and its branch is pushed and its pull request opened as that account. See [Git and GitHub](/settings/ai#git-and-github).
 
+You can run Copilot CLI in two projects at once with different accounts. Choose each account in **Settings › Identities**; the project's identity picks the connection, and the **Agent** menu only names it, such as **Work Copilot**. **Model** lists what that connection offers, and keeps the model you picked while the list refreshes. The header shows **Works as Work · Work Copilot · @thomas-work** when the last connection check found that GitHub login. The separate **GitHub** line tells you who pushes the code.
+
 The agents:
 
 | Agent           | Install                                                                                                                                             | Sign in once in a terminal                                                                     |
@@ -16,7 +18,7 @@ The agents:
 | Antigravity CLI | [Antigravity's installer](https://antigravity.google/docs/cli/install)                                                                              | `agy`, then sign in with your Google account (signing in to the Antigravity app does this too) |
 | Copilot CLI     | `npm i -g @github/copilot`, or [GitHub's other ways](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli) | `copilot login`, then sign in with your GitHub account                                         |
 
-Claude Code and Codex also have a **Sign in** button in [Settings](/settings/ai#assistant-and-subscriptions), which needs no terminal.
+Claude Code, Codex, Gemini CLI and Copilot CLI also have a **Sign in** button in [Settings](/settings/ai#assistant-and-subscriptions), which needs no terminal.
 
 Every run reaches your workspace through Ariadne's own tools (pages, tasks, [mail](/use/mail#the-assistant-and-agents) and the browser), even if you never [connected Ariadne](/reference/mcp) to the agent yourself. What it changes in a task shows in that task's [activity](/use/tasks#activity) under the agent's name, which opens the run.
 

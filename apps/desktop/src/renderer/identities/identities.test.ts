@@ -1,8 +1,17 @@
 import { DEFAULT_LIMITS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
-import type { HostEvent, IdentitySetup, Project } from '@ariadne/contracts';
+import type {
+  ConnectionStatus,
+  HostEvent,
+  IdentitySetup,
+  Project,
+} from '@ariadne/contracts';
 import { NO_GIT } from '@ariadne/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  checkConnections,
+  resetConnectionChecks,
+} from '../connection-checks.ts';
 import {
   resetConnectionNames,
   useConnectionNames,
@@ -38,7 +47,12 @@ import {
 
 const PERSONAL = '00000000-0000-4000-8000-0000000000a1';
 const WORK = '00000000-0000-4000-8000-0000000000a2';
-const OWN = { claude: 'claude', codex: 'codex', gemini: 'gemini' } as const;
+const OWN = {
+  claude: 'claude',
+  codex: 'codex',
+  gemini: 'gemini',
+  copilot: 'copilot',
+} as const;
 const SETUP: IdentitySetup = {
   defaultId: PERSONAL,
   identities: [
@@ -83,6 +97,7 @@ const project = (fields: Partial<Project>): Project =>
 
 afterEach(() => {
   resetIdentities();
+  resetConnectionChecks();
   resetConnectionNames();
   document.body.innerHTML = '';
 });
@@ -98,7 +113,7 @@ describe('who a project works as', () => {
     expect(connectionIn(project({ identityId: WORK }), 'claude')).toBe(
       'claude-0a1b2c3d',
     );
-    // Tools with one connection share it.
+    // The default Copilot connection stays in place until changed.
     expect(connectionIn(project({ identityId: WORK }), 'copilot')).toBe(
       'copilot',
     );
@@ -168,6 +183,18 @@ describe('Settings › Identities', () => {
     ).toBe('Delete? Day job, Client move to Personal');
   });
 
+  /** What the last connection check found, as the host answers it. */
+  let checks: ConnectionStatus[] = [];
+  const copilotStatus = (id: ConnectionStatus['id'], account: string) => ({
+    id,
+    found: 'copilot',
+    version: '1.0.0',
+    signedIn: true,
+    account,
+    problem: null,
+    fixes: [],
+  });
+
   /** What the host answers: an update applied to the setup it holds. */
   let held: IdentitySetup = SETUP;
   function answer(method: string, params: unknown): IdentitySetup {
@@ -189,7 +216,15 @@ describe('Settings › Identities', () => {
 
   function mount(projects: Partial<Project>[] = []) {
     held = SETUP;
-    useConnectionNames({}, [WORK_CLAUDE]);
+    useConnectionNames({}, [
+      WORK_CLAUDE,
+      {
+        ...WORK_CLAUDE,
+        id: 'copilot-0a1b2c3d',
+        harness: 'copilot',
+        name: 'Work Copilot',
+      },
+    ]);
     useIdentitySetup(SETUP);
     const calls: { method: string; params: unknown }[] = [];
     const root = document.createElement('div');
@@ -200,6 +235,7 @@ describe('Settings › Identities', () => {
         call: (method: string, params?: unknown) => {
           calls.push({ method, params });
           if (method === 'projects.list') return Promise.resolve(projects);
+          if (method === 'connections.status') return Promise.resolve(checks);
           if (method.startsWith('identities.') && method.includes('eftover'))
             return Promise.resolve([]);
           if (method === 'identities.gitHubSignIn')
@@ -245,6 +281,74 @@ describe('Settings › Identities', () => {
       `#identity-${WORK}-claude`,
     )!;
     expect(workClaude.value).toBe('claude-0a1b2c3d');
+  });
+
+  it('picks a Copilot connection for Work alone', async () => {
+    const { root, calls } = mount();
+    const picker = root.querySelector<Picker>(`#identity-${WORK}-copilot`)!;
+    expect(picker.choices.map((choice) => choice.text)).toEqual([
+      'Copilot CLI',
+      'Work Copilot',
+    ]);
+    picker.value = 'copilot-0a1b2c3d';
+    picker.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    expect(calls).toContainEqual({
+      method: 'identities.update',
+      params: { id: WORK, connections: { copilot: 'copilot-0a1b2c3d' } },
+    });
+    expect(held.identities[0]?.connections.copilot).toBe('copilot');
+  });
+
+  it("shows the GitHub login of each identity's Copilot connection", async () => {
+    checks = [copilotStatus('copilot', '@ada')];
+    const { root } = mount();
+    await checkConnections({ call: () => Promise.resolve(checks) } as never);
+    const notes = [
+      ...root.querySelectorAll<HTMLElement>('[data-copilot-note]'),
+    ];
+    expect(notes.map((note) => note.textContent)).toEqual([
+      'Signed in as @ada',
+      'Signed in as @ada',
+    ]);
+    expect(notes.some((note) => note.classList.contains('identity-warn'))).toBe(
+      false,
+    );
+  });
+
+  it('warns when two connections report the same Copilot login', async () => {
+    checks = [
+      copilotStatus('copilot', '@ada'),
+      copilotStatus('copilot-0a1b2c3d', '@ada'),
+    ];
+    const { root } = mount();
+    // Work picks its own connection, which reads as the personal login.
+    held = {
+      ...held,
+      identities: held.identities.map((one) =>
+        one.id === WORK
+          ? {
+              ...one,
+              connections: { ...one.connections, copilot: 'copilot-0a1b2c3d' },
+            }
+          : one,
+      ),
+    };
+    useIdentitySetup(held);
+    await checkConnections({ call: () => Promise.resolve(checks) } as never);
+    const note = root.querySelector<HTMLElement>(
+      `[data-copilot-note="${WORK}"]`,
+    )!;
+    expect(note.classList.contains('identity-warn')).toBe(true);
+    expect(note.textContent).toContain('the same GitHub account as Personal');
+    // A different login for Work: no warning.
+    checks = [
+      copilotStatus('copilot', '@ada'),
+      copilotStatus('copilot-0a1b2c3d', '@ada-work'),
+    ];
+    await checkConnections({ call: () => Promise.resolve(checks) } as never);
+    expect(note.classList.contains('identity-warn')).toBe(false);
+    expect(note.textContent).toBe('Signed in as @ada-work');
   });
 
   it('adds an identity, renames one and picks its connections', async () => {

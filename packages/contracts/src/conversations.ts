@@ -92,21 +92,19 @@ export type AssistantChoice = z.infer<typeof AssistantChoice>;
 /**
  * `choice` as `identity` answers it: on the identity's connection of the
  * chosen tool, whatever connection the choice named. A local model has no
- * sign-in, and Antigravity CLI and Copilot CLI one each, so those stay.
+ * sign-in, and Antigravity CLI has just one, so those stay.
  */
 export function onIdentity(
   choice: AssistantChoice,
   identity: Pick<Identity, 'connections'>,
 ): AssistantChoice {
-  if (
-    choice.provider === 'local' ||
-    choice.provider === 'antigravity' ||
-    choice.provider === 'copilot'
-  )
+  if (choice.provider === 'local' || choice.provider === 'antigravity')
     return choice;
   const connection = identityConnection(identity, choice.provider);
   const added = isAddedConnection(connection) ? { connection } : {};
   const model = choice.model === undefined ? {} : { model: choice.model };
+  if (choice.provider === 'copilot')
+    return { provider: 'copilot', ...model, ...added };
   if (choice.provider === 'gemini')
     return { provider: 'gemini', ...model, ...added };
   return choice.provider === 'codex'

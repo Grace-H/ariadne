@@ -69,9 +69,9 @@ You can add a second account for Claude Code, Codex, Gemini CLI or Copilot CLI. 
 
 ![A second Copilot CLI connection showing the GitHub account](/shots/ai-connections.png)
 
-For Copilot CLI, name the connection **Work Copilot**, leave **Sign-in folder** empty and sign in with your work GitHub account. The new folder starts without your personal Copilot settings. Copilot CLI lists the accounts a folder is signed in to in that folder, but it may keep each sign-in itself in your computer's keychain, outside the folder. So check **Signed in as @name** in each row after you sign in: it names the account that folder uses. **Test** says it too (**signed in as @name**) and uses a little of that account's plan. Memories you give Copilot CLI belong to the GitHub account, not the folder. Identities still use the first Copilot connection.
+For Copilot CLI, name the connection **Work Copilot**, leave **Sign-in folder** empty and sign in with your work GitHub account. The new folder starts without your personal Copilot settings. Copilot CLI lists the accounts a folder is signed in to in that folder, but it may keep each sign-in itself in your computer's keychain, outside the folder. So check **Signed in as @name** in each row after you sign in: it names the account that folder uses. **Test** says it too (**signed in as @name**) and uses a little of that account's plan. Memories you give Copilot CLI belong to the GitHub account, not the folder.
 
-For Claude Code, Codex and Gemini CLI, pick the connection in an [identity](#identities) and set a project to work as that identity.
+In [Settings › Identities](#identities), choose **Work Copilot** under **Copilot CLI** for **Work**. Leave **Personal** on **Copilot CLI** to keep using this computer’s sign-in. Under each **Copilot CLI** pick, Ariadne shows the GitHub login the last check found (**Signed in as @name**). Ariadne can't promise the two connections stay apart: Copilot CLI may keep the sign-in in your computer's keychain, which every folder shares, and this has not been confirmed on macOS or Windows. If two identities on different connections show the same login, Ariadne warns you that a Work run could act as the other account. Fix it by signing the Work connection in with your work account, then press **Test**.
 
 Press **Remove connection** twice to remove a connection you added. Ariadne deletes only a folder it created. A folder you supplied stays in place. Copilot CLI has no sign-out command Ariadne can run, so removing a Copilot connection never signs the account out: the sign-in may still be in your computer's keychain, and any other connection that uses the same account keeps working. Ariadne refuses removal while a run uses the connection or an identity picks it. Backups leave sign-in folders out.
 
@@ -90,13 +90,13 @@ Under **Assistant and subscriptions**, choose **Add question**. Give the questio
 
 ## Identities
 
-An identity is who Ariadne works as: one connection of Claude Code, Codex and Gemini CLI each, such as your personal accounts for your own projects and your [work accounts](#more-than-one-account-of-a-tool) for a work project. Ariadne starts with one identity, **Personal**, on each tool's own sign-in, so nothing changes until you add another.
+An identity is who Ariadne works as: one connection each for Claude Code, Codex, Gemini CLI and Copilot CLI, such as your personal accounts for your own projects and your [work accounts](#more-than-one-account-of-a-tool) for a work project. Ariadne starts with one identity, **Personal**, on each tool's own sign-in, so nothing changes until you add another.
 
 1. In **Settings › Identities**, type a name under **New identity**, such as "Work", and choose **Add identity**.
-2. Under its name, pick the connection it signs in with for **Claude Code**, **Codex** and **Gemini CLI**. All identities share the default Copilot CLI connection, Antigravity CLI and the local model server.
+2. Under its name, pick the connection it signs in with for **Claude Code**, **Codex**, **Gemini CLI** and **Copilot CLI**. All identities share Antigravity CLI and the local model server.
 3. In the project's settings ([Settings › General › Projects](/settings/general#projects)), pick it under **Identity**; see [Projects](/start/projects#choose-who-a-project-works-as).
 
-![Settings › Identities, with Personal and Work](/shots/identities.png)
+![Work Copilot selected for Work in Settings › Identities, with its GitHub login below](/shots/identities.png)
 
 Agent runs and assistant replies in a project use its identity's connections. [Mail](/use/mail), the daily note and anything outside a project use the **Default** identity. **Make default** picks another one; type in a name and press Enter or click away to rename it.
 
@@ -108,7 +108,7 @@ Under **When a plan runs out**, an identity says what its runs do when a plan's 
 - **Continue on the next tool** carries the run on with the next tool in the identity's **Order of tools** that is installed, signed in and not out of usage. The timeline says so, such as **Continued on Codex because Claude Code is out of usage**, and the new tool gets the same summary **Continue on…** gives. If no tool is left, the run waits and says so.
 - **Ask me** makes the run wait and says in its timeline that **Continue on…** can carry it on, so you decide each time.
 
-**Order of tools** lists the five tools, Claude Code first by default. Drag a tool, use its ↑ and ↓ buttons, or hold Alt and press the arrow keys while it has focus to move it. A run goes down the list from the tool it is on, never up, and only to a tool of another company, since a company's own tools share one plan (Gemini CLI and Antigravity CLI count as Google's). It only uses the connections this identity picked, so another identity's Claude Code, Codex or Gemini CLI accounts are never used for its runs (Antigravity CLI and Copilot CLI have one sign-in that every identity shares). Queued runs and a schedule's runs follow the same choice: a queued run whose tool is out starts on the next tool instead of waiting, and says **Queued on Codex because Claude Code is out of usage**.
+**Order of tools** lists the five tools, Claude Code first by default. Drag a tool, use its ↑ and ↓ buttons, or hold Alt and press the arrow keys while it has focus to move it. A run goes down the list from the tool it is on, never up, and only to a tool of another company, since a company's own tools share one plan (Gemini CLI and Antigravity CLI count as Google's). It only uses the connections this identity picked, so it can switch to Work Copilot only if that identity uses Work Copilot. Antigravity CLI shares one sign-in across identities. Queued runs and a schedule's runs follow the same choice: a queued run whose tool is out starts on the next tool instead of waiting, and says **Queued on Codex because Claude Code is out of usage**.
 
 ### Git and GitHub
 

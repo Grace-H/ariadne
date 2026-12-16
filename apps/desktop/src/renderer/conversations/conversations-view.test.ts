@@ -1,4 +1,4 @@
-import { DEFAULT_LIMITS } from '@ariadne/contracts';
+import { DEFAULT_LIMITS, OWN_CONNECTIONS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import type {
   Conversation,
@@ -342,7 +342,7 @@ describe('the Assistant view', () => {
         {
           id: '00000000-0000-4000-8000-0000000000a1',
           name: 'Personal',
-          connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
+          connections: OWN_CONNECTIONS,
           git: NO_GIT,
           browserProfile: null,
           limits: DEFAULT_LIMITS,
@@ -354,6 +354,7 @@ describe('the Assistant view', () => {
             claude: 'claude-0a1b2c3d',
             codex: 'codex',
             gemini: 'gemini',
+            copilot: 'copilot',
           },
           git: NO_GIT,
           browserProfile: null,

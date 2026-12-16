@@ -136,6 +136,7 @@ export class IdentityStore {
         claude: found.claude,
         codex: found.codex,
         gemini: found.gemini,
+        copilot: found.copilot,
         ...picks,
       } as IdentityConnections);
     const fields = {
@@ -300,7 +301,12 @@ function toIdentity(row: Row): Identity {
   return {
     id: row.id,
     name: row.name,
-    connections: { claude: row.claude, codex: row.codex, gemini: row.gemini },
+    connections: {
+      claude: row.claude,
+      codex: row.codex,
+      gemini: row.gemini,
+      copilot: row.copilot,
+    },
     git: {
       name: row.gitName,
       email: row.gitEmail,

@@ -1,10 +1,9 @@
 import { RunHarness } from '@ariadne/contracts';
 import type { RunsContext } from './context.ts';
-import { agentChoices, onConnectionNames } from '../../connection-names.ts';
 import { el } from '../../dom.ts';
 import { createPicker } from '../../picker/picker.ts';
 import { createAgentChoice } from './agent-choice.ts';
-import { field } from './project-choice.ts';
+import { field, type ProjectChoice } from './project-choice.ts';
 
 export interface AlsoChoice {
   /** Also run with, and the second agent's model once one is picked. */
@@ -15,6 +14,7 @@ export interface AlsoChoice {
   onChange(listener: () => void): void;
   /** Loads the second agent's models. */
   load(): void;
+  rename(): void;
   /** Drops answers on their way. */
   cancel(): void;
 }
@@ -26,18 +26,15 @@ const NONE = '';
  * Also run with: a second agent (and its model) that gets the same prompt
  * in the queue, on a branch of its own, so the two can be compared.
  */
-export function createAlsoChoice(context: RunsContext): AlsoChoice {
+export function createAlsoChoice(
+  context: RunsContext,
+  choice: ProjectChoice,
+): AlsoChoice {
   const select = createPicker({ className: 'field new-run-also' });
-  const nameAgents = () =>
-    select.setChoices([
-      { value: NONE, text: 'No second agent' },
-      ...agentChoices(),
-    ]);
-  nameAgents();
-  onConnectionNames(nameAgents);
-  select.value = NONE;
-  // Its own agent picker stays out of the form: Also run with stands in.
-  const second = createAgentChoice(context);
+  // The visible picker adds the option of running just one agent.
+  const second = createAgentChoice(context, choice, (names) =>
+    select.setChoices([{ value: NONE, text: 'No second agent' }, ...names]),
+  );
   const modelField = field('Its model', second.modelSelect);
   const element = el(
     'div',
@@ -54,6 +51,7 @@ export function createAlsoChoice(context: RunsContext): AlsoChoice {
     const harness = picked();
     modelField.hidden = harness === undefined;
     if (harness !== undefined) second.set(harness, null);
+    else second.cancel();
   }
   select.addEventListener('change', () => {
     show();
@@ -75,6 +73,7 @@ export function createAlsoChoice(context: RunsContext): AlsoChoice {
     load() {
       if (picked() !== undefined) second.load();
     },
+    rename: second.rename,
     cancel: second.cancel,
   };
 }

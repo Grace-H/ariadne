@@ -1,3 +1,4 @@
+import { OWN_CONNECTIONS } from '@ariadne/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { ConversationMessage } from '@ariadne/contracts';
@@ -69,12 +70,17 @@ afterEach(async () => {
 function create(
   prompt: AcpPrompt,
   options: FakeAcpOptions & { installed?: boolean } = {},
+  accounts: Pick<
+    ConstructorParameters<typeof Conversations>[0],
+    'connections' | 'identityOf'
+  > = {},
 ) {
   const agent = fakeAcp(prompt, options);
   const memory = new Memory({ db: database.db, pages, tasks });
   const artifacts = new ArtifactStore(database.db);
   const comments = new CommentStore(database.db);
   service = new Conversations({
+    ...accounts,
     db: database.db,
     pages,
     tasks,
@@ -500,6 +506,42 @@ describe('the assistant through Gemini CLI and Antigravity CLI', () => {
 });
 
 describe('the assistant through Copilot CLI', () => {
+  it('uses the project identity’s Copilot folder for the requested model', async () => {
+    const work = {
+      id: 'copilot-0a1b2c3d',
+      harness: 'copilot',
+      name: 'Work Copilot',
+      folder: join(home, 'work'),
+      own: true,
+    } as const;
+    mkdirSync(work.folder);
+    const { conversations, agent } = create(
+      (_text, tools) => says(tools, 'Done'),
+      COPILOT,
+      {
+        connections: { find: (id) => (id === work.id ? work : undefined) },
+        identityOf: (id) => ({
+          connections: {
+            ...OWN_CONNECTIONS,
+            copilot: id === 'day-job' ? work.id : 'copilot',
+          },
+        }),
+      },
+    );
+    const answer = replied(conversations);
+    conversations.send(ID, 'Hello', {
+      projectId: 'day-job',
+      ai: { provider: 'copilot', model: 'gpt-5.4' },
+    });
+    expect((await answer).error).toBeNull();
+    expect(agent.started[0]?.env['COPILOT_HOME']).toBe(work.folder);
+    expect(
+      agent
+        .sent('session/set_config_option')
+        .some((call) => call.params['value'] === 'gpt-5.4'),
+    ).toBe(true);
+  });
+
   it('offers the model Ariadne’s tools alone, and takes its calls to them', async () => {
     const answers: unknown[] = [];
     const { conversations, agent } = create(async (_text, tools) => {

@@ -14,6 +14,10 @@ import {
   nameOf,
   onConnectionNames,
 } from '../connection-names.ts';
+import {
+  checkConnectionsUnlessRecent,
+  onConnectionChecks,
+} from '../connection-checks.ts';
 import { button, el } from '../dom.ts';
 import { createPicker } from '../picker/picker.ts';
 import type {
@@ -23,6 +27,7 @@ import type {
 import type { SignInPart } from '../ai-sign-in.ts';
 import { newerState } from '../browser/tab-display.ts';
 import type { BrowserProfiles } from '../../browser-tabs/profiles.ts';
+import { copilotNote } from './copilot-account.ts';
 import { createLeftovers } from './identity-leftovers.ts';
 import { browserField } from './identity-browser.ts';
 import { createGitHubSignIn, gitFields } from './identity-git.ts';
@@ -202,6 +207,9 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
   // Settings draws each section once, for the window's whole life.
   onIdentities(render);
   onConnectionNames(render);
+  // The account a Copilot connection reports comes with each check; only
+  // the notes change, so nothing the user is using is redrawn.
+  onConnectionChecks(() => showCopilotNotes(list));
   const takeProfiles = (next: BrowserProfiles) => {
     profiles = newerState(profiles, next);
     render();
@@ -223,6 +231,7 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
   return {
     show() {
       render();
+      checkConnectionsUnlessRecent(context.api).catch(fail);
       leftovers.load();
       context.api.getBrowserProfiles().then(takeProfiles, fail);
     },
@@ -234,6 +243,24 @@ function mountIdentities(root: HTMLElement, context: SettingsContext) {
       render();
     },
   };
+}
+
+/** Fills each identity's Copilot note from what the last check found. */
+function showCopilotNotes(list: ParentNode): void {
+  const setup = identitySetup();
+  for (const note of list.querySelectorAll<HTMLElement>(
+    '[data-copilot-note]',
+  )) {
+    const identity = setup?.identities.find(
+      (one) => one.id === note.dataset.copilotNote,
+    );
+    const { text, warn } = identity
+      ? copilotNote(identity, setup!)
+      : { text: '', warn: false };
+    note.textContent = text;
+    note.hidden = !text;
+    note.classList.toggle('identity-warn', warn);
+  }
 }
 
 /** Lets go of the sign-ins of identities that were deleted. */
@@ -394,10 +421,19 @@ function connectionField(
       api.call('identities.update', { id: identity.id, connections }),
     ).then(() => (picker.value = currentPick(identity.id, harness)));
   });
-  return el(
+  const field = el(
     'div',
     { className: 'ai-field' },
     el('label', { htmlFor: picker.id, textContent: nameOf(harness) }),
     picker,
   );
+  if (harness === 'copilot') {
+    // The GitHub login this connection is signed in as, once checked.
+    const note = el('p', { className: 'hint identity-copilot-account' });
+    note.dataset.copilotNote = identity.id;
+    note.hidden = true;
+    field.append(note);
+    showCopilotNotes(field);
+  }
+  return field;
 }

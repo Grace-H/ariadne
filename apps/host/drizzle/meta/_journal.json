@@ -1065,6 +1065,13 @@
       "when": 1797452961536,
       "tag": "0151_identity_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "6",
+      "when": 1797454262810,
+      "tag": "0152_identity_copilot",
+      "breakpoints": true
     }
   ]
 }

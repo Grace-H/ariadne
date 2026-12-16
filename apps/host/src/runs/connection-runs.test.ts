@@ -50,6 +50,7 @@ function workAs(
     claude: (picks.claude ?? 'claude') as 'claude',
     codex: (picks.codex ?? 'codex') as 'codex',
     gemini: 'gemini',
+    copilot: 'copilot',
   });
   const work = setup.identities.find((one) => one.name === 'Work')!;
   projects.update(projectId, { identityId: work.id });

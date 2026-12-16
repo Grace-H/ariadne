@@ -142,7 +142,12 @@ function setup(
 
 const PERSONAL = '00000000-0000-4000-8000-0000000000a1';
 const WORK = '00000000-0000-4000-8000-0000000000a2';
-const OWN = { claude: 'claude', codex: 'codex', gemini: 'gemini' } as const;
+const OWN = {
+  claude: 'claude',
+  codex: 'codex',
+  gemini: 'gemini',
+  copilot: 'copilot',
+} as const;
 
 /** The labels of the groups, as the pane shows them. */
 const headings = (root: HTMLElement) =>

@@ -8,7 +8,11 @@ import {
   whereLine,
 } from '../state/run-text.ts';
 import type { RunsContext } from './context.ts';
-import { connectionSettings, statusOf } from '../../connection-checks.ts';
+import {
+  connectionSettings,
+  onConnectionChecks,
+  statusOf,
+} from '../../connection-checks.ts';
 import { button, el } from '../../dom.ts';
 import { runProblemKind } from './run-sign-in.ts';
 import { createContinueHere } from './continue-here.ts';
@@ -66,12 +70,7 @@ export function createRunHeader({
   const status = el('span', { className: 'run-status' });
   status.setAttribute('role', 'status');
   const folder = el('p', { className: 'run-folder' });
-  // Who the run works as, once the user has more than one identity.
-  const identity = el('p', { className: 'run-folder run-identity' });
-  identity.hidden = true;
-  // The Git author and GitHub account, where its identity sets them.
-  const git = el('p', { className: 'run-folder run-git' });
-  git.hidden = true;
+  const { identity, git } = identityLines(context);
   // The tokens it took, by type, as each turn ends.
   const usage = createUsageLine({
     api: context.api,
@@ -229,6 +228,22 @@ function createStop(
       .finally(() => (stop.disabled = !context.connected));
   });
   return stop;
+}
+
+function identityLines(context: RunsContext) {
+  // The account check may finish after the run opens. The header lives as
+  // long as the runs view, which is made once per window, so this listener
+  // is never left behind.
+  const identity = el('p', { className: 'run-folder run-identity' });
+  identity.hidden = true;
+  // The Git author and GitHub account, where its identity sets them.
+  const git = el('p', { className: 'run-folder run-git' });
+  git.hidden = true;
+  onConnectionChecks(() => {
+    const run = context.selected && context.list.get(context.selected);
+    if (run && run.harness === 'copilot') showWho(run, identity, git);
+  });
+  return { identity, git };
 }
 
 /** Who the run works as, once there are identities, and its Git author. */

@@ -64,6 +64,13 @@ interface NewRunFormOptions {
   started(run: AgentRun, queued: boolean): void;
 }
 
+function applyProject(parts: ReturnType<typeof layout>): void {
+  parts.defaults.apply();
+  parts.agent.rename();
+  parts.also.rename();
+  parts.askCloud();
+}
+
 /** The form that starts a run, or adds one to the queue. */
 export function createNewRunForm({
   context,
@@ -86,9 +93,7 @@ export function createNewRunForm({
 
   function render(): void {
     choice.render();
-    parts.defaults.apply();
-    agent.rename();
-    parts.askCloud();
+    applyProject(parts);
     renderState();
   }
 
@@ -153,9 +158,7 @@ export function createNewRunForm({
         pictures.clear();
       if (draft.prompt) promptInput.value = draft.prompt;
       choice.pick(draft.projectId);
-      parts.defaults.apply();
-      agent.rename();
-      parts.askCloud();
+      applyProject(parts);
       renderState();
       void draft.fullPrompt?.then(
         (full) => {
@@ -366,14 +369,10 @@ function layout(
     choices: labelled(RunPermissionMode.options, PERMISSION_MODE_LABEL),
     value: 'acceptEdits',
   });
-  const agent = createAgentChoice(context, {
-    project: () =>
-      context.projects().find((project) => project.id === choice.projectId),
-  });
-  choice.onChange(() => agent.rename());
+  const agent = createAgentChoice(context, choice);
   const defaults = createFormDefaults(context, { choice, agent, modeSelect });
   const signIn = agentSignIn(context, choice, agent, links.openSettings);
-  const also = createAlsoChoice(context);
+  const also = createAlsoChoice(context, choice);
   const cloud = createCloudChoice(context);
   const askCloud = () =>
     cloud.update(agent.harness, choice.projectId, choice.folder);

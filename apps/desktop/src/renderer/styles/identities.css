@@ -189,3 +189,14 @@
 .identity-tool[data-drop='after']::after {
   bottom: -2px;
 }
+
+/* The GitHub login under an identity's Copilot CLI picker. */
+.identity-copilot-account {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.identity-copilot-account.identity-warn {
+  color: var(--danger);
+}

@@ -56,7 +56,12 @@ describe('identities', () => {
       {
         id: setup.defaultId,
         name: 'Personal',
-        connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
+        connections: {
+          claude: 'claude',
+          codex: 'codex',
+          gemini: 'gemini',
+          copilot: 'copilot',
+        },
         git: NO_GIT,
         browserProfile: null,
         limits: DEFAULT_LIMITS,
@@ -100,6 +105,7 @@ describe('identities', () => {
       claude: claudeId,
       codex: codexAdded[0]!.id,
       gemini: 'gemini',
+      copilot: 'copilot',
     });
   });
 
@@ -118,13 +124,23 @@ describe('identities', () => {
       await app.call('identities.update', {
         id: work.id,
         name: 'Office',
-        connections: { claude: workClaude, codex: 'codex', gemini: 'gemini' },
+        connections: {
+          claude: workClaude,
+          codex: 'codex',
+          gemini: 'gemini',
+          copilot: 'copilot',
+        },
       }),
     );
     expect(setup.identities.find((one) => one.id === work.id)).toEqual({
       id: work.id,
       name: 'Office',
-      connections: { claude: workClaude, codex: 'codex', gemini: 'gemini' },
+      connections: {
+        claude: workClaude,
+        codex: 'codex',
+        gemini: 'gemini',
+        copilot: 'copilot',
+      },
       git: NO_GIT,
       browserProfile: null,
       limits: DEFAULT_LIMITS,
@@ -264,7 +280,12 @@ describe('identities', () => {
     const set = (claude: string) =>
       app.call('identities.update', {
         id: personal.id,
-        connections: { claude, codex: 'codex', gemini: 'gemini' },
+        connections: {
+          claude,
+          codex: 'codex',
+          gemini: 'gemini',
+          copilot: 'copilot',
+        },
       });
     expect(errorOf(await set('codex'))).toBeDefined();
     expect(errorOf(await set('claude-ffffffff'))).toContain('was removed');
@@ -273,19 +294,28 @@ describe('identities', () => {
     ).toContain('already an identity called personal');
   });
 
-  it('refuses to remove a connection an identity picks', async () => {
-    const { app } = await start();
-    const { added } = result<ConnectionSetup>(
-      await app.call('connections.add', { harness: 'codex', name: 'Work' }),
-    );
-    await app.call('identities.add', {
-      name: 'Work',
-      connections: { claude: 'claude', codex: added[0]!.id, gemini: 'gemini' },
-    });
-    expect(
-      errorOf(await app.call('connections.remove', { id: added[0]!.id })),
-    ).toContain('Work uses this connection');
-  });
+  it.each(['codex', 'copilot'])(
+    'refuses to remove a %s connection an identity picks',
+    async (harness) => {
+      const { app } = await start();
+      const { added } = result<ConnectionSetup>(
+        await app.call('connections.add', { harness, name: 'Work' }),
+      );
+      await app.call('identities.add', {
+        name: 'Work',
+        connections: {
+          claude: 'claude',
+          codex: 'codex',
+          gemini: 'gemini',
+          copilot: 'copilot',
+          [harness]: added[0]!.id,
+        },
+      });
+      expect(
+        errorOf(await app.call('connections.remove', { id: added[0]!.id })),
+      ).toContain('Work uses this connection');
+    },
+  );
 
   it('moves projects to the default when their identity is deleted, and keeps the default', async () => {
     const { app, other } = await start();
@@ -398,6 +428,7 @@ describe('identities', () => {
         'browser_profile',
         'claude',
         'codex',
+        'copilot',
         'created_at',
         'gemini',
         'git_email',

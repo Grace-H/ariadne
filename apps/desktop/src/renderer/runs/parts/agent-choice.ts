@@ -5,6 +5,7 @@ import {
   type Project,
   type RunModel,
 } from '@ariadne/contracts';
+import type { ProjectChoice } from './project-choice.ts';
 import type { RunsContext } from './context.ts';
 import { nameOf, onConnectionNames } from '../../connection-names.ts';
 import { connectionIn, onIdentities } from '../../identities/identity-setup.ts';
@@ -33,33 +34,42 @@ export interface AgentChoice {
   cancel(): void;
 }
 
+function agentNames(project: Project | undefined) {
+  return RunHarness.options.map((value) => ({
+    value,
+    text: nameOf(connectionIn(project, value)),
+  }));
+}
+
 /**
  * The choice of agent (harness) and model for a new run. Each agent is
  * named by the connection it signs in with: the one the identity of
- * `project` picks (the default identity's when it gives none).
+ * the selected project picks (the default identity's when it gives none).
  */
 export function createAgentChoice(
   context: RunsContext,
-  { project = () => undefined }: { project?: () => Project | undefined } = {},
+  choice: ProjectChoice,
+  named?: (names: ReturnType<typeof agentNames>) => void,
 ): AgentChoice {
   const harnessSelect = createPicker({ className: 'field new-run-harness' });
+  const project = () =>
+    context.projects().find((p) => p.id === choice.projectId);
   const connection = () => connectionIn(project(), harness());
   // Each agent by its connection's name; what is picked stays.
   const nameAgents = () => {
-    harnessSelect.setChoices(
-      RunHarness.options.map((value) => ({
-        value,
-        text: nameOf(connectionIn(project(), value)),
-      })),
-    );
-    showHint();
+    const names = agentNames(project());
+    harnessSelect.setChoices(names);
+    named?.(names);
+    if (loaded && loaded !== connection()) changed();
+    else showHint();
   };
   onConnectionNames(nameAgents);
   onIdentities(nameAgents);
+  choice.onChange(nameAgents);
   const modelSelect = createPicker({ className: 'field new-run-model' });
   const hint = el('p', { className: 'hint new-run-agent-hint' });
-  /** Each agent's models, once it listed some. */
-  const lists = new Map<RunHarness, RunModel[]>();
+  /** The host caches lists per connection. Refresh when the identity changes. */
+  let loaded: string | undefined;
   /** Every load and change of agent asks anew. */
   const answers = latestAnswer();
   /** A list that came while the user was in the model choice. */
@@ -81,14 +91,7 @@ export function createAgentChoice(
     // its alias (`opus`): show it as the model it stands for.
     if (wanted) wanted = listedAs(wanted, models);
     const picked = modelSelect.value || wanted;
-    const listed = models.map((model) => ({
-      value: model.id,
-      text: model.label,
-    }));
-    // A saved model the agent no longer lists stays, rather than quietly
-    // becoming the default when the schedule is saved again.
-    if (wanted && !models.some((model) => model.id === wanted))
-      listed.push({ value: wanted, text: wanted });
+    const listed = modelChoices(models, wanted);
     modelSelect.setChoices([{ value: '', text: 'Default' }, ...listed]);
     if (listed.some((choice) => choice.value === picked))
       modelSelect.value = picked ?? '';
@@ -101,27 +104,31 @@ export function createAgentChoice(
   }
 
   function load(): void {
-    const chosen = harness();
     const mine = answers.ask();
-    showModels(lists.get(chosen) ?? []);
-    if (lists.has(chosen)) return;
-    context.api.call('runs.models', { harness: chosen }).then(
-      ({ models }) => {
-        if (mine.stale()) return;
-        if (models.length > 0) lists.set(chosen, models);
-        showModels(models);
-      },
-      () => {
-        // Without a list the run uses the agent's default model.
-      },
-    );
+    const id = connection();
+    // A new connection lists its own models; the model the user picked stays
+    // while the list comes, and stays after it if the new list has it.
+    loaded = id;
+    context.api
+      .call('runs.models', {
+        harness: harness(),
+        ...(isAddedConnection(id) ? { connection: id } : {}),
+      })
+      .then(
+        ({ models }) => {
+          if (mine.stale()) return;
+          showModels(models);
+        },
+        () => {
+          // Without a list the run uses the agent's default model.
+        },
+      );
   }
 
   function changed(): void {
     showHint();
     load();
-    const { name } = RUN_HARNESSES[harness()];
-    for (const listener of listeners) listener(name);
+    for (const listener of listeners) listener(RUN_HARNESSES[harness()].name);
   }
 
   function agentPicked(): void {
@@ -139,7 +146,6 @@ export function createAgentChoice(
   modelSelect.addEventListener('blur', () => {
     if (later) showModels(later);
   });
-  showHint();
   showModels([]);
 
   return {
@@ -164,9 +170,23 @@ export function createAgentChoice(
     load,
     rename: nameAgents,
     cancel() {
+      loaded = undefined;
+      later = undefined;
       answers.drop();
     },
   };
+}
+
+function modelChoices(models: readonly RunModel[], wanted: string | undefined) {
+  const listed = models.map((model) => ({
+    value: model.id,
+    text: model.label,
+  }));
+  // A saved model the agent no longer lists stays, rather than quietly
+  // becoming the default when the schedule is saved again.
+  if (wanted && !models.some((model) => model.id === wanted))
+    listed.push({ value: wanted, text: wanted });
+  return listed;
 }
 
 /** How the chosen agent signs in, and how it differs from the others. */

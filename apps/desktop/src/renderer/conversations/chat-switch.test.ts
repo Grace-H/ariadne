@@ -1,4 +1,4 @@
-import { DEFAULT_LIMITS } from '@ariadne/contracts';
+import { DEFAULT_LIMITS, NO_GIT, OWN_CONNECTIONS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import type { AiChoice, HostEvent, AssistantPrompt } from '@ariadne/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -263,20 +263,30 @@ describe('the assistant switch', () => {
       folder: '/w',
       own: true,
     };
-    useConnectionNames({}, [work]);
+    const copilot = {
+      ...work,
+      id: 'copilot-0a1b2c3d',
+      harness: 'copilot',
+      name: 'Work Copilot',
+    } as const;
+    useConnectionNames({}, [work, copilot]);
     useIdentitySetup({
       defaultId: '00000000-0000-4000-8000-0000000000a1',
       identities: [
         {
           id: '00000000-0000-4000-8000-0000000000a1',
           name: 'Work',
-          connections: { claude: work.id, codex: 'codex', gemini: 'gemini' },
-          git: { name: null, email: null, gitHub: null },
+          connections: {
+            ...OWN_CONNECTIONS,
+            claude: work.id,
+            copilot: copilot.id,
+          },
+          git: NO_GIT,
           browserProfile: null,
           limits: DEFAULT_LIMITS,
         },
       ],
-    } as never);
+    });
     const { chat, call, viewRoot } = setUp();
     call.mockImplementation(((method: string, params?: unknown) => {
       if (method !== 'runs.models') return new Promise(() => {});
@@ -284,6 +294,10 @@ describe('the assistant switch', () => {
         harness: string;
         connection?: string;
       };
+      if (harness === 'copilot') {
+        const id = connection === copilot.id ? 'office' : 'personal';
+        return Promise.resolve({ models: [{ id, label: id }] });
+      }
       if (harness !== 'claude') return Promise.resolve({ models: [] });
       return Promise.resolve(
         connection
@@ -298,6 +312,11 @@ describe('the assistant switch', () => {
       connection: work.id,
     });
     const picker = viewRoot.querySelector<Picker>('.chat-model')!;
+    expect(
+      picker.choices
+        .filter((c) => c.group === 'Work Copilot')
+        .map((c) => c.value),
+    ).toEqual(['copilot:', 'copilot:office']);
     const claude = picker.choices.filter((c) =>
       c.group?.startsWith('Claude at work'),
     );

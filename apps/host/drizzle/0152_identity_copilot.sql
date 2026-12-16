@@ -1,0 +1,1 @@
+ALTER TABLE `identities` ADD `copilot` text DEFAULT 'copilot' NOT NULL;

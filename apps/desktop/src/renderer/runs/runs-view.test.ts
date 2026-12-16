@@ -1,4 +1,4 @@
-import { DEFAULT_LIMITS } from '@ariadne/contracts';
+import { DEFAULT_LIMITS, OWN_CONNECTIONS } from '@ariadne/contracts';
 // @vitest-environment happy-dom
 import { NO_GIT } from '@ariadne/contracts';
 import { LATEST_RUN_EVENTS } from '@ariadne/contracts';
@@ -550,6 +550,46 @@ describe('runs view', () => {
     expect(t.q('.run-folder').textContent).toBe('Gemini CLI · /work/game');
   });
 
+  it.each(['.new-run-harness', '.new-run-also'])(
+    'loads the selected Copilot account’s models after identity changes in %s',
+    async (selector) => {
+      const work = 'copilot-0a1b2c3d';
+      const pick = (copilot: typeof work | 'copilot') =>
+        useIdentitySetup({
+          defaultId: WORK_ID,
+          identities: [
+            {
+              id: WORK_ID,
+              name: 'Work',
+              git: NO_GIT,
+              browserProfile: null,
+              limits: DEFAULT_LIMITS,
+              connections: { ...OWN_CONNECTIONS, copilot },
+            },
+          ],
+        });
+      pick(work);
+      const t = setup({ remembered: '' });
+      await t.view.show();
+      const harness = t.q<Picker>(selector);
+      harness.value = 'copilot';
+      harness.dispatchEvent(new Event('change'));
+      await flush();
+      pick('copilot');
+      await flush();
+      expect(
+        t.calls
+          .filter((call) => call.method === 'runs.models')
+          .slice(-2)
+          .map((call) => call.params),
+      ).toEqual([
+        { harness: 'copilot', connection: work },
+        { harness: 'copilot' },
+      ]);
+      resetIdentities();
+    },
+  );
+
   it('names each agent by the project identity’s connection, and shows who a run works as', async () => {
     useConnectionNames({}, [
       {
@@ -567,7 +607,7 @@ describe('runs view', () => {
         {
           id: PERSONAL_ID,
           name: 'Personal',
-          connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
+          connections: OWN_CONNECTIONS,
           git: NO_GIT,
           browserProfile: null,
           limits: DEFAULT_LIMITS,
@@ -575,11 +615,7 @@ describe('runs view', () => {
         {
           id: WORK_ID,
           name: 'Work',
-          connections: {
-            claude: 'claude-0a1b2c3d',
-            codex: 'codex',
-            gemini: 'gemini',
-          },
+          connections: { ...OWN_CONNECTIONS, claude: 'claude-0a1b2c3d' },
           git: NO_GIT,
           browserProfile: null,
           limits: DEFAULT_LIMITS,

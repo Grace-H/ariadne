@@ -139,7 +139,7 @@ export function createScheduleForm({
     if (!renderLater || element.contains(event.relatedTarget as Node | null))
       return;
     renderLater = false;
-    choice.render();
+    parts.renderProjects();
     renderButtons();
   });
 
@@ -162,7 +162,7 @@ export function createScheduleForm({
     projectsChanged() {
       if (element.contains(document.activeElement)) renderLater = true;
       else {
-        choice.render();
+        parts.renderProjects();
         renderButtons();
       }
     },
@@ -214,6 +214,7 @@ function fill(
     values.projectId,
     schedule ? values.folder : undefined,
   );
+  parts.agent.rename();
   parts.agent.set(values.harness, values.model);
   parts.modeSelect.value = values.permissionMode;
   parts.queueBox.checked = values.queue;
@@ -228,7 +229,7 @@ function fill(
 /** The form's fields, made once. */
 function layout(context: RunsContext, closed: () => void) {
   const choice = createProjectChoice(context);
-  const agent = createAgentChoice(context);
+  const agent = createAgentChoice(context, choice);
   const modeSelect = createPicker({
     className: 'field new-run-mode',
     choices: labelled(RunPermissionMode.options, PERMISSION_MODE_LABEL),
@@ -319,6 +320,10 @@ function layout(context: RunsContext, closed: () => void) {
   return {
     element,
     heading,
+    renderProjects() {
+      choice.render();
+      agent.rename();
+    },
     choice,
     agent,
     modeSelect,

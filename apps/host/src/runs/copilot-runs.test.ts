@@ -1,3 +1,5 @@
+import { OWN_CONNECTIONS } from '@ariadne/contracts';
+import { IdentityStore } from '../identities/store.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +14,8 @@ import {
 import {
   create,
   dir,
+  database,
+  projects,
   fakeClaude,
   projectId,
   settled,
@@ -69,6 +73,69 @@ const TOKENS = {
 };
 
 describe('Copilot CLI runs', () => {
+  it('keeps simultaneous Copilot runs, their replies and model lists on their own sign-ins', async () => {
+    const work = {
+      id: 'copilot-0a1b2c3d',
+      harness: 'copilot',
+      name: 'Work Copilot',
+      folder: join(dir, 'work'),
+      own: true,
+    } as const;
+    mkdirSync(work.folder);
+    const connections = {
+      find: (id: string) => (id === work.id ? work : undefined),
+    };
+    const identities = new IdentityStore({ db: database.db, connections });
+    const setup = identities.add('Work', {
+      ...OWN_CONNECTIONS,
+      copilot: work.id,
+    });
+    const identity = setup.identities.find((one) => one.name === 'Work')!;
+    const release = Promise.withResolvers<void>();
+    const answer: AcpPrompt = async (_text, tools) => {
+      await release.promise;
+      says(tools, 'Done');
+    };
+    const personal = fakeAcp(answer, COPILOT);
+    const office = fakeAcp(answer, {
+      ...COPILOT,
+      models: [{ modelId: 'auto', name: 'Work Auto' }],
+    });
+    const runs = create(noClaude, {
+      connections,
+      acp: {
+        home,
+        find: personal.find,
+        spawn: (program, options) =>
+          (options.env['COPILOT_HOME'] === work.folder
+            ? office
+            : personal
+          ).spawn(program, options),
+      },
+    });
+    const first = await start(runs);
+    projects.update(projectId, { identityId: identity.id });
+    const second = await start(runs);
+    identities.update(identity.id, { connections: { copilot: 'copilot' } });
+    release.resolve();
+    await Promise.all([settled(runs, first.id), settled(runs, second.id)]);
+    expect(first.connection).toBe('copilot');
+    expect(second.connection).toBe(work.id);
+    expect(personal.started).toHaveLength(1);
+    expect(office.started).toHaveLength(1);
+    await runs.reply(second.id, 'Continue');
+    await settled(runs, second.id);
+    expect(office.started).toHaveLength(2);
+    for (let i = 0; i < 2; i++) {
+      expect((await runs.modelLists.on('copilot', work.id)).models).toEqual([
+        { id: 'auto', label: 'Work Auto' },
+      ]);
+      expect((await runs.models('copilot'))[0]?.label).toBe('Auto');
+    }
+    expect(personal.started).toHaveLength(2);
+    expect(office.started).toHaveLength(3);
+  });
+
   it('starts `copilot --acp --stdio` on the user’s own login, without tokens or keys', async () => {
     Object.assign(process.env, TOKENS);
     try {

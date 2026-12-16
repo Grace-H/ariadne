@@ -44,12 +44,23 @@ it('keeps the connections of a workspace from before Copilot connections, takes 
     );
     insert.run('claude-0a1b2c3d', 'claude', 'Work', '/folders/claude');
     insert.run('gemini-0a1b2c3d', 'gemini', 'Home', null);
+    raw
+      .prepare(
+        `INSERT INTO identities (id, name, claude, codex, gemini, created_at)
+       VALUES (?, 'Personal', 'claude', 'codex', 'gemini', '2020-01-01T00:00:00.000Z')`,
+      )
+      .run('00000000-0000-4000-8000-000000000001');
     raw.close();
 
     const after = openDatabase(file);
     after.close();
     const upgraded = new Database(file);
     try {
+      expect(
+        upgraded
+          .prepare("SELECT copilot FROM identities WHERE name = 'Personal'")
+          .get(),
+      ).toEqual({ copilot: 'copilot' });
       expect(
         upgraded
           .prepare(

@@ -16,6 +16,7 @@ export const identities = sqliteTable('identities', {
   claude: text('claude').notNull(),
   codex: text('codex').notNull(),
   gemini: text('gemini').notNull(),
+  copilot: text('copilot').notNull().default('copilot'),
   /**
    * Its Git author and GitHub account (`IdentityGit`), each null to keep
    * the computer's own. The GitHub sign-in itself stays where `gh` keeps

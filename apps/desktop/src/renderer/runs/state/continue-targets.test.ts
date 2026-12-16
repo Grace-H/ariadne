@@ -12,7 +12,12 @@ const setup: IdentitySetup = {
     {
       id: PERSONAL,
       name: 'Personal',
-      connections: { claude: 'claude', codex: 'codex', gemini: 'gemini' },
+      connections: {
+        claude: 'claude',
+        codex: 'codex',
+        gemini: 'gemini',
+        copilot: 'copilot',
+      },
       git: { name: null, email: null, github: null, sshKey: null },
       browserProfile: null,
       limits: DEFAULT_LIMITS,
@@ -24,6 +29,7 @@ const setup: IdentitySetup = {
         claude: 'claude-work0001',
         codex: 'codex',
         gemini: 'gemini',
+        copilot: 'copilot',
       },
       git: { name: null, email: null, github: null, sshKey: null },
       browserProfile: null,

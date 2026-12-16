@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import {
   CLAUDE_PROBLEM_TEXT,
+  DEFAULT_LIMITS,
+  NO_GIT,
+  OWN_CONNECTIONS,
   claudeApiKeyText,
   type ConnectionStatus,
 } from '@ariadne/contracts';
@@ -9,7 +12,18 @@ import {
   checkConnections,
   resetConnectionChecks,
 } from '../connection-checks.ts';
-import { makeRun, resetClock, flush, setup } from './runs-test-setup.ts';
+import {
+  resetIdentities,
+  useIdentitySetup,
+} from '../identities/identity-setup.ts';
+import {
+  PERSONAL_ID,
+  WORK_ID,
+  makeRun,
+  resetClock,
+  flush,
+  setup,
+} from './runs-test-setup.ts';
 
 HTMLElement.prototype.showPopover ??= function show() {};
 HTMLElement.prototype.hidePopover ??= function hide() {};
@@ -31,7 +45,43 @@ const buttons = (root: HTMLElement) =>
   [...root.querySelectorAll('.run-error button')].map((b) => b.textContent);
 
 beforeEach(resetClock);
-afterEach(resetConnectionChecks);
+afterEach(() => {
+  resetConnectionChecks();
+  resetIdentities();
+});
+
+it('shows the checked Copilot login for the run connection, separate from its identity', async () => {
+  const identity = (id: string, name: string) => ({
+    id,
+    name,
+    git: NO_GIT,
+    browserProfile: null,
+    limits: DEFAULT_LIMITS,
+    connections: OWN_CONNECTIONS,
+  });
+  useIdentitySetup({
+    defaultId: PERSONAL_ID,
+    identities: [identity(PERSONAL_ID, 'Personal'), identity(WORK_ID, 'Work')],
+  });
+  const t = setup({
+    run: makeRun({
+      harness: 'copilot',
+      connection: 'copilot-0a1b2c3d',
+      identity: { id: WORK_ID, name: 'Work' },
+      status: 'done',
+    }),
+  });
+  await t.view.show();
+  await flush();
+  t.state.statuses = [
+    { ...status('copilot', true), account: '@personal' },
+    { ...status('copilot-0a1b2c3d', true), account: '@office' },
+  ];
+  await checkConnections(t.api as never);
+  const line = t.q('.run-identity');
+  expect(line.hidden).toBe(false);
+  expect(line.textContent).toMatch(/^Works as Work · .+ · @office$/);
+});
 
 describe('a run that stopped on a sign-in problem', () => {
   const RAW = "Authentication error · a retry won't help";

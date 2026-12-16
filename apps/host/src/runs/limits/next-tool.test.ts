@@ -6,7 +6,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import { nextTool } from './next-tool.ts';
 
-const OWN = { claude: 'claude', codex: 'codex', gemini: 'gemini' } as const;
+const OWN = {
+  claude: 'claude',
+  codex: 'codex',
+  gemini: 'gemini',
+  copilot: 'copilot',
+} as const;
 const identity = (
   connections: Identity['connections'] = OWN,
   order = DEFAULT_LIMITS.order,

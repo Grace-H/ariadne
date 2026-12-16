@@ -5,6 +5,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import {
   CLAUDE_PROBLEM_TEXT,
+  OWN_CONNECTIONS,
   signInProblemOf,
   type ConversationMessage,
 } from '@ariadne/contracts';
@@ -374,9 +375,8 @@ describe('Conversations', () => {
       connections: { find: (id) => (id === work.id ? kept : undefined) },
       identityOf: (projectId) => ({
         connections: {
+          ...OWN_CONNECTIONS,
           claude: projectId === 'day-job' ? work.id : 'claude',
-          codex: 'codex',
-          gemini: 'gemini',
         },
       }),
     });
