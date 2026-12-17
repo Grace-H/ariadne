@@ -22,6 +22,14 @@ const FALLBACKS: Partial<Record<RunHarness, readonly RunModel[]>> = {
 /** How long an empty model list is kept before the harness is asked again. */
 const EMPTY_MODELS_MS = 60_000;
 
+/**
+ * How long a caller waits for a harness's list: well inside the desktop's
+ * 10 s call timeout, since a tool's first start after a launch can take
+ * longer on Windows (the program is scanned as it starts). A list that
+ * comes later is still kept for the next ask.
+ */
+const ANSWER_WITHIN_MS = 6_000;
+
 /** A harness's models, and whether the tool itself listed them. */
 export interface ModelAnswer {
   models: RunModel[];
@@ -52,7 +60,8 @@ export interface ModelsOf {
  * not start Codex each time; an empty one only for a minute, until it is
  * installed or signed in. A harness with a fallback (Claude's current
  * family) offers it while its own list is empty, marked unverified, and is
- * asked again a minute later too.
+ * asked again a minute later too. A tool slower than `ANSWER_WITHIN_MS`
+ * gets the same stand-in, marked unverified, until its own list comes.
  */
 export class ModelLists {
   readonly #harnesses: Record<RunHarness, Harness>;
@@ -60,13 +69,16 @@ export class ModelLists {
   readonly #lists = new Map<string, Promise<ModelAnswer>>();
 
   readonly #connections: ConnectionFinder;
+  readonly #answerWithinMs: number;
 
   constructor(
     harnesses: Record<RunHarness, Harness>,
     connections: ConnectionFinder,
+    { answerWithinMs = ANSWER_WITHIN_MS }: { answerWithinMs?: number } = {},
   ) {
     this.#harnesses = harnesses;
     this.#connections = connections;
+    this.#answerWithinMs = answerWithinMs;
   }
 
   /**
@@ -94,9 +106,24 @@ export class ModelLists {
       return Promise.resolve({ models: [], unverified: true });
     }
     const key = keyOf(harness, connection);
-    const kept = this.#lists.get(key);
-    if (kept) return kept;
     const fallback = () => [...(FALLBACKS[harness] ?? [])];
+    const list =
+      this.#lists.get(key) ?? this.#ask(harness, connection, env, fallback);
+    // A slow tool answers with the stand-in, marked unverified, while its
+    // own list keeps coming for the next ask.
+    return this.#inTime(list, {
+      models: connection === undefined ? fallback() : [],
+      unverified: true,
+    });
+  }
+
+  #ask(
+    harness: RunHarness,
+    connection: string | undefined,
+    env: Env | undefined,
+    fallback: () => RunModel[],
+  ): Promise<ModelAnswer> {
+    const key = keyOf(harness, connection);
     const asked: Promise<ModelAnswer> = this.#harnesses[harness]
       .models(env)
       .then(
@@ -122,6 +149,16 @@ export class ModelLists {
       );
     this.#lists.set(key, asked);
     return asked;
+  }
+
+  /** `list`, or `late` once `answerWithinMs` passed without it. */
+  #inTime(list: Promise<ModelAnswer>, late: ModelAnswer): Promise<ModelAnswer> {
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<ModelAnswer>((resolve) => {
+      timer = setTimeout(() => resolve(late), this.#answerWithinMs);
+      timer.unref();
+    });
+    return Promise.race([list, deadline]).finally(() => clearTimeout(timer));
   }
 
   /**
