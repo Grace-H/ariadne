@@ -1,7 +1,7 @@
 import { startHost, type RunningHost } from '@ariadne/host';
 import { createHostToken } from '@ariadne/host/token';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 import type { HostEvent } from '@ariadne/contracts';
 import {
@@ -247,6 +247,88 @@ describe('HostClient', { timeout: 20_000 }, () => {
         short.stop();
       }
     } finally {
+      client?.stop();
+      for (const socket of server.clients) socket.terminate();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('reads answers that came while the main process was held before a call times out', async () => {
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise((resolve) => server.once('listening', resolve));
+    server.on('error', () => undefined);
+    /** Holds the event loop once the second answer is written. */
+    let holdAfterAnswer = false;
+    let answered = 0;
+    /** Methods the stand-in host leaves unanswered. */
+    const silent = new Set(['shortcuts.list']);
+    server.on('connection', (socket) => {
+      socket.on('error', () => undefined);
+      socket.on('message', (data) => {
+        const { id, method } = JSON.parse(data.toString()) as {
+          id: string;
+          method: string;
+        };
+        if (silent.has(method)) return;
+        socket.send(
+          JSON.stringify({
+            type: 'response',
+            id,
+            result: {
+              status: 'ok',
+              protocolVersion: 1,
+              hostVersion: '0.0.0',
+              startedAt: '2026-12-08T20:00:00Z',
+            },
+          }),
+          () => {
+            if (!holdAfterAnswer || ++answered < 2) return;
+            holdAfterAnswer = false;
+            // The answer is on the socket, unread: hold past the deadline.
+            const until = performance.now() + 1300;
+            while (performance.now() < until) {
+              // Busy, as a synchronous copy or a slow start would be.
+            }
+          },
+        );
+      });
+    });
+    const { port } = server.address() as AddressInfo;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      client = new HostClient({
+        endpoint: async () => ({
+          url: `ws://127.0.0.1:${port}`,
+          token: createHostToken(),
+        }),
+        callTimeoutMs: 100,
+      });
+      client.start();
+      await waitFor(client, 'connected');
+      // Without a hold, a call left unanswered still times out.
+      await expect(client.call('shortcuts.list')).rejects.toThrow(
+        /shortcuts.list timed out/,
+      );
+      holdAfterAnswer = true;
+      const [first, second, unanswered] = await Promise.allSettled([
+        client.call('health'),
+        client.call('health'),
+        client.call('shortcuts.list'),
+      ]);
+      expect(first).toMatchObject({ status: 'fulfilled' });
+      expect(second).toMatchObject({ status: 'fulfilled' });
+      // Held too, but never answered: it times out after the grace.
+      expect(unanswered).toMatchObject({
+        status: 'rejected',
+        reason: { message: 'shortcuts.list timed out' },
+      });
+      // Said once for the hold, however many calls it held.
+      const held = warn.mock.calls.filter(([text]) =>
+        String(text).includes('main process was held'),
+      );
+      expect(held).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
       client?.stop();
       for (const socket of server.clients) socket.terminate();
       await new Promise((resolve) => server.close(resolve));

@@ -75,6 +75,7 @@ interface PendingCall {
 export class HostClient {
   #options: Required<Omit<HostClientOptions, 'endpoint' | 'onUnresponsive'>> &
     Pick<HostClientOptions, 'endpoint' | 'onUnresponsive'>;
+  readonly #held: HeldLoop;
   #socket: WebSocket | undefined;
   #state: HostConnectionState = { status: 'connecting' };
   #listeners = new Set<(state: HostConnectionState) => void>();
@@ -95,6 +96,7 @@ export class HostClient {
       heartbeatMs: 20_000,
       ...options,
     };
+    this.#held = new HeldLoop();
   }
 
   get state(): HostConnectionState {
@@ -143,17 +145,29 @@ export class HostClient {
       return Promise.reject(new Error('Not connected to the host'));
     }
     const id = String(this.#nextId++);
+    const waitMs =
+      timeoutMs ??
+      (SENDS.has(method)
+        ? this.#options.sendTimeoutMs
+        : this.#options.callTimeoutMs);
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(
-        () => {
-          this.#pending.delete(id);
-          reject(new CallTimeoutError(timeoutMessage(method)));
-        },
-        timeoutMs ??
-          (SENDS.has(method)
-            ? this.#options.sendTimeoutMs
-            : this.#options.callTimeoutMs),
-      );
+      const expire = () => {
+        const call = this.#pending.get(id);
+        if (!call) return;
+        this.#pending.delete(id);
+        reject(new CallTimeoutError(timeoutMessage(method)));
+      };
+      const due = performance.now() + waitMs;
+      const timer = setTimeout(() => {
+        const call = this.#pending.get(id);
+        // Held past the deadline, the main process runs this timer before
+        // it reads the answers waiting on the socket: read them first.
+        if (call && this.#held.wasHeld(due)) {
+          call.timer = setTimeout(expire, HELD_GRACE_MS);
+          return;
+        }
+        expire();
+      }, waitMs);
       this.#pending.set(id, { resolve, reject, timer, method });
       socket.send(JSON.stringify({ id, method, params }));
     }).then(
@@ -231,8 +245,12 @@ export class HostClient {
       clearInterval(this.#heartbeat);
       // A half-open socket (after sleep or a network change) never closes on
       // its own: drop it when a ping goes unanswered.
+      let due = performance.now() + this.#options.heartbeatMs;
       this.#heartbeat = setInterval(() => {
-        if (!alive) {
+        // A pong may be waiting unread after a hold: ping again instead.
+        const held = this.#held.wasHeld(due);
+        due = performance.now() + this.#options.heartbeatMs;
+        if (!alive && !held) {
           stoppedAnswering();
           return;
         }
@@ -342,6 +360,35 @@ function timeoutMessage(method: RpcMethodName): string {
 
 /** A call the host did not answer in time. */
 class CallTimeoutError extends Error {}
+
+/**
+ * A timer that fires this much later than due means the main process was
+ * held (busy, or the computer slept) and has not read the socket since.
+ */
+const HELD_MS = 1000;
+/** How long a call held past its deadline waits for answers to be read. */
+const HELD_GRACE_MS = 500;
+/** One warning per hold: timers that fire together share it. */
+const HELD_NOTE_EVERY_MS = 5000;
+
+/** Notices when the main process ran a timer late, and says so once. */
+class HeldLoop {
+  #notedAt = -Infinity;
+
+  /** Whether a timer due at `due` ran late enough that the process was held. */
+  wasHeld(due: number): boolean {
+    const now = performance.now();
+    const late = now - due;
+    if (late < HELD_MS) return false;
+    if (now - this.#notedAt >= HELD_NOTE_EVERY_MS) {
+      this.#notedAt = now;
+      console.warn(
+        `[host-client] the main process was held for about ${Math.round(late / 1000)} s; host answers waiting are read before calls time out`,
+      );
+    }
+    return true;
+  }
+}
 
 /**
  * The host's own error answer to a call: it got the call and refused it, so
