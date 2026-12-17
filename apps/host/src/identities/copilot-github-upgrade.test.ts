@@ -39,7 +39,7 @@ it('keeps the Copilot account of every identity from before "Same as GitHub acco
       }
       // Adding a login later does not move an identity off what it used.
       identities.update('00000000-0000-4000-8000-0000000000a3', {
-        git: { github: 'grace' },
+        git: { github: 'test-user' },
       });
       expect(identities.resolve(work).connections.copilot).toBe('copilot');
       expect(

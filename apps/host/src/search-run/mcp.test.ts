@@ -144,7 +144,7 @@ describe('the search tool', () => {
     const sender = await search({ query: 'lantern from:ada' });
     expect(sender).toContain('Mail (1)');
     expect(sender).not.toContain('Tasks (');
-    expect(await search({ query: 'lantern from:grace' })).toContain(
+    expect(await search({ query: 'lantern from:test-user' })).toContain(
       'Nothing matches.',
     );
     expect(await search({ query: 'lantern is:unread' })).toContain(

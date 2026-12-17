@@ -112,9 +112,9 @@ describe('signing in from a row', () => {
     emit({
       id,
       state: 'done',
-      text: 'Signed in successfully as grace-h (https://github.com).',
+      text: 'Signed in successfully as test-user (https://github.com).',
     });
-    expect(q('.ai-sign-in-said').textContent).toBe('Signed in as @grace-h');
+    expect(q('.ai-sign-in-said').textContent).toBe('Signed in as @test-user');
     emit({ id, state: 'done', text: 'Login successful.' });
     expect(q('.ai-sign-in-said').textContent).toBe('Signed in');
   });

@@ -357,7 +357,7 @@ describe.each(['board', 'gallery', 'list'])('%s property groups', (layout) => {
     const b = {
       ...task('Beta', 'todo', 1),
       projectId,
-      fieldValues: { [id]: ['Grace'] },
+      fieldValues: { [id]: ['Test User'] },
     };
     const t = setup([a, b]);
     t.setWorkedOut(
@@ -387,10 +387,10 @@ describe.each(['board', 'gallery', 'list'])('%s property groups', (layout) => {
       'dragstart',
       layout === 'list' ? row.querySelector('.task-key')! : row,
     );
-    drag('drop', group('Grace'));
+    drag('drop', group('Test User'));
     await t.settle();
     expect(t.calls.find((c) => c.method === 'tasks.setFields')).toMatchObject({
-      params: { id: a.id, fieldValues: { [id]: ['Ada', 'Grace'] } },
+      params: { id: a.id, fieldValues: { [id]: ['Ada', 'Test User'] } },
     });
   });
 });

@@ -190,14 +190,14 @@ describe('event details', () => {
     };
     t.call.mockResolvedValueOnce({
       ...moved,
-      organizer: 'Grace',
+      organizer: 'Test User',
       description: 'Bring notes',
     });
     t.setEvents([moved]);
     await flush();
     expect(when()).not.toBe(before);
     expect(t.dialog.textContent).toContain('Room 6');
-    expect(t.dialog.textContent).toContain('Grace');
+    expect(t.dialog.textContent).toContain('Test User');
     expect(list?.textContent).toContain('New guest');
     expect(document.activeElement).toBe(list);
   });

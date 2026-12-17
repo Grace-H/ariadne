@@ -423,7 +423,7 @@ esac`,
     mkdirSync(join(home, '.copilot'), { recursive: true });
     writeFileSync(
       join(home, '.copilot', 'config.json'),
-      '{"lastLoggedInUser":{"host":"https://github.com","login":"grace-h"}}',
+      '{"lastLoggedInUser":{"host":"https://github.com","login":"test-user"}}',
     );
     const gemini = tool('gemini', '0.73.0');
     const agy = tool('agy', '1.5.28');
@@ -459,7 +459,7 @@ esac`,
       version: '1.0.124',
       signedIn: null,
       // The login its folder names; only a test tells whether it works.
-      account: '@grace-h',
+      account: '@test-user',
       problem: null,
     });
 

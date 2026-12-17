@@ -69,11 +69,11 @@ describe('testConnection', () => {
       ...local(),
       copilotAccount: (id: string) => {
         asked.push(id);
-        return Promise.resolve(id === 'copilot' ? undefined : 'grace-h');
+        return Promise.resolve(id === 'copilot' ? undefined : 'test-user');
       },
     };
     expect((await testConnection(ready, access, 'copilot-abcd1234')).text).toBe(
-      'Ready (signed in as @grace-h)',
+      'Ready (signed in as @test-user',
     );
     // No name in its folder: the answer alone, and Claude is never looked up.
     expect((await testConnection(ready, access, 'copilot')).text).toBe('Ready');

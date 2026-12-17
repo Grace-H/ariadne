@@ -44,7 +44,7 @@ const mail = (id: number, name: string, seen: boolean): MailSearchHit => ({
 function sources(): SearchSources {
   return {
     ...searchSources({ pages, tasks }),
-    mail: () => [mail(1, 'Ada', true), mail(2, 'Grace', false)],
+    mail: () => [mail(1, 'Ada', true), mail(2, 'Test User', false)],
   };
 }
 
@@ -111,10 +111,10 @@ describe('search filters on facts', () => {
   });
 
   it('keeps mail by sender, and by whether it is unread', async () => {
-    expect((await titlesFor({ from: 'grace' })).mail).toEqual(['Lantern 2']);
+    expect((await titlesFor({ from: 'test-user' })).mail).toEqual(['Lantern 2']);
     expect((await titlesFor({ from: 'example.com' })).mail).toHaveLength(2);
     expect((await titlesFor({ is: ['unread'] })).mail).toEqual(['Lantern 2']);
-    expect((await titlesFor({ from: 'grace' })).task).toBeUndefined();
+    expect((await titlesFor({ from: 'test-user' })).task).toBeUndefined();
   });
 
   it('created: keeps what was made on that day or later', async () => {

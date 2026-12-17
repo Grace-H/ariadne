@@ -75,12 +75,12 @@ describe('copilotSignInProblem', () => {
 {
   "authTokens": { "https://github.com:ada-l": { "token": "ghu_secret" } },
   "loggedInUsers": [{ "host": "https://github.com", "login": "ada-l", "kind": "proxima" }],
-  "lastLoggedInUser": { "host": "https://github.com", "login": "grace-h" }
+  "lastLoggedInUser": { "host": "https://github.com", "login": "test-user" }
 }`;
     expect(await copilotAccount(home)).toBeUndefined();
     mkdirSync(join(home, '.copilot'));
     writeFileSync(join(home, '.copilot', 'config.json'), config);
-    expect(await copilotAccount(home)).toBe('grace-h');
+    expect(await copilotAccount(home)).toBe('test-user');
 
     // A folder of its own, with another account, through COPILOT_HOME.
     const other = join(home, 'other');
