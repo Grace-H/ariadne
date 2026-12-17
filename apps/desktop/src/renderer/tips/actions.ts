@@ -63,6 +63,10 @@ export type TipAction =
   | 'search-kind-clicked'
   /** Tab or Shift+Tab pressed in the search box to change the kind. */
   | 'search-kind-key'
+  /** A result's actions opened with its ⋯ or a right-click. */
+  | 'search-actions-clicked'
+  /** A result's actions opened with Ctrl+K or →. */
+  | 'search-actions-key'
   /** A filter such as `page:` or `#Project` typed into the search box. */
   | 'search-filter-typed'
   /** A run's work sent back for changes with a typed reply alone. */

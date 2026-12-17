@@ -191,6 +191,14 @@ export const TIPS: readonly Tip[] = [
     where: 'anywhere',
   },
   {
+    id: 'search-actions-key',
+    when: { action: 'search-actions-clicked', count: 3 },
+    learnedBy: 'search-actions-key',
+    text: 'Press {key:k} in the search window to act on the highlighted result, or → at the end of the box, without the mouse.',
+    guide: { page: 'use/search', anchor: 'act-on-a-result' },
+    where: 'anywhere',
+  },
+  {
     id: 'ask-ai-key',
     when: { action: 'ask-ai-bar-used', count: 3 },
     learnedBy: 'ask-ai-key-used',

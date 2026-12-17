@@ -34,6 +34,7 @@ describe('pressing a result row', () => {
         note: '',
         showAll: new Map(),
         pickTab: () => {},
+        menu: () => {},
       },
       () => '',
       choose,

@@ -8,6 +8,7 @@ import {
   type MenuChoice,
 } from '../../menu-button.ts';
 import { $ } from '../../shell.ts';
+import { addResultActions } from '../../search-window/result-actions.ts';
 import type { TreeContext } from './context.ts';
 import type { TreePageActions } from './page-actions.ts';
 import { showPageCounts } from './page-counts.ts';
@@ -74,6 +75,19 @@ export function createPageMenu(
       run: () => run(choice, shell.current?.id),
     });
   }
+  // Search results that are pages offer the same menu, run without opening.
+  addResultActions((hit) =>
+    hit.kind === 'page' && shell.pagesById.has(hit.id)
+      ? choicesFor(hit.id).map(({ label, choice, shortcut, separator }) => ({
+          label,
+          ...(shortcut ? { keys: shortcut } : {}),
+          ...(separator ? { separator } : {}),
+          ...(choice.opens ? { leaves: true } : {}),
+          ...(choice.id === 'trash' ? { danger: true } : {}),
+          run: () => run(choice, hit.id),
+        }))
+      : undefined,
+  );
   let headerId: string | undefined;
   const menu = el('div', { className: 'menu page-action-menu' });
   button.after(menu);

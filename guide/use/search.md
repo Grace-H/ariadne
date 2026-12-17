@@ -117,6 +117,20 @@ Press **Ctrl+I** (⌘I on a Mac), or the **Preview** button at the end of the fi
 
 The preview starts when a row stays highlighted for a moment, so moving quickly through the results reads nothing in between. It is off the first time; turn it on once and Ariadne keeps it that way each time you open search. It never shows in a window narrower than 760 px, where the button and the **Ctrl I Preview** key in the bar at the foot are left out.
 
+## Act on a result
+
+Press **Ctrl+K** (⌘K on a Mac) while a result is highlighted, or press **→** with the caret at the end of the box, to see what you can do to it without opening it. You can also right-click a result, or press the **⋯** that shows at its end when you point at it. The actions take the place of the results, with your words kept in the box; **↑** and **↓** move, **Enter** runs one, and **←** or **Esc** go back to the results. Typing a letter closes the actions and goes on with your words. The highlighted result shows **→ Actions** at its end, and the key bar at the foot offers **Ctrl K Actions**.
+
+![The actions of the page Lantern festival plan, shown in place of the results: Open, Rename, Add to favourites, Duplicate, Move to, Copy link, Open in new window, Archive and Move to trash](/shots/search-actions.png)
+
+- **Pages** have the same choices as the page's own menu: **Rename**, **Add to favourites**, **Duplicate**, **Move to…**, **Copy link**, **Open in new window**, **Archive** and **Move to trash**.
+- **Tasks** can be marked done or reopened, given another status or priority, moved to a project, starred, copied as a link or moved to the trash.
+- **Chats** can be starred, moved to a project, copied as a link or deleted for good, which asks once more first.
+- **Agent runs** offer what the run's own menu does while it waits for its limit (**Resume now**, **Continue on…**, **Stop waiting**), and **Copy link**.
+- **Open tabs** can be closed, if they are in this window, or have their address copied. **Sites**, **messages** and **files in a project** offer to copy their address, link or path, and an **event** with a call offers **Join call**.
+
+**Open** is always the first choice, so → then Enter does what Enter alone does. Choices that go on to a list, such as **Move to project…**, show a **›**; **→** or **Enter** opens the list and **←** comes back. A change that can be undone says so in the notice at the top of the window, with **Undo** (a task moved to the trash comes back from there too), and the results are searched again so what changed shows at once. Choices that open something, such as **Rename** or **Move to…** on a page, close search first.
+
 ## Commands
 
 Type `>` to list every command, such as **New task**, **Open Today**, **Switch to dark theme**, **Switch to project** followed by a project's name, or **Open Settings: Backups**. Commands that have a key show it. While a tab in the Browser plays sound, **Mute tab** followed by its title mutes it from anywhere, and a muted tab offers **Unmute tab**. Type `mute site` to find **Mute this site** or **Unmute this site** for the [current tab](/use/browser#find-a-tab-and-mute-it). Settings sections can be reached this way too: `> backups` opens **Settings › Data › Backups**.

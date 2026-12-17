@@ -2,9 +2,7 @@ import type { Shell } from '../shell.ts';
 import { $, isMac } from '../shell.ts';
 import { el } from '../dom.ts';
 import { icon } from '../icons.ts';
-import { joinCall } from '../calendars/event-details.ts';
 import type { PaletteHit } from '../palette-hits.ts';
-import type { SecondAction } from '../palette.ts';
 import type { FilterBar, FilteredQuery } from '../search-filters/filter-bar.ts';
 import { createFilterMenu } from './filter-menu.ts';
 import { createHintBar, type Hint } from './hint-bar.ts';
@@ -15,6 +13,7 @@ import { loadPreview } from './preview-load.ts';
 import { createPreviewPane } from './preview-pane.ts';
 import { createScopeChip } from './scope-chip.ts';
 import { createSortMenu } from './sort-menu.ts';
+import { createActionsPart, type ActionsOptions } from './actions-part.ts';
 
 /**
  * The search window's parts around the box (#1695): the project as a chip
@@ -26,8 +25,9 @@ export function windowParts(
   shell: Shell,
   input: HTMLInputElement,
   filters: FilterBar,
-  pickTab: (tab: KindTab) => void,
+  hooks: { pickTab(tab: KindTab): void; actions: ActionsOptions },
 ) {
+  const { pickTab, actions: actionsOptions } = hooks;
   const scope = createScopeChip({
     input,
     projects: () => shell.projects.filter((project) => !project.archivedAt),
@@ -77,7 +77,8 @@ export function windowParts(
   const results = $('#palette-results');
   const body = el('div', { className: 'palette-body' });
   results.replaceWith(body);
-  body.append(results, preview.element);
+  const actions = createActionsPart(shell, input, results, actionsOptions);
+  body.append(results, actions.element, preview.element);
   body.after(hints.element);
   const tabs: KindTabs = {
     element: kinds.element,
@@ -96,18 +97,25 @@ export function windowParts(
    */
   const tools = {
     key: (event: KeyboardEvent) =>
+      actions.key(event) ||
       windowKey(event, {
         tools: !toolbar.hidden,
         filter: filterMenu.open,
         sort: () => sortMenu.button.click(),
         preview,
+        actions: actions.keys,
       }),
-    highlight: (hit: PaletteHit | undefined, query: FilteredQuery) =>
-      preview.show(hit, query),
+    highlight: (hit: PaletteHit | undefined, query: FilteredQuery) => {
+      actions.highlight(hit);
+      preview.show(hit, query);
+    },
+    openActions: actions.open,
+    menuHints: actions.menuHints,
     hints: (): Hint[] =>
       toolbar.hidden
         ? []
         : [
+            ...actions.hints(),
             { keys: `${mod} F`, label: 'Filter', run: filterMenu.open },
             {
               keys: 'Alt S',
@@ -122,6 +130,7 @@ export function windowParts(
     close: () => {
       filterMenu.close();
       preview.close();
+      actions.close();
     },
   };
   return { tabs, hints, tools };
@@ -133,29 +142,4 @@ export function withPageDates(shell: Shell, hits: PaletteHit[]): PaletteHit[] {
     const page = hit.kind === 'page' && shell.pagesById.get(hit.id);
     return page ? { ...hit, date: page.updatedAt } : hit;
   });
-}
-
-/** A row's second action (Ctrl+Enter): a page in a new window, a call joined. */
-export function secondAction(
-  shell: Shell,
-  hit: PaletteHit,
-): SecondAction | undefined {
-  if (hit.kind === 'page')
-    return {
-      label: 'New window',
-      run: () => {
-        // The other window loads the page from the host: send edits first.
-        void shell
-          .saveAll()
-          .then(() => shell.api.openPageWindow(hit.id))
-          .catch(shell.showError);
-      },
-    };
-  const event = hit.event;
-  if (event?.callUrl)
-    return {
-      label: 'Join call',
-      run: () => joinCall(shell.api, event, shell.showError),
-    };
-  return undefined;
 }

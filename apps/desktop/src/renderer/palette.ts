@@ -1,4 +1,10 @@
-import type { EventSearchHit, MeaningResult } from '@ariadne/contracts';
+import { emptyText, meaningNote, wordsOnly } from './palette-text.ts';
+import type {
+  ChooseAction,
+  PaletteOptions,
+  SearchAnswer,
+} from './palette-types.ts';
+export type { PaletteOptions, SearchAnswer };
 import { latestAnswer, type Asked } from './latest-answer.ts';
 import { didAction } from './tips/actions.ts';
 import {
@@ -8,11 +14,10 @@ import {
   type PaletteHit,
 } from './palette-hits.ts';
 import { renderResults } from './palette-rows.ts';
-import type { FilterBar, FilteredQuery } from './search-filters/filter-bar.ts';
+import type { FilteredQuery } from './search-filters/filter-bar.ts';
 import type { SearchFilters } from '@ariadne/database';
 import { hasFilters } from './search-filters/filter-words.ts';
-import type { Hint, HintBar } from './search-window/hint-bar.ts';
-import type { KindTabs } from './search-window/kind-tabs.ts';
+import type { Hint } from './search-window/hint-bar.ts';
 import {
   kindOfTab,
   nextTab,
@@ -36,112 +41,8 @@ const WORDS_AFTER_MS = 25;
 /** How much longer search by meaning and inside files wait. */
 const SLOW_SOURCES_AFTER_MS = 60;
 
-/** What the palette says under the results while Related ones may be missing. */
-function meaningNote(state: MeaningResult['state']): string {
-  switch (state) {
-    case 'preparing':
-      return 'Related results appear once the search model is ready.';
-    case 'indexing':
-      return 'Some pages are still being indexed for related results.';
-    case 'failed':
-      return 'Related results are unavailable right now.';
-    default:
-      return '';
-  }
-}
-
-/** What the palette says when nothing matches `query`. */
-function emptyText({ words, filters }: FilteredQuery): string {
-  if (commandQuery(words) !== undefined) return 'No commands match';
-  return words.trim() || hasFilters(filters)
-    ? 'Nothing found'
-    : 'Type to search pages, tasks and more';
-}
-
-/** A query of words alone, with no filters. */
-const wordsOnly = (words: string): FilteredQuery => ({
-  words,
-  filters: {},
-});
-
-/** What a search found: its rows, and how many of each kind there are in all. */
-export interface SearchAnswer {
-  hits: PaletteHit[];
-  totals: HitTotals;
-  /** A line under the rows, such as which kinds a filter left out. */
-  note?: string;
-}
-
-/** A row's second action (Ctrl+Enter): open in a new window, join a call. */
-export interface SecondAction {
-  label: string;
-  run(): void;
-}
-
-/** How a row is chosen: opened, its call joined, or its second action. */
-type ChooseAction = 'open' | 'join' | 'second';
-
 /** Rows past the last that load the next page of one kind. */
 const MORE_AHEAD = 5;
-
-export interface PaletteOptions {
-  root: HTMLElement;
-  input: HTMLInputElement;
-  list: HTMLUListElement;
-  search(query: FilteredQuery): Promise<SearchAnswer>;
-  /**
-   * The next rows of the one kind a search keeps to, after those `found`
-   * (Show all pages through up to 500); undefined when there are no more.
-   */
-  more?(
-    query: FilteredQuery,
-    found: readonly PaletteHit[],
-    totals: HitTotals,
-  ): Promise<PaletteHit[]> | undefined;
-  /**
-   * Matches by meaning, added below once they arrive; undefined when the
-   * filters leave nothing they could find.
-   */
-  related?(query: FilteredQuery): Promise<MeaningResult> | undefined;
-  /**
-   * Lines inside files, added once they arrive; undefined when there is
-   * nowhere to look.
-   */
-  files?(query: FilteredQuery): Promise<PaletteHit[]> | undefined;
-  /** The chips that narrow the search, under the box. */
-  filters?: FilterBar;
-  /** The kind tabs under the box, and the hint bar at the foot. */
-  tabs?: KindTabs;
-  hints?: HintBar;
-  /**
-   * What the window adds around the box: keys it takes (Ctrl+F opens the
-   * Filter menu), hints for them, and closing what it opened.
-   */
-  tools?: {
-    key(event: KeyboardEvent): boolean;
-    hints(): Hint[];
-    /** The row now highlighted, or none, for the preview beside the rows. */
-    highlight?(hit: PaletteHit | undefined, query: FilteredQuery): void;
-    close(): void;
-  };
-  /** What to say when nothing matches a narrowed search. */
-  emptyText?(query: FilteredQuery): string | undefined;
-  /** Most rows a query lists, words and meaning together. */
-  most?(query: FilteredQuery): number;
-  /** What it lists before anything is typed: recent items and suggestions. */
-  start(): PaletteHit[];
-  /** A page's icon, shown before its title; empty for none. */
-  pageIcon(id: string): string;
-  open(hit: PaletteHit): void;
-  join?(event: EventSearchHit): void;
-  /** A row's second action, if it has one. */
-  second?(hit: PaletteHit): SecondAction | undefined;
-  /** Calendar events alone for a query, to refresh just those rows. */
-  events?(query: FilteredQuery): Promise<PaletteHit[]>;
-  /** Writes keys as the platform does: Cmd on a Mac. */
-  mac?: boolean;
-  onError(error: unknown): void;
-}
 
 /** A row's identity across arrangements: kind and id. */
 const sameHit = (a: PaletteHit | undefined) => (b: PaletteHit) =>
@@ -157,6 +58,10 @@ export function createPalette(options: PaletteOptions): {
   refreshEvents(): void;
   /** Keeps the search to the kind of `tab`, as pressing it does. */
   pickTab(tab: KindTab): void;
+  /** Searches again after an action, the keys staying at the same place. */
+  refresh(): void;
+  /** Chooses the row with the keys, as pressing Enter or Ctrl+Enter does. */
+  chooseActive(action: 'open' | 'second'): void;
 } {
   const { root, input, list } = options;
   /** What the sources found for the query on screen, in their order. */
@@ -174,6 +79,8 @@ export function createPalette(options: PaletteOptions): {
   /** The next rows of one kind, asked as the keys or the list near the end. */
   const morePages = latestAnswer();
   let paging = false;
+  /** Where the keys stay when the next search starts, after an action. */
+  let keepAt = 0;
   /** The kind the search keeps to has no more rows past those listed. */
   let exhausted = false;
   /** The query the rows on screen answer, once its search has arrived. */
@@ -208,11 +115,15 @@ export function createPalette(options: PaletteOptions): {
         });
     hits = next.hits;
     showAll = next.showAll;
-    active = Math.max(0, hits.findIndex(sameHit(keep)));
+    const at = hits.findIndex(sameHit(keep));
+    // A row that went leaves its place to the next one.
+    active = at >= 0 ? at : Math.max(0, Math.min(active, hits.length - 1));
   };
 
   /** The keys that work now, each a button in the hint bar. */
   const hints = (): Hint[] => {
+    const menu = options.tools?.menuHints?.();
+    if (menu) return menu;
     const shown: Hint[] = [];
     if (hits.length > 0) {
       shown.push(
@@ -255,7 +166,7 @@ export function createPalette(options: PaletteOptions): {
   const render = () => {
     renderResults(
       options,
-      { hits, active, note: notice || note, showAll, pickTab },
+      { hits, active, note: notice || note, showAll, pickTab, menu: openMenu },
       () => options.emptyText?.(asked) ?? emptyText(asked),
       choose,
     );
@@ -267,7 +178,11 @@ export function createPalette(options: PaletteOptions): {
   let running: Promise<boolean> | undefined;
 
   /** Runs the search for the current text. Resolves false if it was superseded. */
-  const runSearch = (query: FilteredQuery, mine: Asked): Promise<boolean> =>
+  const runSearch = (
+    query: FilteredQuery,
+    mine: Asked,
+    at = 0,
+  ): Promise<boolean> =>
     options.search(query).then(
       (answer) => {
         // A newer query was typed, or the palette closed, while this one ran.
@@ -276,7 +191,7 @@ export function createPalette(options: PaletteOptions): {
         totals = answer.totals;
         note = answer.note ?? '';
         displayed = query;
-        active = 0;
+        active = at;
         arrange();
         render();
         // The slower sources wait for a pause in typing, not every key.
@@ -367,6 +282,8 @@ export function createPalette(options: PaletteOptions): {
     paging = false;
     exhausted = false;
     const query = read();
+    const at = keepAt;
+    keepAt = 0;
     asked = query;
     const mine = searches.ask();
     if (!query.words.trim() && !hasFilters(query.filters)) {
@@ -378,16 +295,23 @@ export function createPalette(options: PaletteOptions): {
       found = [];
       showAll = new Map();
       hits = options.start();
-      active = 0;
+      active = Math.min(at, Math.max(0, hits.length - 1));
       render();
       return;
     }
     renderChrome();
     timer = setTimeout(() => {
       timer = undefined;
-      running = runSearch(query, mine);
+      running = runSearch(query, mine, at);
     }, WORDS_AFTER_MS);
   };
+
+  /** Searches again after an action, the keys staying at the same place. */
+  function refresh(): void {
+    if (root.hidden) return;
+    keepAt = active;
+    update();
+  }
 
   /** Keeps the search to `next`'s kind (a tab, Tab, Show all) and asks again. */
   function pickTab(next: KindTab): boolean {
@@ -525,12 +449,23 @@ export function createPalette(options: PaletteOptions): {
     }
   };
 
+  /** Shows the actions of row `index` (the ⋯ button, right-click). */
+  function openMenu(index: number): void {
+    const hit = hits[index];
+    if (!hit) return;
+    active = index;
+    render();
+    options.tools?.openActions?.(hit);
+    renderChrome();
+  }
+
   input.addEventListener('keydown', (event) => {
-    if (options.filters?.key(event)) {
+    if (options.tools?.key(event)) {
+      event.preventDefault();
+      renderChrome();
+    } else if (options.filters?.key(event)) {
       event.preventDefault();
       update();
-    } else if (options.tools?.key(event)) {
-      event.preventDefault();
     } else if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey) {
       tabKey(event);
     } else if (resultKey(event)) {
@@ -585,5 +520,13 @@ export function createPalette(options: PaletteOptions): {
     );
   }
 
-  return { show, hide, refreshEvents, pickTab, origin: () => returnFocus };
+  return {
+    show,
+    hide,
+    refreshEvents,
+    pickTab,
+    refresh,
+    chooseActive,
+    origin: () => returnFocus,
+  };
 }

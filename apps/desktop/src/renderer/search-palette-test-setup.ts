@@ -77,6 +77,8 @@ interface StartState {
   opened: RecentItem[];
   openNow: RecentTarget | undefined;
   assistantOpen: boolean;
+  /** Favourites, as `kind:id`. */
+  starred: Set<string>;
 }
 
 export function setUp(start: Partial<StartState> = {}) {
@@ -130,6 +132,8 @@ export function setUp(start: Partial<StartState> = {}) {
   let changed: () => void = () => undefined;
 
   const showTasks = vi.fn();
+  const showNotice = vi.fn();
+  const copyText = vi.fn(async () => undefined);
   const shell = {
     showTasks,
     api: {
@@ -141,6 +145,7 @@ export function setUp(start: Partial<StartState> = {}) {
       openProjectFile,
       openExternal,
       openPageWindow,
+      copyText,
       onHostEvent: (listener: (event: { event: string }) => void) => {
         changed = () => listener({ event: 'calendars.changed' });
       },
@@ -168,6 +173,8 @@ export function setUp(start: Partial<StartState> = {}) {
     pendingRenames: new Map(),
     saveAll: async () => true,
     showError: vi.fn(),
+    showNotice,
+    run: (work: Promise<unknown>) => void work.catch(() => undefined),
   } as unknown as Shell;
   const button = document.querySelector<HTMLButtonElement>('#search')!;
   const openMail = vi.fn();
@@ -177,6 +184,7 @@ export function setUp(start: Partial<StartState> = {}) {
     opened: [],
     openNow: undefined,
     assistantOpen: false,
+    starred: new Set(),
     ...start,
   };
   const sharedFolders = new Map<string, SharedFolderState>([
@@ -195,6 +203,11 @@ export function setUp(start: Partial<StartState> = {}) {
     shortcuts: () => ({
       recent: () => state.opened,
       current: () => state.openNow,
+      isStarred: (target) => state.starred.has(`${target.kind}:${target.id}`),
+      toggle: async (target) => {
+        const key = `${target.kind}:${target.id}`;
+        if (!state.starred.delete(key)) state.starred.add(key);
+      },
     }),
   });
   document.body.classList.toggle('ai-open', state.assistantOpen);
@@ -220,6 +233,8 @@ export function setUp(start: Partial<StartState> = {}) {
     sharedFolders,
     openExternal,
     openPageWindow,
+    copyText,
+    showNotice,
     changed,
     call,
     /** What each kind's search was asked, by its own method's name and params. */
@@ -254,7 +269,10 @@ function rowWords(row: Element): string {
   return [...row.childNodes]
     .filter(
       (node) =>
-        !(node instanceof Element && node.matches('.hit-keys, .hit-date')),
+        !(
+          node instanceof Element &&
+          node.matches('.hit-keys, .hit-date, .hit-end')
+        ),
     )
     .map((node) => node.textContent)
     .join('');

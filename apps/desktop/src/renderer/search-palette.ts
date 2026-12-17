@@ -52,11 +52,9 @@ import {
   type SearchAnswer,
 } from './palette.ts';
 import { tabCounts, tabOfKind } from './search-window/kinds.ts';
-import {
-  secondAction,
-  windowParts,
-  withPageDates,
-} from './search-window/window-parts.ts';
+import { paletteActions } from './search-window/actions-part.ts';
+import { secondAction } from './search-window/second-action.ts';
+import { windowParts, withPageDates } from './search-window/window-parts.ts';
 import {
   createFilterBar,
   type FilterBar,
@@ -84,7 +82,10 @@ export interface SearchPaletteOptions {
    * The sidebar's Recent and the item marked open, made after the palette:
    * asked for only once it opens.
    */
-  shortcuts(): Pick<ShortcutsView, 'recent' | 'current'>;
+  shortcuts(): Pick<
+    ShortcutsView,
+    'recent' | 'current' | 'isStarred' | 'toggle'
+  >;
   /** Shows an agent run in Agent runs. */
   openRun(id: string): void;
   /**
@@ -160,9 +161,10 @@ export function createSearchPalette(
     onChange: () => input.dispatchEvent(new Event('input')),
     edit: (name, chip) => parts.tools.edit(name, chip),
   });
-  const parts = windowParts(shell, input, filters, (tab) =>
-    palette.pickTab(tab),
-  );
+  const parts = windowParts(shell, input, filters, {
+    pickTab: (tab) => palette.pickTab(tab),
+    actions: paletteActions(shell, options.shortcuts, () => palette),
+  });
   /** The project whose files a query looks in: its own, or the chosen one. */
   const filesProject = ({ filters: { project } }: FilteredQuery) =>
     anyProject(shell, project?.id ?? shell.selectedProject);
@@ -472,10 +474,7 @@ async function tabHits(
   );
 }
 
-/**
- * What a search narrowed to tabs says when it finds none because of a date
- * or because no window has any open.
- */
+/** What a search narrowed to tabs says when a date or no open tab leaves none. */
 function tabsEmptyText(
   { words, filters }: FilteredQuery,
   mac: boolean,

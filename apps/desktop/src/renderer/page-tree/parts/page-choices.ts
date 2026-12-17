@@ -14,6 +14,8 @@ export interface Choice {
   /** The key that does the same from the tree. */
   shortcut?: string;
   separator?: boolean;
+  /** It takes the user somewhere (a page, a dialog), so search closes first. */
+  opens?: boolean;
   /** Whether it is on offer for page `id` (Add or Remove favourite). */
   applies?(id: string): boolean;
   run(id: string): void | Promise<void>;
@@ -40,6 +42,7 @@ export function createPageChoices(
   const choices: Choice[] = [
     {
       id: 'rename',
+      opens: true,
       label: () => 'Rename',
       title: 'Rename page',
       shortcut: 'F2',
@@ -61,12 +64,14 @@ export function createPageChoices(
     },
     {
       id: 'duplicate',
+      opens: true,
       label: () => 'Duplicate',
       title: 'Duplicate page',
       run: actions.duplicate,
     },
     {
       id: 'move',
+      opens: true,
       label: () => 'Move to…',
       title: 'Move page to…',
       run(id: string) {

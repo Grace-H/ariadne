@@ -5,6 +5,7 @@ import { icon, type IconName } from './icons.ts';
 import type { PaletteHit } from './palette-hits.ts';
 import type { PaletteOptions } from './palette.ts';
 import { hitDate } from './search-window/hit-date.ts';
+import { hasActions } from './search-window/result-actions.ts';
 import { countText, type KindTab } from './search-window/kinds.ts';
 import type { ShowAll } from './search-window/result-groups.ts';
 import { STATUS_ICONS } from './task-marks/mark-icons.ts';
@@ -167,6 +168,9 @@ function rowEnd(hit: PaletteHit, active: boolean): HTMLElement | undefined {
       { className: 'hit-keys' },
       el('kbd', { textContent: '↵' }),
       ' Open',
+      ...(hasActions(hit)
+        ? [' ', el('kbd', { textContent: '→' }), ' Actions']
+        : []),
     );
     keys.setAttribute('aria-hidden', 'true');
     return keys;
@@ -199,13 +203,31 @@ function joinButton(index: number, choose: Choose): HTMLElement {
 
 type Choose = (index: number, action?: 'open' | 'join') => void;
 
+/** A row's ⋯ at its end: shown on hover, a way to its actions for the mouse. */
+function moreButton(index: number, menu: (index: number) => void): HTMLElement {
+  const more = el('span', { className: 'hit-more', title: 'Actions' });
+  more.append(icon('more'));
+  more.setAttribute('aria-hidden', 'true');
+  // Stop the row around it from also starting a press.
+  more.addEventListener('mousedown', (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  });
+  more.addEventListener('click', () => menu(index));
+  return more;
+}
+
 /** One result row, the `index`th; pressing it chooses that hit. */
 function hitItem(
   hit: PaletteHit,
   { index, active }: { index: number; active: boolean },
-  pageIcon: (id: string) => string,
-  choose: Choose,
+  on: {
+    pageIcon(id: string): string;
+    choose: Choose;
+    menu(index: number): void;
+  },
 ): HTMLLIElement {
+  const { pageIcon, choose, menu } = on;
   const item = el('li', { id: `palette-hit-${index}` });
   item.setAttribute('role', 'option');
   item.setAttribute('aria-selected', String(active));
@@ -220,7 +242,21 @@ function hitItem(
   const line = el('span', { className: 'hit-line' }, title, metaLine(hit));
   item.append(leadMark(hit, pageIcon), line);
   const end = rowEnd(hit, active);
-  if (end) item.append(end);
+  if (hasActions(hit)) {
+    // Right-click and ⋯ show the row's actions in place.
+    item.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      menu(index);
+    });
+    item.append(
+      el(
+        'span',
+        { className: 'hit-end' },
+        ...(end ? [end] : []),
+        moreButton(index, menu),
+      ),
+    );
+  } else if (end) item.append(end);
   // Words that matched in the body, when the title says nothing of them;
   // a line found inside a file always.
   const body =
@@ -314,6 +350,8 @@ export interface ResultsState {
   note: string;
   showAll: ReadonlyMap<string, ShowAll>;
   pickTab(tab: KindTab): void;
+  /** Shows the actions of the row at an index. */
+  menu(index: number): void;
 }
 
 export function renderResults(
@@ -325,7 +363,11 @@ export function renderResults(
   const { list, input } = options;
   const { hits, active, note } = state;
   const rows = hits.map((hit, index) =>
-    hitItem(hit, { index, active: index === active }, options.pageIcon, choose),
+    hitItem(
+      hit,
+      { index, active: index === active },
+      { pageIcon: options.pageIcon, choose, menu: state.menu },
+    ),
   );
   list.replaceChildren(...grouped(hits, rows, state));
   if (hits.length === 0 && !note) {

@@ -126,6 +126,7 @@ describe('search window kinds, groups and keys', () => {
       'Ctrl ↵ New window',
       'Ctrl ↑↓ Groups',
       'Tab Next kind',
+      'Ctrl K Actions',
       'Ctrl F Filter',
       'Alt S Sort',
       'Ctrl I Preview',
@@ -134,7 +135,7 @@ describe('search window kinds, groups and keys', () => {
     // The highlighted row shows its key; the others their date.
     expect(
       document.querySelector('[aria-selected=true] .hit-keys')?.textContent,
-    ).toBe('↵ Open');
+    ).toBe('↵ Open → Actions');
     const pressHint = (label: string) =>
       [...document.querySelectorAll<HTMLButtonElement>('.palette-hint')]
         .find((hint) => hint.textContent?.endsWith(label))!

@@ -1,6 +1,10 @@
 import type { AgentRun, ConnectionId } from '@ariadne/contracts';
 import { el } from '../../dom.ts';
 import { createMenu, placeMenu, type MenuChoice } from '../../menu-button.ts';
+import {
+  addResultActions,
+  type ResultAction,
+} from '../../search-window/result-actions.ts';
 import type { RunsContext } from './context.ts';
 import {
   canContinue,
@@ -18,6 +22,8 @@ import {
 
 interface RowChoice extends MenuChoice {
   run(): void;
+  /** Continue on… lists its targets one level down in search. */
+  continues?: boolean;
 }
 
 /** The choices for `run`; `changed` takes what the host answers. */
@@ -36,6 +42,7 @@ function rowChoices(
     targetsOf(run).forEach((target, index) =>
       choices.push({
         label: target.label,
+        continues: true,
         ...(index === 0
           ? { group: 'Continue on', separator: choices.length > 0 }
           : target.group
@@ -61,6 +68,23 @@ function rowChoices(
   }
 }
 
+/** The choices as search offers them: the targets to continue on go one level down. */
+function searchActions(choices: readonly RowChoice[]): ResultAction[] {
+  const targets = choices.filter((choice) => choice.continues);
+  const others = choices.filter((choice) => !choice.continues);
+  return [
+    ...others.map(({ label, run }) => ({ label, run })),
+    ...(targets.length > 0
+      ? [
+          {
+            label: 'Continue on…',
+            more: () => targets.map(({ label, run }) => ({ label, run })),
+          },
+        ]
+      : []),
+  ];
+}
+
 /** Adds the row menu to `list`, whose rows are `.runs-item` buttons; `render` redraws it. */
 export function addRunRowMenu(
   context: RunsContext,
@@ -71,6 +95,13 @@ export function addRunRowMenu(
   const changed = (run: AgentRun) => {
     if (context.list.put(run)) render();
   };
+  // A run found in search offers the same choices without being opened.
+  addResultActions((hit) => {
+    const run = hit.kind === 'run' && context.list.get(hit.id);
+    return run && context.connected
+      ? searchActions(rowChoices(context, run, changed))
+      : undefined;
+  });
   const panel = el('div', { className: 'menu runs-row-menu' });
   panel.setAttribute('aria-label', 'Run actions');
   let opener: HTMLElement | undefined;
