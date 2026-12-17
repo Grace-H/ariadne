@@ -9,7 +9,10 @@ import {
   setUp,
 } from '../search-palette-test-setup.ts';
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers();
+});
 afterEach(() => vi.useRealTimers());
 
 describe('search window kinds, groups and keys', () => {
@@ -125,6 +128,7 @@ describe('search window kinds, groups and keys', () => {
       'Tab Next kind',
       'Ctrl F Filter',
       'Alt S Sort',
+      'Ctrl I Preview',
       'Esc Close',
     ]);
     // The highlighted row shows its key; the others their date.
@@ -191,5 +195,40 @@ describe('search window kinds, groups and keys', () => {
     expect(active()).toBe('Dig');
     await press('ArrowUp', { ctrlKey: true });
     expect(active()).toBe('Cave map');
+  });
+
+  it('previews the highlighted page with Ctrl+I, and only once the row stays', async () => {
+    const t = setUp();
+    t.answers['pages.search'] = [
+      { id: 'p1', title: 'Cave', snippet: '' },
+      { id: 'p2', title: 'Cave map', snippet: '' },
+    ];
+    t.answers['pages.markdown'] = {
+      markdown: 'Intro\n\nThe cave is deep',
+    };
+    await t.type('cave');
+    const pane = () => document.querySelector<HTMLElement>('.palette-preview')!;
+    expect(pane().hidden).toBe(true);
+    await press('i', { ctrlKey: true });
+    expect(pane().hidden).toBe(false);
+    expect(
+      document.querySelector('#palette')?.getAttribute('data-preview'),
+    ).toBe('on');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(pane().querySelector('h3')?.textContent).toBe('Cave');
+    expect(pane().querySelector('mark')?.textContent).toBe('cave');
+    const loads = () =>
+      methods(t.call).filter((method) => method === 'pages.markdown').length;
+    expect(loads()).toBe(1);
+    // Moving on reads the next row; PgDn scrolls without leaving the box.
+    await press('ArrowDown');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(loads()).toBe(2);
+    await press('PageDown');
+    expect(document.activeElement).toBe(input());
+    // Off again, and it is remembered.
+    await press('i', { ctrlKey: true });
+    expect(pane().hidden).toBe(true);
+    expect(localStorage.getItem('ariadne:search-preview')).toBeNull();
   });
 });

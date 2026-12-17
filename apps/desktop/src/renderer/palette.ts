@@ -120,6 +120,8 @@ export interface PaletteOptions {
   tools?: {
     key(event: KeyboardEvent): boolean;
     hints(): Hint[];
+    /** The row now highlighted, or none, for the preview beside the rows. */
+    highlight?(hit: PaletteHit | undefined, query: FilteredQuery): void;
     close(): void;
   };
   /** What to say when nothing matches a narrowed search. */
@@ -258,6 +260,7 @@ export function createPalette(options: PaletteOptions): {
       choose,
     );
     renderChrome();
+    options.tools?.highlight?.(hits[active], asked);
   };
 
   /** The search for the current text, once it has been started. */

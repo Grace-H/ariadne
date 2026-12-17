@@ -58,6 +58,7 @@ export const AI_COVERAGE: Record<keyof typeof RpcMethods, Reach> = {
   'pages.undoDuplicate': UNDO,
   'pages.delete': tools('delete_page'),
   'pages.peek': tools('peek_page'),
+  'pages.markdown': tools('read_page'),
   'pages.archive': tools('archive_page'),
   'pages.unarchive': tools('unarchive_page', 'list_archived_pages'),
   'pages.kept': plumbing('which pages the sidebar leaves out of its tree'),

@@ -22,6 +22,9 @@ export const MATCH_END = '\u0003';
 /** Longest start of a page's text the peek carries. */
 export const PEEK_EXCERPT_CHARS = 320;
 
+/** Most Markdown `pages.markdown` sends of one page. */
+export const MAX_PAGE_MARKDOWN_CHARS = 100_000;
+
 export const PageId = z.uuid();
 export type PageId = z.infer<typeof PageId>;
 
@@ -365,6 +368,15 @@ export const PageMethods = {
   'pages.load': {
     params: z.object({ id: PageId }),
     result: z.object({ state: YjsState }),
+  },
+  /**
+   * The page as Markdown, as agents read it, to show its text without
+   * opening it (the search window's preview, #1698). Longer than
+   * `MAX_PAGE_MARKDOWN_CHARS`, only the start is sent.
+   */
+  'pages.markdown': {
+    params: z.object({ id: PageId }),
+    result: z.object({ markdown: z.string().max(MAX_PAGE_MARKDOWN_CHARS) }),
   },
   /** Applies a Yjs update from the editor and stores the result. */
   'pages.update': {

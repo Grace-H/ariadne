@@ -189,6 +189,8 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | Tab, Shift+Tab                                      | [Next or previous kind](/use/search#search-one-kind)      |
 | Ctrl+F                                              | Open the [Filter menu](/use/search#narrow-a-search)       |
 | Alt+S                                               | Open the [Sort menu](/use/search#sort-the-results)        |
+| Ctrl+I                                              | Show or hide the [preview](/use/search#preview-a-result)  |
+| PgUp, PgDn                                          | Scroll the preview                                        |
 | Enter                                               | Open or run the highlighted one                           |
 | Ctrl+Enter                                          | Open a page in a new window, or join an event’s call      |
 

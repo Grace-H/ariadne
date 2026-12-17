@@ -5,18 +5,22 @@ import { icon } from '../icons.ts';
 import { joinCall } from '../calendars/event-details.ts';
 import type { PaletteHit } from '../palette-hits.ts';
 import type { SecondAction } from '../palette.ts';
-import type { FilterBar } from '../search-filters/filter-bar.ts';
+import type { FilterBar, FilteredQuery } from '../search-filters/filter-bar.ts';
 import { createFilterMenu } from './filter-menu.ts';
 import { createHintBar, type Hint } from './hint-bar.ts';
 import { createKindTabs, type KindTabs } from './kind-tabs.ts';
 import type { KindTab } from './kinds.ts';
+import { windowKey } from './window-keys.ts';
+import { loadPreview } from './preview-load.ts';
+import { createPreviewPane } from './preview-pane.ts';
 import { createScopeChip } from './scope-chip.ts';
 import { createSortMenu } from './sort-menu.ts';
 
 /**
  * The search window's parts around the box (#1695): the project as a chip
  * in the box, the kind tabs and the filter row under it (the Filter menu,
- * the chips in use and the Sort menu, #1696), the hint bar at the foot.
+ * the chips in use and the Sort menu, #1696), the preview beside the
+ * results (#1698), the hint bar at the foot.
  */
 export function windowParts(
   shell: Shell,
@@ -49,12 +53,20 @@ export function windowParts(
       input.dispatchEvent(new Event('input'));
     },
   });
+  const mod = isMac() ? '⌘' : 'Ctrl';
+  const preview = createPreviewPane({
+    root,
+    keys: mod,
+    load: (hit) => loadPreview(shell.api, hit),
+    onError: shell.showError,
+  });
   const toolbar = el(
     'div',
     { className: 'palette-toolbar' },
     filterMenu.button,
     filters.element,
     sortMenu.button,
+    preview.button,
   );
   const esc = el('kbd', { className: 'palette-esc', textContent: 'Esc' });
   esc.setAttribute('aria-hidden', 'true');
@@ -62,7 +74,11 @@ export function windowParts(
   input.replaceWith(box);
   box.append(icon('search'), scope.chip, input, scope.widen, esc);
   box.after(kinds.element, toolbar);
-  $('#palette-results').after(hints.element);
+  const results = $('#palette-results');
+  const body = el('div', { className: 'palette-body' });
+  results.replaceWith(body);
+  body.append(results, preview.element);
+  body.after(hints.element);
   const tabs: KindTabs = {
     element: kinds.element,
     render(state) {
@@ -74,26 +90,20 @@ export function windowParts(
       scope.render(project && { id: project.id, name: project.name });
     },
   };
-  const mod = isMac() ? '⌘' : 'Ctrl';
-  /** What the window adds to the box's keys: Ctrl+F opens the Filter menu. */
+  /**
+   * What the window adds to the box's keys: Ctrl+F opens the Filter menu,
+   * Alt+S the Sort menu, Ctrl+I the preview, whose text PgUp and PgDn scroll.
+   */
   const tools = {
-    key(event: KeyboardEvent): boolean {
-      const modKey = isMac() ? event.metaKey : event.ctrlKey;
-      if (
-        event.altKey &&
-        !modKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 's' &&
-        !toolbar.hidden
-      ) {
-        sortMenu.button.click();
-        return true;
-      }
-      if (!modKey || event.altKey || event.shiftKey) return false;
-      if (event.key.toLowerCase() !== 'f' || toolbar.hidden) return false;
-      filterMenu.open();
-      return true;
-    },
+    key: (event: KeyboardEvent) =>
+      windowKey(event, {
+        tools: !toolbar.hidden,
+        filter: filterMenu.open,
+        sort: () => sortMenu.button.click(),
+        preview,
+      }),
+    highlight: (hit: PaletteHit | undefined, query: FilteredQuery) =>
+      preview.show(hit, query),
     hints: (): Hint[] =>
       toolbar.hidden
         ? []
@@ -104,9 +114,15 @@ export function windowParts(
               label: 'Sort',
               run: () => sortMenu.button.click(),
             },
+            ...(preview.available
+              ? [{ keys: `${mod} I`, label: 'Preview', run: preview.toggle }]
+              : []),
           ],
     edit: filterMenu.edit,
-    close: filterMenu.close,
+    close: () => {
+      filterMenu.close();
+      preview.close();
+    },
   };
   return { tabs, hints, tools };
 }

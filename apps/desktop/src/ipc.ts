@@ -82,6 +82,7 @@ export const RENDERER_METHODS = [
   'pages.archive',
   'pages.unarchive',
   'pages.peek',
+  'pages.markdown',
   'pages.deleteForever',
   'pages.emptyTrash',
   'pages.load',

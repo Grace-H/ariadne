@@ -109,6 +109,14 @@ Mail, events, open tabs and sites belong to no project, so a project filter leav
 
 **Sort** at the end of the filter row (**Alt+S** while search is open) orders each kind's results: **Best match** (the default), **Recently changed**, **Created, newest first** or **Created, oldest first**. The order covers everything found, up to 500 of a kind, so the newest page is first even if it was the 200th best match. Chats, runs, mail, events and sites have one date, which counts as both. While results are sorted by date there is no **Top result**, since no row is the best match. The button names the order in use. The order stays while you type and change kinds, and goes back to **Best match** the next time search opens.
 
+## Preview a result
+
+Press **Ctrl+I** (⌘I on a Mac), or the **Preview** button at the end of the filter row, to see the highlighted result without opening it. The window widens and shows its text on the right, read-only, scrolled to the first match with your words marked. A page or task shows its text; a message shows who wrote it and when, then its text, without marking it read; a chat shows its questions and replies; an agent run shows its prompt and what the agent wrote; an event shows when, where and who is invited, then its description; a line in a file shows the lines found. **PgDn** and **PgUp** scroll the preview while the keys stay in the box. Commands, open tabs and sites have nothing to preview.
+
+![The search window with the preview on: the page Lantern festival plan on the right, scrolled to its first match with lantern marked](/shots/search-preview.png)
+
+The preview starts when a row stays highlighted for a moment, so moving quickly through the results reads nothing in between. It is off the first time; turn it on once and Ariadne keeps it that way each time you open search. It never shows in a window narrower than 760 px, where the button and the **Ctrl I Preview** key in the bar at the foot are left out.
+
 ## Commands
 
 Type `>` to list every command, such as **New task**, **Open Today**, **Switch to dark theme**, **Switch to project** followed by a project's name, or **Open Settings: Backups**. Commands that have a key show it. While a tab in the Browser plays sound, **Mute tab** followed by its title mutes it from anywhere, and a muted tab offers **Unmute tab**. Type `mute site` to find **Mute this site** or **Unmute this site** for the [current tab](/use/browser#find-a-tab-and-mute-it). Settings sections can be reached this way too: `> backups` opens **Settings › Data › Backups**.

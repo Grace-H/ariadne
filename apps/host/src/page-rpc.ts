@@ -1,10 +1,15 @@
-import type { HostEvent, RpcMethodName } from '@ariadne/contracts';
+import {
+  MAX_PAGE_MARKDOWN_CHARS,
+  type HostEvent,
+  type RpcMethodName,
+} from '@ariadne/contracts';
 import { DueClock } from './due-clock.ts';
 import { remindersDue, takePageReminders } from './page-reminders.ts';
 import type { Clients, HostContext, HostFeature } from './host-feature.ts';
 import { isAutomated, senderOf, TakenSuggestion } from './origins.ts';
 import type { PageStore } from './pages.ts';
 import type { RpcHandlers } from './rpc.ts';
+import { storedMarkdown } from './stored-markdown.ts';
 import type { Workspace } from './workspace.ts';
 
 type PageMethod = Extract<RpcMethodName, `pages.${string}`>;
@@ -118,6 +123,12 @@ function pageHandlers<C extends { watching: Set<string> }>(
       ...projectMemory.projectsWithPages().map((entry) => entry.pageId),
     ],
     'pages.peek': ({ id }) => pages.peek(id, comments),
+    'pages.markdown': ({ id }) => ({
+      markdown: storedMarkdown(pages.load(id), { pages, tasks }).slice(
+        0,
+        MAX_PAGE_MARKDOWN_CHARS,
+      ),
+    }),
     'pages.archive': ({ id }, connection) => ({
       archived: pages.archive.put(id, connection),
     }),

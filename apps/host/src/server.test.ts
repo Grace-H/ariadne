@@ -456,6 +456,12 @@ describe('host', () => {
     expect(await request(reader, 'tasks.markdown', { id: task })).toEqual({
       markdown: `See [Plan](ariadne:page/${page})`,
     });
+    // A page as Markdown too, for the search window's preview.
+    expect(
+      (await request(reader, 'pages.markdown', { id: page })) as {
+        markdown: string;
+      },
+    ).toEqual({ markdown: expect.stringContaining(`ariadne:task/${task}`) });
     const expected = {
       type: 'event',
       event: 'taskMentions.changed',

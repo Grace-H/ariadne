@@ -549,3 +549,111 @@ button.palette-hint {
 button.palette-hint kbd {
   margin-right: 2px;
 }
+
+/* The preview beside the results (#1698): off until turned on, then the
+   window widens to make room. It never shows at 760 px. */
+.palette-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+#palette-results {
+  min-width: 0;
+}
+
+#palette[data-preview='on'] .palette-panel {
+  width: min(1120px, 96vw);
+}
+
+#palette[data-preview='on'] .palette-body {
+  min-height: 300px;
+}
+
+#palette[data-preview='on'] #palette-results {
+  flex: 0 0 min(600px, 55%);
+}
+
+.palette-preview {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border-left: 1px solid var(--hairline);
+  background: var(--sunken);
+}
+
+.palette-preview[hidden] {
+  display: none;
+}
+
+.palette-preview-body {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.palette-preview-body[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.palette-preview-head h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.palette-preview-head p {
+  margin: 2px 0 var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+p.palette-preview-line {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+p.palette-preview-gap {
+  height: var(--space-2);
+}
+
+.palette-preview mark {
+  background: var(--highlight);
+  color: inherit;
+  border-radius: 2px;
+}
+
+p.palette-preview-note {
+  margin: 0;
+  color: var(--text-2);
+}
+
+button.palette-preview-button[data-on='true'] {
+  color: var(--text);
+  background: var(--selected);
+}
+
+@media (max-width: 760px) {
+  .palette-preview,
+  .palette-toolbar
+    button.quiet.palette-preview-button:not([hidden], .with-icon):has(
+      > .icon-glyph
+    ) {
+    display: none;
+  }
+
+  #palette[data-preview='on'] .palette-panel {
+    width: min(700px, 92vw);
+  }
+
+  #palette[data-preview='on'] #palette-results {
+    flex: 1;
+  }
+}
