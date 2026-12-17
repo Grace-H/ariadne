@@ -1,7 +1,7 @@
 import {
   connectionHarness,
   identityConnection,
-  isAddedConnection,
+  isFolderConnection,
   isRunLive,
   RunHarness,
   type AgentRun,
@@ -148,7 +148,7 @@ async function carry(
   };
   records.update(id, {
     harness,
-    connection: isAddedConnection(connection) ? connection : null,
+    connection: isFolderConnection(connection) ? connection : null,
     sessionId: null,
     model: null,
   });

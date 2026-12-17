@@ -414,7 +414,20 @@ function connectionField(
 ): HTMLElement {
   const picker = createPicker({
     className: 'field',
-    choices: connectionChoices(harness),
+    choices: [
+      ...connectionChoices(harness),
+      ...(harness === 'copilot' &&
+      (identity.git.github || identity.connections.copilot === 'github')
+        ? [
+            {
+              value: 'github',
+              text: identity.git.github
+                ? `Same as GitHub account (@${identity.git.github})`
+                : 'Same as GitHub account (missing)',
+            },
+          ]
+        : []),
+    ],
   });
   picker.id = `identity-${identity.id}-${harness}`;
   picker.dataset.focusKey = `${identity.id}:${harness}`;

@@ -6,7 +6,8 @@ import {
   connectionHarness,
   DefaultConnectionId,
   FolderHarness,
-  isAddedConnection,
+  isFolderConnection,
+  githubCopilot,
 } from './connection-ids.ts';
 import { FolderPath } from './projects.ts';
 import { MAX_SIGN_IN_CODE_CHARS, SignInProgress } from './sign-in.ts';
@@ -87,7 +88,12 @@ export function connectionName(
   setup: ConnectionSetup,
   id: ConnectionId,
 ): string {
-  if (!isAddedConnection(id))
+  const github = githubCopilot(id);
+  if (github)
+    return github.login
+      ? `Copilot CLI · @${github.login}`
+      : 'Copilot CLI · GitHub';
+  if (!isFolderConnection(id))
     return setup.names[id] ?? CONNECTION_DEFAULT_NAMES[id];
   return (
     setup.added.find((connection) => connection.id === id)?.name ??
@@ -207,13 +213,15 @@ export const SIGN_IN_HERE: readonly DefaultConnectionId[] = [
 
 /** Whether Ariadne can start this connection's sign-in. */
 export function signsInHere(id: ConnectionId): boolean {
-  return SIGN_IN_HERE.includes(connectionHarness(id));
+  return !githubCopilot(id) && SIGN_IN_HERE.includes(connectionHarness(id));
 }
 
 /** A sign-in Ariadne runs for a connection (see `SignInProgress`). */
 export const SignIn = SignInProgress.extend({ id: ConnectionId });
 export type SignIn = z.infer<typeof SignIn>;
 
+// Identity folders cannot be signed into, renamed or tested as standalone connections.
+const ManagedConnection = z.union([DefaultConnectionId, AddedConnectionId]);
 export const ConnectionMethods = {
   /**
    * How every connection is set up: installed, version, sign-in, account.
@@ -229,7 +237,7 @@ export const ConnectionMethods = {
    * session.
    */
   'connections.test': {
-    params: z.object({ id: ConnectionId }),
+    params: z.object({ id: ManagedConnection }),
     result: ConnectionTest,
   },
   /** Every connection's name, and the connections the user added. */
@@ -242,7 +250,7 @@ export const ConnectionMethods = {
    * back (an added one must keep a name).
    */
   'connections.rename': {
-    params: z.object({ id: ConnectionId, name: ConnectionName }),
+    params: z.object({ id: ManagedConnection, name: ConnectionName }),
     result: ConnectionSetup,
   },
   /**
@@ -275,13 +283,13 @@ export const ConnectionMethods = {
    * stands. Never with an API key.
    */
   'connections.signIn': {
-    params: z.object({ id: ConnectionId }),
+    params: z.object({ id: ManagedConnection }),
     result: SignIn,
   },
   /** Passes a code the sign-in page showed on to a running sign-in. */
   'connections.signInCode': {
     params: z.object({
-      id: ConnectionId,
+      id: ManagedConnection,
       // One line: it goes to the tool's input as it is.
       code: z
         .string()
@@ -295,7 +303,7 @@ export const ConnectionMethods = {
   },
   /** Stops a running sign-in; nothing when none runs. */
   'connections.signInStop': {
-    params: z.object({ id: ConnectionId }),
+    params: z.object({ id: ManagedConnection }),
     result: z.null(),
   },
   /**
@@ -303,7 +311,7 @@ export const ConnectionMethods = {
    * run on it is working, waiting or queued.
    */
   'connections.signOut': {
-    params: z.object({ id: ConnectionId }),
+    params: z.object({ id: ManagedConnection }),
     result: z.null(),
   },
 } as const;

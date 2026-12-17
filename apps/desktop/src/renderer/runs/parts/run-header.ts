@@ -1,4 +1,4 @@
-import { isRunLive, type AgentRun } from '@ariadne/contracts';
+import { githubCopilot, isRunLive, type AgentRun } from '@ariadne/contracts';
 import {
   agentLabel,
   gitLine,
@@ -148,14 +148,7 @@ export function createRunHeader({
       openCloud.textContent = cloudAgent(run).open;
       continueHere.render(run);
       who.show(run);
-      signInTarget = connectionSettings(run.connection);
-      // A sign-in problem the run's own line already offers a button for.
-      signIn.hidden =
-        !openSettings || !needsSignIn(run) || runProblemKind(run) !== undefined;
-      signIn.setAttribute(
-        'aria-label',
-        `Sign in to ${agentLabel({ connection: run.connection, model: null })}${run.identity ? ` for ${run.identity.name}` : ''}`,
-      );
+      signInTarget = showSignIn(signIn, run, !!openSettings);
       showTask(task, run, { openTask, taskOf });
       told?.render(run);
       usage.show(run.id);
@@ -278,4 +271,30 @@ function showTask(
   task.textContent = known
     ? `For task ${known.key}: ${known.title || 'Untitled'}`
     : 'Open its task';
+}
+
+function showSignIn(
+  signIn: HTMLButtonElement,
+  run: AgentRun,
+  openSettings: boolean,
+): string {
+  const github =
+    githubCopilot(run.connection) &&
+    run.status === 'failed' &&
+    run.error?.includes('Settings › Identities');
+  const signInTarget = github
+    ? 'identities'
+    : connectionSettings(run.connection);
+  signIn.textContent = github ? 'Open Identities' : 'Sign in…';
+  // A sign-in problem the run's own line already offers a button for.
+  signIn.hidden =
+    !openSettings ||
+    (!github && (!needsSignIn(run) || runProblemKind(run) !== undefined));
+  signIn.setAttribute(
+    'aria-label',
+    github
+      ? 'Open Identities'
+      : `Sign in to ${agentLabel({ connection: run.connection, model: null })}${run.identity ? ` for ${run.identity.name}` : ''}`,
+  );
+  return signInTarget;
 }

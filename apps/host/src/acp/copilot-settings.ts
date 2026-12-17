@@ -1,5 +1,7 @@
-import { lstat } from 'node:fs/promises';
+import { chmod, lstat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { gitHubLogin } from '../github.ts';
+import { gitHubOverlay } from '../identities/git-as.ts';
 import { readSmall, withoutComments } from './settings-file.ts';
 
 /**
@@ -74,6 +76,17 @@ export async function copilotSignInProblem(where: {
   env?: NodeJS.ProcessEnv | undefined;
 }): Promise<string | undefined> {
   const folder = copilotHome(where.home, where.env);
+  const login = where.env?.['ARIADNE_COPILOT_LOGIN'];
+  if (login !== undefined) {
+    if (!where.env?.['COPILOT_HOME'])
+      return 'Missing Copilot folder. Check the account in Settings › Identities.';
+    const problem = await githubProblem(
+      folder,
+      where.env['GH_CONFIG_DIR'],
+      login,
+    );
+    if (problem) return problem;
+  }
   const path = join(folder, 'providers.json');
   const name = where.env?.['COPILOT_HOME'] ? path : '~/.copilot/providers.json';
   if (!(await present(path))) return undefined;
@@ -112,4 +125,64 @@ export async function copilotAccount(
       text,
     )?.[1];
   return login && LOGIN.test(login) ? login : undefined;
+}
+
+/** When each identity's GitHub login last matched, to ride out an outage. */
+const verified = new Map<string, number>();
+const MAX_VERIFIED = 50;
+const OUTAGE_GRACE_MS = 10 * 60_000;
+
+/** Forget what was verified (tests). */
+export function forgetVerifiedLogins(): void {
+  verified.clear();
+}
+
+/** Check only the public account name. Copilot CLI asks gh for credentials itself. */
+async function githubProblem(
+  folder: string,
+  ghFolder: string | undefined,
+  login: string,
+) {
+  const fix = 'Sign in to GitHub in Settings › Identities, then try again.';
+  if (!login || !ghFolder)
+    return `This identity’s GitHub account is missing or changed. ${fix}`;
+  try {
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    if (!(await lstat(folder)).isDirectory()) throw new Error();
+    if (process.platform !== 'win32') await chmod(folder, 0o700);
+  } catch {
+    return 'Could not open the private Copilot folder. Pick another Copilot account in Settings › Identities.';
+  }
+  // Copilot CLI 1.0.128 creates config.json even when signed out. Reserve
+  // that path in these private homes so it cannot load or save a separate
+  // login ahead of gh. Never read or replace an existing file.
+  const config = join(folder, 'config.json');
+  try {
+    await mkdir(config, { recursive: true, mode: 0o700 });
+    if (!(await lstat(config)).isDirectory()) throw new Error();
+  } catch {
+    return 'This Copilot folder may have its own sign-in. Pick another Copilot account in Settings › Identities.';
+  }
+  const key = `${ghFolder}\0${login.toLowerCase()}`;
+  const known = verified.get(key);
+  const signedIn = await gitHubLogin(folder, gitHubOverlay(ghFolder)).catch(
+    () => undefined,
+  );
+  if (!signedIn) {
+    // gh could not answer: offline or an outage. A sign-in checked a moment
+    // ago still holds; otherwise say what is going on.
+    if (known !== undefined && Date.now() - known < OUTAGE_GRACE_MS)
+      return undefined;
+    return `Could not verify the GitHub sign-in for @${login}. You may be offline, or signed out. ${fix}`;
+  }
+  if (signedIn.toLowerCase() !== login.toLowerCase())
+    return `GitHub is signed in as @${signedIn}. This identity needs @${login}. ${fix}`;
+  verified.delete(key);
+  verified.set(key, Date.now());
+  while (verified.size > MAX_VERIFIED) {
+    const oldest = verified.keys().next().value;
+    if (oldest === undefined) break;
+    verified.delete(oldest);
+  }
+  return undefined;
 }

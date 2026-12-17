@@ -1,5 +1,9 @@
 import type { AgentRun, SignInProblemKind } from '@ariadne/contracts';
-import { blocksRetry, signInProblemOf } from '@ariadne/contracts';
+import {
+  githubCopilot,
+  blocksRetry,
+  signInProblemOf,
+} from '@ariadne/contracts';
 import {
   checkConnections,
   checkConnectionsUnlessRecent,
@@ -42,6 +46,7 @@ export function runProblemKind(
 }
 
 function problemOf(run: AgentRun): Problem | undefined {
+  if (githubCopilot(run.connection)) return undefined;
   const kind = runProblemKind(run);
   if (!kind) return undefined;
   const { connection } = run;

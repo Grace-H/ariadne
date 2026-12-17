@@ -14,12 +14,11 @@ import {
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runSignOut } from '../ai/sign-ins.ts';
-import type { Env } from '../ai/sign-in-folder.ts';
 import { SignInRunner } from '../ai/sign-in-runner.ts';
 import { findProgram, gitEnv } from '../git.ts';
 import { gitHubLogin } from '../github.ts';
 import { RpcError } from '../rpc.ts';
-import { GITHUB_LEFT_OUT, gitHubFolder } from './git-as.ts';
+import { gitHubOverlay, gitHubFolder } from './git-as.ts';
 import type { IdentityStore } from './store.ts';
 
 /**
@@ -299,18 +298,6 @@ export class GitHubSignIns {
       );
     return gitHubFolder(this.#options.dataFolder, id);
   }
-}
-
-/**
- * What `gh` sets over its environment for an identity's folder: no token
- * or folder the host inherited can win over it.
- */
-function gitHubOverlay(folder: string): Env {
-  const overlay: Env = {};
-  for (const key of Object.keys(process.env))
-    if (GITHUB_LEFT_OUT.test(key)) overlay[key] = undefined;
-  overlay['GH_CONFIG_DIR'] = folder;
-  return overlay;
 }
 
 async function exists(path: string): Promise<boolean> {

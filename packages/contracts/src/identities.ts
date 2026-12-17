@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   connectionHarness,
   ConnectionId,
+  githubCopilot,
   FolderHarness,
   RunHarness,
 } from './connection-ids.ts';
@@ -46,20 +47,27 @@ export const IdentityName = z
  * one; each must be a connection of that tool. Every identity uses the default
  * Antigravity connection.
  */
+const CopilotPick = z.union([ConnectionId, z.literal('github')]);
+
 export const IdentityConnections = z
   .object({
     claude: ConnectionId,
     codex: ConnectionId,
     gemini: ConnectionId,
-    copilot: ConnectionId.default('copilot'),
+    copilot: CopilotPick.default('copilot'),
   })
   .refine(
     (connections) =>
-      IdentityHarness.options.every(
-        (harness) => connectionHarness(connections[harness]) === harness,
+      IdentityHarness.options.every((harness) =>
+        matchesTool(harness, connections[harness]),
       ),
     'Each tool needs one of its own connections',
   );
+function matchesTool(harness: IdentityHarness, id: ConnectionId | 'github') {
+  return id === 'github'
+    ? harness === 'copilot'
+    : !githubCopilot(id) && connectionHarness(id) === harness;
+}
 export type IdentityConnections = z.infer<typeof IdentityConnections>;
 
 /**
@@ -71,14 +79,13 @@ export const IdentityConnectionsPatch = z
     claude: ConnectionId.optional(),
     codex: ConnectionId.optional(),
     gemini: ConnectionId.optional(),
-    copilot: ConnectionId.optional(),
+    copilot: CopilotPick.optional(),
   })
   .refine(
     (patch) =>
       IdentityHarness.options.every(
         (harness) =>
-          patch[harness] === undefined ||
-          connectionHarness(patch[harness]) === harness,
+          patch[harness] === undefined || matchesTool(harness, patch[harness]),
       ),
     'Each tool needs one of its own connections',
   );
@@ -301,11 +308,16 @@ export type IdentitySetup = z.infer<typeof IdentitySetup>;
  * have several, the tool's own for the others.
  */
 export function identityConnection(
-  identity: Pick<Identity, 'connections'>,
+  identity: Pick<Identity, 'connections'> &
+    Partial<Pick<Identity, 'git' | 'id'>>,
   harness: RunHarness,
 ): ConnectionId {
   const parsed = IdentityHarness.safeParse(harness);
-  return parsed.success ? identity.connections[parsed.data] : harness;
+  const pick = parsed.success ? identity.connections[parsed.data] : harness;
+  if (pick !== 'github') return pick;
+  return ConnectionId.parse(
+    `copilot-github.${identity.id}.${identity.git?.github ?? ''}`,
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-import { identityConnection, isAddedConnection } from '@ariadne/contracts';
+import { identityConnection, isFolderConnection } from '@ariadne/contracts';
 import { gitAsOf } from '../identities/git-as.ts';
 import { projectIdentity, type IdentityStore } from '../identities/store.ts';
 import type { ProjectStore } from '../projects.ts';
@@ -23,7 +23,7 @@ export function assignIdentity(
     identityId: identity.id,
     identityName: identity.name,
     gitAs: JSON.stringify(gitAsOf(identity, isDefault)),
-    connection: isAddedConnection(connection) ? connection : null,
+    connection: isFolderConnection(connection) ? connection : null,
   });
 }
 

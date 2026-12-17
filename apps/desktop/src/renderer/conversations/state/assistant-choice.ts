@@ -1,7 +1,7 @@
 import {
   AssistantChoice,
   connectionHarness,
-  isAddedConnection,
+  isFolderConnection,
 } from '@ariadne/contracts';
 import { choiceValue } from '../../project-ai.ts';
 
@@ -45,7 +45,7 @@ export function assistantChoiceFrom(
   if (colon < 0) return undefined;
   const route = value.slice(0, colon);
   const model = value.slice(colon + 1);
-  if (isAddedConnection(route)) {
+  if (isFolderConnection(route)) {
     const parsed = AssistantChoice.safeParse({
       provider: connectionHarness(route),
       connection: route,

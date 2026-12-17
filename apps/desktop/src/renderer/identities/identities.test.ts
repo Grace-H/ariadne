@@ -306,6 +306,36 @@ describe('Settings › Identities', () => {
     expect(workClaude.value).toBe('claude-0a1b2c3d');
   });
 
+  it('offers the GitHub account only on its identity', async () => {
+    const { root, calls } = mount();
+    held = {
+      ...held,
+      identities: held.identities.map((one) =>
+        one.id === WORK
+          ? { ...one, git: { ...NO_GIT, github: 'ada-work' } }
+          : one,
+      ),
+    };
+    useIdentitySetup(held);
+    await Promise.resolve();
+    const picker = root.querySelector<Picker>(`#identity-${WORK}-copilot`)!;
+    expect(picker.choices.map((choice) => choice.text)).toContain(
+      'Same as GitHub account (@ada-work)',
+    );
+    expect(
+      root
+        .querySelector<Picker>(`#identity-${PERSONAL}-copilot`)!
+        .choices.some((choice) => choice.value === 'github'),
+    ).toBe(false);
+    picker.value = 'github';
+    picker.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    expect(calls).toContainEqual({
+      method: 'identities.update',
+      params: { id: WORK, connections: { copilot: 'github' } },
+    });
+  });
+
   it('picks a Copilot connection for Work alone', async () => {
     const { root, calls } = mount();
     const picker = root.querySelector<Picker>(`#identity-${WORK}-copilot`)!;

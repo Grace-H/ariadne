@@ -1,4 +1,5 @@
 import {
+  githubCopilot,
   isAddedConnection,
   RUN_HARNESSES,
   SIGN_IN_FOLDER_VARIABLES,
@@ -49,6 +50,7 @@ export function signInFolderEnv(harness: FolderHarness, folder: string): Env {
 
 /** Finds a connection the user added; undefined once it is removed. */
 export interface ConnectionFinder {
+  githubEnv?(identityId: string, login: string): Env | undefined;
   find(id: string): AddedConnection | undefined;
 }
 
@@ -61,7 +63,10 @@ export function connectionEnv(
   connections: ConnectionFinder,
   connection: string | null | undefined,
 ): Env | undefined {
-  if (connection == null || !isAddedConnection(connection)) return {};
+  if (connection == null) return {};
+  const github = githubCopilot(connection);
+  if (github) return connections.githubEnv?.(github.identityId, github.login);
+  if (!isAddedConnection(connection)) return {};
   const found = connections.find(connection);
   return found && signInFolderEnv(found.harness, found.folder);
 }

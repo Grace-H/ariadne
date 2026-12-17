@@ -1,7 +1,7 @@
 import {
   CONNECTION_DEFAULT_NAMES,
   ConnectionName,
-  isAddedConnection,
+  isFolderConnection,
   MAX_CONNECTION_NAME_CHARS,
   type ConnectionId,
 } from '@ariadne/contracts';
@@ -26,7 +26,7 @@ export function connectionNameField(
 ): { element: HTMLElement; stop: () => void } {
   /** What an empty name stands for: the tool's own, or the name it has. */
   const fallback = () =>
-    isAddedConnection(id) ? nameOf(id) : CONNECTION_DEFAULT_NAMES[id];
+    isFolderConnection(id) ? nameOf(id) : CONNECTION_DEFAULT_NAMES[id];
   const input = el('input', {
     type: 'text',
     className: 'field ai-sub-rename',
@@ -57,7 +57,7 @@ export function connectionNameField(
       await renameConnection(
         api,
         id,
-        !isAddedConnection(id) && typed === CONNECTION_DEFAULT_NAMES[id]
+        !isFolderConnection(id) && typed === CONNECTION_DEFAULT_NAMES[id]
           ? ''
           : typed,
       );

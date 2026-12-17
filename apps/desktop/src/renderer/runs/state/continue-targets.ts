@@ -87,7 +87,7 @@ function otherTargets(
   const others = (setup?.identities ?? []).filter((each) => each !== own);
   return others.flatMap((identity) =>
     IdentityHarness.options
-      .map((harness) => identity.connections[harness])
+      .map((harness) => identityConnection(identity, harness))
       .filter(fresh)
       .map((connection) => ({
         connection,

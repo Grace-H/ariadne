@@ -85,7 +85,7 @@ const AUTHOR_LEFT_OUT = /^(?:GIT_(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL)|EMAIL)$/i;
 /** ...over its SSH key: Git reads these before `core.sshCommand`. */
 const SSH_LEFT_OUT = /^GIT_SSH(?:_COMMAND|_VARIANT)?$/i;
 /** Inherited variables that would win over an identity's `gh` folder. */
-export const GITHUB_LEFT_OUT =
+const GITHUB_LEFT_OUT =
   /^(?:GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|GH_HOST|GH_CONFIG_DIR)$/i;
 
 /** Whether an inherited variable would win over what `as` sets. */
@@ -208,4 +208,16 @@ export function shownGit(
           .filter((part) => part !== null)
           .join(' ');
   return { author, github: as.github };
+}
+
+/**
+ * What `gh` sets over its environment for an identity's folder: no token
+ * or folder the host inherited can win over it.
+ */
+export function gitHubOverlay(folder: string): Env {
+  const overlay: Env = {};
+  for (const key of Object.keys(process.env))
+    if (GITHUB_LEFT_OUT.test(key)) overlay[key] = undefined;
+  overlay['GH_CONFIG_DIR'] = folder;
+  return overlay;
 }

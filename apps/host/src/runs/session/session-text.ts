@@ -1,4 +1,5 @@
 import {
+  githubCopilot,
   MAX_INSTRUCTIONS_BYTES,
   type ToldInstructions,
 } from '@ariadne/contracts';
@@ -102,6 +103,20 @@ export function signedOutText(
   named: boolean,
 ): string {
   const who = row.identityName;
+  const github = githubCopilot(row.connection);
+  if (github) {
+    if (error.includes('Settings › Identities')) return error;
+    const fix = `Pick another Copilot account for ${who ?? 'this identity'} in Settings › Identities, then start a new run.`;
+    if (/not signed in|copilot login|authentication required/i.test(error))
+      return `Copilot CLI could not use @${github.login}’s GitHub sign-in. Check that the account has a Copilot plan and can use Copilot CLI. ${fix}`;
+    if (
+      /copilot plan|subscription|access denied|forbidden|401|403|not entitled|not allowed|not enabled|no access|policy|organization|licen[cs]e/i.test(
+        error,
+      )
+    )
+      return `${error} Check @${github.login}’s Copilot plan and organization permissions. ${fix}`;
+    return error;
+  }
   if (!who || !/\bnot signed in\b/i.test(error)) return error;
   if (row.connection !== null)
     return `${who} is not signed in to ${tool} on this connection. Choose Sign in… to sign it in from Settings, then reply to try again.`;

@@ -136,6 +136,28 @@ describe('a run that stopped on a sign-in problem', () => {
     ).toBe(false);
   });
 
+  it('opens Identities for a GitHub-backed Copilot plan refusal', async () => {
+    const t = setup({
+      run: makeRun({
+        status: 'failed',
+        harness: 'copilot',
+        connection: `copilot-github.${WORK_ID}.office`,
+        identity: { id: WORK_ID, name: 'Work' },
+        error:
+          '@office has no Copilot plan. Pick another Copilot account in Settings › Identities.',
+      }),
+    });
+    await t.view.show();
+    await flush();
+    expect(t.q('.run-error').textContent).toContain(
+      '@office has no Copilot plan',
+    );
+    const fix = t.q<HTMLButtonElement>('[aria-label="Open Identities"]');
+    expect(fix.hidden).toBe(false);
+    fix.click();
+    expect(t.openSettings).toHaveBeenCalledWith('identities');
+  });
+
   it('opens the connection in Settings from Sign in', async () => {
     const t = setup({
       run: makeRun({ status: 'failed', error: CLAUDE_PROBLEM_TEXT.signIn }),

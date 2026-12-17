@@ -11,7 +11,7 @@ import {
   RunWhere,
 } from './run-cloud.ts';
 import {
-  AddedConnectionId,
+  FolderConnectionId,
   ConnectionId,
   RunHarness,
 } from './connection-ids.ts';
@@ -368,7 +368,7 @@ export const RunMethods = {
   'runs.models': {
     params: z.object({
       harness: RunHarness,
-      connection: AddedConnectionId.optional(),
+      connection: FolderConnectionId.optional(),
     }),
     result: z.object({
       models: z.array(RunModel).max(MAX_RUN_MODELS),

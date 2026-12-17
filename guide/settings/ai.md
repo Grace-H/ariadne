@@ -96,9 +96,13 @@ An identity is who Ariadne works as: one connection each for Claude Code, Codex,
 2. Under its name, pick the connection it signs in with for **Claude Code**, **Codex**, **Gemini CLI** and **Copilot CLI**. All identities share Antigravity CLI and the local model server.
 3. In the project's settings ([Settings › General › Projects](/settings/general#projects)), pick it under **Identity**; see [Projects](/start/projects#choose-who-a-project-works-as).
 
+If Work already uses GitHub, choose **Same as GitHub account (@name)** under **Copilot CLI**. Work starts with this choice when you add its GitHub account. Identities you had before keep the Copilot account they used (**Copilot CLI**, this computer’s sign-in, or a connection you picked); only a new identity starts on its GitHub account. To use a different plan, choose the computer’s **Copilot CLI** or a connection you added.
+
+Choose **Sign in to GitHub** under Work. Copilot CLI asks the GitHub CLI (`gh`) for that sign-in, so you only sign in once. Each identity gets a private Copilot folder. Leave it for Ariadne to manage. If GitHub is signed out or another account answers, Ariadne stops before starting Copilot. If your plan or organization doesn’t allow Copilot CLI, choose **Open Identities** in the run and pick another Copilot account.
+
 **Antigravity CLI** signs in as this computer's Google account for every identity, so choosing Work leaves that sign-in unchanged and Work gets no Antigravity account of its own. To work as another Google account, run **Gemini CLI** on its own connection: [add a Gemini CLI connection](#more-than-one-account-of-a-tool), pick it for Work and choose **Gemini CLI** for the run. To change the Antigravity account itself, sign in again with `agy` in a terminal, which changes it for every identity.
 
-![Work Copilot selected for Work in Settings › Identities, with its GitHub login below and the shared Antigravity account note](/shots/identities.png)
+![Work using its GitHub account for Copilot CLI and the shared Antigravity account note in Settings › Identities](/shots/identities.png)
 
 Agent runs and assistant replies in a project use its identity's connections. [Mail](/use/mail), the daily note and anything outside a project use the **Default** identity. **Make default** picks another one; type in a name and press Enter or click away to rename it.
 

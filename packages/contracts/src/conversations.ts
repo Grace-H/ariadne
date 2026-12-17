@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { WebUrl } from './links.ts';
 import { Told } from './agent-told.ts';
-import { AddedConnectionId, isAddedConnection } from './connection-ids.ts';
+import {
+  AddedConnectionId,
+  FolderConnectionId,
+  isFolderConnection,
+} from './connection-ids.ts';
 import {
   AttachmentInput,
   ConversationAttachment,
@@ -83,7 +87,7 @@ export const AssistantChoice = z.union([
   z.object({
     provider: z.literal('copilot'),
     model: ModelId.optional(),
-    connection: AddedConnectionId.optional(),
+    connection: FolderConnectionId.optional(),
   }),
   AiChoice,
 ]);
@@ -101,7 +105,7 @@ export function onIdentity(
   if (choice.provider === 'local' || choice.provider === 'antigravity')
     return choice;
   const connection = identityConnection(identity, choice.provider);
-  const added = isAddedConnection(connection) ? { connection } : {};
+  const added = isFolderConnection(connection) ? { connection } : {};
   const model = choice.model === undefined ? {} : { model: choice.model };
   if (choice.provider === 'copilot')
     return { provider: 'copilot', ...model, ...added };

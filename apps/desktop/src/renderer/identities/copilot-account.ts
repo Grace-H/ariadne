@@ -8,6 +8,8 @@ import { statusOf } from '../connection-checks.ts';
  * keychain, so this is a hint and not a promise.
  */
 function copilotLogin(identity: Identity): string | undefined {
+  if (identity.connections.copilot === 'github')
+    return identity.git.github ? `@${identity.git.github}` : undefined;
   return statusOf(identity.connections.copilot)?.account ?? undefined;
 }
 
@@ -16,6 +18,13 @@ export function copilotNote(
   identity: Identity,
   setup: IdentitySetup,
 ): { text: string; warn: boolean } {
+  if (identity.connections.copilot === 'github')
+    return identity.git.github
+      ? { text: 'Uses your GitHub sign-in below.', warn: false }
+      : {
+          text: 'Sign in to GitHub below or pick another Copilot account.',
+          warn: true,
+        };
   const login = copilotLogin(identity);
   if (!login) return { text: '', warn: false };
   // Another identity on a different connection that reads as the same login:

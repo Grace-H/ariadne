@@ -26,6 +26,7 @@ import { RpcError } from '../rpc.ts';
 /** Where the default identity's id is kept. */
 const DEFAULT_KEY = 'identities.default';
 
+type GitPatch = { [K in keyof IdentityGit]?: IdentityGit[K] | undefined };
 type Row = typeof identities.$inferSelect;
 
 /**
@@ -92,7 +93,7 @@ export class IdentityStore {
     return this.#find(id) !== undefined;
   }
 
-  add(name: string, connections = OWN_CONNECTIONS): IdentitySetup {
+  add(name: string, connections?: IdentityConnections): IdentitySetup {
     const { identities: all } = this.setup();
     if (all.length >= MAX_IDENTITIES)
       throw new RpcError(
@@ -100,7 +101,7 @@ export class IdentityStore {
         `Ariadne keeps at most ${MAX_IDENTITIES} identities. Delete one first.`,
       );
     this.#refuseTaken(name);
-    this.#checkConnections(connections);
+    this.#checkConnections(connections ?? OWN_CONNECTIONS);
     this.#insert(name, connections);
     return this.setup();
   }
@@ -117,8 +118,7 @@ export class IdentityStore {
       name?: string | undefined;
       connections?: IdentityConnectionsPatch | undefined;
       /** Git and GitHub fields to change; those left out stay. */
-      git?:
-        { [K in keyof IdentityGit]?: IdentityGit[K] | undefined } | undefined;
+      git?: GitPatch | undefined;
       /** Where its agents browse; null follows Settings › Browser. */
       browserProfile?: string | null | undefined;
       /** What its runs do when their plan runs out; only what is given changes. */
@@ -141,11 +141,8 @@ export class IdentityStore {
       } as IdentityConnections);
     const fields = {
       ...(name === undefined ? {} : { name }),
+      ...gitFields(found.copilot, git),
       ...picks,
-      ...(git?.name === undefined ? {} : { gitName: git.name }),
-      ...(git?.email === undefined ? {} : { gitEmail: git.email }),
-      ...(git?.github === undefined ? {} : { github: git.github }),
-      ...(git?.sshKey === undefined ? {} : { sshKey: git.sshKey }),
       ...(browserProfile === undefined ? {} : { browserProfile }),
       ...limitFields(limits),
     };
@@ -225,11 +222,12 @@ export class IdentityStore {
     return row;
   }
 
-  #insert(name: string, connections: IdentityConnections): Row {
+  #insert(name: string, connections?: IdentityConnections): Row {
     const row: Row = {
       id: randomUUID(),
       name,
-      ...connections,
+      ...(connections ?? OWN_CONNECTIONS),
+      copilot: connections?.copilot ?? 'auto',
       gitName: null,
       gitEmail: null,
       github: null,
@@ -305,7 +303,7 @@ function toIdentity(row: Row): Identity {
       claude: row.claude,
       codex: row.codex,
       gemini: row.gemini,
-      copilot: row.copilot,
+      copilot: row.copilot === 'auto' ? 'copilot' : row.copilot,
     },
     git: {
       name: row.gitName,
@@ -353,4 +351,15 @@ export function projectIdentity(
       ? undefined
       : projects.list().find((p) => p.id === projectId);
   return identities.resolve(project?.identityId ?? null);
+}
+
+function gitFields(copilot: string, git: GitPatch | undefined) {
+  return {
+    // Once chosen, clearing GitHub must stop runs, never switch accounts.
+    ...(copilot === 'auto' && git?.github ? { copilot: 'github' } : {}),
+    ...(git?.name === undefined ? {} : { gitName: git.name }),
+    ...(git?.email === undefined ? {} : { gitEmail: git.email }),
+    ...(git?.sshKey === undefined ? {} : { sshKey: git.sshKey }),
+    ...(git?.github === undefined ? {} : { github: git.github }),
+  };
 }

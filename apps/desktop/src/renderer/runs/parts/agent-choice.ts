@@ -1,5 +1,6 @@
 import {
-  isAddedConnection,
+  githubCopilot,
+  isFolderConnection,
   RUN_HARNESSES,
   RunHarness,
   type Project,
@@ -99,7 +100,9 @@ export function createAgentChoice(
 
   function showHint(): void {
     hint.replaceChildren(
-      ...hintParts(harness(), isAddedConnection(connection())),
+      ...(githubCopilot(connection())
+        ? ['Copilot CLI uses the GitHub sign-in in Settings › Identities.']
+        : hintParts(harness(), isFolderConnection(connection()))),
     );
   }
 
@@ -112,7 +115,7 @@ export function createAgentChoice(
     context.api
       .call('runs.models', {
         harness: harness(),
-        ...(isAddedConnection(id) ? { connection: id } : {}),
+        ...(isFolderConnection(id) ? { connection: id } : {}),
       })
       .then(
         ({ models }) => {

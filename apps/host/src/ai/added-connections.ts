@@ -12,6 +12,9 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { aiConnections } from '../db/connections-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { copilotHome } from '../acp/copilot-settings.ts';
+import { identities } from '../db/identities-schema.ts';
+import { gitHubFolder, gitHubOverlay } from '../identities/git-as.ts';
+import { signInFolderEnv, type Env } from './sign-in-folder.ts';
 import { RpcError } from '../rpc.ts';
 
 /**
@@ -53,6 +56,26 @@ export class AddedConnections {
     this.#db = db;
     this.#dataFolder = dataFolder;
     this.#now = now;
+  }
+
+  /** Dedicated to gh fallback. Never offer this folder for copilot login. */
+  githubEnv(identityId: string, login: string): Env | undefined {
+    if (!this.#dataFolder) return undefined;
+    const owner = this.#db
+      .select({ github: identities.github })
+      .from(identities)
+      .where(eq(identities.id, identityId))
+      .get();
+    return {
+      ...signInFolderEnv(
+        'copilot',
+        join(this.#dataFolder, 'copilot', identityId),
+      ),
+      ...gitHubOverlay(gitHubFolder(this.#dataFolder, identityId)),
+      COPILOT_GH_HOST: 'github.com',
+      ARIADNE_COPILOT_LOGIN:
+        owner?.github?.toLowerCase() === login.toLowerCase() ? login : '',
+    };
   }
 
   /** Every added connection, oldest first. */

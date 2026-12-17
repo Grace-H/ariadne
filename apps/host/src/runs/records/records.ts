@@ -1,7 +1,7 @@
 import {
   RunPictures,
   type RunPicture,
-  isAddedConnection,
+  isFolderConnection,
   MAX_RUN_EVENTS_PAGE,
   type AgentRun,
   type ConnectionId,
@@ -52,7 +52,7 @@ export type NewFile = Omit<RunFile, 'at'>;
 export function runConnection(
   row: Pick<RunRow, 'connection' | 'harness'>,
 ): ConnectionId {
-  return row.connection !== null && isAddedConnection(row.connection)
+  return row.connection !== null && isFolderConnection(row.connection)
     ? row.connection
     : row.harness;
 }

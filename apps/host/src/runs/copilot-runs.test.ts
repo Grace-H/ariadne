@@ -1,8 +1,9 @@
 import { OWN_CONNECTIONS } from '@ariadne/contracts';
+import { AddedConnections } from '../ai/added-connections.ts';
 import { IdentityStore } from '../identities/store.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { delimiter, join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   COPILOT,
   fakeAcp,
@@ -274,6 +275,62 @@ describe('Copilot CLI runs', () => {
     expect(run.error).toContain('models you bring yourself');
     expect(agent.started).toEqual([]);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'stops on a missing GitHub sign-in or a refused Copilot plan without using the computer’s login',
+    async () => {
+      const connections = new AddedConnections({
+        db: database.db,
+        dataFolder: dir,
+      });
+      const identities = new IdentityStore({ db: database.db, connections });
+      const work = identities
+        .add('Work')
+        .identities.find((one) => one.name === 'Work')!;
+      identities.update(work.id, { git: { github: 'office' } });
+      projects.update(projectId, { identityId: work.id });
+      const agent = fakeAcp(() => {
+        throw new Error('No Copilot subscription');
+      }, COPILOT);
+      const runs = create(noClaude, {
+        connections,
+        dataFolder: dir,
+        acp: { find: agent.find, spawn: agent.spawn, home },
+      });
+      writeFileSync(
+        join(dir, 'gh'),
+        '#!/bin/sh\ncat "$GH_CONFIG_DIR/login"\n',
+        { mode: 0o700 },
+      );
+      vi.stubEnv('PATH', dir + delimiter + process.env['PATH']);
+      try {
+        const first = await start(runs);
+        const stopped = await settled(runs, first.id);
+        expect(stopped.status).toBe('failed');
+        expect(stopped.error).toContain(
+          'Sign in to GitHub in Settings › Identities',
+        );
+        expect(agent.started).toHaveLength(0);
+        const folder = join(dir, 'github', work.id);
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(join(folder, 'login'), 'office');
+        await runs.reply(first.id, 'Try again');
+        const refused = await settled(runs, first.id);
+        expect(refused.status).toBe('failed');
+        expect(refused.error).toContain('No Copilot subscription');
+        expect(refused.error).toContain(
+          'Pick another Copilot account for Work in Settings › Identities',
+        );
+        expect(agent.started).toHaveLength(1);
+        expect(agent.started[0]?.env).toMatchObject({
+          COPILOT_HOME: join(dir, 'copilot', work.id),
+          GH_CONFIG_DIR: folder,
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it('says how to sign in when it is not signed in', async () => {
     const { runs } = withAgent(() => {}, { authRequired: true });

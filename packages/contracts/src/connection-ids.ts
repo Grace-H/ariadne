@@ -46,11 +46,31 @@ export const AddedConnectionId = z.templateLiteral([
 ]);
 export type AddedConnectionId = z.infer<typeof AddedConnectionId>;
 
+// A GitHub-backed Copilot session pins both the folder and the expected
+// login. An empty login keeps a cleared account from falling back.
+const GitHubCopilotId = z.templateLiteral([
+  'copilot-github.',
+  z.uuid(),
+  '.',
+  z.string().regex(/^[A-Za-z0-9-]{0,39}$/),
+]);
+
+export function githubCopilot(id: string | null | undefined) {
+  if (
+    !id?.startsWith('copilot-github.') ||
+    !GitHubCopilotId.safeParse(id).success
+  )
+    return undefined;
+  const [, identityId, login] = id.split('.');
+  return { identityId: identityId!, login: login! };
+}
+
+export const FolderConnectionId = z.union([AddedConnectionId, GitHubCopilotId]);
 /**
  * Any connection. A stored model choice's `provider` is a default one; a
  * choice on an added one names it in `connection` too.
  */
-export const ConnectionId = z.union([DefaultConnectionId, AddedConnectionId]);
+export const ConnectionId = z.union([DefaultConnectionId, FolderConnectionId]);
 export type ConnectionId = z.infer<typeof ConnectionId>;
 
 /** Whether `id` is an added connection, with a sign-in folder of its own. */
@@ -60,5 +80,12 @@ export function isAddedConnection(id: string): id is AddedConnectionId {
 
 /** The tool a connection runs: its harness, or `local`. */
 export function connectionHarness(id: ConnectionId): DefaultConnectionId {
-  return isAddedConnection(id) ? FolderHarness.parse(id.split('-')[0]) : id;
+  return isFolderConnection(id) ? FolderHarness.parse(id.split('-')[0]) : id;
+}
+
+/** An added sign-in or an identity's own GitHub-backed Copilot folder. */
+export function isFolderConnection(
+  id: string,
+): id is z.infer<typeof FolderConnectionId> {
+  return FolderConnectionId.safeParse(id).success;
 }

@@ -1,5 +1,6 @@
 import {
   CLAUDE_MODELS,
+  githubCopilot,
   type RunHarness,
   type RunModel,
 } from '@ariadne/contracts';
@@ -87,8 +88,10 @@ export class ModelLists {
    */
   on(harness: RunHarness, connection?: string): Promise<ModelAnswer> {
     if (connection === undefined) return this.of({ harness });
-    const found = this.#connections.find(connection);
-    if (found && found.harness !== harness) {
+    const owner = githubCopilot(connection)
+      ? 'copilot'
+      : this.#connections.find(connection)?.harness;
+    if (owner && owner !== harness) {
       return Promise.reject(
         new RunError(`${connection} is not a ${harness} connection`),
       );

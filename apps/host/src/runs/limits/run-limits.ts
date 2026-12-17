@@ -1,6 +1,6 @@
 import {
   identityConnection,
-  isAddedConnection,
+  isFolderConnection,
   type AgentRun,
   type ConnectionId,
   type Identity,
@@ -264,7 +264,7 @@ export class RunLimits extends LimitWaits {
         ...(fresh.identityId === null
           ? {}
           : {
-              connection: isAddedConnection(target.connection)
+              connection: isFolderConnection(target.connection)
                 ? target.connection
                 : null,
             }),

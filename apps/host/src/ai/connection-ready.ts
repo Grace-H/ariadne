@@ -1,4 +1,10 @@
-import type { AddedConnection, ConnectionId } from '@ariadne/contracts';
+import {
+  githubCopilot,
+  type AddedConnection,
+  type ConnectionId,
+} from '@ariadne/contracts';
+import { copilotSignInProblem } from '../acp/copilot-settings.ts';
+import type { ConnectionFinder } from './sign-in-folder.ts';
 import {
   connectionStatuses,
   type ConnectionAccess,
@@ -17,18 +23,29 @@ const MAX_ANSWERS = 50;
  */
 export function connectionReady(
   access: ConnectionAccess,
-  added: { list(): readonly AddedConnection[] },
+  added: ConnectionFinder & { list(): readonly AddedConnection[] },
   now: () => number = Date.now,
 ): (connection: ConnectionId) => Promise<boolean> {
   const answers = new Map<string, { ready: boolean; at: number }>();
+  const check = async (connection: ConnectionId) => {
+    // An identity's GitHub account has no row in Settings › AI. Check
+    // the same login as a run before an automatic hand-off.
+    const github = githubCopilot(connection);
+    if (github) {
+      const env = added.githubEnv?.(github.identityId, github.login);
+      const home = env?.['COPILOT_HOME'];
+      if (!home || !(await access.acp.copilot.find())) return false;
+      return (await copilotSignInProblem({ home, env })) === undefined;
+    }
+    const [status] = await connectionStatuses(access, added.list(), connection);
+    return (
+      status !== undefined && status.found !== null && status.signedIn !== false
+    );
+  };
   return async (connection) => {
     const known = answers.get(connection);
     if (known !== undefined && now() - known.at < ANSWER_MS) return known.ready;
-    const [status] = await connectionStatuses(access, added.list(), connection);
-    const ready =
-      status !== undefined &&
-      status.found !== null &&
-      status.signedIn !== false;
+    const ready = await check(connection);
     answers.delete(connection);
     answers.set(connection, { ready, at: now() });
     while (answers.size > MAX_ANSWERS) {

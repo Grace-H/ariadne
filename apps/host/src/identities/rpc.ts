@@ -3,6 +3,8 @@ import type {
   IdentitySetup,
   RpcMethodName,
 } from '@ariadne/contracts';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { GitHubSignIns } from './github-sign-in.ts';
 import { suggestIdentity } from './suggest.ts';
@@ -62,6 +64,14 @@ export function identityFeature({
         // other windows share its connection.
         projects.clearIdentity(id);
         changed(setup, connection);
+        // Its private Copilot folder goes with it: no stored sign-in stays behind.
+        if (dataFolder !== undefined)
+          await rm(join(dataFolder, 'copilot', id), {
+            recursive: true,
+            force: true,
+          }).catch((error: unknown) => {
+            console.error('[host] could not remove a Copilot folder', error);
+          });
         const left = await gitHub
           .forget(id, {
             name: gone?.name ?? 'A deleted identity',
