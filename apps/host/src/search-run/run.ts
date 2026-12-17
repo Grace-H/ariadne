@@ -9,6 +9,7 @@ import {
   type SearchRunResult,
 } from '@ariadne/contracts';
 import { searchedKinds, searchText } from '@ariadne/database';
+import { sortedHits, type SortDates } from './sort.ts';
 import type { KindHit, SearchSources, SourceQuery } from './sources.ts';
 
 /** Every kind, `SEARCH_RUN_HITS` each: what a call without `kinds` asks for. */
@@ -39,10 +40,13 @@ const reason = (error: unknown): string =>
  * source finds up to `MAX_SEARCH_TOTAL` hits, which gives the kind's
  * total, and the answer keeps the page from `offset`. Sources run side by
  * side; one that fails is named in `failed` and the others still answer.
+ * With `query.sort` each kind's hits are put in that order before the
+ * page is cut, so the first page holds the newest, say, of all 500.
  */
 export async function runSearch(
   sources: SearchSources,
   { query, kinds = EVERY_KIND, offset = 0 }: RpcParams<'search.run'>,
+  dates: SortDates = {},
 ): Promise<SearchRunResult> {
   const asked = sourceQuery(query);
   const searched = searchedKinds(query, kinds).filter(
@@ -66,7 +70,12 @@ export async function runSearch(
       result.failed.push({ kind, message: reason(answer.reason) });
       return;
     }
-    const found = (answer?.value ?? []) as KindHit<typeof kind>[];
+    const found = sortedHits(
+      kind,
+      (answer?.value ?? []) as KindHit<typeof kind>[],
+      query.sort,
+      dates,
+    );
     Object.assign(result, {
       [kind]: {
         hits: found.slice(offset, offset + limit),

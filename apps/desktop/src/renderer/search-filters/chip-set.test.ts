@@ -51,4 +51,28 @@ describe('ChipSet', () => {
     expect(set.undo('')).toBeUndefined();
     expect(set.filters).toEqual({});
   });
+
+  it('keeps a chip where it stood when its value is changed in place', () => {
+    const set = new ChipSet();
+    set.set({ after: { day: '2026-12-01', words: 'a' } });
+    set.set({ titleOnly: true });
+    set.set({ after: { day: '2026-12-08', words: 'b' } }, { inPlace: true });
+    expect(set.order).toEqual(['after', 'titleOnly']);
+    expect(set.filters.after?.words).toBe('b');
+    set.set({ after: { day: '2026-12-09', words: 'c' } });
+    expect(set.order).toEqual(['titleOnly', 'after']);
+  });
+
+  it('takes one word off a list, and the whole filter once it was the last', () => {
+    const set = new ChipSet();
+    set.set({ excluded: ['x', 'y'] });
+    set.takeItem('excluded', 'x', 'text');
+    expect(set.filters.excluded).toEqual(['y']);
+    expect(set.undo('text')).toBe('excluded');
+    expect(set.filters.excluded).toEqual(['y', 'x']);
+    set.takeItem('excluded', 'y', '');
+    set.takeItem('excluded', 'x', '');
+    expect(set.filters).toEqual({});
+    expect(set.order).toEqual([]);
+  });
 });

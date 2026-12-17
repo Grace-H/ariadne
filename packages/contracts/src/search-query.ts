@@ -30,6 +30,15 @@ export const SearchProject = z.object({
 });
 export type SearchProject = z.infer<typeof SearchProject>;
 
+/**
+ * How a search orders each kind's hits: best match first when left out,
+ * `changed` (most recently changed first), `newest` or `oldest` by when it
+ * was created. Not part of the typed words: the window's Sort menu sets it.
+ */
+export const SEARCH_SORTS = ['changed', 'newest', 'oldest'] as const;
+export const SearchSort = z.enum(SEARCH_SORTS);
+export type SearchSort = z.infer<typeof SearchSort>;
+
 export const SearchQuery = z.object({
   /** The plain words to look for. */
   words: z.string().max(MAX_SEARCH_TEXT),
@@ -47,5 +56,7 @@ export const SearchQuery = z.object({
   after: SearchDay.optional(),
   /** `before:` a day: what changed before it. */
   before: SearchDay.optional(),
+  /** The order of each kind's hits; best match when left out. */
+  sort: SearchSort.optional(),
 });
 export type SearchQuery = z.infer<typeof SearchQuery>;

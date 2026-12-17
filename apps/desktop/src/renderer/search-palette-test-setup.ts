@@ -264,7 +264,7 @@ export const input = () =>
   document.querySelector<HTMLInputElement>('#palette-input')!;
 
 export const chips = () =>
-  [...document.querySelectorAll('.palette-filters button.filter-chip')].map(
+  [...document.querySelectorAll('.palette-filters .search-chip')].map(
     (chip) => chip.textContent,
   );
 export const offers = () =>

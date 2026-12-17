@@ -174,11 +174,44 @@ button.palette-tab > .icon-glyph {
   }
 }
 
-/* The filter chips under the tabs: those in use, then the projects or days
-   offered (docs/design.md, Chip and badge). */
-.palette-filters {
-  padding: var(--space-2) var(--space-4);
+/* The filter row under the tabs (#1696): the Filter button, the chips in
+   use and the Sort button (docs/design.md, Chip and badge). */
+.palette-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--hairline);
+}
+
+.palette-toolbar[hidden] {
+  display: none;
+}
+
+button.palette-tool {
+  flex: none;
+  gap: var(--space-1);
+  color: var(--text-2);
+}
+
+button.palette-tool[data-sorted='true'] {
+  color: var(--text);
+}
+
+button.palette-tool > .icon-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+/* Sort sits at the row's end; wrapped chips take the line between. */
+button.palette-sort {
+  margin-left: auto;
+}
+
+.palette-filters {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .palette-filters[hidden] {
@@ -189,6 +222,78 @@ button.palette-tab > .icon-glyph {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+/* A filter in use: its name opens its values, the × takes it off. */
+.search-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--selected);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.search-chip:hover {
+  background: color-mix(in srgb, var(--selected) 88%, var(--text));
+}
+
+.search-chip > button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+button.search-chip-edit {
+  max-width: 28ch;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+
+button.search-chip-edit > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.search-chip-remove {
+  padding: 0 var(--space-1);
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  color: var(--text-2);
+}
+
+button.search-chip-remove:hover {
+  color: var(--text);
+}
+
+button.search-chip-remove > .icon-glyph {
+  width: 12px;
+  height: 12px;
+}
+
+/* The field for a phrase or a word to leave out, under Filter or a chip. */
+.palette-prompt {
+  display: flex;
+  gap: var(--space-1);
+  inset: auto;
+  margin: 0;
+  padding: var(--space-2);
+}
+
+.palette-prompt[hidden] {
+  display: none;
+}
+
+.palette-prompt > input {
+  width: 220px;
 }
 
 /* Read from the box while still typed: it narrows, but has no × yet. */

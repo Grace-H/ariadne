@@ -53,7 +53,15 @@ A tab lists up to 50 results at first and more as you scroll or move down the li
 
 ## Narrow a search
 
-To keep to one kind, one project or a span of days, pick a tab, a project or a chip under the box, or type a filter in the box:
+There are two ways to narrow a search: click, or type.
+
+**Click.** The row under the tabs has a **Filter** button (**Ctrl+F**, or ⌘F on macOS, while search is open). It lists every filter with the way you would type it beside it, so the menu teaches the keys: **Kind** `page:`, **Project** `#`, **Changed after** `after:`, **Changed before** `before:`, **Exact phrase** `"…"`, **Leave out** `-word` and **Title only** `in:title`. Pick one to see its values: tick a kind, a project or a day (**Today**, **Yesterday**, **This week**, **Last week**, **This month**, **Last month**), or press the first line (**Any kind**, **All projects**, **Any time**) to clear it. **Exact phrase** and **Leave out** ask for the words in a small field; press **Enter** to add them. **Title only** switches on or off at once. Use ↑ and ↓ to move in a menu, **Enter** to pick and **Esc** to close it; the keys go back to the box when it closes.
+
+![The Filter menu over the search window, listing each filter with its typed form beside it](/shots/search-filter-menu.png)
+
+Each filter in use shows as a chip in that row, such as **From 7 Dec** or **Title only**. Click a chip's name to change its value in the same menu (a chip for a phrase or a word to leave out lists them, to add another or to remove one), or its **×** to take it off. A kind shows as its tab and a project in the box instead.
+
+**Type.** Pick a tab or type a filter in the box:
 
 | Type                                                                  | To find only                                                                                                                                      |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,9 +87,13 @@ A filter takes its place as soon as it is complete, so `page: plan` leaves `plan
 
 When search is narrowed to one kind, it lists up to 50 results instead of a few, so `task:` alone lists your 50 most recently changed tasks, open ones first, `tab:` alone lists up to 50 open tabs across all windows, and `#Cave Game after:monday` lists what changed in that project this week. A project or a date filter alone lists up to 20 tasks instead of five. Commands don't show in a narrowed search.
 
-To take a filter off, click its chip (or **All** for a kind), or press **Backspace** at the start of the box to take off the last one. While search keeps to a project, **All projects** at the end of the box takes the project off. **Ctrl+Z** (**Cmd+Z** on a Mac) puts it back. Each time you open search with Ctrl+K it starts without filters; from the sidebar's **Search** icon it starts kept to the project.
+To take a filter off, press the × on its chip (or **All** for a kind), or press **Backspace** at the start of the box to take off the last one. While search keeps to a project, **All projects** at the end of the box takes the project off. **Ctrl+Z** (**Cmd+Z** on a Mac) puts it back. Each time you open search with Ctrl+K it starts without filters; from the sidebar's **Search** icon it starts kept to the project.
 
 Mail, events, open tabs and sites belong to no project, so a project filter leaves them out; chats you moved into a project stay, kept to that project. A date filter leaves out attachments, lines in files and open tabs. Use `file:` for PDF attachments and lines in project files. For folders, Ariadne searches the project you name with `#`, or else the project chosen in the sidebar.
+
+## Sort the results
+
+**Sort** at the end of the filter row (**Alt+S** while search is open) orders each kind's results: **Best match** (the default), **Recently changed**, **Created, newest first** or **Created, oldest first**. The order covers everything found, up to 500 of a kind, so the newest page is first even if it was the 200th best match. Chats, runs, mail, events and sites have one date, which counts as both. While results are sorted by date there is no **Top result**, since no row is the best match. The button names the order in use. The order stays while you type and change kinds, and goes back to **Best match** the next time search opens.
 
 ## Commands
 

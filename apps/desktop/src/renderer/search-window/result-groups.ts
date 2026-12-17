@@ -57,24 +57,35 @@ function topResult(
   return titled('page') ?? titled('task') ?? found[0];
 }
 
+/** The Top result of a search with words and more than one row. */
+function topFor(
+  found: readonly PaletteHit[],
+  words: string,
+): PaletteHit | undefined {
+  return found.length > 1 && words.trim() ? topResult(found, words) : undefined;
+}
+
 /**
  * Puts what a search found into groups by kind (#1695). Under All, the
  * best row goes first as the Top result and each group says Show all when
- * there are more than it lists. One kind lists its rows without headings,
+ * there are more than it lists; sorted by date, no row is the best match,
+ * so there is no Top result. One kind lists its rows without headings,
  * except Browser, whose open tabs and sites stay apart.
  */
 export function arrangeResults(
   found: readonly PaletteHit[],
-  { tab, totals, words }: { tab: KindTab; totals: HitTotals; words: string },
+  {
+    tab,
+    totals,
+    words,
+    sorted = false,
+  }: { tab: KindTab; totals: HitTotals; words: string; sorted?: boolean },
 ): ArrangedResults {
   const showAll = new Map<string, ShowAll>();
   if (tab !== 'all' && tab !== 'browser') {
     return { hits: found.map(withoutSection), showAll };
   }
-  const top =
-    tab === 'all' && found.length > 1 && words.trim()
-      ? topResult(found, words)
-      : undefined;
+  const top = tab === 'all' && !sorted ? topFor(found, words) : undefined;
   const hits: PaletteHit[] = top ? [{ ...top, section: TOP_RESULT }] : [];
   const counts = tabCounts(totals);
   for (const [kind, section] of GROUPS) {

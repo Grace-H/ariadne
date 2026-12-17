@@ -1,6 +1,7 @@
 import { ConversationSearch } from '../conversations/search.ts';
 import type { HostContext, HostFeature } from '../host-feature.ts';
 import { runSearch } from './run.ts';
+import { sortDatesOf } from './sort.ts';
 import { searchSources, type SearchStores } from './sources.ts';
 
 /**
@@ -18,7 +19,10 @@ export function searchRunFeature(
     conversations: new ConversationSearch(db),
     ...stores,
   });
+  const dates = sortDatesOf(db);
   return {
-    handlers: { 'search.run': (params) => runSearch(sources, params) },
+    handlers: {
+      'search.run': (params) => runSearch(sources, params, dates),
+    },
   };
 }

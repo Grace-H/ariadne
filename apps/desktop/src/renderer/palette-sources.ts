@@ -136,10 +136,10 @@ function sourceLimits({
  * The query without its kind: the limits keep to it, so the host still
  * counts the other kinds for their tabs.
  */
-function withoutKind({ words, filters }: FilteredQuery): FilteredQuery {
+function withoutKind({ filters, ...query }: FilteredQuery): FilteredQuery {
   const rest = { ...filters };
   delete rest.kind;
-  return { words, filters: rest };
+  return { ...query, filters: rest };
 }
 
 /** The palette's kind for each host kind: sites are `web` to the host. */
@@ -166,10 +166,10 @@ type Api = Pick<AriadneBridge, 'call'>;
  */
 async function runHostSearch(
   api: Api,
-  { words, filters }: FilteredQuery,
+  { words, filters, sort }: FilteredQuery,
   kinds: SearchRunKinds,
 ): Promise<SearchRunResult> {
-  const query = searchQueryOf(filters, words);
+  const query = searchQueryOf(filters, words, sort);
   if (searchedKinds(query, kinds).length === 0) return { failed: [] };
   return api.call('search.run', { query, kinds });
 }
@@ -248,7 +248,7 @@ export function moreHostRows(
   const kind = host.data;
   return api
     .call('search.run', {
-      query: searchQueryOf(query.filters, query.words),
+      query: searchQueryOf(query.filters, query.words, query.sort),
       kinds: { [kind]: MAX_NARROWED_HITS },
       offset: listed,
     })

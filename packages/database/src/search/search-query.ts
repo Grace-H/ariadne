@@ -1,4 +1,8 @@
-import { MAX_SEARCH_TEXT, type SearchQuery } from '@ariadne/contracts';
+import {
+  MAX_SEARCH_TEXT,
+  type SearchQuery,
+  type SearchSort,
+} from '@ariadne/contracts';
 import {
   readSearch,
   withFound,
@@ -34,6 +38,7 @@ export interface ParseSearchOptions {
 export function searchQueryOf(
   filters: SearchFilters,
   words: string,
+  sort?: SearchSort,
 ): SearchQuery {
   return {
     words: words.replace(/\s+/g, ' ').trim(),
@@ -44,6 +49,7 @@ export function searchQueryOf(
     ...(filters.project ? { project: filters.project } : {}),
     ...(filters.after ? { after: filters.after } : {}),
     ...(filters.before ? { before: filters.before } : {}),
+    ...(sort ? { sort } : {}),
   };
 }
 

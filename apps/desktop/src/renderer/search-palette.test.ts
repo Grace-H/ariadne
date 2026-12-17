@@ -853,7 +853,7 @@ describe('search palette filters', () => {
     const t = setUp();
     await t.type('in:title docs');
     expect(chips()).toEqual(['Title only']);
-    document.querySelector<HTMLButtonElement>('button.filter-chip')!.click();
+    document.querySelector<HTMLButtonElement>('.search-chip-remove')!.click();
     await vi.advanceTimersByTimeAsync(100);
     expect(chips()).toEqual([]);
     expect(document.activeElement).toBe(input());

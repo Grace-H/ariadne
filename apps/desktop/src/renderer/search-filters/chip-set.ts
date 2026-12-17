@@ -31,13 +31,18 @@ export class ChipSet {
     return this.#order;
   }
 
-  /** Sets each filter `next` has, each moving to the end of the order. */
-  set(next: SearchFilters): void {
+  /**
+   * Sets each filter `next` has, each moving to the end of the order, or,
+   * with `inPlace`, staying where it was if it is already there (a chip
+   * changed from its menu keeps its place).
+   */
+  set(next: SearchFilters, { inPlace = false } = {}): void {
     for (const name of FILTER_NAMES) {
       if (next[name] === undefined) continue;
       const one: SearchFilters = {};
       Object.assign(one, { [name]: next[name] });
       this.#filters = mergeFilters(this.#filters, one);
+      if (inPlace && this.#order.includes(name)) continue;
       this.#order = [...this.#order.filter((each) => each !== name), name];
     }
   }
@@ -63,6 +68,18 @@ export class ChipSet {
     this.set(removed.filters);
     this.#removed = undefined;
     return removed.name;
+  }
+
+  /**
+   * Takes one phrase or left-out word off a list, keeping the rest of it
+   * (and the whole filter once it was the last one), for `undo` while
+   * `text` stays.
+   */
+  takeItem(name: 'phrases' | 'excluded', item: string, text: string): void {
+    const kept = (this.#filters[name] ?? []).filter((each) => each !== item);
+    if (kept.length === 0) return this.take(name, text);
+    this.#removed = { name, filters: { [name]: [item] }, text };
+    this.#filters = { ...this.#filters, [name]: kept };
   }
 
   clear(): void {

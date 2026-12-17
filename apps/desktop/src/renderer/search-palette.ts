@@ -156,6 +156,7 @@ export function createSearchPalette(
     input,
     projects: () => shell.projects,
     onChange: () => input.dispatchEvent(new Event('input')),
+    edit: (name, chip) => parts.tools.edit(name, chip),
   });
   const parts = windowParts(shell, input, filters, (tab) =>
     palette.pickTab(tab),
@@ -180,6 +181,7 @@ export function createSearchPalette(
     filters,
     tabs: parts.tabs,
     hints: parts.hints,
+    tools: parts.tools,
     mac,
     ...searchSources(shell, openTabs, mac),
     second: (hit) => secondAction(shell, hit),

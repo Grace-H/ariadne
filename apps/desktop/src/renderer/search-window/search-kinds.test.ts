@@ -123,6 +123,8 @@ describe('search window kinds, groups and keys', () => {
       'Ctrl ↵ New window',
       'Ctrl ↑↓ Groups',
       'Tab Next kind',
+      'Ctrl F Filter',
+      'Alt S Sort',
       'Esc Close',
     ]);
     // The highlighted row shows its key; the others their date.

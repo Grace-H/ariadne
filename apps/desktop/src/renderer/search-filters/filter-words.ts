@@ -9,7 +9,7 @@ import {
 } from '@ariadne/database';
 
 /** What each kind's chip says. */
-const KIND_LABELS: Record<SearchKind, string> = {
+export const KIND_LABELS: Record<SearchKind, string> = {
   page: 'Pages',
   task: 'Tasks',
   mail: 'Mail',
@@ -58,6 +58,16 @@ export function chipLabel(
 export const hasFilters = (filters: SearchFilters): boolean =>
   Object.values(filters).some((value) => value !== undefined);
 
+/** The filter `name` (after or before) for the day `words` name, if they name one. */
+export function dayFilter(
+  name: 'after' | 'before',
+  words: string,
+  now: Date,
+): SearchFilters | undefined {
+  const found = readSearchDay(words.split(' '), now);
+  return found ? { [name]: { day: localDay(found.day), words } } : undefined;
+}
+
 /** A suggestion under the box: picking it sets `filters` in place of `words`. */
 export interface FilterSuggestion {
   label: string;
@@ -67,7 +77,7 @@ export interface FilterSuggestion {
 }
 
 /** Days offered after `after:` and `before:`, as typed. */
-const DAY_WORDS = [
+export const DAY_WORDS = [
   'today',
   'yesterday',
   'this week',
@@ -154,9 +164,8 @@ export function filterSuggestions(
     const name = edge[1] === 'after' ? 'after' : 'before';
     return DAY_WORDS.filter((words) => words.startsWith(edge[2] ?? '')).flatMap(
       (words) => {
-        const found = readSearchDay(words.split(' '), now);
-        if (!found) return [];
-        const filters = { [name]: { day: localDay(found.day), words } };
+        const filters = dayFilter(name, words, now);
+        if (!filters) return [];
         return [
           {
             // The words as offered, "Last week"; the chip then names the day.

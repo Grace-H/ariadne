@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, parseSearchWords, searchText } from './search-query.ts';
+import {
+  parseSearch,
+  parseSearchWords,
+  searchQueryOf,
+  searchText,
+} from './search-query.ts';
 
 // Friday 11 December 2026, in the morning.
 const now = new Date(2026, 11, 11, 9, 30);
@@ -105,5 +110,14 @@ describe('parseSearchWords', () => {
       excluded: ['boss'],
       titleOnly: true,
     });
+  });
+});
+
+describe('searchQueryOf with a sort', () => {
+  it('carries the sort the window chose, and none by default', () => {
+    expect(searchQueryOf({}, 'lantern')).not.toHaveProperty('sort');
+    expect(searchQueryOf({}, 'lantern', 'changed').sort).toBe('changed');
+    // A sort is no typed word: the text of the search does not change.
+    expect(searchText(searchQueryOf({}, 'lantern', 'oldest'))).toBe('lantern');
   });
 });

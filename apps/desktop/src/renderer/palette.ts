@@ -111,6 +111,15 @@ export interface PaletteOptions {
   /** The kind tabs under the box, and the hint bar at the foot. */
   tabs?: KindTabs;
   hints?: HintBar;
+  /**
+   * What the window adds around the box: keys it takes (Ctrl+F opens the
+   * Filter menu), hints for them, and closing what it opened.
+   */
+  tools?: {
+    key(event: KeyboardEvent): boolean;
+    hints(): Hint[];
+    close(): void;
+  };
   /** What to say when nothing matches a narrowed search. */
   emptyText?(query: FilteredQuery): string | undefined;
   /** Most rows a query lists, words and meaning together. */
@@ -191,6 +200,7 @@ export function createPalette(options: PaletteOptions): {
           tab: tab(),
           totals: totals ?? {},
           words: asked.words,
+          sorted: asked.sort !== undefined,
         });
     hits = next.hits;
     showAll = next.showAll;
@@ -222,6 +232,7 @@ export function createPalette(options: PaletteOptions): {
         label: 'Next kind',
         run: () => pickTab(nextTab(tab(), 1)),
       });
+    shown.push(...(options.tools?.hints() ?? []));
     shown.push({ keys: 'Esc', label: 'Close', run: () => hide() });
     return shown;
   };
@@ -470,6 +481,7 @@ export function createPalette(options: PaletteOptions): {
     eventAnswers.drop();
     morePages.drop();
     paging = false;
+    options.tools?.close();
     // It fades out (styles/motion.css): its field must not keep the keys.
     if (root.contains(document.activeElement)) input.blur();
     root.hidden = true;
@@ -512,6 +524,8 @@ export function createPalette(options: PaletteOptions): {
     if (options.filters?.key(event)) {
       event.preventDefault();
       update();
+    } else if (options.tools?.key(event)) {
+      event.preventDefault();
     } else if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey) {
       tabKey(event);
     } else if (resultKey(event)) {

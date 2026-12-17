@@ -12,17 +12,21 @@ import {
   FILTER_NAMES,
   mergeFilters,
   readSearch,
+  type FoundFilter,
   withFound,
   withoutSettled,
   type FilterName,
   type FilterProject,
   type SearchFilters,
 } from '@ariadne/database';
+import type { SearchSort } from '@ariadne/contracts';
 
 /** What to search for: the words typed and what the search keeps to. */
 export interface FilteredQuery {
   words: string;
   filters: SearchFilters;
+  /** How the hits are ordered; best match first when left out. */
+  sort?: SearchSort;
 }
 
 export interface FilterBarOptions {
@@ -32,6 +36,8 @@ export interface FilterBarOptions {
   projects(): readonly FilterProject[];
   /** After a chip changed the filters: search again. */
   onChange(): void;
+  /** A chip's name was pressed: open its values, under `chip`. */
+  edit?(name: FilterName, chip: HTMLElement): void;
   now?: () => Date;
 }
 
@@ -58,6 +64,15 @@ export interface FilterBar {
   narrow(name: 'kind' | 'project', filters: SearchFilters): void;
   /** The filters set as chips, without those still being typed. */
   readonly chosen: SearchFilters;
+  /**
+   * Sets filter `name` to what a menu picked, or takes it off when `next`
+   * is none; the caller then searches again (`onChange` does).
+   */
+  choose(name: FilterName, next: SearchFilters | undefined): void;
+  /** Takes one phrase or left-out word off its list. */
+  dropItem(name: 'phrases' | 'excluded', item: string): void;
+  /** How hits are ordered; best match when none. */
+  sort: SearchSort | undefined;
 }
 
 /** Filters the window shows elsewhere: the kind as its tab, the project in the box. */
@@ -82,18 +97,37 @@ function typedChip(label: string): HTMLElement {
   return chip;
 }
 
-/** A filter in use; pressing it takes it off. */
-function removableChip(
+/**
+ * A filter in use: its name opens its values to change, and the × takes it
+ * off. Neither takes the keys from the box.
+ */
+function editableChip(
   name: FilterName,
   label: string,
-  remove: () => void,
-): HTMLButtonElement {
-  const chip = button('', remove);
-  chip.className = 'filter-chip';
+  parts: { edit(chip: HTMLElement): void; remove(): void; focusBox(): void },
+): HTMLElement {
+  const chip = el('span', { className: 'search-chip' });
   chip.dataset['filter'] = name;
-  chip.title = 'Remove filter';
-  chip.setAttribute('aria-label', `Remove filter ${label}`);
-  chip.append(el('span', { textContent: label }), icon('close'));
+  const change = button('', () => parts.edit(change), {
+    className: 'search-chip-edit',
+    tabIndex: -1,
+  });
+  change.title = 'Change filter';
+  change.setAttribute('aria-label', `Change filter ${label}`);
+  change.append(el('span', { textContent: label }));
+  const remove = button('', parts.remove, {
+    className: 'search-chip-remove',
+    tabIndex: -1,
+  });
+  remove.title = 'Remove filter';
+  remove.setAttribute('aria-label', `Remove filter ${label}`);
+  remove.append(icon('close'));
+  for (const press of [change, remove]) {
+    press.addEventListener('mousedown', (event) => event.preventDefault());
+    // A menu closing hands the keys back here, and on to the box.
+    press.addEventListener('focus', () => parts.focusBox());
+  }
+  chip.append(change, remove);
   return chip;
 }
 
@@ -103,6 +137,58 @@ function offerChip(label: string, pick: () => void): HTMLButtonElement {
   offer.className = 'palette-suggestion';
   offer.addEventListener('mousedown', (event) => event.preventDefault());
   return offer;
+}
+
+/** Moves the filters typed in full out of the box into chips, in the order typed. */
+function settleFound(
+  input: HTMLInputElement,
+  set: ChipSet,
+  found: readonly FoundFilter[],
+): void {
+  const settled = found.filter((each) => each.settled);
+  if (settled.length === 0) return;
+  // In the order typed, so Backspace takes the last one typed.
+  for (const each of settled) set.set(each.filters);
+  didAction('search-filter-typed');
+  const text = input.value;
+  const caret = input.selectionEnd ?? text.length;
+  const left = withoutSettled(text, found, caret);
+  input.value = left.text;
+  input.setSelectionRange(left.caret, left.caret);
+}
+
+/** The box's chip keys: Tab takes an offer, Backspace at the start a chip off, Ctrl+Z back. */
+function chipKeyHandler(parts: {
+  input: HTMLInputElement;
+  set: ChipSet;
+  take(name: FilterName): void;
+  announce(words: string): void;
+  label(name: FilterName): string;
+  /** The first project or day offered for what is typed. */
+  offered(): FilterSuggestion | undefined;
+  pick(suggestion: FilterSuggestion): void;
+}): (event: KeyboardEvent) => boolean {
+  const { input, set } = parts;
+  return (event) => {
+    // Tab picks the first project or day offered.
+    const first = parts.offered();
+    if (event.key === 'Tab' && !event.shiftKey && first?.from !== undefined) {
+      parts.pick(first);
+      return true;
+    }
+    const last = set.order.at(-1);
+    const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
+    if (event.key === 'Backspace' && atStart && last !== undefined) {
+      parts.take(last);
+      return true;
+    }
+    const mod = isMac() ? event.metaKey : event.ctrlKey;
+    if (!mod || event.shiftKey || event.key.toLowerCase() !== 'z') return false;
+    const name = set.undo(input.value);
+    if (name === undefined) return false;
+    parts.announce(`${parts.label(name)} filter back.`);
+    return true;
+  };
 }
 
 /**
@@ -118,6 +204,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
   /** Read from the box but still being typed: shown, not yet chips. */
   let pending: SearchFilters = {};
   let suggestions: FilterSuggestion[] = [];
+  let sort: SearchSort | undefined;
   const undoKey = () => (isMac() ? 'Cmd+Z' : 'Ctrl+Z');
   const label = (name: FilterName, filters = set.filters) =>
     chipLabel(name, filters, now());
@@ -148,16 +235,34 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
   function render(): void {
     const inUse = set.order
       .filter((name) => !SHOWN_ELSEWHERE.includes(name))
-      .map((name) => removableChip(name, label(name), () => takeOff(name)));
-    const typing = FILTER_NAMES.filter(
-      (name) => pending[name] !== undefined,
-    ).map((name) => typedChip(label(name, pending)));
-    const offered = suggestions.map((offer) =>
-      offerChip(offer.label, () => pick(offer)),
+      .map((name) =>
+        editableChip(name, label(name), {
+          edit: (chip) => options.edit?.(name, chip),
+          remove: () => takeOff(name),
+          focusBox: () => input.focus(),
+        }),
+      );
+    const typing = FILTER_NAMES.filter((name) => pending[name]).map((name) =>
+      typedChip(label(name, pending)),
     );
-    chips.replaceChildren(...inUse, ...typing, ...offered);
+    chips.replaceChildren(
+      ...inUse,
+      ...typing,
+      ...suggestions.map((offer) => offerChip(offer.label, () => pick(offer))),
+    );
     element.hidden = chips.childElementCount === 0;
   }
+
+  /** Backspace at the start of the box takes the last chip off; Ctrl+Z puts it back. */
+  const chipKeys = chipKeyHandler({
+    input,
+    set,
+    take,
+    announce: (words) => (status.textContent = words),
+    label,
+    offered: () => suggestions[0],
+    pick,
+  });
 
   function read(): FilteredQuery {
     const text = input.value;
@@ -169,16 +274,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
     }
     const projects = options.projects();
     const found = readSearch(text, { dated: { projects, now: now() } });
-    const settled = found.found.filter((each) => each.settled);
-    if (settled.length > 0) {
-      // In the order typed, so Backspace takes the last one typed.
-      for (const each of settled) set.set(each.filters);
-      didAction('search-filter-typed');
-      const caret = input.selectionEnd ?? text.length;
-      const left = withoutSettled(text, found.found, caret);
-      input.value = left.text;
-      input.setSelectionRange(left.caret, left.caret);
-    }
+    settleFound(input, set, found.found);
     pending = withFound(
       {},
       found.found.filter((each) => !each.settled),
@@ -186,57 +282,46 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
     const filters = mergeFilters(set.filters, pending);
     suggestions = filterSuggestions(input.value, { projects, now: now() });
     render();
-    return { words: found.words, filters };
-  }
-
-  /** Backspace at the very start of the box takes the last chip off. */
-  function removeLast(event: KeyboardEvent): boolean {
-    const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
-    const last = set.order.at(-1);
-    if (event.key !== 'Backspace' || !atStart || last === undefined) {
-      return false;
-    }
-    take(last);
-    return true;
-  }
-
-  /** Ctrl+Z (Cmd+Z) puts back the chip taken off last. */
-  function undo(event: KeyboardEvent): boolean {
-    const mod = isMac() ? event.metaKey : event.ctrlKey;
-    if (!mod || event.shiftKey || event.key.toLowerCase() !== 'z') return false;
-    const name = set.undo(input.value);
-    if (name === undefined) return false;
-    status.textContent = `${label(name)} filter back.`;
-    return true;
-  }
-
-  /** Tab picks the first project or day offered for what is typed. */
-  function pickFirst(event: KeyboardEvent): boolean {
-    const first = suggestions[0];
-    if (event.key !== 'Tab' || event.shiftKey || first?.from === undefined) {
-      return false;
-    }
-    pick(first);
-    return true;
+    return { words: found.words, filters, ...(sort ? { sort } : {}) };
   }
 
   return {
     element,
     read,
-    key: (event) =>
-      !event.altKey && (removeLast(event) || undo(event) || pickFirst(event)),
+    key: (event) => !event.altKey && chipKeys(event),
     reset(filters) {
+      sort = undefined;
       set.clear();
       if (filters) set.set(filters);
       pending = {};
       status.textContent = '';
     },
-    narrow(name, filters) {
-      if (filters[name] === undefined) set.take(name, input.value);
-      else set.set(filters);
-    },
+    narrow: (name, filters) =>
+      filters[name] === undefined
+        ? set.take(name, input.value)
+        : set.set(filters),
     get chosen() {
       return set.filters;
+    },
+    choose(name, next) {
+      if (next === undefined) take(name);
+      else {
+        // A single value replaces the one there; a list adds to it.
+        set.set(next, { inPlace: true });
+        didAction('search-chip-picked');
+      }
+      options.onChange();
+    },
+    dropItem(name, item) {
+      status.textContent = `${item} filter removed. Press ${undoKey()} to put it back.`;
+      set.takeItem(name, item, input.value);
+      options.onChange();
+    },
+    get sort() {
+      return sort;
+    },
+    set sort(next) {
+      sort = next;
     },
   };
 }
