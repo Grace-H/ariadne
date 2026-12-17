@@ -755,6 +755,44 @@ describe('search palette filters', () => {
     expect(methods(t.call)).not.toContain('projectFiles.searchText');
   });
 
+  it('turns status:, priority:, from: and is: into chips and asks only the kinds that have them', async () => {
+    const t = setUp();
+    await t.type('plan status:doing priority:high is:open ');
+    expect(chips()).toEqual(['Status: In progress', 'Priority: High', 'Open']);
+    expect(methods(t.sources)).toContain('tasks.search');
+    for (const method of ['pages.search', 'mail.search', 'runs.search'])
+      expect(methods(t.sources)).not.toContain(method);
+    // Lines in files and open tabs hold no task state.
+    expect(methods(t.call)).not.toContain('projectFiles.searchText');
+  });
+
+  it('offers a filter name as letters are typed, Tab takes it and then its first value', async () => {
+    const t = setUp();
+    await t.type('plan st');
+    expect(offers()).toEqual(['status:']);
+    await press('Tab');
+    expect(input().value).toBe('plan status:');
+    expect(offers()).toEqual(['To do', 'In progress', 'Done']);
+    await press('Tab');
+    expect(chips()).toEqual(['Status: To do']);
+    expect(input().value).toBe('plan ');
+  });
+
+  it('lists every filter for ? in an empty box, and a click types the one picked', async () => {
+    const t = setUp();
+    await t.type('?');
+    expect(offers()).toEqual(
+      expect.arrayContaining(['status:', 'is:', 'from:']),
+    );
+    const pick = [
+      ...document.querySelectorAll<HTMLButtonElement>('.palette-suggestion'),
+    ].find((each) => each.textContent === 'priority:')!;
+    pick.click();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(input().value).toBe('priority:');
+    expect(offers()).toContain('Urgent');
+  });
+
   it('shows "a phrase", -word and in:title as chips and sends the host the same words', async () => {
     const t = setUp();
     await t.type('plan "lantern festival" -boss in:title ');

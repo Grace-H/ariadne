@@ -17,3 +17,7 @@ export const isBadRequest = (error: unknown): boolean =>
   error instanceof Error &&
   'code' in error &&
   (error as { code: unknown }).code === 'bad_request';
+
+/** Who asks the user a question, in words. */
+export const askerOf = (actor: { kind: string }): string =>
+  actor.kind === 'assistant' ? 'The assistant' : 'An agent';

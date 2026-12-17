@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SearchKind } from './search-scope.ts';
+import { TaskPriority, TaskStatus } from './tasks.ts';
 
 /**
  * What a search says, read from the words typed in the search box, a smart
@@ -39,6 +40,20 @@ export const SEARCH_SORTS = ['changed', 'newest', 'oldest'] as const;
 export const SearchSort = z.enum(SEARCH_SORTS);
 export type SearchSort = z.infer<typeof SearchSort>;
 
+/**
+ * What `is:` says of an item: `open` and `done` of tasks, `starred` of
+ * pages, tasks and chats, `archived` of pages and tasks, `unread` of mail.
+ */
+export const SEARCH_IS = [
+  'open',
+  'done',
+  'starred',
+  'archived',
+  'unread',
+] as const;
+export const SearchIs = z.enum(SEARCH_IS);
+export type SearchIs = z.infer<typeof SearchIs>;
+
 export const SearchQuery = z.object({
   /** The plain words to look for. */
   words: z.string().max(MAX_SEARCH_TEXT),
@@ -56,6 +71,16 @@ export const SearchQuery = z.object({
   after: SearchDay.optional(),
   /** `before:` a day: what changed before it. */
   before: SearchDay.optional(),
+  /** `status:` a task's stage (todo, doing, done). */
+  status: TaskStatus.optional(),
+  /** `priority:` a task's priority. */
+  priority: TaskPriority.optional(),
+  /** `from:` a mail sender's name or address, as a part of it. */
+  from: z.string().max(MAX_SEARCH_TEXT).optional(),
+  /** `created:` a day: what was made on it or later. */
+  created: SearchDay.optional(),
+  /** `is:open`, `is:starred` and the rest; every one must hold. */
+  is: z.array(SearchIs).max(SEARCH_IS.length).optional(),
   /** The order of each kind's hits; best match when left out. */
   sort: SearchSort.optional(),
 });

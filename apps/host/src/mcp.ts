@@ -33,7 +33,7 @@ import {
   registerProjectTools,
   type SharedFolderPaths,
 } from './mcp-projects.ts';
-import { failure, isBadRequest, text } from './mcp-answer.ts';
+import { askerOf, failure, isBadRequest, text } from './mcp-answer.ts';
 import { registerPageTreeTool } from './mcp-page-tree.ts';
 import { registerTrashTools } from './mcp-trash.ts';
 import { registerPageHistory } from './mcp-page-history.ts';
@@ -63,6 +63,7 @@ import type { ProjectStore } from './projects.ts';
 import type { MeaningSearch } from './semantic.ts';
 import { registerMeaningTool } from './mcp-meaning.ts';
 import { registerSearchTool } from './search-run/mcp.ts';
+import type { SearchFacts } from './search-run/facts.ts';
 import type { Ask } from './confirmations/confirmations.ts';
 import type { Databases } from './databases/databases.ts';
 import { registerDatabaseTools } from './databases/mcp.ts';
@@ -141,6 +142,8 @@ export interface McpOptions extends Pick<WorkspaceTools, 'ask'> {
   projectFiles?: ProjectTextSearch;
   /** Search over agent runs; agents get a tool to find runs when given. */
   runSearch?: RunFinder;
+  /** What `search`'s status, priority, `is:` and `created:` read of pages, tasks and chats. */
+  searchFacts?: SearchFacts;
   /** What waits on the user. Only the user can answer. */
   needsYou?: NeedsYou['waiting'];
   /** Search over conversations; agents get a tool to find them when given. */
@@ -230,6 +233,7 @@ export interface WorkspaceTools extends BrowserTools {
   activity?: ProjectActivity | undefined;
   /** Search over agent runs. Only agents get it for now. */
   runSearch?: RunFinder | undefined;
+  searchFacts?: SearchFacts | undefined;
   needsYou?: NeedsYou['waiting'] | undefined;
   /** Search over conversations with the assistant, for agents and the chat. */
   conversationSearch?: ConversationFinder | undefined;
@@ -594,7 +598,3 @@ function registerWorkTools(
       projects,
     });
 }
-
-/** Who asks the user a question, in words. */
-const askerOf = (actor: TaskActor): string =>
-  actor.kind === 'assistant' ? 'The assistant' : 'An agent';

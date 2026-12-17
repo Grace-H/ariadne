@@ -63,6 +63,11 @@ describe('the Filter menu', () => {
       'Exact phrase"…"',
       'Leave out-word',
       'Title onlyin:title',
+      'Status (tasks)status:',
+      'Priority (tasks)priority:',
+      'From (mail)from:',
+      'Created aftercreated:',
+      'Statein:'.replace('in:', 'is:'),
     ]);
     expect(methods(t.call)).not.toContain('nothing');
   });
@@ -135,6 +140,60 @@ describe('the Filter menu', () => {
     await choose('Any time');
     expect(chips()).toEqual([]);
     expect(document.activeElement).toBe(input());
+  });
+
+  it('sets a status, a priority, a state and a sender from the menu, and narrows the search', async () => {
+    const t = setUp();
+    await t.type('lunch');
+    toolButton('Filter').click();
+    await choose('Status');
+    expect(itemTexts()).toEqual(['Any status', 'To do', 'In progress', 'Done']);
+    await choose('In progress');
+    toolButton('Filter').click();
+    await choose('Priority');
+    await choose('High');
+    toolButton('Filter').click();
+    await choose('State');
+    await choose('Open');
+    toolButton('Filter').click();
+    await choose('State');
+    await choose('Starred');
+    expect(chips()).toEqual([
+      'Status: In progress',
+      'Priority: High',
+      'Open · Starred',
+    ]);
+    expect(lastQuery(t.call)).toMatchObject({
+      status: 'doing',
+      priority: 'high',
+      is: ['open', 'starred'],
+    });
+    // A ticked state is taken off by picking it again; the rest stay.
+    document
+      .querySelector<HTMLButtonElement>('[data-filter=is] .search-chip-edit')!
+      .click();
+    await choose('Open');
+    expect(chips()).toEqual([
+      'Status: In progress',
+      'Priority: High',
+      'Starred',
+    ]);
+    // The sender is asked for in a field.
+    toolButton('Filter').click();
+    await choose('From');
+    const field = document.querySelector<HTMLInputElement>(
+      '.palette-prompt input',
+    )!;
+    field.value = 'Ada';
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    // A task's status and a sender can't hold together: nothing is asked.
+    expect(chips()).toContain('From Ada');
+    expect(document.querySelector('.palette-empty')?.textContent).toContain(
+      'nothing can match both',
+    );
   });
 
   it('adds a phrase and a word to leave out from a field, and takes them off one by one', async () => {

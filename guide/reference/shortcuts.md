@@ -179,6 +179,10 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | Alt+Enter                                           | Join the highlighted event’s call                         |
 | `#Project`                                          | Narrow to one project; Tab takes the first one offered    |
 | `after:monday`, `before:1 dec`                      | Narrow to a span of days                                  |
+| `status:doing`, `priority:high`, `is:open`          | [Narrow](/use/search#narrow-a-search) tasks by state      |
+| `from:ada`, `created:last week`, `is:unread`        | Narrow mail by sender, or anything by when it was made    |
+| `?` in an empty box                                 | List every filter you can type                            |
+| Tab after the first letters of a filter             | Type its name; Tab again takes its first value            |
 | Backspace at the start                              | Take off the last filter; Ctrl+Z puts it back             |
 | ↑ ↓                                                 | Move through the results                                  |
 | Ctrl+↓, Ctrl+↑                                      | Jump to the next or previous group of results             |

@@ -94,6 +94,7 @@ export type AgentTools = Pick<
   | 'resources'
   | 'projectFiles'
   | 'runSearch'
+  | 'searchFacts'
   | 'assistantPrompts'
   | 'needsYou'
   | 'conversationSearch'

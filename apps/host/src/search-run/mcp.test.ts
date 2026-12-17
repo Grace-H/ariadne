@@ -13,6 +13,7 @@ import { workspaceServer } from '../mcp.ts';
 import { PageStore } from '../pages.ts';
 import { ProjectStore } from '../projects.ts';
 import { TaskStore } from '../tasks/store.ts';
+import { searchFactsOf } from './facts.ts';
 import { registerSearchTool } from './mcp.ts';
 
 let database: OpenedDatabase;
@@ -58,6 +59,7 @@ beforeEach(async () => {
     pages,
     tasks,
     projects,
+    searchFacts: searchFactsOf(database.db),
     mail: { search: () => [mail], unavailable: () => mailAway },
     calendars: {
       store: {
@@ -125,6 +127,29 @@ describe('the search tool', () => {
     expect(answer).not.toContain('Lantern in the shop');
     expect(answer).not.toContain('Lantern map');
     expect(answer).not.toContain('Mail');
+  });
+
+  it('reads status, priority, sender and state, and keeps the kinds that have them', async () => {
+    tasks.add('Lantern urgent', { priority: 'urgent' });
+    tasks.add('Lantern calm');
+    pages.create(null, 'Lantern page');
+    const urgent = await search({ query: 'lantern priority:urgent is:open' });
+    expect(urgent).toContain('Lantern urgent');
+    expect(urgent).not.toContain('Lantern calm');
+    expect(urgent).not.toContain('Pages (');
+    expect(urgent).not.toContain('Mail (');
+    expect(urgent).toContain(
+      'Left out, since the filters you gave do not apply to them: Pages',
+    );
+    const sender = await search({ query: 'lantern from:ada' });
+    expect(sender).toContain('Mail (1)');
+    expect(sender).not.toContain('Tasks (');
+    expect(await search({ query: 'lantern from:grace' })).toContain(
+      'Nothing matches.',
+    );
+    expect(await search({ query: 'lantern is:unread' })).toContain(
+      'Nothing matches.',
+    );
   });
 
   it('leaves mail out while it cannot be read, and says when nothing matches', async () => {

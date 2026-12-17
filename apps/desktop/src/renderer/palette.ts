@@ -68,6 +68,8 @@ const wordsOnly = (words: string): FilteredQuery => ({
 export interface SearchAnswer {
   hits: PaletteHit[];
   totals: HitTotals;
+  /** A line under the rows, such as which kinds a filter left out. */
+  note?: string;
 }
 
 /** A row's second action (Ctrl+Enter): open in a new window, join a call. */
@@ -269,7 +271,7 @@ export function createPalette(options: PaletteOptions): {
         if (mine.stale()) return false;
         found = answer.hits;
         totals = answer.totals;
-        note = '';
+        note = answer.note ?? '';
         displayed = query;
         active = 0;
         arrange();

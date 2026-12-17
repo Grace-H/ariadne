@@ -9,6 +9,7 @@ import {
   type SearchRunResult,
 } from '@ariadne/contracts';
 import { searchedKinds, searchText } from '@ariadne/database';
+import { narrowedHits, type SearchFacts } from './facts.ts';
 import { sortedHits, type SortDates } from './sort.ts';
 import type { KindHit, SearchSources, SourceQuery } from './sources.ts';
 
@@ -42,11 +43,16 @@ const reason = (error: unknown): string =>
  * side; one that fails is named in `failed` and the others still answer.
  * With `query.sort` each kind's hits are put in that order before the
  * page is cut, so the first page holds the newest, say, of all 500.
+ * `status:`, `priority:`, `from:`, `is:` and `created:` keep the hits of
+ * each kind that hold them (`narrowedHits`), after the sources answered:
+ * they look at each kind's best `MAX_SEARCH_TOTAL` word matches, so a
+ * total counts within those.
  */
 export async function runSearch(
   sources: SearchSources,
   { query, kinds = EVERY_KIND, offset = 0 }: RpcParams<'search.run'>,
   dates: SortDates = {},
+  facts: SearchFacts = {},
 ): Promise<SearchRunResult> {
   const asked = sourceQuery(query);
   const searched = searchedKinds(query, kinds).filter(
@@ -72,7 +78,12 @@ export async function runSearch(
     }
     const found = sortedHits(
       kind,
-      (answer?.value ?? []) as KindHit<typeof kind>[],
+      narrowedHits(
+        kind,
+        (answer?.value ?? []) as KindHit<typeof kind>[],
+        query,
+        facts,
+      ),
       query.sort,
       dates,
     );

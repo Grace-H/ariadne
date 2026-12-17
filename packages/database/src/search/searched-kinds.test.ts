@@ -46,3 +46,34 @@ describe('searchedKinds', () => {
       ).not.toContain('web');
   });
 });
+
+describe('searchedKinds with status, priority, sender, creation day and state', () => {
+  const kinds = (more: Partial<SearchQuery>) =>
+    searchedKinds(query(more), every).map(([kind]) => kind);
+
+  it('keeps tasks for status and priority, mail for a sender', () => {
+    expect(kinds({ status: 'doing' })).toEqual(['task']);
+    expect(kinds({ priority: 'high' })).toEqual(['task']);
+    expect(kinds({ from: 'ada' })).toEqual(['mail']);
+  });
+
+  it('keeps the kinds each state is true of, all of them for a creation day but events and sites', () => {
+    expect(kinds({ is: ['open'] })).toEqual(['task']);
+    expect(kinds({ is: ['starred'] })).toEqual(['page', 'task', 'chat']);
+    expect(kinds({ is: ['archived'] })).toEqual(['page', 'task']);
+    expect(kinds({ is: ['unread'] })).toEqual(['mail']);
+    expect(kinds({ created: { day: '2026-12-01', words: 'dec 1' } })).toEqual([
+      'page',
+      'task',
+      'chat',
+      'run',
+      'mail',
+    ]);
+  });
+
+  it('keeps only kinds that hold every state', () => {
+    expect(kinds({ is: ['starred', 'archived'] })).toEqual(['page', 'task']);
+    expect(kinds({ is: ['open', 'unread'] })).toEqual([]);
+    expect(kinds({ status: 'todo', from: 'ada' })).toEqual([]);
+  });
+});

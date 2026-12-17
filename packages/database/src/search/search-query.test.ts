@@ -64,8 +64,74 @@ describe('parseSearch', () => {
   });
 });
 
+describe('parseSearch with status, priority, sender, creation day and state', () => {
+  it('reads each of them', () => {
+    expect(
+      parseSearch(
+        'plan status:doing priority:high from:Ada is:open is:starred created:last week',
+        options,
+      ),
+    ).toEqual({
+      words: 'plan',
+      phrases: [],
+      excluded: [],
+      titleOnly: false,
+      status: 'doing',
+      priority: 'high',
+      from: 'Ada',
+      is: ['open', 'starred'],
+      created: { day: '2026-11-30', words: 'last week' },
+    });
+  });
+
+  it('reads aliases of a status, and a sender with spaces in quotes', () => {
+    expect(parseSearch('status:in-progress', options).status).toBe('doing');
+    expect(parseSearch('status:to-do', options).status).toBe('todo');
+    expect(parseSearch('from:"Ada Lovelace" plan', options)).toMatchObject({
+      from: 'Ada Lovelace',
+      words: 'plan',
+    });
+  });
+
+  it('holds back a value not typed in full, and keeps a word that is none', () => {
+    expect(parseSearch('plan status:', options)).toMatchObject({
+      words: 'plan',
+    });
+    expect(parseSearch('plan status:do', options)).not.toHaveProperty('status');
+    expect(parseSearch('plan status:do', options).words).toBe('plan');
+    expect(parseSearch('status:nope', options).words).toBe('status:nope');
+    expect(parseSearch('is:', options).words).toBe('');
+  });
+
+  it('adds each state once', () => {
+    expect(parseSearch('is:open is:OPEN is:done', options).is).toEqual([
+      'open',
+      'done',
+    ]);
+  });
+
+  it('is left to the words alone for a source, which reads none of it', () => {
+    expect(parseSearchWords('plan status:doing from:ada').words).toBe(
+      'plan status:doing from:ada',
+    );
+  });
+
+  it('makes progress on hostile text', () => {
+    for (const text of [
+      'from:"'.repeat(100),
+      'status:'.repeat(200),
+      'is:is:is:'.repeat(60),
+      'created:'.repeat(100),
+    ])
+      expect(() => parseSearch(text, options)).not.toThrow();
+  });
+});
+
 describe('searchText', () => {
   const texts = [
+    'status:todo priority:urgent from:ada is:open is:unread',
+    'plan from:"Ada Lovelace" created:last week',
+    'task: status:doing #Cave Game after:friday created:monday',
     'plan',
     'plan "lantern festival"',
     'plan "a b" "c" -boss -"big boss" in:title',

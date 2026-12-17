@@ -1,9 +1,14 @@
 import {
   localDay,
   MAX_QUERY_TERMS,
+  SEARCH_IS,
+  TASK_PRIORITIES,
   type SearchDay,
+  type SearchIs,
   type SearchKind,
   type SearchProject,
+  type TaskPriority,
+  type TaskStatus,
 } from '@ariadne/contracts';
 import { projectAt, projectWords } from './project-words.ts';
 import { readSearchDay } from './search-dates.ts';
@@ -26,6 +31,16 @@ export interface SearchFilters {
   excluded?: string[];
   /** `in:title`. */
   titleOnly?: true;
+  /** `status:doing`: a task's stage. */
+  status?: TaskStatus;
+  /** `priority:high`. */
+  priority?: TaskPriority;
+  /** `from:anna`: a sender's name or address, or part of it. */
+  from?: string;
+  /** `created:last week`: made on that day or later. */
+  created?: FilterDay;
+  /** `is:open`, `is:starred`..., each as typed. */
+  is?: SearchIs[];
 }
 
 export type FilterName = keyof SearchFilters;
@@ -39,14 +54,29 @@ export const FILTER_NAMES: readonly FilterName[] = [
   'phrases',
   'excluded',
   'titleOnly',
+  'status',
+  'priority',
+  'from',
+  'created',
+  'is',
 ];
 
-/** The filters that hold a list, each word or phrase added to it. */
-const LISTS = ['phrases', 'excluded'] as const;
+/** `items` added to those `kept`, each once (letters of any case alike). */
+function added<T extends string>(
+  kept: readonly T[] | undefined,
+  items: readonly T[] | undefined,
+): T[] | undefined {
+  if (!items) return undefined;
+  const have = kept ?? [];
+  const fresh = items.filter(
+    (word) => !have.some((each) => each.toLowerCase() === word.toLowerCase()),
+  );
+  return [...have, ...fresh].slice(0, MAX_QUERY_TERMS);
+}
 
 /**
- * `next` laid over `filters`: a later kind, project or day wins, and
- * phrases and excluded words add to the ones there (once each).
+ * `next` laid over `filters`: a later kind, project, day or value wins, and
+ * phrases, excluded words and `is:` flags add to the ones there (once each).
  */
 export function mergeFilters(
   filters: SearchFilters,
@@ -54,18 +84,16 @@ export function mergeFilters(
 ): SearchFilters {
   const merged: SearchFilters = { ...filters };
   for (const name of FILTER_NAMES) {
+    if (name === 'phrases' || name === 'excluded' || name === 'is') continue;
     const value = next[name];
     if (value !== undefined) Object.assign(merged, { [name]: value });
   }
-  for (const name of LISTS) {
-    const added = next[name];
-    if (!added) continue;
-    const kept = filters[name] ?? [];
-    const fresh = added.filter(
-      (word) => !kept.some((each) => each.toLowerCase() === word.toLowerCase()),
-    );
-    merged[name] = [...kept, ...fresh].slice(0, MAX_QUERY_TERMS);
-  }
+  const phrases = added(filters.phrases, next.phrases);
+  if (phrases) merged.phrases = phrases;
+  const excluded = added(filters.excluded, next.excluded);
+  if (excluded) merged.excluded = excluded;
+  const flags = added(filters.is, next.is);
+  if (flags) merged.is = flags;
   return merged;
 }
 
@@ -143,6 +171,8 @@ interface Word {
   start: number;
   end: number;
   quoted?: Quoted;
+  /** The word as typed, for values that keep their case (`from:Anna`). */
+  raw: string;
 }
 
 const isSpace = (char: string) => /\s/.test(char);
@@ -157,6 +187,7 @@ function quotedAt(text: string, start: number): Word | undefined {
   const inside = text.slice(open + 1, close < 0 ? text.length : close);
   return {
     key: text.slice(start, end).toLowerCase(),
+    raw: text.slice(start, end),
     start,
     end,
     quoted: {
@@ -186,8 +217,14 @@ function wordsOf(text: string): Word[] {
       continue;
     }
     let end = i + 1;
+    // `from:"Anna Smith"` is one word: a quote straight after `from:`.
+    if (text.slice(i, i + 6).toLowerCase() === 'from:"') {
+      const close = text.indexOf('"', i + 6);
+      end = close < 0 ? text.length : close + 1;
+    }
     while (end < text.length && !isSpace(text.charAt(end))) end += 1;
-    words.push({ key: text.slice(i, end).toLowerCase(), start: i, end });
+    const raw = text.slice(i, end);
+    words.push({ key: raw.toLowerCase(), raw, start: i, end });
     i = end;
   }
   return words;
@@ -245,7 +282,7 @@ function readKind(word: Word): Read | undefined {
   };
 }
 
-/** `after:` or `before:` and a day: `after:monday`, `before: 14 dec`. */
+/** `after:`, `before:` or `created:` and a day: `after:monday`, `before: 14 dec`. */
 function readDay(
   words: readonly Word[],
   i: number,
@@ -253,8 +290,10 @@ function readDay(
   now: Date,
 ): Read | 'started' | undefined {
   const word = words[i]!;
-  const edge = /^(after|before):/.exec(word.key)?.[1];
-  if (edge !== 'after' && edge !== 'before') return undefined;
+  const edge = /^(after|before|created):/.exec(word.key)?.[1];
+  if (edge !== 'after' && edge !== 'before' && edge !== 'created') {
+    return undefined;
+  }
   const inWord = word.key.slice(edge.length + 1);
   const keys = [
     ...(inWord ? [inWord] : []),
@@ -270,6 +309,82 @@ function readDay(
     words: text.slice(first, last.end),
   };
   return { filters: { [edge]: day }, count, open: found.open };
+}
+
+/** The words that name each task status after `status:`. */
+const STATUS_WORDS: Record<string, TaskStatus> = {
+  todo: 'todo',
+  'to-do': 'todo',
+  doing: 'doing',
+  progress: 'doing',
+  'in-progress': 'doing',
+  done: 'done',
+};
+
+/**
+ * The filter `make` builds for the value `typed` names in `values`;
+ * 'started' while it is only the start of one (or nothing yet), undefined
+ * when it is no value at all.
+ */
+function named<T>(
+  typed: string,
+  values: Readonly<Record<string, T>>,
+  make: (value: T) => SearchFilters,
+): Read | 'started' | undefined {
+  if (Object.hasOwn(values, typed)) {
+    return { filters: make(values[typed] as T), count: 1, open: false };
+  }
+  const start =
+    typed === '' || Object.keys(values).some((v) => v.startsWith(typed));
+  return start ? 'started' : undefined;
+}
+
+const PRIORITY_WORDS: Record<string, TaskPriority> = Object.fromEntries(
+  TASK_PRIORITIES.map((each) => [each, each]),
+);
+const IS_WORDS: Record<string, SearchIs> = Object.fromEntries(
+  SEARCH_IS.map((each) => [each, each]),
+);
+
+/** `from:anna` and `from:"Anna Smith"`: a sender, as far as it is typed. */
+function readFrom(word: Word): Read | 'started' | undefined {
+  if (!word.key.startsWith('from:')) return undefined;
+  const typed = word.raw.slice(5);
+  const quoted = typed.startsWith('"');
+  const closed = quoted && typed.length > 1 && typed.endsWith('"');
+  const value = (quoted ? typed.slice(1, closed ? -1 : undefined) : typed)
+    .replace(/[,;]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_FILTER_TEXT);
+  if (!value) return 'started';
+  return {
+    filters: { from: value },
+    count: 1,
+    open: false,
+    held: quoted && !closed,
+  };
+}
+
+/**
+ * `status:`, `priority:` and `is:` with a value (`status:doing`,
+ * `is:open`), and `from:`. A value not yet typed in full is held back
+ * from the words without narrowing; one that is no value at all is a
+ * plain word.
+ */
+function readValue(word: Word): Read | 'started' | undefined {
+  const from = readFrom(word);
+  if (from) return from;
+  const colon = word.key.indexOf(':');
+  if (colon < 1) return undefined;
+  const name = word.key.slice(0, colon);
+  const typed = word.key.slice(colon + 1);
+  if (name === 'status')
+    return named(typed, STATUS_WORDS, (status) => ({ status }));
+  if (name === 'priority')
+    return named(typed, PRIORITY_WORDS, (priority) => ({ priority }));
+  if (name === 'is') return named(typed, IS_WORDS, (flag) => ({ is: [flag] }));
+  return undefined;
 }
 
 /**
@@ -324,7 +439,8 @@ function isSettled(
 /**
  * Reads the filters in what was typed in the search box: `"exact phrase"`,
  * `-word` and `in:title`, then, with `dated`, `page:` and the other kinds,
- * `#Project`, `after:` and `before:` with a day as task words take it. The
+ * `status:`, `priority:`, `from:` and `is:`, `#Project`, and `after:`,
+ * `before:` and `created:` with a day as task words take it. The
  * rest is what to search for. A filter's words are
  * read only once complete (`after:` alone is left out of the search but
  * narrows nothing). The text is untrusted: it is read only up to
@@ -345,6 +461,7 @@ export function readSearch(
       readText(word) ??
       (dated &&
         (readKind(word) ??
+          readValue(word) ??
           readDay(words, i, text, dated.now) ??
           readProject(words, i, dated.projects)));
     if (read === undefined) {

@@ -64,6 +64,8 @@ import {
 } from './search-filters/filter-bar.ts';
 import {
   hasFilters,
+  hasKindBound,
+  leftOutLine,
   narrowedEmptyText,
 } from './search-filters/filter-words.ts';
 import type { SearchFilters } from '@ariadne/database';
@@ -281,9 +283,13 @@ function searchSources(
         shell.showError,
       );
       const hits = withPageDates(shell, found.hits);
-      if (hasFilters(query.filters)) return { ...found, hits };
+      // Under rows of every kind: which kinds a status, sender or state left out.
+      const left = query.filters.kind === undefined && hits.length > 0;
+      const note = left ? leftOutLine(query.filters) : undefined;
+      const answer = { ...found, ...(note ? { note } : {}) };
+      if (hasFilters(query.filters)) return { ...answer, hits };
       return {
-        ...found,
+        ...answer,
         hits: withCommandHits(query.words, commands.list(), hits, mac),
       };
     },
@@ -422,13 +428,16 @@ function relatedOf(api: Shell['api'], { words, filters }: FilteredQuery) {
   });
 }
 
-/** Whether a phrase, a left-out word or `in:title` narrows: sources that match words alone leave out. */
-const textFilters = ({
-  phrases,
-  excluded,
-  titleOnly,
-}: SearchFilters): boolean =>
-  phrases !== undefined || excluded !== undefined || titleOnly === true;
+/**
+ * Whether a phrase, a left-out word, `in:title`, or a status, priority,
+ * sender, creation day or state narrows: sources that match words alone
+ * (lines in files, open tabs, search by meaning) leave out.
+ */
+const textFilters = (filters: SearchFilters): boolean =>
+  filters.phrases !== undefined ||
+  filters.excluded !== undefined ||
+  filters.titleOnly === true ||
+  hasKindBound(filters);
 
 /**
  * The open tabs `query` finds: up to a few among the other kinds, more when

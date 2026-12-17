@@ -71,12 +71,18 @@ export class ChipSet {
   }
 
   /**
-   * Takes one phrase or left-out word off a list, keeping the rest of it
+   * Takes one phrase, left-out word or `is:` flag off a list, keeping the rest of it
    * (and the whole filter once it was the last one), for `undo` while
    * `text` stays.
    */
-  takeItem(name: 'phrases' | 'excluded', item: string, text: string): void {
-    const kept = (this.#filters[name] ?? []).filter((each) => each !== item);
+  takeItem(
+    name: 'phrases' | 'excluded' | 'is',
+    item: string,
+    text: string,
+  ): void {
+    const kept = (this.#filters[name] ?? []).filter(
+      (each: string) => each !== item,
+    );
     if (kept.length === 0) return this.take(name, text);
     this.#removed = { name, filters: { [name]: [item] }, text };
     this.#filters = { ...this.#filters, [name]: kept };

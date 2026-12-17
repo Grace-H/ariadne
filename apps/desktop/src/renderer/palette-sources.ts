@@ -27,6 +27,7 @@ import {
 import type { SearchAnswer } from './palette.ts';
 import type { HitTotals } from './search-window/kinds.ts';
 import type { FilteredQuery } from './search-filters/filter-bar.ts';
+import { hasKindBound } from './search-filters/filter-words.ts';
 import {
   searchedKinds,
   searchQueryOf,
@@ -101,15 +102,14 @@ const runHit = (hit: RunSearchHit): PaletteHit => ({
  * query rules out (mail, events and sites under a project, sites beside a
  * phrase).
  */
-function sourceLimits({
-  kind,
-  project,
-  after,
-  before,
-}: SearchFilters): SearchRunKinds {
-  // A project or a span already narrows: more tasks than the usual few.
+function sourceLimits(filters: SearchFilters): SearchRunKinds {
+  const { kind, project, after, before } = filters;
+  // A project, a span or a task's state already narrows: more tasks than the usual few.
   const narrowed =
-    project !== undefined || after !== undefined || before !== undefined;
+    project !== undefined ||
+    after !== undefined ||
+    before !== undefined ||
+    hasKindBound(filters);
   if (kind === undefined)
     return {
       page: MAX_HITS,

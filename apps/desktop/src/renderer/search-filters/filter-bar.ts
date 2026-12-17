@@ -69,8 +69,8 @@ export interface FilterBar {
    * is none; the caller then searches again (`onChange` does).
    */
   choose(name: FilterName, next: SearchFilters | undefined): void;
-  /** Takes one phrase or left-out word off its list. */
-  dropItem(name: 'phrases' | 'excluded', item: string): void;
+  /** Takes one phrase, left-out word or `is:` flag off its list. */
+  dropItem(name: 'phrases' | 'excluded' | 'is', item: string): void;
   /** How hits are ordered; best match when none. */
   sort: SearchSort | undefined;
 }
@@ -132,11 +132,27 @@ function editableChip(
 }
 
 /** A kind, project or day offered; picking it keeps focus in the box. */
-function offerChip(label: string, pick: () => void): HTMLButtonElement {
+function offerChip(
+  { label, hint }: FilterSuggestion,
+  pick: () => void,
+): HTMLButtonElement {
   const offer = button(label, pick);
   offer.className = 'palette-suggestion';
+  if (hint) offer.title = hint;
   offer.addEventListener('mousedown', (event) => event.preventDefault());
   return offer;
+}
+
+/**
+ * Takes the words an offer stands for out of the box, and types in the
+ * name of a filter when that is what it offers (`status:`).
+ */
+function typeOffer(input: HTMLInputElement, offer: FilterSuggestion): void {
+  if (offer.from !== undefined) {
+    const kept = input.value.slice(0, offer.from).trimEnd();
+    input.value = kept ? `${kept} ` : '';
+  }
+  if (offer.text !== undefined) input.value += offer.text;
 }
 
 /** Moves the filters typed in full out of the box into chips, in the order typed. */
@@ -222,12 +238,11 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
   }
 
   function pick(suggestion: FilterSuggestion): void {
-    if (suggestion.from !== undefined) {
-      const kept = input.value.slice(0, suggestion.from).trimEnd();
-      input.value = kept ? `${kept} ` : '';
+    typeOffer(input, suggestion);
+    if (suggestion.filters) {
+      set.set(suggestion.filters);
+      didAction('search-chip-picked');
     }
-    set.set(suggestion.filters);
-    didAction('search-chip-picked');
     input.focus();
     options.onChange();
   }
@@ -248,7 +263,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
     chips.replaceChildren(
       ...inUse,
       ...typing,
-      ...suggestions.map((offer) => offerChip(offer.label, () => pick(offer))),
+      ...suggestions.map((offer) => offerChip(offer, () => pick(offer))),
     );
     element.hidden = chips.childElementCount === 0;
   }

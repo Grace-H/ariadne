@@ -25,6 +25,8 @@ interface ValueLine extends MenuChoice {
   add?: true;
   /** A phrase or word to take off. */
   drop?: string;
+  /** Takes the flag off the filter (a ticked state). */
+  dropFlag?: string;
 }
 
 /** A filter that holds a list of words, whose menu adds and drops them. */
@@ -32,6 +34,9 @@ const isWords = (
   def: FilterDef,
 ): def is FilterDef & { name: 'phrases' | 'excluded' } =>
   def.name === 'phrases' || def.name === 'excluded';
+
+/** The filter that takes one typed sender, asked for in a field. */
+const isSender = (def: FilterDef) => def.name === 'from';
 
 export interface FilterMenu {
   /** The Filter button, at the start of the row under the tabs. */
@@ -45,9 +50,10 @@ export interface FilterMenu {
 }
 
 /** What the field for words asks, for each list filter. */
-const ASK: Record<'phrases' | 'excluded', string> = {
+const ASK: Record<'phrases' | 'excluded' | 'from', string> = {
   phrases: 'Exact phrase',
   excluded: 'Word to leave out',
+  from: 'Sender name or address',
 };
 
 /** The lines of a filter's values menu: its values, or words to add and drop. */
@@ -67,11 +73,25 @@ function valueLinesOf(
       })),
     ];
   }
+  if (isSender(def)) {
+    const { from } = bar.chosen;
+    return [
+      { label: 'Any sender', value: { label: 'Any sender', checked: !from } },
+      {
+        label: from ? `From “${from}”: change…` : 'Choose a sender…',
+        add: true,
+        separator: true,
+      },
+    ];
+  }
   return valueChoices(def.name, { projects, now, current: bar.chosen }).map(
     (value) => ({
       value,
       label: value.label,
       checked: value.checked,
+      ...(value.item !== undefined && value.checked
+        ? { dropFlag: value.item }
+        : {}),
       ...(value.separator ? { separator: true } : {}),
     }),
   );
@@ -159,16 +179,20 @@ export function createFilterMenu(options: {
     // Nothing set yet: ask for the words at once.
     if (isWords(def) && (bar.chosen[def.name] ?? []).length === 0)
       return ask(def);
+    if (isSender(def) && !bar.chosen.from) return ask(def);
     values.open(anchor);
   }
 
   function ask(def: FilterDef): void {
-    if (!isWords(def)) return;
-    const name = def.name;
+    const name = isSender(def) ? 'from' : isWords(def) ? def.name : undefined;
+    if (!name) return;
     prompt.open(under, {
       label: ASK[name],
       add: (words) => {
-        bar.choose(name, { [name]: [words] });
+        bar.choose(
+          name,
+          name === 'from' ? { from: words } : { [name]: [words] },
+        );
         input.focus();
       },
     });
@@ -180,6 +204,8 @@ export function createFilterMenu(options: {
     if (line.add) return ask(def);
     if (line.drop !== undefined && isWords(def)) {
       bar.dropItem(def.name, line.drop);
+    } else if (line.dropFlag !== undefined) {
+      bar.dropItem('is', line.dropFlag);
     } else if (line.value) {
       bar.choose(def.name, line.value.filters);
     }

@@ -20,7 +20,10 @@ import {
  * - `in:title` looks in titles only;
  * - `page:`, `task:`, `mail:`, `event:`, `chat:`, `run:`, `file:`, `tab:`,
  *   `web:` keep to a kind; `#Project` to a project;
- * - `after:` and `before:` with a day (`friday`, `last week`, `14 dec`).
+ * - `status:` and `priority:` of tasks, `from:` a mail sender and `is:`
+ *   (`open`, `done`, `starred`, `archived`, `unread`);
+ * - `after:` and `before:` (when it changed) and `created:` with a day
+ *   (`friday`, `last week`, `14 dec`).
  *
  * The text is untrusted: it is read up to `MAX_SEARCH_TEXT` characters,
  * word by word, and every step moves on.
@@ -49,6 +52,11 @@ export function searchQueryOf(
     ...(filters.project ? { project: filters.project } : {}),
     ...(filters.after ? { after: filters.after } : {}),
     ...(filters.before ? { before: filters.before } : {}),
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.priority ? { priority: filters.priority } : {}),
+    ...(filters.from ? { from: filters.from } : {}),
+    ...(filters.created ? { created: filters.created } : {}),
+    ...(filters.is?.length ? { is: filters.is } : {}),
     ...(sort ? { sort } : {}),
   };
 }
@@ -87,6 +95,10 @@ export function parseSearchWords(text: string): SearchWords {
 /** A phrase or excluded word as written: no quote of its own to break out. */
 const plain = (text: string) => text.replaceAll('"', ' ').trim();
 
+/** A sender as typed after `from:`: in quotes when it has spaces. */
+const fromText = (from: string) =>
+  /\s/.test(plain(from)) ? `"${plain(from)}"` : plain(from);
+
 /**
  * Writes a search as the words it was read from, so reading them again
  * gives it back (`parseSearch(searchText(query))`). Words come first, so
@@ -101,9 +113,14 @@ export function searchText(query: Partial<SearchQuery>): string {
     ),
     query.titleOnly ? 'in:title' : '',
     query.kind ? `${query.kind}:` : '',
+    query.status ? `status:${query.status}` : '',
+    query.priority ? `priority:${query.priority}` : '',
+    query.from ? `from:${fromText(query.from)}` : '',
+    ...(query.is ?? []).map((flag) => `is:${flag}`),
     query.project ? `#${query.project.name}` : '',
     query.after ? `after:${query.after.words}` : '',
     query.before ? `before:${query.before.words}` : '',
+    query.created ? `created:${query.created.words}` : '',
   ];
   return parts.filter(Boolean).join(' ');
 }
