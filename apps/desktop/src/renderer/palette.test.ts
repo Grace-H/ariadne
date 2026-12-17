@@ -12,10 +12,9 @@ import {
   recentPages,
   MAX_HITS,
   type PaletteHit,
-  withFileHits,
   withMeaningHits,
-  withTaskHits,
-} from './palette.ts';
+  taskHit,
+} from './palette-hits.ts';
 import { snippetParts } from './palette-rows.ts';
 
 describe('mailHit', () => {
@@ -81,19 +80,27 @@ describe('recentPages', () => {
   });
 });
 
-describe('withTaskHits', () => {
-  it('puts the tasks the host found before pages', () => {
-    const page = pageHit({ id: 'p', title: 'Intro', snippet: '' });
+describe('taskHit', () => {
+  it('keeps the key, status and when the task last changed', () => {
     const id = '00000000-0000-4000-8000-000000000003';
+    const updatedAt = '2026-12-01T10:00:00.000Z';
     expect(
-      withTaskHits(
-        [{ id, key: 'T-3', title: 'Write the intro', status: 'todo' }],
-        [page],
-      ),
-    ).toEqual([
-      { kind: 'task', id, title: 'Write the intro', snippet: '', key: 'T-3' },
-      page,
-    ]);
+      taskHit({
+        id,
+        key: 'T-3',
+        title: 'Write the intro',
+        status: 'todo',
+        updatedAt,
+      }),
+    ).toEqual({
+      kind: 'task',
+      id,
+      title: 'Write the intro',
+      snippet: '',
+      key: 'T-3',
+      status: 'todo',
+      date: updatedAt,
+    });
   });
 });
 
@@ -240,16 +247,10 @@ describe('file lines and related matches', () => {
   it('lists the same rows whichever arrives first, even with many word matches', () => {
     const words = Array.from({ length: 18 }, (_, i) => word(`w${i}`));
     const files = [file('a'), file('b'), file('c')];
-    const filesFirst = withMeaningHits(withFileHits(words, files).hits, [
-      related,
-    ]);
-    const relatedFirst = withFileHits(
-      withMeaningHits(words, [related]),
-      files,
-    ).hits;
-    expect(filesFirst.map((hit) => hit.id)).toEqual(
-      relatedFirst.map((hit) => hit.id),
-    );
-    expect(filesFirst.at(-1)?.id).toBe('r');
+    const filesFirst = withMeaningHits([...words, ...files], [related]);
+    const relatedFirst = [...withMeaningHits(words, [related]), ...files];
+    const ids = (hits: PaletteHit[]) => hits.map((hit) => hit.id).sort();
+    expect(ids(filesFirst)).toEqual(ids(relatedFirst));
+    expect(filesFirst.some((hit) => hit.id === 'r')).toBe(true);
   });
 });

@@ -4,6 +4,9 @@ import { createPageEditor } from '@ariadne/editor';
 import * as Y from 'yjs';
 import {
   chips,
+  headings,
+  kindTab,
+  scope,
   input,
   methods,
   offers,
@@ -164,8 +167,8 @@ describe('search palette', () => {
     });
     await t.type('godot');
     expect(t.rows()).toEqual([
-      'Godot soundtrackTabmusic.example · Playing sound',
-      'DocsTabgodot.example/docs',
+      'Godot soundtrackmusic.example · Playing sound',
+      'Docsgodot.example/docs',
       'GodotBookmarkgodotengine.org',
       // Found by its words, as commands are.
       'Mute tab: Godot soundtrack',
@@ -197,8 +200,8 @@ describe('search palette', () => {
     ]);
     await t.type('tab: radio');
     expect(t.rows()).toEqual([
-      'RadioTabOther window · radio.example · Muted',
-      'NewsTabradio.example',
+      'RadioOther window · radio.example · Muted',
+      'Newsradio.example',
     ]);
     t.enter();
     await vi.runAllTimersAsync();
@@ -229,7 +232,7 @@ describe('search palette', () => {
     ]);
     t.showOtherTab.mockResolvedValue(false);
     await t.type('tab:');
-    expect(t.rows()).toEqual(['RadioTabOther window · radio.example']);
+    expect(t.rows()).toEqual(['RadioOther window · radio.example']);
     t.enter();
     await vi.runAllTimersAsync();
     expect(t.shell.showError).toHaveBeenCalledWith(
@@ -248,7 +251,7 @@ describe('search palette', () => {
       tabs: [openTab('a', { url: 'https://radio.example/', title: 'Radio' })],
     });
     await t.type('radio');
-    expect(t.rows()).toEqual(['RadioTabradio.example']);
+    expect(t.rows()).toEqual(['Radioradio.example']);
     expect(t.shell.showError).toHaveBeenCalled();
     t.browser.push({ version: 3, activeId: undefined, tabs: [] });
     t.enter();
@@ -262,7 +265,7 @@ describe('search palette', () => {
   it('lists every open tab for tab:, and says when none is open', async () => {
     const t = setUp();
     await t.type('tab:');
-    expect(chips()).toEqual(['Tabs']);
+    expect(kindTab()).toBe('Browser');
     expect(document.querySelector('.palette-empty')?.textContent).toBe(
       'No tabs are open in the Browser. Open one there with Ctrl+T.',
     );
@@ -277,8 +280,12 @@ describe('search palette', () => {
     t.call.mockClear();
     t.sources.mockClear();
     await t.type('tab:');
-    expect(t.rows()).toEqual(['ATaba.example', 'BTabb.example · Muted']);
-    expect(t.call).not.toHaveBeenCalled();
+    expect(t.rows()).toEqual(['Aa.example', 'Bb.example · Muted']);
+    // The host is asked only for the other tabs' counts.
+    expect(t.sources).not.toHaveBeenCalledWith(
+      'browserHistory.suggest',
+      expect.objectContaining({ limit: 50 }),
+    );
     await t.type('tab: after:yesterday');
     expect(document.querySelector('.palette-empty')?.textContent).toBe(
       'Open tabs have no date. Remove the date filter to find them.',
@@ -335,7 +342,7 @@ describe('search palette', () => {
       tabs: [other, { ...radio, siteMuted: true, muted: true }],
     });
     await t.type('radio');
-    expect(t.rows()).toContain('RadioTabradio.example:8000/live · Muted');
+    expect(t.rows()).toContain('Radioradio.example:8000/live · Muted');
     await t.type('mute site');
     expect(t.rows()).toEqual(['Unmute this site']);
     t.enter();
@@ -367,11 +374,13 @@ describe('search palette', () => {
       },
     ];
     await t.type('lan');
-    expect(t.rows()).toEqual(['T-1Hang the lantern', 'Planning']);
+    // The page whose title matched is the top result.
+    expect(headings()).toEqual(['Top result', 'Tasks']);
+    expect(t.rows()).toEqual(['Planning', 'Hang the lanternT-1To do']);
     const marks = [...document.querySelectorAll('.hit-title mark')];
     expect(marks.map((mark) => mark.textContent)).toEqual([
-      'lantern',
       'Planning',
+      'lantern',
     ]);
   });
 
@@ -395,12 +404,15 @@ describe('search palette', () => {
       [...document.querySelectorAll('.hit-place')].map(
         (line) => line.textContent,
       );
-    expect(places()).toEqual(['Game', place, 'Work', 'Game › Art']);
+    // The first page is the top result; the related one stays with Pages.
+    expect(places()).toEqual([place, 'Game › Art', 'Game', 'Work']);
     const line = document.querySelector<HTMLElement>(
       '[data-kind=page] .hit-place',
     )!;
     expect(line.title).toBe(place);
-    expect(line.nextElementSibling?.textContent).toBe('detail');
+    expect(
+      document.querySelector('[data-kind=page] .hit-snippet')?.textContent,
+    ).toBe('detail');
     t.palette.hide();
     requestSearch({ kind: 'page' }, 'notes');
     await vi.advanceTimersByTimeAsync(100);
@@ -427,7 +439,7 @@ describe('search palette', () => {
       query: 'ann',
       limit: 5,
     });
-    expect(t.rows()).toEqual(['Annual plan', 'LunchMailInboxAnn Lee']);
+    expect(t.rows()).toEqual(['Annual plan', 'LunchInboxAnn Lee']);
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     t.enter();
     await vi.runAllTimersAsync();
@@ -455,7 +467,7 @@ describe('search palette', () => {
       query: 'gravity',
       limit: 5,
     });
-    expect(t.rows()).toEqual(['Fix the jumpRunthe gravity was off']);
+    expect(t.rows()).toEqual(['Fix the jumpthe gravity was off']);
     t.enter();
     await vi.runAllTimersAsync();
     expect(t.openRun).toHaveBeenCalledWith(id);
@@ -473,11 +485,14 @@ describe('search palette', () => {
       limit: 5,
     });
     expect(t.call).not.toHaveBeenCalledWith('tasks.list');
+    // The command whose title starts as typed is the top result.
+    expect(headings()).toEqual(['Top result', 'Pages', 'Tasks']);
     expect(t.rows()).toEqual([
       'New task',
-      'T-3Plan new task flow',
       'New task ideas',
+      'Plan new task flowT-3To do',
     ]);
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     t.enter();
     await vi.runAllTimersAsync();
@@ -524,7 +539,7 @@ describe('search palette', () => {
     });
     expect(t.rows()).toEqual([
       'Spawn notes',
-      'Director.cs:42In filesvoid SpawnWave() {',
+      'Director.cs:42void SpawnWave() {',
     ]);
     expect(document.querySelector('li[data-kind=file] mark')?.textContent).toBe(
       'Spawn',
@@ -601,51 +616,31 @@ describe('search palette', () => {
 });
 
 describe('search palette filters', () => {
-  it('narrows to a kind typed in the box, as a chip, listing up to 50', async () => {
+  it('narrows to a kind typed in the box, as its tab, listing up to 50', async () => {
     const t = setUp();
     await t.type('page: new');
     expect(input().value).toBe('new');
-    expect(chips()).toEqual(['Pages']);
+    expect(kindTab()).toBe('Pages');
+    expect(chips()).toEqual([]);
     expect(t.sources).toHaveBeenCalledWith('pages.search', {
       query: 'new',
       limit: 50,
     });
-    expect(methods(t.sources)).not.toContain('tasks.search');
-    expect(methods(t.sources)).not.toContain('mail.search');
-    // A narrowed search lists no commands.
+    // The other kinds are asked for their tabs' counts alone.
+    expect(t.sources).toHaveBeenCalledWith('tasks.search', {
+      query: 'new',
+      limit: 1,
+    });
+    // A narrowed search lists no commands, and no other kind.
     expect(t.rows()).toEqual(['New task ideas']);
-  });
-
-  it('offers the kinds as chips and narrows to the one picked', async () => {
-    const t = setUp();
-    await t.type('lunch');
-    expect(offers()).toEqual([
-      'Pages',
-      'Tasks',
-      'Mail',
-      'Events',
-      'Chats',
-      'Runs',
-      'Files',
-      'Tabs',
-      'Web',
-    ]);
-    t.call.mockClear();
-    t.sources.mockClear();
-    document
-      .querySelectorAll<HTMLButtonElement>('.palette-suggestion')[2]!
-      .click();
-    await vi.advanceTimersByTimeAsync(100);
-    expect(chips()).toEqual(['Mail']);
-    expect(offers()).toEqual([]);
-    expect(methods(t.sources)).toEqual(['mail.search']);
-    expect(document.activeElement).toBe(input());
+    expect(headings()).toEqual([]);
   });
 
   it('keeps to a project typed with #, its chats included, leaving out mail and sites', async () => {
     const t = setUp();
     await t.type('#ember run plan');
-    expect(chips()).toEqual(['#Ember Run']);
+    expect(scope()).toBe('Ember Run');
+    expect(chips()).toEqual([]);
     expect(input().value).toBe('plan');
     expect(t.sources).toHaveBeenCalledWith('pages.search', {
       query: 'plan',
@@ -672,7 +667,8 @@ describe('search palette filters', () => {
     await t.type('plan #emb');
     expect(offers()).toEqual(['#Ember Run']);
     await press('Tab');
-    expect(chips()).toEqual(['#Ember Run']);
+    expect(scope()).toBe('Ember Run');
+    expect(kindTab()).toBe('All');
     expect(input().value).toBe('plan ');
     expect(t.call).toHaveBeenLastCalledWith(
       'search.meaning',
@@ -684,8 +680,9 @@ describe('search palette filters', () => {
     const t = setUp();
     document.querySelector<HTMLButtonElement>('#project-search')!.click();
     await vi.advanceTimersByTimeAsync(100);
-    expect(chips()).toEqual(['#Ember Run']);
-    expect(offers()[0]).toBe('All projects');
+    expect(scope()).toBe('Ember Run');
+    const widen = document.querySelector<HTMLButtonElement>('.palette-widen')!;
+    expect(widen.hidden).toBe(false);
     // Before anything is typed, the project's latest pages and tasks.
     expect(t.sources).toHaveBeenCalledWith('pages.search', {
       query: '',
@@ -699,12 +696,10 @@ describe('search palette filters', () => {
     );
     t.call.mockClear();
     t.sources.mockClear();
-    document
-      .querySelector<HTMLButtonElement>('.palette-suggestion[data-widen]')!
-      .click();
+    widen.click();
     await vi.advanceTimersByTimeAsync(400);
-    expect(chips()).toEqual([]);
-    expect(offers()).not.toContain('All projects');
+    expect(scope()).toBeUndefined();
+    expect(widen.hidden).toBe(true);
     expect(input().value).toBe('plan');
     expect(document.activeElement).toBe(input());
     expect(t.sources).toHaveBeenCalledWith('tasks.search', {
@@ -713,18 +708,18 @@ describe('search palette filters', () => {
     });
     // Ctrl+Z puts the project back.
     await press('z', { ctrlKey: true });
-    expect(chips()).toEqual(['#Ember Run']);
+    expect(scope()).toBe('Ember Run');
   });
 
   it('searches everything from the sidebar under All projects, and from the title bar always', async () => {
     const t = setUp();
     t.shell.selectedProject = undefined;
     document.querySelector<HTMLButtonElement>('#project-search')!.click();
-    expect(chips()).toEqual([]);
+    expect(scope()).toBeUndefined();
     t.palette.hide();
     t.shell.selectedProject = 'game';
     document.querySelector<HTMLButtonElement>('#search')!.click();
-    expect(chips()).toEqual([]);
+    expect(scope()).toBeUndefined();
   });
 
   it('runs Search this project from its key, narrowing a search already open, and searches everything under All projects', async () => {
@@ -734,15 +729,15 @@ describe('search palette filters', () => {
     expect(command().key).toBe('shift+f');
     document.querySelector<HTMLButtonElement>('#search')!.click();
     await t.type('plan');
-    expect(chips()).toEqual([]);
+    expect(scope()).toBeUndefined();
     command().run();
     await vi.advanceTimersByTimeAsync(100);
-    expect(chips()).toEqual(['#Ember Run']);
+    expect(scope()).toBe('Ember Run');
     expect(input().value).toBe('plan');
     t.palette.hide();
     t.shell.selectedProject = undefined;
     command().run();
-    expect(chips()).toEqual([]);
+    expect(scope()).toBeUndefined();
   });
 
   it('keeps to days from after: and before:, from local midnight', async () => {
@@ -824,7 +819,7 @@ describe('search palette filters', () => {
   it('lists the latest in scope when only filters are given', async () => {
     const t = setUp();
     await t.type('task:');
-    expect(chips()).toEqual(['Tasks']);
+    expect(kindTab()).toBe('Tasks');
     expect(t.sources).toHaveBeenCalledWith('tasks.search', {
       query: '',
       limit: 50,
@@ -834,18 +829,19 @@ describe('search palette filters', () => {
   it('takes the last chip off with Backspace and puts it back with Ctrl+Z', async () => {
     const t = setUp();
     await t.type('page: #ember run ');
-    expect(chips()).toEqual(['Pages', '#Ember Run']);
+    const narrowed = () => [kindTab(), scope()];
+    expect(narrowed()).toEqual(['Pages', 'Ember Run']);
     input().setSelectionRange(0, 0);
     await press('Backspace');
-    expect(chips()).toEqual(['Pages']);
+    expect(narrowed()).toEqual(['Pages', undefined]);
     expect(
       document.querySelector('.palette-filters [role=status]')?.textContent,
     ).toContain('#Ember Run filter removed');
     await press('z', { ctrlKey: true });
-    expect(chips()).toEqual(['Pages', '#Ember Run']);
+    expect(narrowed()).toEqual(['Pages', 'Ember Run']);
     await press('Backspace');
     await press('Backspace');
-    expect(chips()).toEqual([]);
+    expect(narrowed()).toEqual(['All', undefined]);
     // Nothing left to search for: the palette offers what it does at first.
     expect(t.rows()).toEqual([
       'Ask the assistant about this page',
@@ -855,7 +851,8 @@ describe('search palette filters', () => {
 
   it('takes a chip off when its × is pressed, keeping focus in the box', async () => {
     const t = setUp();
-    await t.type('web: docs');
+    await t.type('in:title docs');
+    expect(chips()).toEqual(['Title only']);
     document.querySelector<HTMLButtonElement>('button.filter-chip')!.click();
     await vi.advanceTimersByTimeAsync(100);
     expect(chips()).toEqual([]);
@@ -875,7 +872,7 @@ describe('search palette filters', () => {
       },
     ];
     await t.type('chat: cave');
-    expect(t.rows()).toEqual(['Cave ideasChathow deep is the cave']);
+    expect(t.rows()).toEqual(['Cave ideashow deep is the cave']);
     t.enter();
     await vi.runAllTimersAsync();
     expect(t.openConversation).toHaveBeenCalledWith('c-1', 12);
@@ -925,8 +922,8 @@ describe('search palette before anything is typed', () => {
     const t = setUp({ opened, openNow: { kind: 'page', id: 'p-now' } });
     await t.type('');
     expect(t.rows()).toEqual([
-      'T-4Fix the jump',
-      'Boss fightChat',
+      'Fix the jumpT-4',
+      'Boss fight',
       'Old plan',
       'Ask the assistant about this page',
       'New task in Ember Run',
@@ -989,14 +986,14 @@ describe('search palette before anything is typed', () => {
       ],
     });
     await t.type('');
-    expect(t.rows().slice(0, 2)).toEqual(['InvoiceMail', 'Fix loginRun']);
+    expect(t.rows().slice(0, 2)).toEqual(['Invoice', 'Fix login']);
     t.enter();
     expect(t.openMail).toHaveBeenCalledWith(7);
 
     document.body.insertAdjacentHTML('beforeend', '<main data-view="mail">');
     t.state.openNow = { kind: 'mail', id: '7' };
     await t.type('');
-    expect(t.rows()[0]).toBe('Fix loginRun');
+    expect(t.rows()[0]).toBe('Fix login');
     t.enter();
     expect(t.openRun).toHaveBeenCalledWith(run);
   });
@@ -1009,7 +1006,7 @@ describe('search palette before anything is typed', () => {
       taskList: [{ id: 't-1', projectId: 'old' }],
     });
     await t.type('');
-    expect(t.rows().slice(0, 2)).toEqual(['Level ideas', 'Boss fightChat']);
+    expect(t.rows().slice(0, 2)).toEqual(['Level ideas', 'Boss fight']);
   });
 
   it('keeps the page behind another view, and leaves out the conversation in front', async () => {
@@ -1021,7 +1018,7 @@ describe('search palette before anything is typed', () => {
     t.state.openNow = { kind: 'conversation', id: 'c-1' };
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await t.type('');
-    expect(t.rows()).not.toContain('Boss fightChat');
+    expect(t.rows()).not.toContain('Boss fight');
   });
 
   it('points the box at a row in the second group', async () => {

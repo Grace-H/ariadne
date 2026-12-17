@@ -1,7 +1,13 @@
-import { MATCH_END, MATCH_START } from '@ariadne/contracts';
+import { MATCH_END, MATCH_START, TASK_STATUS_LABELS } from '@ariadne/contracts';
 import { prependIcon } from './page-icons/icon-label.ts';
 import { el } from './dom.ts';
-import type { PaletteHit, PaletteOptions } from './palette.ts';
+import { icon, type IconName } from './icons.ts';
+import type { PaletteHit } from './palette-hits.ts';
+import type { PaletteOptions } from './palette.ts';
+import { hitDate } from './search-window/hit-date.ts';
+import { countText, type KindTab } from './search-window/kinds.ts';
+import type { ShowAll } from './search-window/result-groups.ts';
+import { STATUS_ICONS } from './task-marks/mark-icons.ts';
 
 /** A piece of a search snippet, marked when it is a matched word. */
 export interface SnippetPart {
@@ -82,15 +88,125 @@ export function placeLine(place: string): HTMLElement {
   );
 }
 
+/** Each kind's mark at a row's start; a task shows its status instead. */
+const KIND_ICONS: Record<PaletteHit['kind'], IconName | undefined> = {
+  page: 'pages',
+  task: 'tasks',
+  command: undefined,
+  tab: 'browser',
+  site: 'link',
+  event: 'calendar',
+  mail: 'mail',
+  chat: 'chat',
+  run: 'agents',
+  file: 'file',
+};
+
+/**
+ * Tags a heading already says (a row under Mail is mail), kept for
+ * screen readers; the others (Archived, Bookmark, Visited) show.
+ */
+const KIND_TAGS = new Set(['Mail', 'Chat', 'Run', 'Event', 'Tab', 'In files']);
+
+/** The mark at a row's start: a page's own icon, a task's status, else its kind. */
+function leadMark(
+  hit: PaletteHit,
+  pageIcon: (id: string) => string,
+): HTMLElement {
+  const lead = el('span', { className: 'hit-lead' });
+  const own = hit.kind === 'page' ? pageIcon(hit.id) : '';
+  if (own) prependIcon(lead, own);
+  else if (hit.kind === 'task' && hit.status)
+    lead.append(icon(STATUS_ICONS[hit.status]));
+  else {
+    const kind = KIND_ICONS[hit.kind];
+    if (kind) lead.append(icon(kind));
+  }
+  return lead;
+}
+
+/** Rows whose snippet says where or when they are (an address, a time): it stays on the title's line. */
+const SNIPPET_IN_LINE = new Set<PaletteHit['kind']>(['tab', 'site', 'event']);
+
+/**
+ * What follows the title on its line: a task's key and status, marks, where
+ * it lives, and a tab's or site's address or an event's time.
+ */
+function metaLine(hit: PaletteHit): HTMLElement {
+  const meta = el('span', { className: 'hit-meta' });
+  if (hit.key)
+    meta.append(el('span', { className: 'hit-key', textContent: hit.key }));
+  if (hit.status)
+    meta.append(el('span', { textContent: TASK_STATUS_LABELS[hit.status] }));
+  const shownTag = hit.tag && !KIND_TAGS.has(hit.tag) ? hit.tag : undefined;
+  if (hit.related)
+    meta.append(
+      el('span', { className: 'hit-related', textContent: 'Related' }),
+    );
+  if (shownTag) {
+    const tag = el('span', { className: 'hit-tag', textContent: shownTag });
+    tag.setAttribute('aria-hidden', 'true');
+    meta.append(tag);
+  }
+  if (hit.place) meta.append(placeLine(hit.place));
+  if (hit.snippet && SNIPPET_IN_LINE.has(hit.kind)) {
+    const where = el('span', { className: 'hit-where' });
+    appendMarked(where, hit.snippet);
+    meta.append(where);
+  }
+  return meta;
+}
+
+/** The row's end: its key hints while the keys are on it, else its date or command key. */
+function rowEnd(hit: PaletteHit, active: boolean): HTMLElement | undefined {
+  if (hit.shortcut)
+    return el('kbd', { className: 'hit-shortcut', textContent: hit.shortcut });
+  if (active) {
+    const keys = el(
+      'span',
+      { className: 'hit-keys' },
+      el('kbd', { textContent: '↵' }),
+      ' Open',
+    );
+    keys.setAttribute('aria-hidden', 'true');
+    return keys;
+  }
+  const when = hit.date ? hitDate(hit.date) : '';
+  if (hit.date && when) {
+    const date = el('span', { className: 'hit-date', textContent: when });
+    date.title = new Date(hit.date).toLocaleString();
+    return date;
+  }
+  return undefined;
+}
+
+/** Join on an event with a call: pressed alone, or Alt+Enter from the box. */
+function joinButton(index: number, choose: Choose): HTMLElement {
+  // The box keeps the keyboard. An option in a listbox can't contain
+  // another focusable control, so expose the same action on Alt+Enter.
+  const join = el(
+    'span',
+    { className: 'hit-join', title: 'Join call (Alt+Enter)' },
+    'Join ',
+    el('kbd', { textContent: 'Alt+Enter' }),
+  );
+  join.setAttribute('aria-hidden', 'true');
+  // Stop the row around it from also starting a press.
+  join.addEventListener('mousedown', (event) => event.stopPropagation());
+  onPrimaryPress(join, () => choose(index, 'join'));
+  return join;
+}
+
+type Choose = (index: number, action?: 'open' | 'join') => void;
+
 /** One result row, the `index`th; pressing it chooses that hit. */
 function hitItem(
   hit: PaletteHit,
   { index, active }: { index: number; active: boolean },
   pageIcon: (id: string) => string,
-  choose: (index: number, join?: boolean) => void,
+  choose: Choose,
 ): HTMLLIElement {
-  const item = document.createElement('li');
-  item.id = `palette-hit-${index}`;
+  const item = el('li', { id: `palette-hit-${index}` });
   item.setAttribute('role', 'option');
   item.setAttribute('aria-selected', String(active));
   item.dataset.kind = hit.kind;
@@ -98,75 +214,71 @@ function hitItem(
   // Read out too: a command and a page can have the same words.
   if (hit.kind === 'command') item.setAttribute('aria-description', 'Command');
   if (hit.tag) item.setAttribute('aria-description', hit.tag);
-  if (hit.key) {
-    const key = document.createElement('span');
-    key.className = 'hit-key';
-    key.textContent = hit.key;
-    item.append(key);
-  }
-  const title = document.createElement('span');
-  title.className = 'hit-title';
+  const title = el('span', { className: 'hit-title' });
   if (hit.titleMatch) appendMarked(title, hit.titleMatch);
   else title.textContent = hit.title || 'Untitled';
-  if (hit.kind === 'page') prependIcon(title, pageIcon(hit.id));
-  item.append(title);
-  if (hit.shortcut) {
-    const shortcut = document.createElement('kbd');
-    shortcut.className = 'hit-shortcut';
-    shortcut.textContent = hit.shortcut;
-    item.append(shortcut);
-  }
-  if (hit.tag) {
-    const tag = document.createElement('span');
-    tag.className = 'hit-related';
-    tag.textContent = hit.tag;
-    tag.setAttribute('aria-hidden', 'true');
-    item.append(tag);
-  }
-  if (hit.related) {
-    // Found by meaning: the typed words may not appear. Read out too.
-    const tag = document.createElement('span');
-    tag.className = 'hit-related';
-    tag.textContent = 'Related';
-    item.append(tag);
-  }
-  if (hit.place) item.append(placeLine(hit.place));
-  if (hit.snippet) {
-    const snippet = document.createElement('span');
-    snippet.className = 'hit-snippet';
+  const line = el('span', { className: 'hit-line' }, title, metaLine(hit));
+  item.append(leadMark(hit, pageIcon), line);
+  const end = rowEnd(hit, active);
+  if (end) item.append(end);
+  // Words that matched in the body, when the title says nothing of them;
+  // a line found inside a file always.
+  const body =
+    !SNIPPET_IN_LINE.has(hit.kind) && (!hit.titleMatch || hit.kind === 'file');
+  if (hit.snippet && body) {
+    const snippet = el('span', { className: 'hit-snippet' });
     appendMarked(snippet, hit.snippet);
     item.append(snippet);
   }
   if (hit.event?.callUrl) {
-    // The box keeps the keyboard. An option in a listbox can't contain
-    // another focusable control, so expose the same action on Alt+Enter.
-    const join = el(
-      'span',
-      { className: 'hit-join', title: 'Join call (Alt+Enter)' },
-      'Join ',
-      el('kbd', { textContent: 'Alt+Enter' }),
-    );
-    join.setAttribute('aria-hidden', 'true');
     item.setAttribute(
       'aria-description',
       'Event. Press Alt+Enter to join the call.',
     );
-    // Stop the row around it from also starting a press.
-    join.addEventListener('mousedown', (event) => event.stopPropagation());
-    onPrimaryPress(join, () => choose(index, true));
-    item.append(join);
+    item.append(joinButton(index, choose));
   }
   onPrimaryPress(item, () => choose(index));
   return item;
 }
 
+/** A group's heading, with Show all N when it lists fewer than there are. */
+function groupHead(
+  id: string,
+  section: string,
+  showAll: ShowAll | undefined,
+  pickTab: (tab: KindTab) => void,
+): HTMLElement {
+  const name = el('div', { id, textContent: section });
+  // The group says its name; the text alone would say it twice.
+  name.setAttribute('aria-hidden', 'true');
+  const head = el('div', { className: 'palette-heading' }, name);
+  if (showAll) {
+    const all = el(
+      'button',
+      { type: 'button', className: 'palette-show-all', tabIndex: -1 },
+      `Show all ${countText(showAll.count)}`,
+      icon('chevronRight'),
+    );
+    all.setAttribute(
+      'aria-label',
+      `Show all ${countText(showAll.count)} in ${section}`,
+    );
+    all.addEventListener('mousedown', (event) => event.preventDefault());
+    all.addEventListener('click', () => pickTab(showAll.tab));
+    head.append(all);
+  }
+  return head;
+}
+
 /**
- * Rows as the list holds them: those under a heading (Recent, Suggested)
- * in a group named by it, so screen readers say it too; others as they are.
+ * Rows as the list holds them: those under a heading (Recent, Top result,
+ * Pages) in a group named by it, so screen readers say it too; others as
+ * they are.
  */
 function grouped(
   hits: readonly PaletteHit[],
   rows: readonly HTMLLIElement[],
+  heads: { showAll: ReadonlyMap<string, ShowAll>; pickTab(tab: KindTab): void },
 ): HTMLLIElement[] {
   const items: HTMLLIElement[] = [];
   let group: HTMLUListElement | undefined;
@@ -180,19 +292,15 @@ function grouped(
     }
     if (!group || hits[index - 1]?.section !== section) {
       const id = `palette-section-${items.length}`;
-      const item = document.createElement('li');
-      item.className = 'palette-section';
+      const item = el('li', { className: 'palette-section' });
       item.setAttribute('role', 'group');
       item.setAttribute('aria-labelledby', id);
-      const heading = document.createElement('div');
-      heading.id = id;
-      heading.className = 'palette-heading';
-      // The group says its name; the text alone would say it twice.
-      heading.setAttribute('aria-hidden', 'true');
-      heading.textContent = section;
-      group = document.createElement('ul');
+      group = el('ul');
       group.setAttribute('role', 'presentation');
-      item.append(heading, group);
+      item.append(
+        groupHead(id, section, heads.showAll.get(section), heads.pickTab),
+        group,
+      );
       items.push(item);
     }
     group.append(row);
@@ -200,29 +308,37 @@ function grouped(
   return items;
 }
 
+export interface ResultsState {
+  hits: PaletteHit[];
+  active: number;
+  note: string;
+  showAll: ReadonlyMap<string, ShowAll>;
+  pickTab(tab: KindTab): void;
+}
+
 export function renderResults(
-  options: PaletteOptions,
-  { hits, active, note }: { hits: PaletteHit[]; active: number; note: string },
+  options: Pick<PaletteOptions, 'list' | 'input' | 'pageIcon'>,
+  state: ResultsState,
   emptyText: () => string,
-  choose: (index: number, join?: boolean) => void,
+  choose: Choose,
 ): void {
   const { list, input } = options;
+  const { hits, active, note } = state;
   const rows = hits.map((hit, index) =>
     hitItem(hit, { index, active: index === active }, options.pageIcon, choose),
   );
-  list.replaceChildren(...grouped(hits, rows));
-  const empty = document.createElement('li');
-  empty.className = 'palette-empty';
-  empty.setAttribute('role', 'presentation');
+  list.replaceChildren(...grouped(hits, rows, state));
   if (hits.length === 0 && !note) {
-    empty.textContent = emptyText();
+    const empty = el('li', {
+      className: 'palette-empty',
+      textContent: emptyText(),
+    });
+    empty.setAttribute('role', 'presentation');
     list.append(empty);
   }
   if (note) {
-    const item = document.createElement('li');
-    item.className = 'palette-note';
+    const item = el('li', { className: 'palette-note', textContent: note });
     item.setAttribute('role', 'presentation');
-    item.textContent = note;
     list.append(item);
   }
   input.setAttribute('aria-expanded', String(hits.length > 0));

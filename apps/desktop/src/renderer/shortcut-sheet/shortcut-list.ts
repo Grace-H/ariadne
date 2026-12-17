@@ -139,7 +139,10 @@ const PALETTE: readonly ShortcutEntry[] = [
   type('Show only commands', '>'),
   type('Find a task by its key', 'T-12'),
   press('Move through the results', 'ArrowUp', 'ArrowDown'),
+  press('Jump to the next or previous group', 'Mod-ArrowDown', 'Mod-ArrowUp'),
+  press('Next or previous kind', 'Tab', 'Shift-Tab'),
   press('Open or run the highlighted one', 'Enter'),
+  press('Open a page in a new window, or join an event’s call', 'Mod-Enter'),
   press('Join the highlighted event’s call', 'Alt-Enter'),
 ];
 

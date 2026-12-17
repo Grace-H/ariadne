@@ -31,24 +31,12 @@ describe('chipLabel', () => {
 });
 
 describe('filterSuggestions', () => {
-  const offered = (text: string, filters = {}) =>
-    filterSuggestions(text, { projects, filters, now }).map(
-      (offer) => offer.label,
-    );
+  const offered = (text: string) =>
+    filterSuggestions(text, { projects, now }).map((offer) => offer.label);
 
-  it('offers the kinds until one is chosen', () => {
-    expect(offered('')).toEqual([
-      'Pages',
-      'Tasks',
-      'Mail',
-      'Events',
-      'Chats',
-      'Runs',
-      'Files',
-      'Tabs',
-      'Web',
-    ]);
-    expect(offered('plan', { kind: 'page' })).toEqual([]);
+  it('offers no kinds: they are the window’s tabs', () => {
+    expect(offered('')).toEqual([]);
+    expect(offered('plan')).toEqual([]);
   });
 
   it('offers projects by any word of their name after #', () => {
@@ -56,13 +44,9 @@ describe('filterSuggestions', () => {
     expect(offered('plan #gar')).toEqual(['#Garden']);
     // A name of several words, still being typed.
     expect(offered('plan #cave g')).toEqual(['#Cave Game']);
-    expect(offered('plan #cave x')).toHaveLength(9);
+    expect(offered('plan #cave x')).toEqual([]);
     expect(offered('#nothing')).toEqual([]);
-    const [first] = filterSuggestions('plan #gar', {
-      projects,
-      filters: {},
-      now,
-    });
+    const [first] = filterSuggestions('plan #gar', { projects, now });
     expect(first).toMatchObject({
       filters: { project: { id: 'p-garden' } },
       from: 5,
@@ -71,7 +55,7 @@ describe('filterSuggestions', () => {
 
   it('offers days after after: and before:', () => {
     const days = (text: string) =>
-      filterSuggestions(text, { projects, filters: {}, now }).map(
+      filterSuggestions(text, { projects, now }).map(
         (offer) => offer.filters.after?.day ?? offer.filters.before?.day,
       );
     expect(offered('after:').slice(0, 3)).toEqual([

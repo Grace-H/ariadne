@@ -36,7 +36,7 @@ const SOURCE_METHODS: Record<HostSearchKind, string> = {
  * and a source answering an `Error` fails.
  */
 function hostSearch(
-  { query, kinds = {} }: RpcParams<'search.run'>,
+  { query, kinds = {}, offset = 0 }: RpcParams<'search.run'>,
   sources: (method: string, asked: Record<string, unknown>) => unknown,
 ): SearchRunResult {
   const result: SearchRunResult = { failed: [] };
@@ -54,8 +54,9 @@ function hostSearch(
     if (found instanceof Error)
       result.failed.push({ kind, message: found.message });
     else {
-      const hits = (found ?? []) as never[];
-      Object.assign(result, { [kind]: { hits, total: hits.length } });
+      const all = (found ?? []) as never[];
+      const hits = all.slice(offset, offset + limit);
+      Object.assign(result, { [kind]: { hits, total: all.length } });
     }
   }
   return result;
@@ -125,6 +126,7 @@ export function setUp(start: Partial<StartState> = {}) {
   const showView = vi.fn();
   const openEvent = vi.fn();
   const openExternal = vi.fn(async () => undefined);
+  const openPageWindow = vi.fn(async () => undefined);
   let changed: () => void = () => undefined;
 
   const showTasks = vi.fn();
@@ -138,6 +140,7 @@ export function setUp(start: Partial<StartState> = {}) {
       showOtherTab,
       openProjectFile,
       openExternal,
+      openPageWindow,
       onHostEvent: (listener: (event: { event: string }) => void) => {
         changed = () => listener({ event: 'calendars.changed' });
       },
@@ -204,7 +207,7 @@ export function setUp(start: Partial<StartState> = {}) {
   };
   const rows = () =>
     [...document.querySelectorAll('#palette-results [role=option]')].map(
-      (row) => row.textContent,
+      rowWords,
     );
   const enter = () =>
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
@@ -216,6 +219,7 @@ export function setUp(start: Partial<StartState> = {}) {
     },
     sharedFolders,
     openExternal,
+    openPageWindow,
     changed,
     call,
     /** What each kind's search was asked, by its own method's name and params. */
@@ -242,6 +246,20 @@ export function setUp(start: Partial<StartState> = {}) {
   };
 }
 
+/**
+ * What a row says, less its date and the keys shown on the row the keys
+ * are on, which tests of their own check.
+ */
+function rowWords(row: Element): string {
+  return [...row.childNodes]
+    .filter(
+      (node) =>
+        !(node instanceof Element && node.matches('.hit-keys, .hit-date')),
+    )
+    .map((node) => node.textContent)
+    .join('');
+}
+
 export const input = () =>
   document.querySelector<HTMLInputElement>('#palette-input')!;
 
@@ -253,6 +271,26 @@ export const offers = () =>
   [...document.querySelectorAll('.palette-filters .palette-suggestion')].map(
     (offer) => offer.textContent,
   );
+/** The kind tab chosen: a tab in the row, or the kind More shows. */
+export const kindTab = () =>
+  document
+    .querySelector(
+      '.palette-tab[aria-selected=true], .palette-more[data-on=true]',
+    )
+    ?.textContent?.replace(/\d+$/, '');
+
+/** The project a search keeps to, as the chip in the box says it. */
+export const scope = () => {
+  const chip = document.querySelector<HTMLElement>('.palette-scope-wrap');
+  return chip && !chip.hidden ? chip.textContent : undefined;
+};
+
+/** The headings over the results, in order. */
+export const headings = () =>
+  [...document.querySelectorAll('.palette-heading > div')].map(
+    (heading) => heading.textContent,
+  );
+
 export const methods = (call: { mock: { calls: unknown[][] } }) =>
   call.mock.calls.map(([method]) => method);
 

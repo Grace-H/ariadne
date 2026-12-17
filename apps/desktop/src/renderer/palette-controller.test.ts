@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { MeaningResult } from '@ariadne/contracts';
-import { createPalette, pageHit, type PaletteHit } from './palette.ts';
+import { createPalette } from './palette.ts';
+import { pageHit, type PaletteHit } from './palette-hits.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hit = (id: string): PaletteHit => pageHit({ id, title: id, snippet: '' });
@@ -19,7 +20,7 @@ function setup(
     input: document.querySelector<HTMLInputElement>('#q')!,
     list: document.querySelector<HTMLUListElement>('#list')!,
     // These tests type words alone: no filter bar.
-    search: (query) => search(query.words),
+    search: async (query) => ({ hits: await search(query.words), totals: {} }),
     ...(related ? { related: (query) => related(query.words) } : {}),
     start: () => [hit('recent')],
     pageIcon: (id) => (id === 'design' ? '🎮' : ''),
@@ -37,8 +38,8 @@ function setup(
 }
 
 const titles = () =>
-  [...document.querySelectorAll('#list [role=option]')].map(
-    (li) => li.textContent,
+  [...document.querySelectorAll('#list [role=option] .hit-title')].map(
+    (title) => title.textContent,
   );
 
 beforeEach(() => vi.useFakeTimers());
@@ -84,7 +85,9 @@ describe('palette', () => {
     const mark = document.querySelector('#list .page-icon')!;
     expect(mark.textContent).toBe('🎮');
     expect(mark.getAttribute('aria-hidden')).toBe('true');
-    expect(mark.parentElement?.textContent).toBe('🎮design');
+    expect(mark.closest('li')?.querySelector('.hit-title')?.textContent).toBe(
+      'design',
+    );
   });
 
   it('opens the result for what was just typed when Enter comes early', async () => {
@@ -178,7 +181,34 @@ describe('palette with search by meaning', () => {
 
     release({ hits: [meaning('waves')], state: 'ready' });
     await vi.advanceTimersByTimeAsync(0);
-    expect(titles()).toEqual(['enemy spawning', 'wavesRelated']);
+    expect(titles()).toEqual(['enemy spawning', 'waves']);
+    expect(
+      document.querySelector('[data-related] .hit-related')?.textContent,
+    ).toBe('Related');
+  });
+
+  it('keeps the keys on the row the user moved to, and starts each new search on the first', async () => {
+    const answers: ((result: MeaningResult) => void)[] = [];
+    const { palette, type, press } = setup(
+      async () => [hit('alpha'), hit('beta')],
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const active = () =>
+      document.querySelector('#list [aria-selected=true] .hit-title')
+        ?.textContent;
+    palette.show();
+    type('enemy spawning');
+    await vi.advanceTimersByTimeAsync(100);
+    press('ArrowDown');
+    expect(active()).toBe('beta');
+    await vi.advanceTimersByTimeAsync(1000);
+    answers.shift()?.({ hits: [meaning('waves')], state: 'ready' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(active()).toBe('beta');
+
+    type('enemy spawns');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(active()).toBe('alpha');
   });
 
   it('does not make Enter wait for related matches', async () => {
@@ -273,7 +303,7 @@ describe('palette with lines inside files', () => {
     tag: 'In files',
   });
 
-  it('adds file lines after word matches and before related ones, whichever comes first', async () => {
+  it('groups file lines and related pages by kind, whichever comes first', async () => {
     let releaseFiles: (hits: PaletteHit[]) => void = () => undefined;
     let releaseMeaning: (result: MeaningResult) => void = () => undefined;
     document.body.innerHTML = `
@@ -283,7 +313,7 @@ describe('palette with lines inside files', () => {
       root: document.querySelector<HTMLElement>('#palette')!,
       input: document.querySelector<HTMLInputElement>('#q')!,
       list: document.querySelector<HTMLUListElement>('#list')!,
-      search: async (q) => [hit(q.words)],
+      search: async (q) => ({ hits: [hit(q.words)], totals: {} }),
       related: () => new Promise((resolve) => (releaseMeaning = resolve)),
       files: () => new Promise((resolve) => (releaseFiles = resolve)),
       start: () => [],
@@ -311,11 +341,8 @@ describe('palette with lines inside files', () => {
     press('ArrowDown');
     releaseFiles([file('Director.cs:42')]);
     await vi.advanceTimersByTimeAsync(0);
-    expect(titles()).toEqual([
-      'spawn',
-      'Director.cs:42In files',
-      'wavesRelated',
-    ]);
+    // Each in its kind's group, whichever came first; the keys stay put.
+    expect(titles()).toEqual(['spawn', 'waves', 'Director.cs:42']);
     press('Enter');
     await vi.advanceTimersByTimeAsync(0);
     expect(opened).toEqual(['waves']);
@@ -334,7 +361,7 @@ describe('palette with lines inside files', () => {
       root: document.querySelector<HTMLElement>('#palette')!,
       input: document.querySelector<HTMLInputElement>('#q')!,
       list: document.querySelector<HTMLUListElement>('#list')!,
-      search: async (q) => [hit(q.words)],
+      search: async (q) => ({ hits: [hit(q.words)], totals: {} }),
       files,
       start: () => [],
       pageIcon: () => '',
@@ -356,7 +383,7 @@ describe('palette with lines inside files', () => {
     expect(titles()).toEqual(['bread']);
     releases[1]!([file('new.cs:1')]);
     await vi.advanceTimersByTimeAsync(0);
-    expect(titles()).toEqual(['bread', 'new.cs:1In files']);
+    expect(titles()).toEqual(['bread', 'new.cs:1']);
   });
 });
 
@@ -377,7 +404,7 @@ describe('palette with only lines inside files', () => {
       root: document.querySelector<HTMLElement>('#palette')!,
       input: document.querySelector<HTMLInputElement>('#q')!,
       list: document.querySelector<HTMLUListElement>('#list')!,
-      search: async () => [],
+      search: async () => ({ hits: [], totals: {} }),
       files: async () => [file('a.cs:1'), file('b.cs:2')],
       start: () => [],
       pageIcon: () => '',

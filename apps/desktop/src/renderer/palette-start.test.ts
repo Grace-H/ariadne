@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Shortcut } from '@ariadne/contracts';
 import type { Command } from './commands/registry.ts';
-import { pageHit } from './palette.ts';
+import { pageHit } from './palette-hits.ts';
 import {
   MAX_RECENT_HITS,
   recentHits,

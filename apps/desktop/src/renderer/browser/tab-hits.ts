@@ -5,7 +5,7 @@ import type {
   SearchTab,
   OtherTab,
 } from '../../browser-tabs/channels.ts';
-import type { PaletteHit } from '../palette.ts';
+import type { PaletteHit } from '../palette-hits.ts';
 import { shortUrl } from './site-menu.ts';
 import { newerState, tabLabel } from './tab-display.ts';
 

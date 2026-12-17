@@ -24,6 +24,7 @@ interface HitRow {
   number: number;
   title: string;
   status: TaskStatus;
+  updatedAt: string;
   /** The title with its matches marked, for hits found by words. */
   marked?: string;
 }
@@ -33,12 +34,14 @@ const toHit = ({
   number,
   title,
   status,
+  updatedAt,
   marked,
 }: HitRow): TaskSearchHit => ({
   id,
   key: `T-${number}`,
   title,
   status,
+  updatedAt,
   ...(marked?.includes(MATCH_START) ? { titleMatch: marked } : {}),
 });
 
@@ -111,7 +114,7 @@ export class TaskSearch {
     if (noTerms(input)) {
       const recent = sqlite
         .prepare(
-          `SELECT id, number, title, status FROM tasks WHERE 1 = 1 ${terms.sql}
+          `SELECT id, number, title, status, updated_at AS updatedAt FROM tasks WHERE 1 = 1 ${terms.sql}
            ORDER BY status = 'done', updated_at DESC, number DESC LIMIT ?`,
         )
         .all(...terms.args, limit) as HitRow[];
@@ -122,7 +125,7 @@ export class TaskSearch {
     const byKey = keyed
       ? (sqlite
           .prepare(
-            `SELECT id, number, title, status FROM tasks
+            `SELECT id, number, title, status, updated_at AS updatedAt FROM tasks
              WHERE number = ? ${terms.sql}`,
           )
           .get(Number(keyed[1]), ...terms.args) as HitRow | undefined)
@@ -167,7 +170,7 @@ export class TaskSearch {
     // among 10,000 tasks) a fifth slower.
     return this.#db.$client
       .prepare(
-        `SELECT t.id, t.number, t.title, t.status,
+        `SELECT t.id, t.number, t.title, t.status, t.updated_at AS updatedAt,
            highlight(task_search, 1, ?, ?) AS marked
          FROM task_search s JOIN tasks t ON t.number = s.rowid
          WHERE task_search MATCH ? AND t.id IS NOT ? ${inScope.sql}

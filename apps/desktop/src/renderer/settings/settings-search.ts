@@ -1,4 +1,4 @@
-import { commandHits } from '../palette.ts';
+import { commandHits } from '../palette-hits.ts';
 import { keyLabel, type CommandRegistry } from '../commands/registry.ts';
 import { button, el } from '../dom.ts';
 import { createEmptyState } from '../empty-state.ts';

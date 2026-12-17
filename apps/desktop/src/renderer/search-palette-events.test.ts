@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   chips,
   input,
+  kindTab,
   methods,
   press,
   setUp,
@@ -31,7 +32,7 @@ describe('calendar events in search', () => {
       query: 'design',
       limit: 5,
     });
-    expect(t.rows()[1]).toMatch(/Design reviewEvent.*14.*9:30.*Studio/);
+    expect(t.rows()[1]).toMatch(/Design review.*14.*9:30.*Studio/);
     await press('ArrowDown');
     await press('Enter');
     expect(t.openEvent).toHaveBeenCalledWith(review);
@@ -42,8 +43,8 @@ describe('calendar events in search', () => {
     const t = setUp();
     t.answers['calendars.search'] = [review];
     await t.type('events: review');
-    expect(chips()).toEqual(['Events']);
-    expect(methods(t.sources)).toEqual(['calendars.search']);
+    expect(kindTab()).toBe('Calendar');
+    expect(chips()).toEqual([]);
     expect(t.sources).toHaveBeenCalledWith('calendars.search', {
       query: 'review',
       limit: 50,
@@ -100,14 +101,15 @@ describe('calendar events in search', () => {
       hits: [{ kind: 'page', id: 'notes', title: 'Notes', snippet: '' }],
     };
     await t.type('design');
-    await press('ArrowUp');
+    // The related page sits in Pages, after the top result.
+    await press('ArrowDown');
     t.call.mockClear();
     t.sources.mockClear();
     t.answers['calendars.search'] = [];
     t.changed();
     await vi.advanceTimersByTimeAsync(100);
     expect(
-      document.querySelector('[aria-selected=true]')?.textContent,
+      document.querySelector('[role=option][aria-selected=true]')?.textContent,
     ).toContain('Notes');
     expect(methods(t.call)).not.toContain('search.meaning');
   });
@@ -156,7 +158,8 @@ describe('calendar events in search', () => {
   it('explains why a project excludes calendar events', async () => {
     const t = setUp();
     await t.type('event: #ember run review');
-    expect(t.call).not.toHaveBeenCalled();
+    // Only the other kinds' counts are asked for.
+    expect(methods(t.sources)).not.toContain('calendars.search');
     expect(document.querySelector('.palette-empty')?.textContent).toContain(
       'Events have no project',
     );

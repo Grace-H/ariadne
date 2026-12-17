@@ -54,6 +54,7 @@ export const TaskSearchHit = Task.pick({
   key: true,
   title: true,
   status: true,
+  updatedAt: true,
 }).extend({
   place: z.string().max(420).optional(),
   /**

@@ -3,7 +3,7 @@ import type {
   BrowserState,
   BrowserTab,
 } from '../../browser-tabs/browser-state.ts';
-import type { PaletteHit } from '../palette.ts';
+import type { PaletteHit } from '../palette-hits.ts';
 import { findTabs, markWords, withTabHits } from './tab-hits.ts';
 
 const tab = (id: string, change: Partial<BrowserTab>) =>

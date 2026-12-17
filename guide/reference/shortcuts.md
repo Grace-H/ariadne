@@ -174,14 +174,17 @@ A reminder's time, a time entry's **From** and **To** and a schedule's **Time** 
 | --------------------------------------------------- | --------------------------------------------------------- |
 | `>`                                                 | Show only commands                                        |
 | `T-12`                                              | Find a task by its key                                    |
-| `page:`, `task:`, `mail:`, `chat:`, `file:`, `web:` | [Narrow](/use/search#narrow-a-search) to one kind         |
+| `page:`, `task:`, `mail:`, `chat:`, `file:`, `web:` | [Narrow](/use/search#narrow-a-search) to one kind's tab   |
 | `event:`                                            | Find [calendar events](/use/search#find-a-calendar-event) |
 | Alt+Enter                                           | Join the highlighted event’s call                         |
 | `#Project`                                          | Narrow to one project; Tab takes the first one offered    |
 | `after:monday`, `before:1 dec`                      | Narrow to a span of days                                  |
 | Backspace at the start                              | Take off the last filter; Ctrl+Z puts it back             |
 | ↑ ↓                                                 | Move through the results                                  |
+| Ctrl+↓, Ctrl+↑                                      | Jump to the next or previous group of results             |
+| Tab, Shift+Tab                                      | [Next or previous kind](/use/search#search-one-kind)      |
 | Enter                                               | Open or run the highlighted one                           |
+| Ctrl+Enter                                          | Open a page in a new window, or join an event’s call      |
 
 ## Writing in a page
 

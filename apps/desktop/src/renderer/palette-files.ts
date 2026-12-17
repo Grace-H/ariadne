@@ -7,8 +7,8 @@ import {
   type RpcResult,
   type TextHit,
 } from '@ariadne/contracts';
-import type { PaletteHit } from './palette.ts';
-import { commandQuery } from './palette.ts';
+import type { PaletteHit } from './palette-hits.ts';
+import { commandQuery } from './palette-hits.ts';
 import { lineParts } from './project-files/line-parts.ts';
 
 type TextAnswer = RpcResult<'projectFiles.searchText'>;

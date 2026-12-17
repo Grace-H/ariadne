@@ -51,7 +51,17 @@ export interface FilterBar {
   key(event: KeyboardEvent): boolean;
   /** Takes every chip off, for a palette opened anew, then puts `filters` on. */
   reset(filters?: SearchFilters): void;
+  /**
+   * Keeps the search to `kind` (a kind tab) or `project` (the scope chip),
+   * or to every one when undefined; the caller then searches again.
+   */
+  narrow(name: 'kind' | 'project', filters: SearchFilters): void;
+  /** The filters set as chips, without those still being typed. */
+  readonly chosen: SearchFilters;
 }
+
+/** Filters the window shows elsewhere: the kind as its tab, the project in the box. */
+const SHOWN_ELSEWHERE: readonly FilterName[] = ['kind', 'project'];
 
 /** The chips' DOM: chips and offers, and a line screen readers hear. */
 function barElements() {
@@ -95,19 +105,10 @@ function offerChip(label: string, pick: () => void): HTMLButtonElement {
   return offer;
 }
 
-/** While the search keeps to a project, one press searches them all. */
-function allProjectsChip(widen: () => void): HTMLButtonElement {
-  const all = offerChip('All projects', widen);
-  all.prepend(icon('grid'));
-  all.dataset['widen'] = 'true';
-  all.title = 'Search every project';
-  return all;
-}
-
 /**
  * The filter chips under the search box: the filters in use, each with a
- * ×, then the kinds to pick from, or the projects or days offered while
- * `#`, `after:` or `before:` is typed.
+ * ×, then the projects or days offered while `#`, `after:` or `before:` is
+ * typed. The kind and project show as the window's tab and scope chip.
  */
 export function createFilterBar(options: FilterBarOptions): FilterBar {
   const { input } = options;
@@ -145,19 +146,16 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
   }
 
   function render(): void {
-    const inUse = set.order.map((name) =>
-      removableChip(name, label(name), () => takeOff(name)),
-    );
+    const inUse = set.order
+      .filter((name) => !SHOWN_ELSEWHERE.includes(name))
+      .map((name) => removableChip(name, label(name), () => takeOff(name)));
     const typing = FILTER_NAMES.filter(
       (name) => pending[name] !== undefined,
     ).map((name) => typedChip(label(name, pending)));
     const offered = suggestions.map((offer) =>
       offerChip(offer.label, () => pick(offer)),
     );
-    const widen = set.filters.project
-      ? [allProjectsChip(() => takeOff('project'))]
-      : [];
-    chips.replaceChildren(...inUse, ...widen, ...typing, ...offered);
+    chips.replaceChildren(...inUse, ...typing, ...offered);
     element.hidden = chips.childElementCount === 0;
   }
 
@@ -186,11 +184,7 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
       found.found.filter((each) => !each.settled),
     );
     const filters = mergeFilters(set.filters, pending);
-    suggestions = filterSuggestions(input.value, {
-      projects,
-      filters,
-      now: now(),
-    });
+    suggestions = filterSuggestions(input.value, { projects, now: now() });
     render();
     return { words: found.words, filters };
   }
@@ -236,6 +230,13 @@ export function createFilterBar(options: FilterBarOptions): FilterBar {
       if (filters) set.set(filters);
       pending = {};
       status.textContent = '';
+    },
+    narrow(name, filters) {
+      if (filters[name] === undefined) set.take(name, input.value);
+      else set.set(filters);
+    },
+    get chosen() {
+      return set.filters;
     },
   };
 }

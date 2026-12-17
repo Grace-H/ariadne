@@ -1,9 +1,4 @@
-import {
-  localDay,
-  MIN_TEXT_QUERY,
-  SEARCH_KINDS,
-  type SearchKind,
-} from '@ariadne/contracts';
+import { localDay, MIN_TEXT_QUERY, type SearchKind } from '@ariadne/contracts';
 import { dueText } from '../tasks/task-fields.ts';
 import {
   projectWords,
@@ -135,18 +130,16 @@ function lastWord(text: string): { word: string; from: number } | undefined {
 
 /**
  * What to offer under the box while `text` is typed: projects after a
- * `#`, days after `after:` or `before:`, and otherwise the kinds, unless
- * one is chosen. `#` matches the start of any word of a project's name.
+ * `#` and days after `after:` or `before:`. `#` matches the start of any
+ * word of a project's name. Kinds are the window's tabs (#1695).
  */
 export function filterSuggestions(
   text: string,
   {
     projects,
-    filters,
     now,
   }: {
     projects: readonly FilterProject[];
-    filters: SearchFilters;
     now: Date;
   },
 ): FilterSuggestion[] {
@@ -175,11 +168,7 @@ export function filterSuggestions(
       },
     );
   }
-  if (filters.kind) return [];
-  return SEARCH_KINDS.map((kind) => ({
-    label: KIND_LABELS[kind],
-    filters: { kind },
-  }));
+  return [];
 }
 
 /** Kinds that belong to no project, as the palette says so. */

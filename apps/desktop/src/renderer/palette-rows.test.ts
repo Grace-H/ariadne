@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PaletteHit, PaletteOptions } from './palette.ts';
+import type { PaletteHit } from './palette-hits.ts';
+import type { PaletteOptions } from './palette.ts';
 import { renderResults } from './palette-rows.ts';
 
 const hit = (id: string, kind: PaletteHit['kind'] = 'page'): PaletteHit => ({
@@ -27,7 +28,13 @@ describe('pressing a result row', () => {
     } as unknown as PaletteOptions;
     renderResults(
       options,
-      { hits: [hit('a'), hit('b', 'command')], active: 0, note: '' },
+      {
+        hits: [hit('a'), hit('b', 'command')],
+        active: 0,
+        note: '',
+        showAll: new Map(),
+        pickTab: () => {},
+      },
       () => '',
       choose,
     );

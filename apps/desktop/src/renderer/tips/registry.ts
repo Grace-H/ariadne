@@ -183,6 +183,14 @@ export const TIPS: readonly Tip[] = [
     where: 'anywhere',
   },
   {
+    id: 'search-kind-tab',
+    when: { action: 'search-kind-clicked', count: 3 },
+    learnedBy: 'search-kind-key',
+    text: 'Press Tab in the search box to move to the next kind, and Shift with Tab to go back, without the mouse.',
+    guide: { page: 'use/search', anchor: 'search-one-kind' },
+    where: 'anywhere',
+  },
+  {
     id: 'ask-ai-key',
     when: { action: 'ask-ai-bar-used', count: 3 },
     learnedBy: 'ask-ai-key-used',

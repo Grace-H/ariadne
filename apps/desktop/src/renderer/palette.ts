@@ -1,23 +1,31 @@
-import {
-  type EventSearchHit,
-  type MailSearchHit,
-  type MeaningHit,
-  type MeaningResult,
-  type Page,
-  type PageSearchHit,
-  type SiteSuggestion,
-  TASK_SEARCH_HITS,
-  type TaskSearchHit,
-} from '@ariadne/contracts';
-import { shortUrl } from './browser/site-menu.ts';
-import { rankCommands, type CommandMatch } from './commands/rank.ts';
-import { keyLabel, type Command } from './commands/registry.ts';
+import type { EventSearchHit, MeaningResult } from '@ariadne/contracts';
 import { latestAnswer, type Asked } from './latest-answer.ts';
-import { subjectLine } from './mail/sender.ts';
+import { didAction } from './tips/actions.ts';
+import {
+  commandQuery,
+  wantsMeaning,
+  withMeaningHits,
+  type PaletteHit,
+} from './palette-hits.ts';
 import { renderResults } from './palette-rows.ts';
 import type { FilterBar, FilteredQuery } from './search-filters/filter-bar.ts';
 import type { SearchFilters } from '@ariadne/database';
 import { hasFilters } from './search-filters/filter-words.ts';
+import type { Hint, HintBar } from './search-window/hint-bar.ts';
+import type { KindTabs } from './search-window/kind-tabs.ts';
+import {
+  kindOfTab,
+  nextTab,
+  tabCounts,
+  tabOfKind,
+  type HitTotals,
+  type KindTab,
+} from './search-window/kinds.ts';
+import {
+  arrangeResults,
+  groupStart,
+  type ShowAll,
+} from './search-window/result-groups.ts';
 
 /**
  * How long a typed key waits before words are searched: long enough to
@@ -27,226 +35,6 @@ const WORDS_AFTER_MS = 25;
 
 /** How much longer search by meaning and inside files wait. */
 const SLOW_SOURCES_AFTER_MS = 60;
-
-/**
- * One row in the palette: a page, a task with its key, a command, a tab open
- * in the browser, a site from the browser's bookmarks or history, a message
- * in the inbox, a calendar event, a chat conversation, an agent run, or a line inside a file of
- * a project's linked folders.
- */
-export interface PaletteHit {
-  kind:
-    | 'page'
-    | 'task'
-    | 'command'
-    | 'tab'
-    | 'site'
-    | 'event'
-    | 'mail'
-    | 'chat'
-    | 'run'
-    | 'file';
-  id: string;
-  title: string;
-  /** The title with its matched words marked by the host, when any matched. */
-  titleMatch?: string;
-  place?: string | undefined;
-  /** Matched text with markers from the host, for pages. */
-  snippet: string;
-  /** The task's key, such as `T-3`. */
-  key?: string;
-  /** Found by meaning rather than by the words typed. */
-  related?: boolean;
-  /** A command's key, such as `Ctrl D`. */
-  shortcut?: string;
-  /** A site's or open tab's address; the profile a site was last visited in. */
-  url?: string;
-  profile?: string;
-  otherTab?: { windowId: number; id: string };
-  event?: EventSearchHit;
-  /** A file's path, for a line found inside it. */
-  path?: string;
-  /** The message a conversation opens at: the one its words matched in. */
-  messageId?: number;
-  /**
-   * Said after the title: Tab for an open tab, Bookmark or Visited for a site, Mail for a
-   * message, Chat for a conversation, Run for an agent run, In files for a
-   * line inside a file.
-   */
-  tag?: string;
-  /**
-   * The heading it is listed under, before anything is typed: Recent or
-   * Suggested. Search results have none.
-   */
-  section?: string;
-}
-
-/** Most bookmarks and visited pages the palette lists for one search. */
-export const MAX_SITE_HITS = 5;
-
-/** A bookmark or visited page as a palette row. */
-export const siteHit = (site: SiteSuggestion): PaletteHit => ({
-  kind: 'site',
-  id: site.url,
-  title: site.title || shortUrl(site.url),
-  snippet: shortUrl(site.url),
-  url: site.url,
-  tag: site.bookmarked ? 'Bookmark' : 'Visited',
-  ...(site.profile ? { profile: site.profile } : {}),
-});
-
-/** Said after a message's subject in the palette. */
-export const MAIL_TAG = 'Mail';
-
-/** Most messages the palette lists for one search. */
-export const MAX_MAIL_HITS = 5;
-
-export const mailHit = (hit: MailSearchHit): PaletteHit => ({
-  kind: 'mail',
-  id: String(hit.id),
-  title: subjectLine(hit.subject),
-  snippet: hit.snippet,
-  place: hit.place ?? 'Inbox',
-  tag: MAIL_TAG,
-});
-
-export const pageHit = (hit: PageSearchHit): PaletteHit => ({
-  kind: 'page',
-  place: hit.place,
-  id: hit.id,
-  title: hit.title,
-  snippet: hit.snippet,
-  ...(hit.titleMatch ? { titleMatch: hit.titleMatch } : {}),
-  // An archived page is found like any other, marked (#1226).
-  ...(hit.archived ? { tag: 'Archived' } : {}),
-});
-
-const taskHit = (task: TaskSearchHit): PaletteHit => ({
-  kind: 'task',
-  place: task.place,
-  id: task.id,
-  title: task.title,
-  ...(task.titleMatch ? { titleMatch: task.titleMatch } : {}),
-  snippet: '',
-  key: task.key,
-});
-
-/** Most tasks the palette lists for one search; the host finds them. */
-export const MAX_TASK_HITS = TASK_SEARCH_HITS;
-
-/** Puts the tasks the host found before the pages it found. */
-export function withTaskHits(
-  tasks: readonly TaskSearchHit[],
-  pages: readonly PaletteHit[],
-): PaletteHit[] {
-  return [...tasks.map(taskHit), ...pages];
-}
-
-/** Most rows the palette shows for one search. */
-export const MAX_HITS = 20;
-
-/**
- * Adds what the host found by meaning after the word matches, leaving out
- * anything already listed, up to `most` rows.
- */
-export function withMeaningHits(
-  hits: readonly PaletteHit[],
-  meaning: readonly MeaningHit[],
-  most = MAX_HITS,
-): PaletteHit[] {
-  const listed = new Set(hits.map((hit) => `${hit.kind}:${hit.id}`));
-  const related: PaletteHit[] = meaning
-    .filter((hit) => !listed.has(`${hit.kind}:${hit.id}`))
-    .map((hit) => ({
-      kind: hit.kind,
-      place: hit.place,
-      id: hit.id,
-      title: hit.title,
-      snippet: hit.snippet,
-      ...(hit.kind === 'task' ? { key: hit.key } : {}),
-      related: true,
-    }));
-  // Lines inside files don't count, so they never push related rows out.
-  const files = hits.filter((hit) => hit.kind === 'file').length;
-  return [...hits, ...related].slice(0, Math.max(most + files, hits.length));
-}
-
-/**
- * Puts lines found inside files after what search found by words and
- * before anything found by meaning, so the order is the same whichever
- * arrives first. Says where they went.
- */
-export function withFileHits(
-  hits: readonly PaletteHit[],
-  files: readonly PaletteHit[],
-): { hits: PaletteHit[]; at: number } {
-  const related = hits.findIndex((hit) => hit.related);
-  const at = related === -1 ? hits.length : related;
-  return { hits: [...hits.slice(0, at), ...files, ...hits.slice(at)], at };
-}
-
-/** Whether a query is worth a search by meaning: not a key or a fragment. */
-export function wantsMeaning(query: string): boolean {
-  const text = query.trim();
-  return (
-    text.length >= 3 &&
-    !/^t-?\d+$/i.test(text) &&
-    commandQuery(query) === undefined
-  );
-}
-
-/** The text after a leading `>`, which asks for commands only. */
-export function commandQuery(query: string): string | undefined {
-  const text = query.trimStart();
-  return text.startsWith('>') ? text.slice(1) : undefined;
-}
-
-export const commandHit = (command: Command, mac: boolean): PaletteHit => ({
-  kind: 'command',
-  id: command.id,
-  title: command.title,
-  snippet: '',
-  ...(command.key
-    ? { shortcut: keyLabel(command.key, mac) }
-    : command.letter
-      ? { shortcut: command.letter.toUpperCase() }
-      : {}),
-});
-
-/** Every command that matches `text`, for a query after `>`. */
-export function commandHits(
-  text: string,
-  commands: readonly Command[],
-  mac: boolean,
-): PaletteHit[] {
-  return rankCommands(text, commands).map(({ command }) =>
-    commandHit(command, mac),
-  );
-}
-
-/** Most commands listed with the search results, before and after them. */
-export const MAX_COMMAND_HITS = 3;
-
-/**
- * Adds commands to what search `found`: those whose title starts with the
- * text before it (typing "new task" then Enter makes a task), those that
- * match by word after it. A single letter lists none.
- */
-export function withCommandHits(
-  query: string,
-  commands: readonly Command[],
-  found: readonly PaletteHit[],
-  mac: boolean,
-): PaletteHit[] {
-  if (query.trim().length < 2) return [...found];
-  const ranked = rankCommands(query, commands);
-  const hits = (match: CommandMatch) =>
-    ranked
-      .filter((entry) => entry.match === match)
-      .slice(0, MAX_COMMAND_HITS)
-      .map(({ command }) => commandHit(command, mac));
-  return [...hits('title'), ...found, ...hits('words')];
-}
 
 /** What the palette says under the results while Related ones may be missing. */
 function meaningNote(state: MeaningResult['state']): string {
@@ -260,14 +48,6 @@ function meaningNote(state: MeaningResult['state']): string {
     default:
       return '';
   }
-}
-
-/** What the palette shows before anything is typed: recently edited pages. */
-export function recentPages(pages: Page[], count = 8): PaletteHit[] {
-  return [...pages]
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, count)
-    .map((page) => pageHit({ id: page.id, title: page.title, snippet: '' }));
 }
 
 /** What the palette says when nothing matches `query`. */
@@ -284,23 +64,53 @@ const wordsOnly = (words: string): FilteredQuery => ({
   filters: {},
 });
 
+/** What a search found: its rows, and how many of each kind there are in all. */
+export interface SearchAnswer {
+  hits: PaletteHit[];
+  totals: HitTotals;
+}
+
+/** A row's second action (Ctrl+Enter): open in a new window, join a call. */
+export interface SecondAction {
+  label: string;
+  run(): void;
+}
+
+/** How a row is chosen: opened, its call joined, or its second action. */
+type ChooseAction = 'open' | 'join' | 'second';
+
+/** Rows past the last that load the next page of one kind. */
+const MORE_AHEAD = 5;
+
 export interface PaletteOptions {
   root: HTMLElement;
   input: HTMLInputElement;
   list: HTMLUListElement;
-  search(query: FilteredQuery): Promise<PaletteHit[]>;
+  search(query: FilteredQuery): Promise<SearchAnswer>;
+  /**
+   * The next rows of the one kind a search keeps to, after those `found`
+   * (Show all pages through up to 500); undefined when there are no more.
+   */
+  more?(
+    query: FilteredQuery,
+    found: readonly PaletteHit[],
+    totals: HitTotals,
+  ): Promise<PaletteHit[]> | undefined;
   /**
    * Matches by meaning, added below once they arrive; undefined when the
    * filters leave nothing they could find.
    */
   related?(query: FilteredQuery): Promise<MeaningResult> | undefined;
   /**
-   * Lines inside files, added after the word matches once they arrive;
-   * undefined when there is nowhere to look.
+   * Lines inside files, added once they arrive; undefined when there is
+   * nowhere to look.
    */
   files?(query: FilteredQuery): Promise<PaletteHit[]> | undefined;
   /** The chips that narrow the search, under the box. */
   filters?: FilterBar;
+  /** The kind tabs under the box, and the hint bar at the foot. */
+  tabs?: KindTabs;
+  hints?: HintBar;
   /** What to say when nothing matches a narrowed search. */
   emptyText?(query: FilteredQuery): string | undefined;
   /** Most rows a query lists, words and meaning together. */
@@ -311,10 +121,18 @@ export interface PaletteOptions {
   pageIcon(id: string): string;
   open(hit: PaletteHit): void;
   join?(event: EventSearchHit): void;
+  /** A row's second action, if it has one. */
+  second?(hit: PaletteHit): SecondAction | undefined;
   /** Calendar events alone for a query, to refresh just those rows. */
   events?(query: FilteredQuery): Promise<PaletteHit[]>;
+  /** Writes keys as the platform does: Cmd on a Mac. */
+  mac?: boolean;
   onError(error: unknown): void;
 }
+
+/** A row's identity across arrangements: kind and id. */
+const sameHit = (a: PaletteHit | undefined) => (b: PaletteHit) =>
+  a?.kind === b.kind && a.id === b.id;
 
 /** The Ctrl+K palette: finds pages and tasks, and runs commands. */
 export function createPalette(options: PaletteOptions): {
@@ -324,14 +142,27 @@ export function createPalette(options: PaletteOptions): {
   /** The control that opened the palette, while it has the keys. */
   origin(): HTMLElement | null;
   refreshEvents(): void;
+  /** Keeps the search to the kind of `tab`, as pressing it does. */
+  pickTab(tab: KindTab): void;
 } {
-  const { root, input } = options;
+  const { root, input, list } = options;
+  /** What the sources found for the query on screen, in their order. */
+  let found: PaletteHit[] = [];
+  /** How many of each kind there are; none before the first answer. */
+  let totals: HitTotals | undefined;
+  /** The rows shown: `found` grouped by kind, with headings. */
   let hits: PaletteHit[] = [];
+  let showAll: ReadonlyMap<string, ShowAll> = new Map();
   let active = 0;
   /** Each keystroke asks anew; closing drops every search on its way. */
   const searches = latestAnswer();
   /** Refreshing only the event rows asks apart from the main search. */
   const eventAnswers = latestAnswer();
+  /** The next rows of one kind, asked as the keys or the list near the end. */
+  const morePages = latestAnswer();
+  let paging = false;
+  /** The kind the search keeps to has no more rows past those listed. */
+  let exhausted = false;
   /** The query the rows on screen answer, once its search has arrived. */
   let displayed: FilteredQuery | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -344,14 +175,77 @@ export function createPalette(options: PaletteOptions): {
   let asked: FilteredQuery = wordsOnly('');
   /** Reads the box, moving filters typed in full into chips. */
   const read = () => options.filters?.read() ?? wordsOnly(input.value);
+  const mod = options.mac ? '⌘' : 'Ctrl';
+  const tab = () => tabOfKind(asked.filters.kind);
+  const commandsOnly = () => commandQuery(asked.words) !== undefined;
 
-  const render = () =>
+  /**
+   * Groups `found` into the rows shown. Once the user has moved the keys
+   * they stay on the same row; until then they stay on the first.
+   */
+  const arrange = () => {
+    const keep = active > 0 ? hits[active] : undefined;
+    const next = commandsOnly()
+      ? { hits: found, showAll: new Map<string, ShowAll>() }
+      : arrangeResults(found, {
+          tab: tab(),
+          totals: totals ?? {},
+          words: asked.words,
+        });
+    hits = next.hits;
+    showAll = next.showAll;
+    active = Math.max(0, hits.findIndex(sameHit(keep)));
+  };
+
+  /** The keys that work now, each a button in the hint bar. */
+  const hints = (): Hint[] => {
+    const shown: Hint[] = [];
+    if (hits.length > 0) {
+      shown.push(
+        { keys: '↑↓', label: 'Move', run: () => move(1) },
+        { keys: '↵', label: 'Open', run: () => chooseActive('open') },
+      );
+      const row = hits[active];
+      const second = row && options.second?.(row);
+      if (second)
+        shown.push({
+          keys: `${mod} ↵`,
+          label: second.label,
+          run: () => chooseActive('second'),
+        });
+    }
+    if (groupStart(hits, active, 1) !== active)
+      shown.push({ keys: `${mod} ↑↓`, label: 'Groups', run: () => jump(1) });
+    if (!commandsOnly())
+      shown.push({
+        keys: 'Tab',
+        label: 'Next kind',
+        run: () => pickTab(nextTab(tab(), 1)),
+      });
+    shown.push({ keys: 'Esc', label: 'Close', run: () => hide() });
+    return shown;
+  };
+
+  /** The tabs and hints, which follow the box at once, before any answer. */
+  const renderChrome = () => {
+    const typed = asked.words.trim() !== '' || hasFilters(asked.filters);
+    options.tabs?.render({
+      active: tab(),
+      counts: typed && totals ? tabCounts(totals) : undefined,
+      hidden: commandsOnly(),
+    });
+    options.hints?.render(hints());
+  };
+
+  const render = () => {
     renderResults(
       options,
-      { hits, active, note: notice || note },
+      { hits, active, note: notice || note, showAll, pickTab },
       () => options.emptyText?.(asked) ?? emptyText(asked),
       choose,
     );
+    renderChrome();
+  };
 
   /** The search for the current text, once it has been started. */
   let running: Promise<boolean> | undefined;
@@ -359,13 +253,15 @@ export function createPalette(options: PaletteOptions): {
   /** Runs the search for the current text. Resolves false if it was superseded. */
   const runSearch = (query: FilteredQuery, mine: Asked): Promise<boolean> =>
     options.search(query).then(
-      (found) => {
+      (answer) => {
         // A newer query was typed, or the palette closed, while this one ran.
         if (mine.stale()) return false;
-        hits = found;
-        active = 0;
+        found = answer.hits;
+        totals = answer.totals;
         note = '';
         displayed = query;
+        active = 0;
+        arrange();
         render();
         // The slower sources wait for a pause in typing, not every key.
         setTimeout(() => {
@@ -382,7 +278,7 @@ export function createPalette(options: PaletteOptions): {
     );
 
   /**
-   * Adds matches by meaning below the word matches once they arrive. Word
+   * Adds matches by meaning to their kinds' groups once they arrive. Word
    * matches never wait for them, and Enter does not either.
    */
   const addRelated = (query: FilteredQuery, mine: Asked) => {
@@ -390,9 +286,10 @@ export function createPalette(options: PaletteOptions): {
     options.related?.(query)?.then(
       (result) => {
         if (mine.stale() || root.hidden) return;
-        hits = withMeaningHits(hits, result.hits, options.most?.(query));
+        found = withMeaningHits(found, result.hits, options.most?.(query));
         note = meaningNote(result.state);
-        // Rows are only added after the others, so the active one stays.
+        // The keys stay on the row they were on.
+        arrange();
         render();
       },
       // Word matches are already shown; related ones are a bonus.
@@ -400,23 +297,47 @@ export function createPalette(options: PaletteOptions): {
     );
   };
 
-  /**
-   * Adds lines found inside files once they arrive, after the word
-   * matches. Like related matches, nothing waits for them.
-   */
+  /** Adds lines found inside files once they arrive; nothing waits for them. */
   const addFiles = (query: FilteredQuery, mine: Asked) => {
     options.files?.(query)?.then(
       (files) => {
         if (mine.stale() || root.hidden || files.length === 0) return;
-        const shown = hits.length;
-        const placed = withFileHits(hits, files);
-        hits = placed.hits;
-        // Keep the same row active when it moved down.
-        if (active < shown && active >= placed.at) active += files.length;
+        found = [...found, ...files];
+        arrange();
         render();
       },
       // The other results are already shown; file lines are a bonus.
       () => {},
+    );
+  };
+
+  /** Asks for the next rows of the kind the search keeps to, once at a time. */
+  const loadMore = () => {
+    const query = displayed;
+    if (paging || exhausted || !query || query !== asked || !totals) return;
+    const next = options.more?.(query, found, totals);
+    if (!next) return;
+    paging = true;
+    const mine = morePages.ask();
+    next.then(
+      (rows) => {
+        if (mine.stale()) return;
+        paging = false;
+        if (root.hidden || displayed !== query) return;
+        const fresh = rows.filter((row) => !found.some(sameHit(row)));
+        if (fresh.length === 0) {
+          exhausted = true;
+          return;
+        }
+        found = [...found, ...fresh];
+        arrange();
+        render();
+      },
+      (error: unknown) => {
+        if (mine.stale()) return;
+        paging = false;
+        options.onError(error);
+      },
     );
   };
 
@@ -426,6 +347,9 @@ export function createPalette(options: PaletteOptions): {
     displayed = undefined;
     notice = '';
     eventAnswers.drop();
+    morePages.drop();
+    paging = false;
+    exhausted = false;
     const query = read();
     asked = query;
     const mine = searches.ask();
@@ -434,19 +358,32 @@ export function createPalette(options: PaletteOptions): {
       // will never run, and opens the row shown.
       timer = undefined;
       note = '';
+      totals = undefined;
+      found = [];
+      showAll = new Map();
       hits = options.start();
       active = 0;
       render();
       return;
     }
+    renderChrome();
     timer = setTimeout(() => {
       timer = undefined;
       running = runSearch(query, mine);
     }, WORDS_AFTER_MS);
   };
 
+  /** Keeps the search to `next`'s kind (a tab, Tab, Show all) and asks again. */
+  function pickTab(next: KindTab): boolean {
+    if (!options.filters || commandsOnly()) return false;
+    const kind = kindOfTab(next);
+    options.filters.narrow('kind', kind ? { kind } : {});
+    update();
+    return true;
+  }
+
   /** Opens the active hit, waiting for results of what was just typed. */
-  const chooseActive = (join: boolean) => {
+  const chooseActive = (action: ChooseAction) => {
     const mine = searches.last();
     if (timer !== undefined) {
       clearTimeout(timer);
@@ -454,32 +391,61 @@ export function createPalette(options: PaletteOptions): {
       running = runSearch(asked, mine);
     }
     if (!running) {
-      choose(active, join);
+      choose(active, action);
       return;
     }
     void running.then((fresh) => {
-      if (fresh && !mine.stale() && !root.hidden) choose(active, join);
+      if (fresh && !mine.stale() && !root.hidden) choose(active, action);
     });
   };
 
-  const choose = (index: number, join = false) => {
+  /** Says `words` about the last key under the results, keeping them. */
+  const say = (words: string) => {
+    notice = words;
+    render();
+  };
+
+  const choose = (index: number, action: ChooseAction = 'open') => {
     const hit = hits[index];
     if (!hit) return;
-    if (join) {
-      if (!hit.event?.callUrl) {
-        // Nothing to join: say so and keep the results.
-        notice = 'This event has no call link.';
-        render();
-        return;
-      }
+    if (action === 'join') {
+      if (!hit.event?.callUrl) return say('This event has no call link.');
       hide();
       options.join?.(hit.event);
+      return;
+    }
+    if (action === 'second') {
+      const second = options.second?.(hit);
+      if (!second)
+        return say(
+          `${mod}+Enter opens a page in a new window or joins an event's call.`,
+        );
+      hide();
+      second.run();
       return;
     }
     // A command that opens nothing (a theme) leaves focus where it was.
     hide(hit.kind === 'command');
     options.open(hit);
   };
+
+  /** Moves the keys `step` rows, round the ends, asking for more near the end. */
+  function move(step: 1 | -1): void {
+    if (hits.length === 0) return;
+    active = (active + step + hits.length) % hits.length;
+    notice = '';
+    render();
+    if (active >= hits.length - MORE_AHEAD) loadMore();
+  }
+
+  /** Moves the keys to the next or previous group (Ctrl+↑ ↓). */
+  function jump(step: 1 | -1): void {
+    const next = groupStart(hits, active, step);
+    if (next === active) return;
+    active = next;
+    notice = '';
+    render();
+  }
 
   function show(filters?: SearchFilters, words = ''): void {
     if (!root.hidden) {
@@ -502,6 +468,8 @@ export function createPalette(options: PaletteOptions): {
     notice = '';
     searches.drop();
     eventAnswers.drop();
+    morePages.drop();
+    paging = false;
     // It fades out (styles/motion.css): its field must not keep the keys.
     if (root.contains(document.activeElement)) input.blur();
     root.hidden = true;
@@ -510,24 +478,50 @@ export function createPalette(options: PaletteOptions): {
   }
 
   input.addEventListener('input', update);
+  /** Tab and Shift+Tab move between kinds; the box never lets the keys out. */
+  const tabKey = (event: KeyboardEvent) => {
+    event.preventDefault();
+    if (event.altKey) return;
+    if (pickTab(nextTab(tab(), event.shiftKey ? -1 : 1)))
+      didAction('search-kind-key');
+  };
+
+  /** The keys the box takes for the results; false for those it leaves. */
+  const resultKey = (event: KeyboardEvent): boolean => {
+    const modKey = options.mac ? event.metaKey : event.ctrlKey;
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        if (modKey) jump(step);
+        else move(step);
+        return true;
+      }
+      case 'Enter':
+        chooseActive(event.altKey ? 'join' : modKey ? 'second' : 'open');
+        return true;
+      case 'Escape':
+        hide();
+        return true;
+      default:
+        return false;
+    }
+  };
+
   input.addEventListener('keydown', (event) => {
     if (options.filters?.key(event)) {
       event.preventDefault();
       update();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    } else if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey) {
+      tabKey(event);
+    } else if (resultKey(event)) {
       event.preventDefault();
-      if (hits.length === 0) return;
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      active = (active + step + hits.length) % hits.length;
-      notice = '';
-      render();
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      chooseActive(event.altKey);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      hide();
     }
+  });
+  // The list near its end asks for the kind's next rows.
+  list.addEventListener('scroll', () => {
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80)
+      loadMore();
   });
   // Clicking outside the panel closes it.
   root.addEventListener('mousedown', (event) => {
@@ -551,7 +545,7 @@ export function createPalette(options: PaletteOptions): {
       !options.events ||
       project ||
       (kind && kind !== 'event') ||
-      commandQuery(asked.words) !== undefined
+      commandsOnly()
     )
       return;
     if (displayed !== asked) {
@@ -563,24 +557,8 @@ export function createPalette(options: PaletteOptions): {
     options.events(query).then(
       (events) => {
         if (mine.stale() || root.hidden || displayed !== query) return;
-        const keep = hits[active];
-        const rest = hits.filter((hit) => hit.kind !== 'event');
-        const first = hits.findIndex((hit) => hit.kind === 'event');
-        const at =
-          first >= 0
-            ? first
-            : rest.findIndex(
-                (hit) =>
-                  hit.kind === 'site' || hit.kind === 'file' || hit.related,
-              );
-        rest.splice(at < 0 ? rest.length : at, 0, ...events);
-        hits = rest;
-        active = Math.max(
-          0,
-          hits.findIndex(
-            (hit) => hit.kind === keep?.kind && hit.id === keep.id,
-          ),
-        );
+        found = [...found.filter((hit) => hit.kind !== 'event'), ...events];
+        arrange();
         render();
       },
       // The rows on screen are still right enough; say nothing.
@@ -588,5 +566,5 @@ export function createPalette(options: PaletteOptions): {
     );
   }
 
-  return { show, hide, refreshEvents, origin: () => returnFocus };
+  return { show, hide, refreshEvents, pickTab, origin: () => returnFocus };
 }

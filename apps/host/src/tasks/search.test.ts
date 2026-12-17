@@ -54,6 +54,7 @@ describe('TaskSearch', () => {
         title: 'Write the intro',
         place: 'No project',
         status: 'todo',
+        updatedAt: intro.updatedAt,
         titleMatch: `Write the ${MATCH_START}intro${MATCH_END}`,
       },
     ]);
@@ -72,6 +73,7 @@ describe('TaskSearch', () => {
         title: 'Hang the lantern',
         place: 'No project',
         status: 'todo',
+        updatedAt: lantern.updatedAt,
         titleMatch: `Hang the ${MATCH_START}lantern${MATCH_END}`,
       },
     ]);

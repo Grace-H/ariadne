@@ -57,8 +57,12 @@ export type TipAction =
   | 'calendar-button-used'
   /** The same with T or an arrow key, or a range picked with D, W or M. */
   | 'calendar-key-used'
-  /** A kind, project or day picked from the chips under the search box. */
+  /** A project or day picked from the chips under the search box. */
   | 'search-chip-picked'
+  /** A kind tab pressed in the search window. */
+  | 'search-kind-clicked'
+  /** Tab or Shift+Tab pressed in the search box to change the kind. */
+  | 'search-kind-key'
   /** A filter such as `page:` or `#Project` typed into the search box. */
   | 'search-filter-typed'
   /** A run's work sent back for changes with a typed reply alone. */

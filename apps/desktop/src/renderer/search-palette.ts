@@ -30,18 +30,33 @@ import {
   queueFileSearch,
   wantsFiles,
 } from './palette-files.ts';
-import { hostSpan, searchEventHits, searchHost } from './palette-sources.ts';
+import {
+  hostSpan,
+  moreHostRows,
+  searchEventHits,
+  searchHost,
+} from './palette-sources.ts';
 import { recentHits, startOrder, suggestedHits } from './palette-start.ts';
 import { withLocalTitle } from './page-tree/local-title.ts';
 import {
   commandHits,
   commandQuery,
-  createPalette,
   MAX_HITS,
   type PaletteHit,
   recentPages,
   withCommandHits,
+} from './palette-hits.ts';
+import {
+  createPalette,
+  type PaletteOptions,
+  type SearchAnswer,
 } from './palette.ts';
+import { tabCounts, tabOfKind } from './search-window/kinds.ts';
+import {
+  secondAction,
+  windowParts,
+  withPageDates,
+} from './search-window/window-parts.ts';
 import {
   createFilterBar,
   type FilterBar,
@@ -142,7 +157,9 @@ export function createSearchPalette(
     projects: () => shell.projects,
     onChange: () => input.dispatchEvent(new Event('input')),
   });
-  input.after(filters.element);
+  const parts = windowParts(shell, input, filters, (tab) =>
+    palette.pickTab(tab),
+  );
   /** The project whose files a query looks in: its own, or the chosen one. */
   const filesProject = ({ filters: { project } }: FilteredQuery) =>
     anyProject(shell, project?.id ?? shell.selectedProject);
@@ -161,18 +178,11 @@ export function createSearchPalette(
     input,
     list: $<HTMLUListElement>('#palette-results'),
     filters,
-    search: async (query) => {
-      const only = commandQuery(query.words);
-      if (only !== undefined) return commandHits(only, commands.list(), mac);
-      const found = await searchWithTabs(
-        api,
-        query,
-        tabHits(api, openTabs(), query, shell.showError),
-        shell.showError,
-      );
-      if (hasFilters(query.filters)) return found;
-      return withCommandHits(query.words, commands.list(), found, mac);
-    },
+    tabs: parts.tabs,
+    hints: parts.hints,
+    mac,
+    ...searchSources(shell, openTabs, mac),
+    second: (hit) => secondAction(shell, hit),
     related: (query) => relatedOf(api, query),
     files: (query) => {
       const { kind, after, before } = query.filters;
@@ -244,6 +254,50 @@ export function createSearchPalette(
     searchProject(shell, options.projectSearch, openSearch),
   );
   return { ...palette, show: openSearch };
+}
+
+/**
+ * What the window searches: commands alone after `>`, else the host's
+ * kinds with open tabs among them and commands by their words; and the
+ * next rows of the one kind a search keeps to.
+ */
+function searchSources(
+  shell: Shell,
+  openTabs: () => BrowserState | undefined,
+  mac: boolean,
+): Pick<PaletteOptions, 'search' | 'more'> {
+  const { api, commands } = shell;
+  return {
+    search: async (query) => {
+      const only = commandQuery(query.words);
+      if (only !== undefined)
+        return { hits: commandHits(only, commands.list(), mac), totals: {} };
+      const found = await searchWithTabs(
+        api,
+        query,
+        tabHits(api, openTabs(), query, shell.showError),
+        shell.showError,
+      );
+      const hits = withPageDates(shell, found.hits);
+      if (hasFilters(query.filters)) return { ...found, hits };
+      return {
+        ...found,
+        hits: withCommandHits(query.words, commands.list(), hits, mac),
+      };
+    },
+    more: (query, found, totals) => {
+      const total = tabCounts(totals)[tabOfKind(query.filters.kind)] ?? 0;
+      // Only rows the host's offset counts: not open tabs, related rows or
+      // lines inside files.
+      const listed = found.filter(
+        (hit) => !hit.related && hit.kind !== 'tab' && hit.kind !== 'file',
+      ).length;
+      const open = found.filter((hit) => hit.kind === 'tab').length;
+      return moreHostRows(api, query, { listed, total: total - open })?.then(
+        (hits) => withPageDates(shell, hits),
+      );
+    },
+  };
 }
 
 /**
@@ -386,8 +440,9 @@ async function tabHits(
 ): Promise<PaletteHit[]> {
   const { kind, project, after, before } = filters;
   // Tabs are matched by words alone, not by phrases or what to leave out.
+  // Browser (`web`) lists them before the sites.
   if (
-    (kind && kind !== 'tab') ||
+    (kind && kind !== 'tab' && kind !== 'web') ||
     project ||
     after ||
     before ||
@@ -511,17 +566,20 @@ async function searchWithTabs(
   query: FilteredQuery,
   tabs: Promise<PaletteHit[]>,
   onError: (error: unknown) => void,
-): Promise<PaletteHit[]> {
+): Promise<SearchAnswer> {
   try {
     const [found, open] = await Promise.all([
       searchHost(api, query, onError),
       tabs,
     ]);
-    return withTabHits(found, open);
+    return {
+      hits: withTabHits(found.hits, open),
+      totals: { ...found.totals, tab: open.length },
+    };
   } catch (error) {
     const open = await tabs;
     if (open.length === 0) throw error;
     onError(error);
-    return open;
+    return { hits: open, totals: { tab: open.length } };
   }
 }

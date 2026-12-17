@@ -2,7 +2,7 @@ import type { RecentItem } from '@ariadne/contracts';
 import type { Command } from './commands/registry.ts';
 import { CHAT_TAG, RUN_TAG } from './palette-sources.ts';
 import { subjectLine } from './mail/sender.ts';
-import { commandHit, MAIL_TAG, type PaletteHit } from './palette.ts';
+import { commandHit, MAIL_TAG, type PaletteHit } from './palette-hits.ts';
 import { TASK_KEY_COMMANDS } from './task-keys/task-key-commands.ts';
 
 /** Most items the palette lists under Recent before anything is typed. */
