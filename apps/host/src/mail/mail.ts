@@ -2,6 +2,7 @@ import {
   MAX_MAIL_SOURCE_BYTES,
   PAGE_CONTENT_FIELD,
   isMailAddress,
+  type MailAddress,
   type MailConversation,
   type MailConversationSummary,
   type MailFolder,
@@ -140,6 +141,17 @@ export class Mail {
 
   list(folder?: MailFolder): MailConversationSummary[] {
     return this.#store.list(folder);
+  }
+
+  /**
+   * Who wrote the newest messages, newest first, from the cached message
+   * list: a cheap lookup for names, whatever the size of the mailbox.
+   */
+  senders(limit: number): MailAddress[] {
+    return this.#store
+      .messages()
+      .slice(0, limit)
+      .map((message) => message.from);
   }
 
   /** The snoozed conversations of the inbox, the first back first. */

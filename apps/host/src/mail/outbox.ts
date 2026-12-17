@@ -2,6 +2,7 @@ import {
   folderIdOf,
   onlyRejected,
   parseMailRecipient,
+  type MailAddress,
   type MailFolder,
 } from '@ariadne/contracts';
 import type {
@@ -37,8 +38,20 @@ export interface MailOutboxOptions {
   drafts?: Pick<MailDrafts, 'delete' | 'find' | 'save'>;
 }
 
-/** To, Cc and Bcc with each address once, the first field it is in winning. */
-function recipientsOf({ to, cc, bcc }: Pick<MailNew, 'to' | 'cc' | 'bcc'>) {
+/** Newest messages whose senders can name a bare address. */
+const KNOWN_SENDERS = 500;
+
+/**
+ * To, Cc and Bcc with each address once, the first field it is in winning.
+ * Bare To and Cc addresses get a name from the message answered, then from
+ * the newest senders in the mailbox. A forward is not filled from the
+ * forwarded message, only from the mailbox.
+ */
+function recipientsOf(
+  { to, cc, bcc }: Pick<MailNew, 'to' | 'cc' | 'bcc'>,
+  mail: Mail,
+  reply?: OpenedMessage,
+) {
   const taken = new Set<string>();
   const once = (addresses: readonly string[]) =>
     onceEach(
@@ -53,7 +66,37 @@ function recipientsOf({ to, cc, bcc }: Pick<MailNew, 'to' | 'cc' | 'bcc'>) {
       }),
       taken,
     );
-  return { to: once(to), cc: once(cc), bcc: once(bcc) };
+  const recipients = { to: once(to), cc: once(cc), bcc: once(bcc) };
+  // Only fill names on the chosen mailboxes. The message being answered
+  // takes precedence over the inbox contacts used by address suggestions.
+  const missing = new Map<string, MailAddress>();
+  for (const person of [...recipients.to, ...recipients.cc]) {
+    if (!person.name) missing.set(person.address.toLowerCase(), person);
+  }
+  function fill({ name, address }: MailAddress) {
+    if (!name) return;
+    const key = address.toLowerCase();
+    const person = missing.get(key);
+    if (person) {
+      person.name = name;
+      missing.delete(key);
+    }
+  }
+  if (reply) {
+    const { replyTo, to, cc } = reply.thread;
+    if (replyTo) fill(replyTo);
+    fill(reply.row.from);
+    to.forEach(fill);
+    cc.forEach(fill);
+  }
+  if (missing.size) {
+    // Only the newest senders, so a send never scans a whole mailbox.
+    for (const sender of mail.senders(KNOWN_SENDERS)) {
+      fill(sender);
+      if (!missing.size) break;
+    }
+  }
+  return recipients;
 }
 
 /** The fields as a draft keeps them: one comma-separated line each. */
@@ -193,7 +236,7 @@ export class MailOutbox {
       ...account,
       mail: {
         from: account.user,
-        ...recipientsOf(fields),
+        ...recipientsOf(fields, this.#mail, forward ? undefined : opened),
         subject: subjectFor(kind, row.subject),
         text: forward ? forwardText(text, original) : replyText(text, original),
         files,
@@ -300,7 +343,7 @@ export class MailOutbox {
         ...account,
         mail: {
           from: account.user,
-          ...recipientsOf(fields),
+          ...recipientsOf(fields, this.#mail),
           subject: oneLineSubject(subject),
           text: kept
             ? (text.trimEnd() ? text.trimEnd() + '\n\n' : '') + kept.original

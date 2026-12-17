@@ -8,6 +8,7 @@ import { MailFolderBrowser } from './folders.ts';
 import { Mail } from './mail.ts';
 import { MailDrafts } from './drafts.ts';
 import { MailOutbox } from './outbox.ts';
+import { parseBody } from './parse.ts';
 import { sendWithSmtp } from './smtp.ts';
 import { startSmtpStandIn, type SmtpStandIn } from './smtp-stand-in.ts';
 import { FileStore } from '../files/store.ts';
@@ -214,7 +215,12 @@ describe('replies', () => {
       'secret@example.com',
     ]);
     const headers = sentHeaders();
-    expect(headers).toMatch(/^Cc: cy@example.com$/m);
+    const { thread } = await parseBody(Buffer.from(smtp.received[0]!.raw));
+    expect(thread.to).toEqual([
+      { name: 'Ann at work', address: 'ann@work.example' },
+      { name: 'Bo, the planner', address: 'bo@example.com' },
+    ]);
+    expect(thread.cc).toEqual([{ name: 'Cy', address: 'cy@example.com' }]);
     expect(headers).not.toMatch(/^Bcc:/im);
     expect(headers).not.toContain('secret@example.com');
   });
@@ -321,6 +327,56 @@ describe('forwards', () => {
 });
 
 describe('new mail', () => {
+  it('names a bare address from the message answered before the inbox', async () => {
+    server.add(
+      {
+        raw: [
+          'From: Bo Inbox <bo@example.com>',
+          `To: ${USER}`,
+          'Subject: Elsewhere',
+          'Date: Fri, 11 Dec 2026 09:30:00 +0000',
+          'Message-ID: <e1@example.com>',
+          '',
+          'Hi',
+          '',
+        ].join('\n'),
+      },
+      'INBOX',
+    );
+    const id = await idOf('Lunch?');
+    await outbox.send({
+      id,
+      kind: 'reply',
+      to: ['bo@example.com'],
+      ...nobody,
+      text: 'Yes',
+    });
+    const { thread } = await parseBody(Buffer.from(smtp.received[0]!.raw));
+    expect(thread.to).toEqual([
+      { name: 'Bo, the planner', address: 'bo@example.com' },
+    ]);
+  });
+
+  it('fills bare addresses from the inbox and preserves typed names and unknown addresses', async () => {
+    await mail.connect(login());
+    await outbox.sendNew({
+      to: ['ANN@example.com', 'unknown@example.com'],
+      cc: ['dee@example.com', '"Ruiz, \\"Léa\\"" <lea@example.com>'],
+      bcc: [],
+      subject: 'Plans',
+      text: 'Hello',
+    });
+    const { thread } = await parseBody(Buffer.from(smtp.received[0]!.raw));
+    expect(thread.to).toEqual([
+      { name: 'Ann Lee', address: 'ANN@example.com' },
+      { name: '', address: 'unknown@example.com' },
+    ]);
+    expect(thread.cc).toEqual([
+      { name: 'Dee', address: 'dee@example.com' },
+      { name: 'Ruiz, "Léa"', address: 'lea@example.com' },
+    ]);
+  });
+
   it('encodes names, quotes commas and keeps blind copies private', async () => {
     await mail.connect(login());
     await outbox.sendNew({
