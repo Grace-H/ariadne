@@ -4,6 +4,11 @@ import {
   type Project,
 } from '@ariadne/contracts';
 import type { RunsContext } from './context.ts';
+import {
+  identitySetup,
+  identityOf,
+  onIdentities,
+} from '../../identities/identity-setup.ts';
 import { el } from '../../dom.ts';
 import { createPicker } from '../../picker/picker.ts';
 
@@ -12,6 +17,9 @@ export interface ProjectChoice {
   readonly fields: HTMLElement[];
   /** The project chosen, or '' when no project links a folder. */
   readonly projectId: string;
+  /** Empty follows the project, even if its identity changes before launch. */
+  readonly worksAs: ReturnType<typeof worksAsPicker>;
+  readonly account: Pick<Project, 'identityId'> | undefined;
   /** The folder chosen, when the project links more than one. */
   readonly folder: string | undefined;
   /** Whether any project can run: it links a folder or has a shared one. */
@@ -39,6 +47,9 @@ export interface ProjectChoice {
 export function createProjectChoice(context: RunsContext): ProjectChoice {
   const projectSelect = createPicker({ className: 'field new-run-project' });
   const folderSelect = createPicker({ className: 'field new-run-folder' });
+  const currentProject = () =>
+    context.projects().find((p) => p.id === projectSelect.value);
+  const worksAs = worksAsPicker(currentProject);
   const folderField = field('Folder', folderSelect);
   const whyHint = el('p', { className: 'hint new-run-why' });
   whyHint.hidden = true;
@@ -74,9 +85,8 @@ export function createProjectChoice(context: RunsContext): ProjectChoice {
   }
 
   function renderFolders(): void {
-    const project = context
-      .projects()
-      .find((p) => p.id === projectSelect.value);
+    worksAs.refresh();
+    const project = currentProject();
     why = project ? noWorkFolderReason(project) : '';
     whyHint.textContent = why;
     whyHint.hidden = why === '';
@@ -95,11 +105,23 @@ export function createProjectChoice(context: RunsContext): ProjectChoice {
   projectSelect.addEventListener('change', () => {
     // The user chose: the project asked for no longer holds the place.
     refused = undefined;
+    worksAs.set();
     render();
   });
 
   return {
-    fields: [field('Project', projectSelect), whyHint, folderField],
+    fields: [
+      field('Project', projectSelect),
+      whyHint,
+      folderField,
+      field('Works as', worksAs.select),
+    ],
+    worksAs,
+    get account() {
+      return worksAs.select.value
+        ? { identityId: worksAs.select.value }
+        : currentProject();
+    },
     get projectId() {
       return projectSelect.value;
     },
@@ -140,6 +162,34 @@ export function createProjectChoice(context: RunsContext): ProjectChoice {
       folderSelect.addEventListener('change', listener);
     },
   };
+}
+
+function worksAsPicker(project: () => Project | undefined) {
+  const select = createPicker({ className: 'field new-run-identity' });
+  function set(id = '') {
+    const setup = identitySetup();
+    const inherited = identityOf(project());
+    const choices =
+      setup?.identities.map(({ id, name }) => ({ value: id, text: name })) ??
+      [];
+    // Keep an unavailable choice visible. The host refuses it on submit.
+    if (id && !choices.some((option) => option.value === id))
+      choices.push({
+        value: id,
+        text: setup ? 'Identity removed — choose another' : 'Loading identity…',
+      });
+    select.setChoices([
+      {
+        value: '',
+        text: inherited ? `${inherited.name} (project)` : 'Project identity',
+      },
+      ...choices,
+    ]);
+    select.value = id;
+  }
+  const refresh = () => set(select.value);
+  onIdentities(refresh);
+  return { select, set, refresh };
 }
 
 /** A labelled field of the new run form. */

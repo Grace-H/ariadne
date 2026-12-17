@@ -37,6 +37,20 @@ import { shownWait } from '../limits/limit-wait.ts';
 
 export type RunRow = typeof agentRuns.$inferSelect;
 
+export function shownIdentity(
+  row: Pick<RunRow, 'identityId' | 'chosenIdentityId' | 'identityName'>,
+): AgentRun['identity'] {
+  const id = row.identityId ?? row.chosenIdentityId;
+  return id === null
+    ? null
+    : {
+        id,
+        // A run made before names were kept, or whose identity is gone.
+        name: row.identityName || 'A deleted identity',
+        ...(row.chosenIdentityId === null ? {} : { chosen: true }),
+      };
+}
+
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
   ? Omit<T, K>
   : never;
@@ -470,10 +484,7 @@ export class RunRecords {
       title: row.title,
       harness: row.harness,
       connection: runConnection(row),
-      identity:
-        row.identityId === null
-          ? null
-          : { id: row.identityId, name: row.identityName ?? '' },
+      identity: shownIdentity(row),
       git: shownGit(readGitAs(row.gitAs)),
       model: row.model,
       permissionMode: row.permissionMode,

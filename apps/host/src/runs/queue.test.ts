@@ -350,12 +350,34 @@ describe('AgentRuns queue', () => {
     const work = identities
       .add('Work')
       .identities.find((identity) => identity.name === 'Work')!;
+    const chosen = identities
+      .add('Office')
+      .identities.find((i) => i.name === 'Office')!;
+    const third = await runs.start({
+      projectId,
+      identityId: chosen.id,
+      prompt: 'Gamma task',
+      permissionMode: 'plan',
+      queue: true,
+    });
+    expect(third.identity).toEqual({
+      id: chosen.id,
+      name: 'Office',
+      chosen: true,
+    });
+    expect(() => identities.remove(chosen.id)).toThrow('working as Office');
+    identities.update(chosen.id, { name: 'Studio' });
     projects.update(projectId, { identityId: work.id });
     claude.state.release();
     await until(runs, () => runs.list().every((run) => run.status === 'done'));
 
     expect(runs.get(first.id).identity?.name).toBe('Personal');
     expect(runs.get(second.id).identity).toEqual({ id: work.id, name: 'Work' });
+    expect(runs.get(third.id).identity).toEqual({
+      id: chosen.id,
+      name: 'Studio',
+      chosen: true,
+    });
   });
 
   it('runs queued tasks a set number at a time, each on its own branch', async () => {

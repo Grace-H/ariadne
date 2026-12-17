@@ -7,7 +7,7 @@ import {
 } from '@ariadne/contracts';
 import type { WorkspaceDb } from '../../db/index.ts';
 import type { RunRow } from './records.ts';
-import { runConnection } from './records.ts';
+import { runConnection, shownIdentity } from './records.ts';
 import { matchExcluded, matchWords } from '../../search.ts';
 import { foldedTerms, titlePasses } from '../../search-terms/word-match.ts';
 import { scopeTerms } from '../../search-scope.ts';
@@ -39,6 +39,9 @@ type HitRow = Pick<
   | 'id'
   | 'title'
   | 'projectId'
+  | 'identityId'
+  | 'identityName'
+  | 'chosenIdentityId'
   | 'connection'
   | 'harness'
   | 'status'
@@ -123,6 +126,7 @@ export class RunSearch {
     const rows = this.#db.$client
       .prepare(
         `SELECT r.id, r.title, r.project_id AS projectId, r.connection,
+           r.identity_id AS identityId, r.identity_name AS identityName, r.chosen_identity_id AS chosenIdentityId,
            r.harness, r.status, r.review, r.created_at AS createdAt
          FROM agent_runs r WHERE 1 = 1 ${terms.join(' ')}
          ORDER BY r.created_at DESC, r.rowid DESC
@@ -136,6 +140,7 @@ export class RunSearch {
         title: row.title,
         projectId: row.projectId,
         connection: runConnection(row),
+        identity: shownIdentity(row),
         status: row.status,
         review: row.review,
         createdAt: row.createdAt,

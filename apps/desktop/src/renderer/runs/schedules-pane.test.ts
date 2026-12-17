@@ -5,7 +5,12 @@ import type {
   ProjectRunDefaults,
   RunSchedule,
 } from '@ariadne/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LIMITS, NO_GIT, OWN_CONNECTIONS } from '@ariadne/contracts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  resetIdentities,
+  useIdentitySetup,
+} from '../identities/identity-setup.ts';
 import type { Picker } from '../picker/picker.ts';
 import { createRunsView, RUN_KEY } from './runs-view.ts';
 import { withSchedule } from './parts/schedules-pane.ts';
@@ -175,6 +180,7 @@ const rows = (t: ReturnType<typeof setup>) =>
 beforeEach(() => {
   localStorage.removeItem(RUN_KEY);
 });
+afterEach(resetIdentities);
 
 describe('schedules in Agent runs', () => {
   it('lists each schedule with when it runs', async () => {
@@ -203,6 +209,35 @@ describe('schedules in Agent runs', () => {
       'Last time it could not start: The folder /work/game is not there',
     );
     expect(t.q('.schedule-row').textContent).not.toContain('Last run');
+  });
+
+  it('names the identity a schedule works as', async () => {
+    const work = '00000000-0000-4000-8000-0000000000a2';
+    useIdentitySetup({
+      defaultId: '00000000-0000-4000-8000-0000000000a1',
+      identities: [
+        {
+          id: work,
+          name: 'Work',
+          connections: OWN_CONNECTIONS,
+          git: NO_GIT,
+          browserProfile: null,
+          limits: DEFAULT_LIMITS,
+        },
+      ],
+    });
+    const t = setup([
+      makeSchedule({ identityId: work }),
+      makeSchedule({
+        id: '00000000-0000-4000-8000-0000000000d3',
+        title: 'Other',
+      }),
+    ]);
+    await openSchedules(t);
+    expect(rows(t).map((row) => row[1])).toEqual([
+      'Weekdays at 08:00 · Claude Code · Game · Works as Work',
+      'Weekdays at 08:00 · Claude Code · Game',
+    ]);
   });
 
   it('shows why an archived schedule is paused until its project returns', async () => {
@@ -321,7 +356,9 @@ describe('schedules in Agent runs', () => {
   });
 
   it('edits a schedule with its own fields filled in', async () => {
-    const t = setup([makeSchedule({ harness: 'claude', model: 'old-model' })]);
+    const t = setup([
+      makeSchedule({ identityId: RUN, harness: 'claude', model: 'old-model' }),
+    ]);
     await openSchedules(t);
     t.q<HTMLButtonElement>('[data-action="edit"]').click();
     await flush();
@@ -331,6 +368,7 @@ describe('schedules in Agent runs', () => {
     );
     expect(t.q<Picker>('.new-run-mode').value).toBe('plan');
     expect(t.q<HTMLInputElement>('.schedule-time').value).toBe('08:00');
+    expect(t.q<Picker>('.new-run-identity').value).toBe(RUN);
     // A model the agent no longer lists stays picked.
     expect(t.q<Picker>('.new-run-model').value).toBe('old-model');
     t.q<HTMLInputElement>('.schedule-time').value = '09:45';
@@ -340,6 +378,7 @@ describe('schedules in Agent runs', () => {
       t.calls.find((c) => c.method === 'schedules.update')?.params,
     ).toMatchObject({
       id: SCHEDULE,
+      identityId: RUN,
       model: 'old-model',
       when: { repeat: 'weekdays', weekday: null, time: '09:45' },
     });

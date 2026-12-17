@@ -205,8 +205,8 @@ function runHandlers<C>(
       agentRuns.cloudContext(projectId, harness),
     'runs.approveCloudContext': ({ projectId, harness, sources }) =>
       agentRuns.approveCloudContext(projectId, harness, sources),
-    'runs.pushForCloud': ({ projectId, folder }) =>
-      agentRuns.pushForCloud(projectId, folder),
+    'runs.pushForCloud': ({ projectId, folder, identityId }) =>
+      agentRuns.pushForCloud(projectId, folder, identityId),
     'runs.folderMissing': ({ id }) => agentRuns.folders.missing(id),
     'runs.findFolder': ({ id, previous, folder }) =>
       agentRuns.folders.find(id, previous, folder),

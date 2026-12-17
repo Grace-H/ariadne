@@ -3,6 +3,7 @@ import { deleteButton } from '../../armed-button.ts';
 import { nameOf } from '../../connection-names.ts';
 import { button, el } from '../../dom.ts';
 import { createEmptyState } from '../../empty-state.ts';
+import { identitySetup } from '../../identities/identity-setup.ts';
 import { holdWhilePressed } from '../../press-guard.ts';
 import { describeNext, describeWhen } from '../state/schedule-text.ts';
 import type { RunsContext } from './context.ts';
@@ -200,6 +201,7 @@ function scheduleRow(
       { className: 'runs-item-meta' },
       `${describeWhen(schedule.when)} · ${nameOf(schedule.harness)}`,
       projectName ? ` · ${projectName}` : '',
+      worksAsText(schedule),
     ),
     el('span', {
       className: 'runs-item-meta schedule-next',
@@ -330,4 +332,13 @@ function holdWhileArmed(
       return later;
     },
   };
+}
+
+/** ` · Works as Work` for a schedule that names an identity. */
+function worksAsText({ identityId }: RunSchedule): string {
+  if (!identityId) return '';
+  const known = identitySetup()?.identities.find(
+    (one) => one.id === identityId,
+  );
+  return known ? ` · Works as ${known.name}` : '';
 }

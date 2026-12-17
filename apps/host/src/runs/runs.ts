@@ -355,13 +355,19 @@ export class AgentRuns {
     return cloudReadiness(await folderFor(this.#projects, projectId, folder));
   }
 
-  /** Pushes the folder's branch as the project's identity, for a cloud run. */
+  /** Pushes the folder's branch as the run's identity, for a cloud run. */
   async pushForCloud(
     projectId: string,
     folder?: string,
+    identityId?: string,
   ): Promise<CloudReadiness> {
     const path = await folderFor(this.#projects, projectId, folder);
-    const as = projectGitAs(this.#identities, this.#projects, projectId);
+    const as = projectGitAs(
+      this.#identities,
+      this.#projects,
+      projectId,
+      identityId,
+    );
     return pushForCloud(path, pushAs(as, gitEnvOf(this.#dataFolder, as)));
   }
 
@@ -510,7 +516,10 @@ export class AgentRuns {
 
   /** Stores a new run, queued or about to start, maybe one of a pair. */
   #insert(id: string, params: StartRun, made: RunMade): void {
-    this.#records.insert(newRunRow(id, params, made, this.#now()), params);
+    const row = newRunRow(id, params, made, this.#now());
+    if (params.identityId !== undefined)
+      row.identityName = this.#identities.require(params.identityId).name;
+    this.#records.insert(row, params);
   }
 
   /** Who a run works as, recorded when it first starts. */

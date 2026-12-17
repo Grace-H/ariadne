@@ -375,7 +375,7 @@ button.new-run-link {
   text-decoration: underline;
 }
 
-.new-run-none[hidden],
+:is(.new-run-none, .new-run-sign-in)[hidden],
 .new-run-field[hidden] {
   display: none;
 }

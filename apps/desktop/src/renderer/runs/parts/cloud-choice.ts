@@ -41,7 +41,10 @@ export interface CloudChoice {
 type CloudContext = Pick<RunsContext, 'api' | 'onError' | 'connected'>;
 
 /** Where: this computer, or the cloud for a GitHub repository. */
-export function createCloudChoice(context: CloudContext): CloudChoice {
+export function createCloudChoice(
+  context: CloudContext,
+  chosenIdentity: () => string,
+): CloudChoice {
   const select = createPicker({
     className: 'field new-run-where',
     choices: [
@@ -115,7 +118,11 @@ export function createCloudChoice(context: CloudContext): CloudChoice {
     pushButton.disabled = true;
     pushButton.textContent = 'Pushing…';
     try {
-      const answer = await context.api.call('runs.pushForCloud', asked);
+      const identityId = chosenIdentity();
+      const answer = await context.api.call('runs.pushForCloud', {
+        ...asked,
+        ...(identityId ? { identityId } : {}),
+      });
       if (!mine.stale()) readiness = answer;
     } catch (error) {
       context.onError(error);

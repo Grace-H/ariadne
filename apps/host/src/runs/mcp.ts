@@ -5,6 +5,7 @@ import {
   MATCH_END,
   MATCH_START,
   runState,
+  worksAs,
   RunState,
   RunId,
   COPY_PAGE_SIZE,
@@ -137,7 +138,7 @@ export function registerRunTools(
         hits
           .map(
             (hit) =>
-              `- ${hit.title} (id: ${hit.id}) · ${stateWords(hit, search.waitOf)} · ${hit.connection} · started ${hit.createdAt}${
+              `- ${hit.title} (id: ${hit.id}) · ${stateWords(hit, search.waitOf)} · ${hit.connection}${hit.identity ? ` · ${worksAs(hit.identity)}` : ''} · started ${hit.createdAt}${
                 hit.snippet ? `\n  ${bold(hit.snippet)}` : ''
               }`,
           )

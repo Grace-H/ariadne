@@ -75,7 +75,7 @@ export interface RunsViewOptions {
 /** What the view opens on: a run, or the new run form filled in. */
 export type RunsTarget =
   | { run: string }
-  | { start: NewRunDraft }
+  | { start: NewRunDraft | null }
   /** The list of the runs in one state (the sidebar's Working row). */
   | { state: RunState };
 
@@ -414,7 +414,8 @@ export function createRunsView(options: RunsViewOptions): RunsView {
       if (context.visible && !target) return;
       if (target && 'start' in target) {
         choose(undefined);
-        form.fill(target.start);
+        if (target.start) form.fill(target.start);
+        else form.startOver();
       } else if (target && 'state' in target) {
         choose(undefined);
         runList.filtering.showOnly(target.state);

@@ -166,7 +166,7 @@ describe('what an identity does when its plan runs out', () => {
     expect((await settled(runs, run.id)).status).toBe('done');
   });
 
-  it('starts a queued run on the next tool while its own is out', async () => {
+  it('uses the chosen identity’s next tool for a queued run when the project would wait', async () => {
     const git = (...args: string[]) =>
       execFileSync(
         'git',
@@ -177,7 +177,12 @@ describe('what an identity does when its plan runs out', () => {
     writeFileSync(join(folder, 'a.ts'), 'export const a = 1;\n');
     git('add', '.');
     git('commit', '-qm', 'Start');
-    setLimits('next');
+    const store = new IdentityStore({
+      db: database.db,
+      connections: { find: () => undefined },
+    });
+    const work = store.add('Work').identities.find((i) => i.name === 'Work')!;
+    store.update(work.id, { limits: { policy: 'next' } });
     usage.limits.out.mark(
       'claude',
       new Date(Date.now() + 3_600_000).toISOString(),
@@ -198,6 +203,7 @@ describe('what an identity does when its plan runs out', () => {
     );
     const queued = await runs.start({
       projectId,
+      identityId: work.id,
       prompt: 'Later',
       permissionMode: 'acceptEdits',
       queue: true,

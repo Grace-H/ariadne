@@ -15,12 +15,13 @@ import {
   LimitOrder,
   LimitPolicy,
 } from '@ariadne/contracts';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { ConnectionFinder } from '../ai/sign-in-folder.ts';
 import { identities } from '../db/identities-schema.ts';
 import type { WorkspaceDb } from '../db/index.ts';
 import { agentRuns, workspaceMeta } from '../db/schema.ts';
+import { runSchedules } from '../db/schedules-schema.ts';
 import { RpcError } from '../rpc.ts';
 
 /** Where the default identity's id is kept. */
@@ -86,6 +87,11 @@ export class IdentityStore {
       all.find((identity) => identity.id === identityId) ??
       all.find((identity) => identity.id === defaultId)!
     );
+  }
+
+  /** Explicit choices must never fall back to the default. */
+  require(id: string): Identity {
+    return toIdentity(this.#require(id));
   }
 
   /** Whether identity `id` exists. */
@@ -177,7 +183,7 @@ export class IdentityStore {
       .from(agentRuns)
       .where(
         and(
-          eq(agentRuns.identityId, id),
+          or(eq(agentRuns.identityId, id), eq(agentRuns.chosenIdentityId, id)),
           inArray(agentRuns.status, ['queued', 'running', 'waiting']),
         ),
       )
@@ -186,6 +192,17 @@ export class IdentityStore {
       throw new RpcError(
         'bad_request',
         `${busy === 1 ? 'A run is' : `${busy} runs are`} working as ${found.name}. Delete it once ${busy === 1 ? 'it ends' : 'they end'}.`,
+      );
+    if (
+      this.#db
+        .select({ id: runSchedules.id })
+        .from(runSchedules)
+        .where(eq(runSchedules.identityId, id))
+        .get()
+    )
+      throw new RpcError(
+        'bad_request',
+        `A schedule works as ${found.name}. Change its Works as choice or delete the schedule first.`,
       );
     this.#db.delete(identities).where(eq(identities.id, id)).run();
     return this.setup();

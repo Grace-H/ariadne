@@ -1,5 +1,6 @@
 import {
   isRunLive,
+  worksAs,
   RUN_HARNESSES,
   type AgentRun,
   type RunStatus,
@@ -113,18 +114,18 @@ export function agentLabel(
 /**
  * Who a run works as, with the account it signs in to where the last
  * connection check said: `Works as Work · Claude Code · ada@work.example`.
- * Undefined for a run that has not started yet.
+ * A queued choice has no signed-in account until the run starts.
  */
 export function identityLine(
-  run: Pick<AgentRun, 'identity' | 'connection'>,
+  run: Pick<AgentRun, 'identity' | 'connection' | 'status'>,
   account: string | null | undefined,
 ): string | undefined {
   if (!run.identity) return undefined;
-  return [
-    `Works as ${run.identity.name}`,
-    nameOf(run.connection),
-    ...(account ? [account] : []),
-  ].join(' · ');
+  const who = worksAs(run.identity);
+  if (run.status === 'queued') return who;
+  return [who, nameOf(run.connection), ...(account ? [account] : [])].join(
+    ' · ',
+  );
 }
 
 /**

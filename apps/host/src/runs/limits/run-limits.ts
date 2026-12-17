@@ -1,3 +1,4 @@
+import { startingIdentity } from '../assign-identity.ts';
 import {
   identityConnection,
   isFolderConnection,
@@ -7,7 +8,6 @@ import {
   type RunHarness,
 } from '@ariadne/contracts';
 import type { IdentityStore } from '../../identities/store.ts';
-import { projectIdentity } from '../../identities/store.ts';
 import type { ProjectStore } from '../../projects.ts';
 import { runConnection, type RunRow } from '../records/records.ts';
 import { continueOn, isContinuing } from './continue-on.ts';
@@ -151,7 +151,7 @@ export class RunLimits extends LimitWaits {
   #identityOf(row: RunRow): Identity {
     const { identities, projects } = this.#options;
     return row.identityId === null
-      ? projectIdentity(identities, projects, row.projectId)
+      ? startingIdentity(identities, projects, row)
       : identities.resolve(row.identityId);
   }
 

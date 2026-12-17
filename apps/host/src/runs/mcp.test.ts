@@ -90,6 +90,10 @@ describe('find_runs', () => {
     expect((await find({ query: 'gravity' })).text).toBe(
       `- Fix the jump (id: ${jump}) · done · claude · started 2026-12-10T09:01:00.000Z\n  **Gravity** was off.`,
     );
+    records.update(jump, { chosenIdentityId: game.id, identityName: 'Work' });
+    expect((await find({ query: 'gravity' })).text).toContain(
+      'Works as Work (chosen for this run)',
+    );
     expect((await find({ project: 'Game' })).text).toMatch(/^- Fix the jump/);
     expect((await find({ state: 'failed' })).text).toMatch(/^- Fix the menu/);
     expect((await find({ query: 'nothing' })).text).toBe(

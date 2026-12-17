@@ -84,29 +84,8 @@ export function createScheduleForm({
     renderButtons();
   });
 
-  function fields(): ScheduleFields | undefined {
-    const prompt = parts.promptInput.value.trim();
-    const { projectId, folder } = choice;
-    if (!prompt || !projectId || !parts.timeInput.value) return undefined;
-    const repeat = ScheduleRepeat.parse(parts.repeatSelect.value);
-    return {
-      projectId,
-      folder: folder ?? null,
-      prompt,
-      harness: agent.harness,
-      model: agent.model ?? null,
-      permissionMode: RunPermissionMode.parse(parts.modeSelect.value),
-      queue: parts.queueBox.checked,
-      when: {
-        repeat,
-        weekday: repeat === 'weekly' ? Number(parts.daySelect.value) : null,
-        time: parts.timeInput.value,
-      },
-    };
-  }
-
   async function save(): Promise<void> {
-    const input = fields();
+    const input = fields(parts);
     if (!input || savingThis() || unmatched || !context.connected) {
       if (!input)
         (parts.promptInput.value.trim()
@@ -214,6 +193,7 @@ function fill(
     values.projectId,
     schedule ? values.folder : undefined,
   );
+  parts.choice.worksAs.set(values.identityId);
   parts.agent.rename();
   parts.agent.set(values.harness, values.model);
   parts.modeSelect.value = values.permissionMode;
@@ -337,5 +317,30 @@ function layout(context: RunsContext, closed: () => void) {
     unmatched,
     saveButton,
     prompts,
+  };
+}
+
+function fields(parts: ReturnType<typeof layout>): ScheduleFields | undefined {
+  const { choice, agent } = parts;
+  const prompt = parts.promptInput.value.trim();
+  const { projectId, folder } = choice;
+  if (!prompt || !projectId || !parts.timeInput.value) return undefined;
+  const repeat = ScheduleRepeat.parse(parts.repeatSelect.value);
+  return {
+    projectId,
+    ...(choice.worksAs.select.value
+      ? { identityId: choice.worksAs.select.value }
+      : {}),
+    folder: folder ?? null,
+    prompt,
+    harness: agent.harness,
+    model: agent.model ?? null,
+    permissionMode: RunPermissionMode.parse(parts.modeSelect.value),
+    queue: parts.queueBox.checked,
+    when: {
+      repeat,
+      weekday: repeat === 'weekly' ? Number(parts.daySelect.value) : null,
+      time: parts.timeInput.value,
+    },
   };
 }

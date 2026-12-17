@@ -3,7 +3,6 @@ import {
   isFolderConnection,
   RUN_HARNESSES,
   RunHarness,
-  type Project,
   type RunModel,
 } from '@ariadne/contracts';
 import type { ProjectChoice } from './project-choice.ts';
@@ -35,7 +34,7 @@ export interface AgentChoice {
   cancel(): void;
 }
 
-function agentNames(project: Project | undefined) {
+function agentNames(project: ProjectChoice['account']) {
   return RunHarness.options.map((value) => ({
     value,
     text: nameOf(connectionIn(project, value)),
@@ -44,8 +43,7 @@ function agentNames(project: Project | undefined) {
 
 /**
  * The choice of agent (harness) and model for a new run. Each agent is
- * named by the connection it signs in with: the one the identity of
- * the selected project picks (the default identity's when it gives none).
+ * named by the connection of the chosen identity or the project's.
  */
 export function createAgentChoice(
   context: RunsContext,
@@ -53,12 +51,10 @@ export function createAgentChoice(
   named?: (names: ReturnType<typeof agentNames>) => void,
 ): AgentChoice {
   const harnessSelect = createPicker({ className: 'field new-run-harness' });
-  const project = () =>
-    context.projects().find((p) => p.id === choice.projectId);
-  const connection = () => connectionIn(project(), harness());
+  const connection = () => connectionIn(choice.account, harness());
   // Each agent by its connection's name; what is picked stays.
   const nameAgents = () => {
-    const names = agentNames(project());
+    const names = agentNames(choice.account);
     harnessSelect.setChoices(names);
     named?.(names);
     if (loaded && loaded !== connection()) changed();
@@ -67,6 +63,7 @@ export function createAgentChoice(
   onConnectionNames(nameAgents);
   onIdentities(nameAgents);
   choice.onChange(nameAgents);
+  choice.worksAs.select.addEventListener('change', nameAgents);
   const modelSelect = createPicker({ className: 'field new-run-model' });
   const hint = el('p', { className: 'hint new-run-agent-hint' });
   /** The host caches lists per connection. Refresh when the identity changes. */

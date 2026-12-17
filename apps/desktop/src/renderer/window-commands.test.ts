@@ -62,7 +62,7 @@ describe('addWindowCommands', () => {
     expect(t.actions.showTasks).not.toHaveBeenCalled();
   });
 
-  it('starts a run in the chosen project, or opens Agent runs without one', () => {
+  it('starts a run in the chosen project, or opens the new run form without one', () => {
     const t = setUp('loom');
     t.shell.commands.run('runs.start');
     expect(t.actions.showRuns).toHaveBeenCalledWith({
@@ -70,7 +70,7 @@ describe('addWindowCommands', () => {
     });
     const all = setUp();
     all.shell.commands.run('runs.start');
-    expect(all.actions.showRuns).toHaveBeenCalledWith(undefined);
+    expect(all.actions.showRuns).toHaveBeenCalledWith({ start: null });
   });
 
   it('comments on the open task, and only when one is open', () => {

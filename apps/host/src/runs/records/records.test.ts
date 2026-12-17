@@ -6,7 +6,7 @@ import {
 } from '@ariadne/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type OpenedDatabase } from '../../db/index.ts';
-import { RunRecords } from './records.ts';
+import { RunRecords, shownIdentity } from './records.ts';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 let database: OpenedDatabase;
@@ -145,5 +145,24 @@ describe('RunRecords.endedSince', () => {
       "one o'clock",
     ]);
     expect(records.endedSince('2026-12-10T01:00:00Z', 5)).toEqual([]);
+  });
+});
+
+describe('shownIdentity', () => {
+  it('names a chosen identity even when its stored name is missing', () => {
+    expect(
+      shownIdentity({
+        identityId: null,
+        chosenIdentityId: 'x',
+        identityName: null,
+      }),
+    ).toEqual({ id: 'x', name: 'A deleted identity', chosen: true });
+    expect(
+      shownIdentity({
+        identityId: null,
+        chosenIdentityId: null,
+        identityName: null,
+      }),
+    ).toBeNull();
   });
 });

@@ -126,6 +126,7 @@ export function createNewRunForm({
     const queue = where === 'computer' && (asked || also.agent !== undefined);
     if (!prompt || !projectId || startButton.disabled) return;
     const sent = pictures.values();
+    const identityId = choice.worksAs.select.value;
     starting = true;
     startButton.disabled = true;
     queueButton.disabled = true;
@@ -135,14 +136,11 @@ export function createNewRunForm({
       fills.drop();
       const run = await context.api.call('runs.start', {
         ...startParams(parts, { projectId, prompt, queue, where }),
+        ...(identityId ? { identityId } : {}),
         ...(sent.length ? { pictures: sent } : {}),
       });
       pictures.clear(sent);
-      // Clear only what was sent; the user may have changed it meanwhile.
-      if (promptInput.value.trim() === prompt) {
-        promptInput.value = '';
-        if (task.value === forTask) task.set(undefined);
-      }
+      clearSent(parts, prompt, identityId, forTask);
       started(run, queue);
     } finally {
       starting = false;
@@ -162,6 +160,7 @@ export function createNewRunForm({
       if (draft.prompt || draft.projectId !== choice.projectId)
         pictures.clear();
       if (draft.prompt) promptInput.value = draft.prompt;
+      choice.worksAs.set();
       choice.pick(draft.projectId);
       applyProject(parts);
       renderState();
@@ -180,6 +179,7 @@ export function createNewRunForm({
     },
     render,
     startOver() {
+      choice.worksAs.set();
       if (context.selected !== undefined || !task.value) return;
       fills.drop();
       task.set(undefined);
@@ -228,6 +228,23 @@ function deferProjectChanges(
       render();
     else renderLater = true;
   };
+}
+
+function clearSent(
+  { choice, promptInput, task }: ReturnType<typeof layout>,
+  prompt: string,
+  identityId: string,
+  forTask: ReturnType<typeof layout>['task']['value'],
+): void {
+  // Clear only what was sent; the user may have changed it meanwhile.
+  if (promptInput.value.trim() === prompt) {
+    promptInput.value = '';
+    if (identityId && choice.worksAs.select.value === identityId) {
+      choice.worksAs.set();
+      choice.worksAs.select.dispatchEvent(new Event('change'));
+    }
+    if (task.value === forTask) task.set(undefined);
+  }
 }
 
 /** What `runs.start` gets from the form. */
@@ -362,7 +379,7 @@ function onSubmit(
 
 /**
  * The form's fields, made once. Each agent is named by the connection the
- * chosen project's identity picks.
+ * run's identity picks.
  */
 function layout(
   context: RunsContext,
@@ -487,11 +504,9 @@ function agentFields(
   choice: ReturnType<typeof createProjectChoice>,
   openSettings: NewRunFormOptions['openSettings'],
 ) {
-  const project = () =>
-    context.projects().find((p) => p.id === choice.projectId);
   const agent = createAgentChoice(context, choice);
   const also = createAlsoChoice(context, choice);
-  const cloud = createCloudChoice(context);
+  const cloud = createCloudChoice(context, () => choice.worksAs.select.value);
   const askCloud = () =>
     cloud.update(agent.harness, choice.projectId, choice.folder);
   for (const part of [agent, choice]) part.onChange(askCloud);
@@ -501,12 +516,13 @@ function agentFields(
     const shared =
       agent.harness === 'antigravity' ||
       (cloud.where === 'computer' && also.agent?.harness === 'antigravity');
-    account.show(shared ? identityOf(project())?.id : undefined);
+    account.show(shared ? identityOf(choice.account)?.id : undefined);
   }
   // The Where choice refreshes on every change of agent or project.
   cloud.onChange(showAccount);
   also.onChange(showAccount);
   // The form is made once per runs view, which lives as long as the window.
+  choice.worksAs.select.addEventListener('change', showAccount);
   onIdentities(showAccount);
   return { agent, also, cloud, askCloud, account };
 }
@@ -520,14 +536,11 @@ function agentSignIn(
 ) {
   const signIn = createAgentSignIn({
     context,
-    connection: () =>
-      connectionIn(
-        context.projects().find((project) => project.id === choice.projectId),
-        agent.harness,
-      ),
+    connection: () => connectionIn(choice.account, agent.harness),
     openSettings,
   });
   agent.onChange(() => signIn.show());
   choice.onChange(() => signIn.show());
+  choice.worksAs.select.addEventListener('change', () => signIn.show());
   return signIn;
 }

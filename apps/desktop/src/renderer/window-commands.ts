@@ -114,13 +114,21 @@ export function addWindowCommands(
     },
     {
       id: 'runs.start',
-      title: 'Start an agent run',
-      keywords: ['new', 'claude', 'codex', 'gemini', 'copilot'],
+      title: 'New agent run…',
+      keywords: [
+        'start',
+        'works as',
+        'identity',
+        'claude',
+        'codex',
+        'gemini',
+        'copilot',
+      ],
       enabled,
-      // Without a chosen project the form keeps what was picked in it.
+      // Without a chosen project the form starts over, with no project picked.
       run: () => {
         const projectId = shell.selectedProject;
-        showRuns(projectId ? { start: { projectId, prompt: '' } } : undefined);
+        showRuns({ start: projectId ? { projectId, prompt: '' } : null });
       },
     },
   );

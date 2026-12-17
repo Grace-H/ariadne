@@ -196,11 +196,16 @@ export const AgentRun = z.object({
    */
   connection: ConnectionId,
   /**
-   * Who it works as: its project's identity when it first started, named
-   * as it was then. Replies keep it. Null until a queued run starts, and
-   * for runs from before identities.
+   * An explicit choice is visible in the queue. Otherwise the project
+   * supplies the identity at first start. Replies keep that snapshot.
    */
-  identity: z.object({ id: IdentityId, name: z.string() }).nullable(),
+  identity: z
+    .object({
+      id: IdentityId,
+      name: z.string(),
+      chosen: z.literal(true).optional(),
+    })
+    .nullable(),
   /**
    * Who its Git work is done as, taken from its identity when it first
    * started: the commit author (`Name <email>`) and the GitHub account it
@@ -267,6 +272,11 @@ export const AgentRun = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 export type AgentRun = z.infer<typeof AgentRun>;
+
+/** The same attribution in the run header and find_runs. */
+export function worksAs(identity: NonNullable<AgentRun['identity']>): string {
+  return `Works as ${identity.name}${identity.chosen ? ' (chosen for this run)' : ''}`;
+}
 
 /** A file a run wrote or edited, as seen in its tool calls. */
 export const RunFile = z.object({
@@ -382,13 +392,14 @@ export const RunMethods = {
    */
   'runs.start': {
     params: z.object({
+      identityId: IdentityId.optional(),
       projectId: ProjectId,
       folder: FolderPath.optional(),
       taskId: TaskId.optional(),
       prompt: RunPrompt,
       pictures: RunPictures.optional(),
       /**
-       * The agent; it signs in with the connection the project's identity
+       * The agent; it signs in with the connection the run's identity
        * picks for it, when the run starts.
        */
       harness: RunHarness.default('claude'),
@@ -448,11 +459,15 @@ export const RunMethods = {
     result: CloudContext,
   },
   /**
-   * Pushes the folder's branch to GitHub as the project's identity, so a
+   * Pushes the folder's branch to GitHub as the run's identity, so a
    * cloud run starts from it. Answers with the folder's readiness after.
    */
   'runs.pushForCloud': {
-    params: z.object({ projectId: ProjectId, folder: FolderPath.optional() }),
+    params: z.object({
+      identityId: IdentityId.optional(),
+      projectId: ProjectId,
+      folder: FolderPath.optional(),
+    }),
     result: CloudReadiness,
   },
   'runs.reply': {

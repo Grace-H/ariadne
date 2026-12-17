@@ -58,6 +58,41 @@ function workAs(
 }
 
 describe('runs on a connection', () => {
+  it('uses the chosen connection for a run and replies without changing the project', async () => {
+    const claude = fakeClaude(() => []);
+    const kept = connections(WORK);
+    const { identities, work } = workAs(kept, { claude: WORK.id });
+    projects.update(projectId, { identityId: null });
+    identities.update(work.id, {
+      git: { name: 'Ada', email: 'ada@work.example', github: 'ada-work' },
+    });
+    const runs = create(claude, { connections: kept });
+    const params = {
+      projectId,
+      prompt: 'Fix the jump',
+      permissionMode: 'plan',
+    } as const;
+    const run = await runs.start({ ...params, identityId: work.id });
+    expect(run.identity).toEqual({ id: work.id, name: 'Work', chosen: true });
+    expect(run.git).toEqual({
+      author: 'Ada <ada@work.example>',
+      github: 'ada-work',
+    });
+    await settled(runs, run.id);
+    identities.update(work.id, { connections: { claude: 'claude' } });
+    await runs.reply(run.id, 'Again');
+    await settled(runs, run.id);
+    expect(claude.calls.map((call) => call.env?.['CLAUDE_CONFIG_DIR'])).toEqual(
+      [WORK.folder, WORK.folder],
+    );
+    expect(projects.get(projectId).identityId).toBeNull();
+    identities.remove(work.id);
+    await expect(
+      runs.start({ ...params, identityId: work.id }),
+    ).rejects.toThrow('identity was deleted');
+    expect((await runs.start(params)).identity?.name).toBe('Personal');
+  });
+
   it('starts Claude Code with the project identity’s connection, and replies keep it', async () => {
     const claude = fakeClaude(() => []);
     const kept = connections(WORK);

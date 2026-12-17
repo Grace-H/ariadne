@@ -215,6 +215,9 @@ function runItem(
         textContent: badge.text,
         title: badge.text,
       }),
+      run.status === 'queued' && run.identity?.chosen
+        ? ` · Works as ${run.identity.name}`
+        : '',
       ` ${runTime(run.createdAt)} · ${nameOf(run.connection)}`,
       pairText(context, run),
       all && run.projectId ? ` · ${project ? project.name : ''}` : '',

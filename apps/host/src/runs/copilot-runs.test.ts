@@ -332,6 +332,59 @@ describe('Copilot CLI runs', () => {
     },
   );
 
+  it.skipIf(process.platform === 'win32')(
+    'starts a run chosen as an identity on Same as GitHub account with that identity’s login, not the project’s',
+    async () => {
+      const connections = new AddedConnections({
+        db: database.db,
+        dataFolder: dir,
+      });
+      const identities = new IdentityStore({ db: database.db, connections });
+      const work = identities
+        .add('Work')
+        .identities.find((one) => one.name === 'Work')!;
+      identities.update(work.id, { git: { github: 'office' } });
+      const agent = fakeAcp(() => {}, COPILOT);
+      const runs = create(noClaude, {
+        connections,
+        dataFolder: dir,
+        acp: { find: agent.find, spawn: agent.spawn, home },
+      });
+      writeFileSync(
+        join(dir, 'gh'),
+        '#!/bin/sh\ncat "$GH_CONFIG_DIR/login"\n',
+        { mode: 0o700 },
+      );
+      mkdirSync(join(dir, 'github', work.id), { recursive: true });
+      writeFileSync(join(dir, 'github', work.id, 'login'), 'office');
+      vi.stubEnv('PATH', dir + delimiter + process.env['PATH']);
+      try {
+        // The project works as Personal; only this run works as Work.
+        const run = await runs.start({
+          projectId,
+          prompt: 'Fix the jump',
+          harness: 'copilot',
+          permissionMode: 'ask',
+          identityId: work.id,
+        });
+        const done = await settled(runs, run.id);
+        expect(done.status).toBe('done');
+        expect(done.connection).toBe(`copilot-github.${work.id}.office`);
+        expect(done.identity).toEqual({
+          id: work.id,
+          name: 'Work',
+          chosen: true,
+        });
+        expect(agent.started[0]?.env).toMatchObject({
+          COPILOT_HOME: join(dir, 'copilot', work.id),
+          GH_CONFIG_DIR: join(dir, 'github', work.id),
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it('says how to sign in when it is not signed in', async () => {
     const { runs } = withAgent(() => {}, { authRequired: true });
     const run = await settled(runs, (await start(runs)).id);

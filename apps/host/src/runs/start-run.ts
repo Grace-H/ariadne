@@ -33,6 +33,7 @@ export function checkStart(params: StartRun): void {
 /** What starting a run asks for. */
 export interface StartRun extends RunInput {
   projectId: string;
+  identityId?: string | undefined;
   folder?: string | undefined;
   taskId?: string | undefined;
   harness?: RunHarness | undefined;
@@ -65,6 +66,7 @@ export function newRunRow(
   return {
     id,
     projectId: params.projectId,
+    chosenIdentityId: params.identityId ?? null,
     taskId: params.taskId ?? null,
     folder,
     title,

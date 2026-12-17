@@ -43,6 +43,7 @@ export function scheduleFeature(
       agentRuns.start(
         {
           projectId: schedule.projectId,
+          identityId: schedule.identityId,
           folder: schedule.folder ?? undefined,
           prompt: schedule.prompt,
           harness: schedule.harness,

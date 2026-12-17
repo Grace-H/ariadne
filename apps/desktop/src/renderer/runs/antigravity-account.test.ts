@@ -77,6 +77,13 @@ it('explains a second Antigravity run only while it will run on this computer', 
   second.value = 'antigravity';
   second.dispatchEvent(new Event('change'));
   expect(notice.hidden).toBe(false);
+  const worksAs = t.q<Picker>('.new-run-identity');
+  worksAs.value = PERSONAL_ID;
+  worksAs.dispatchEvent(new Event('change'));
+  expect(notice.hidden).toBe(true);
+  worksAs.value = '';
+  worksAs.dispatchEvent(new Event('change'));
+  expect(notice.hidden).toBe(false);
   const where = t.q<Picker>('.new-run-where');
   where.value = 'cloud';
   where.dispatchEvent(new Event('change'));

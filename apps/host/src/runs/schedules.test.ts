@@ -10,6 +10,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { projectContext } from '../db/project-context-schema.ts';
+import { IdentityStore } from '../identities/store.ts';
 import { scheduleFeature } from './schedule-rpc.ts';
 import type { AgentRuns } from './runs.ts';
 import {
@@ -92,6 +93,32 @@ beforeEach(() => {
 });
 
 describe('schedules', () => {
+  it('keeps an explicit identity until edited back to project inheritance', async () => {
+    const identities = new IdentityStore({
+      db: database.db,
+      connections: { find: () => undefined },
+    });
+    const work = identities
+      .add('Work')
+      .identities.find((i) => i.name === 'Work')!;
+    const schedule = await newSchedule({ identityId: work.id });
+    expect(() => identities.remove(work.id)).toThrow('schedule works as Work');
+    clock = at(10, 9);
+    await feature.scheduler.check();
+    const [run] = runs.list();
+    expect(run?.identity).toEqual({ id: work.id, name: 'Work', chosen: true });
+    await settled(runs, run!.id);
+    const changed = await call('schedules.update', {
+      ...schedule,
+      identityId: undefined,
+    });
+    expect(changed.identityId).toBeUndefined();
+    identities.remove(work.id);
+    await expect(newSchedule({ identityId: work.id })).rejects.toThrow(
+      'identity was deleted',
+    );
+  });
+
   it('starts a run at its time, once, and a paused one never', async () => {
     const triage = await newSchedule();
     const paused = await newSchedule({ prompt: 'Write the changelog' });

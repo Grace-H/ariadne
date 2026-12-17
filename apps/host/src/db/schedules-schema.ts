@@ -23,6 +23,7 @@ export const runSchedules = sqliteTable(
     /** Null for the project's only folder. */
     folder: text('folder'),
     prompt: text('prompt').notNull(),
+    identityId: text('identity_id'),
     harness: text('harness').$type<RunHarness>().notNull(),
     model: text('model'),
     permissionMode: text('permission_mode')

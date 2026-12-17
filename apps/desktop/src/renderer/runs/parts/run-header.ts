@@ -243,7 +243,7 @@ function createRunIdentity(openSettings: RunHeaderOptions['openSettings']) {
   function show(run: AgentRun | undefined) {
     current = run;
     const who = run && identityLine(run, statusOf(run.connection)?.account);
-    identity.hidden = !who || !hasIdentities();
+    identity.hidden = !who || (!hasIdentities() && !run.identity?.chosen);
     identity.textContent = who ?? '';
     account.show(run?.harness === 'antigravity' ? run.identity?.id : undefined);
     const gitWho = run && gitLine(run);

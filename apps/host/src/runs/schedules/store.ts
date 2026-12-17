@@ -7,6 +7,7 @@ import {
 import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceDb } from '../../db/index.ts';
+import { identities } from '../../db/identities-schema.ts';
 import { projects } from '../../db/schema.ts';
 import { runSchedules } from '../../db/schedules-schema.ts';
 import {
@@ -24,6 +25,7 @@ type Row = typeof runSchedules.$inferSelect;
 /** A schedule as the user sets it, checked by the contract. */
 export interface ScheduleInput {
   projectId: string;
+  identityId?: string | undefined;
   folder: string | null;
   prompt: string;
   harness: RunSchedule['harness'];
@@ -40,6 +42,7 @@ function scheduleOf(
   return {
     id: row.id,
     projectId: row.projectId,
+    ...(row.identityId === null ? {} : { identityId: row.identityId }),
     folder: row.folder,
     prompt: row.prompt,
     title: runTitle(row.prompt),
@@ -62,7 +65,7 @@ function scheduleOf(
 /** The columns a schedule's fields fill. */
 function columnsOf(input: ScheduleInput) {
   const { when, ...run } = input;
-  return { ...run, ...when };
+  return { ...run, ...when, identityId: input.identityId ?? null };
 }
 
 /**
@@ -256,7 +259,18 @@ export class ScheduleStore {
    * Refuses a schedule that could never start, as the user sets it. Whether
    * the folder is still there is checked at each start.
    */
-  #check({ projectId, folder }: ScheduleInput): void {
+  #check({ projectId, folder, identityId }: ScheduleInput): void {
+    if (
+      identityId !== undefined &&
+      !this.#db
+        .select({ id: identities.id })
+        .from(identities)
+        .where(eq(identities.id, identityId))
+        .get()
+    )
+      throw new RunError(
+        'That identity was deleted. Choose another under Works as.',
+      );
     refuseArchived(this.#projects, projectId);
     // A missing project throws an error the user can read, not the foreign key's.
     const linked = workFolders(this.#projects.get(projectId));

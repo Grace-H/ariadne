@@ -4,9 +4,11 @@
 
 ## Agents you can use
 
-Pick one under **Agent** in the new run form. Each uses your own subscription through its sign-in, and shows under the name you gave its connection in [Settings › AI](/settings/ai#assistant-and-subscriptions), if any. Which account each agent signs in with comes from the project's [identity](/settings/ai#identities), and the menu names each agent by that connection, such as **Work Claude**. A run takes its identity when it starts (a queued run when its turn comes), shows **Works as** with the identity and the account it is signed in as in its header, and keeps it for its replies; changing the identity later applies to the next run. If the identity names a Git author or a GitHub account, the header shows them too (**Commits as … · GitHub …**): the run's own commits use that author, and its branch is pushed and its pull request opened as that account. See [Git and GitHub](/settings/ai#git-and-github).
+Pick one under **Agent** in the new run form. Each uses your own subscription through its sign-in, and shows under the name you gave its connection in [Settings › AI](/settings/ai#assistant-and-subscriptions), if any. Each agent signs in with the [identity](/settings/ai#identities) under **Works as**, and the menu names each agent by that connection, such as **Work Claude**. A run takes its identity when it starts (a queued run when its turn comes), shows **Works as** with the identity and the account it is signed in as in its header, and keeps it for its replies; changing the identity later applies to the next run. If the identity names a Git author or a GitHub account, the header shows them too (**Commits as … · GitHub …**): the run's own commits use that author, and its branch is pushed and its pull request opened as that account. See [Git and GitHub](/settings/ai#git-and-github).
 
-You can run Copilot CLI in two projects at once with different accounts. Choose each account in **Settings › Identities**; the project's identity picks the connection, and the **Agent** menu only names it, such as **Work Copilot**. **Model** lists what that connection offers, and keeps the model you picked while the list refreshes. The header shows **Works as Work · Work Copilot · @thomas-work** when the last connection check found that GitHub login. With [Same as GitHub account](/settings/ai#identities), **Works as** names the GitHub login the run requires. If the run stops, choose **Open Identities** to sign in as that account or pick a different Copilot connection. Reply to retry the original account, or start a new run to use a changed pick. The separate **GitHub** line tells you who pushes the code.
+**Works as** starts on the project's identity, for example **Personal (project)**. Press **Ctrl+K**, choose **New agent run…**, then Tab to **Works as** and choose **Work** for just this run. The run uses Work's AI connections, Git author, GitHub account and browser profile. Antigravity CLI always uses this computer's Google account. The project stays on Personal. The queue shows **Works as Work**, and the header says **Works as Work (chosen for this run)**. If you queue two agents together, both use your choice.
+
+You can run Copilot CLI in two projects at once with different accounts. Choose each account in **Settings › Identities**; the run's identity picks the connection, and the **Agent** menu only names it, such as **Work Copilot**. **Model** lists what that connection offers, and keeps the model you picked while the list refreshes. The header shows **Works as Work · Work Copilot · @thomas-work** when the last connection check found that GitHub login. With [Same as GitHub account](/settings/ai#identities), **Works as** names the GitHub login the run requires. If the run stops, choose **Open Identities** to sign in as that account or pick a different Copilot connection. Reply to retry the original account, or start a new run to use a changed pick. The separate **GitHub** line tells you who pushes the code.
 
 The agents:
 
@@ -154,7 +156,7 @@ A Claude Code or Codex run can work in the cloud instead of on this computer, so
 
 ![New run with Where set to The cloud](/shots/run-cloud.png)
 
-The cloud starts from GitHub's copy of the branch you are on, not your folder. If your branch has commits GitHub doesn't have yet, the form says so: press **Push first** to push them as the project's identity.
+The cloud starts from GitHub's copy of the branch you are on, not your folder. If your branch has commits GitHub doesn't have yet, the form says so: press **Push first** to push them as the identity under **Works as**.
 
 The run then shows **Working in the cloud** and **Open in Claude**, which opens the session on claude.ai to watch or steer it from any device. A Codex run shows **Open Codex** instead, which opens Codex on chatgpt.com, where its cloud threads are. Its timeline shows what Ariadne sent and the session's link, not every step the session takes. A reply you send here goes to the cloud session.
 
@@ -239,7 +241,7 @@ A paired run has a **Compare** tab, with each agent's summary, tests and diff si
 
 ## Schedules
 
-A schedule starts a run on its own, for routines like "every weekday at 08:00, triage new issues". Choose **Schedules** in the Agent runs header, then **New schedule**, and fill in what a new run takes (project, agent, model, permissions, what to do) plus when:
+A schedule starts a run on its own, for routines like "every weekday at 08:00, triage new issues". Leave **Works as** on the option marked **(project)** to follow the project each time, or pick an identity for every run of this schedule, which then shows in its row as **Works as …**. To remove that identity later, change or delete the schedule first. Choose **Schedules** in the Agent runs header, then **New schedule**, and fill in what a new run takes (project, agent, model, permissions, what to do) plus when:
 
 - **Repeat**: **Every day**, **Weekdays** (Monday to Friday) or **Every week** on a **Day** you pick;
 - **Time**: on this computer's clock. Type it as `9`, `14:30` or `2pm`.

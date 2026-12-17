@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IdentityId } from './identities.ts';
 import { ModelId } from './models.ts';
 import { NoParams } from './no-params.ts';
 import { FolderPath, ProjectId } from './projects.ts';
@@ -51,6 +52,7 @@ export type ScheduleWhen = z.infer<typeof ScheduleWhen>;
 
 /** What a schedule starts: the fields of a new run. */
 const ScheduledRun = {
+  identityId: IdentityId.optional(),
   projectId: ProjectId,
   /** Null when the project links one folder: that one. */
   folder: FolderPath.nullable(),
@@ -97,7 +99,11 @@ export const ScheduleMethods = {
   'schedules.list': { params: NoParams, result: z.array(RunSchedule) },
   /** Makes a schedule; its first run is at the next time it names. */
   'schedules.create': { params: ScheduleFields, result: RunSchedule },
-  /** Changes a schedule; its next run moves to the next time it names. */
+  /**
+   * Changes a schedule; its next run moves to the next time it names. The
+   * fields are the whole schedule, as in the form: leaving `identityId` out
+   * clears the chosen identity, so its runs work as their project's again.
+   */
   'schedules.update': {
     params: ScheduleFields.extend({ id: ScheduleId }),
     result: RunSchedule,

@@ -478,6 +478,7 @@ export const agentRuns = sqliteTable(
     /** The identity it works as, and its name then; null until it starts. */
     identityId: text('identity_id'),
     identityName: text('identity_name'),
+    chosenIdentityId: text('chosen_identity_id'),
     /**
      * Its identity's Git and GitHub (`GitAs`, as JSON) when it started, so
      * a change to the identity applies to the next run; null before then.

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ConnectionId, RunHarness } from './connection-ids.ts';
 import { ProjectId } from './projects.ts';
 import { toReview } from './needs-you.ts';
-import { RunId, RunReview, RunStatus, type AgentRun } from './runs.ts';
+import { RunId, RunReview, RunStatus, AgentRun } from './runs.ts';
 import { inSpan, SearchSpan } from './search-scope.ts';
 
 /**
@@ -90,6 +90,7 @@ export const MAX_RUN_SEARCH_HITS = 2_000;
 
 /** A run found by its words, as the palette and the list show it. */
 export const RunSearchHit = z.object({
+  identity: AgentRun.shape.identity.optional(),
   id: RunId,
   title: z.string(),
   projectId: ProjectId.nullable(),
